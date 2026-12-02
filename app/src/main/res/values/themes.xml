@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.SereneType" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.SereneType.Ime" parent="android:Theme.Material.InputMethod">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowShowWallpaper">false</item>
+    </style>
+</resources>

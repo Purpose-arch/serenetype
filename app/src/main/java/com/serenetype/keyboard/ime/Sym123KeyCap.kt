@@ -1,0 +1,268 @@
+package com.serenetype.keyboard.ime
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.serenetype.keyboard.data.AnimationPreset
+import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.SereneMotion
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun Sym123KeyCap(
+    modifier: Modifier,
+    label: String,
+    isLettersLayer: Boolean,
+    height: Dp,
+    radius: Dp,
+    fontFamily: FontFamily,
+    config: KeyboardConfig,
+    palette: KeyboardPalette,
+    quickSymbols: List<String>,
+    showOverlay: Boolean,
+    selectedIdx: Int,
+    overlayBounds: Rect?,
+    bottomStartOverrideDp: Float? = null,
+    onShowOverlayChange: (Boolean) -> Unit,
+    onSelectedIdxChange: (Int) -> Unit,
+    onAnchorXChange: (Float) -> Unit,
+    onHaptic: () -> Unit,
+    onTapSwitch: () -> Unit,
+    onCommitSymbol: (String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val bs = (bottomStartOverrideDp ?: radius.value).dp
+    val shape = remember(radius, bs) {
+        RoundedCornerShape(topStart = radius, topEnd = radius, bottomStart = bs, bottomEnd = radius)
+    }
+
+    val latestShowOverlay by rememberUpdatedState(showOverlay)
+    val latestSelectedIdx by rememberUpdatedState(selectedIdx)
+    val latestOverlayBounds by rememberUpdatedState(overlayBounds)
+
+    var pressed by remember { mutableStateOf(false) }
+    var keyRootOrigin by remember { mutableStateOf(Offset.Zero) }
+    var lastTrackedRootPos by remember { mutableStateOf(Offset.Zero) }
+
+    val latestIsLettersLayer by rememberUpdatedState(isLettersLayer)
+    val latestPopupEnabled by rememberUpdatedState(config.quickSymbolPopupEnabled)
+    val latestDelayMs by rememberUpdatedState(config.quickSymbolPopupDelayMs)
+    val latestQuickSymbols by rememberUpdatedState(quickSymbols)
+    val latestOnTapSwitch by rememberUpdatedState(onTapSwitch)
+    val latestOnCommitSymbol by rememberUpdatedState(onCommitSymbol)
+
+    val padPx = with(density) { 6.dp.toPx() }
+    val slackX = with(density) { 14.dp.toPx() }
+    val slackY = with(density) { 20.dp.toPx() }
+    val tapSlopPx = with(density) { 18.dp.toPx() }
+
+    fun computeSelection(rootPos: Offset, rect: Rect?, syms: List<String>): Int {
+        if (rect == null || syms.isEmpty()) return -1
+        val curCols = syms.size.coerceIn(1, 8)
+        val curRows = ((syms.size + curCols - 1) / curCols).coerceAtLeast(1)
+        return if (
+            rootPos.x in (rect.left - slackX)..(rect.right + slackX) &&
+            rootPos.y in (rect.top - slackY)..(rect.bottom + slackY)
+        ) {
+            val innerW = (rect.width - padPx * 2).coerceAtLeast(1f)
+            val innerH = (rect.height - padPx * 2).coerceAtLeast(1f)
+            val c = ((rootPos.x - rect.left - padPx) / innerW * curCols).toInt().coerceIn(0, curCols - 1)
+            val r = ((rootPos.y - rect.top - padPx) / innerH * curRows).toInt().coerceIn(0, curRows - 1)
+            val idx = r * curCols + c
+            if (idx in syms.indices) idx else -1
+        } else {
+            -1
+        }
+    }
+
+    LaunchedEffect(showOverlay, overlayBounds) {
+        if (showOverlay && overlayBounds != null) {
+            val newIdx = computeSelection(lastTrackedRootPos, overlayBounds, latestQuickSymbols)
+            if (newIdx != latestSelectedIdx) {
+                onSelectedIdxChange(newIdx)
+                if (newIdx >= 0) onHaptic()
+            }
+        }
+    }
+
+    val animEnabled = config.animPreset != AnimationPreset.OFF
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.93f else 1f,
+        animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
+        label = "Sym123PressScale"
+    )
+    val bg by animateColorAsState(
+        targetValue = if (pressed) palette.funcKeyPressedBackground else palette.funcKeyBackground,
+        animationSpec = if (animEnabled) tween(75) else tween(0),
+        label = "Sym123PressBg"
+    )
+    val rimBrush = remember(palette.glassRimTop, palette.glassRimBottom, palette.keyBorder) {
+        val top = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
+        val bot = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
+        Brush.verticalGradient(listOf(top, bot))
+    }
+
+    Box(
+        modifier = modifier
+            .height(height)
+            .onPlaced { coords ->
+                keyRootOrigin = coords.positionInRoot()
+                onAnchorXChange(keyRootOrigin.x)
+            }
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+    ) {
+        if (config.showKeyShadow) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .offset(y = 1.dp)
+                    .background(palette.keyShadow, shape)
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(bg, shape)
+                .then(
+                    if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
+                        Modifier.border(0.75.dp, rimBrush, shape)
+                    } else Modifier
+                )
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        pressed = true
+                        val syms = latestQuickSymbols
+                        val enablePopup = latestIsLettersLayer && latestPopupEnabled && syms.isNotEmpty()
+                        if (!enablePopup) {
+                            try {
+                                val up = waitForUpOrCancellation()
+                                if (up != null) {
+                                    onHaptic()
+                                    latestOnTapSwitch()
+                                }
+                            } finally {
+                                pressed = false
+                            }
+                        } else {
+                            onShowOverlayChange(false)
+                            onSelectedIdxChange(-1)
+                            val downRootPos = keyRootOrigin + down.position
+                            lastTrackedRootPos = downRootPos
+
+                            val holdJob = scope.launch {
+                                delay(latestDelayMs.toLong())
+                                onHaptic()
+                                onShowOverlayChange(true)
+                                val newIdx = computeSelection(lastTrackedRootPos, latestOverlayBounds, syms)
+                                if (newIdx != latestSelectedIdx) {
+                                    onSelectedIdxChange(newIdx)
+                                }
+                            }
+
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
+                                    if (change == null || !change.pressed) break
+                                    lastTrackedRootPos = keyRootOrigin + change.position
+                                    if (latestShowOverlay) {
+                                        val newIdx = computeSelection(lastTrackedRootPos, latestOverlayBounds, syms)
+                                        if (newIdx != latestSelectedIdx) {
+                                            onSelectedIdxChange(newIdx)
+                                            if (newIdx >= 0) onHaptic()
+                                        }
+                                    }
+                                }
+                                val wasOverlay = latestShowOverlay
+                                val chosenIdx = latestSelectedIdx
+                                val chosen = if (wasOverlay && chosenIdx in syms.indices) syms[chosenIdx] else null
+                                if (!wasOverlay) {
+                                    onHaptic()
+                                    latestOnTapSwitch()
+                                } else if (chosen != null) {
+                                    latestOnCommitSymbol(chosen)
+                                } else if ((lastTrackedRootPos - downRootPos).getDistance() < tapSlopPx) {
+                                    latestOnTapSwitch()
+                                }
+                            } finally {
+                                holdJob.cancel()
+                                onShowOverlayChange(false)
+                                onSelectedIdxChange(-1)
+                                pressed = false
+                            }
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedContent(
+                targetState = label,
+                transitionSpec = {
+                    if (animEnabled) {
+                        fadeIn(tween(110)) togetherWith fadeOut(tween(80))
+                    } else {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    }
+                },
+                label = "Sym123Label"
+            ) { currentLabel ->
+                Text(
+                    text = currentLabel,
+                    color = palette.keyText,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = fontFamily,
+                    letterSpacing = 0.5.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}

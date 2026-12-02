@@ -1,0 +1,329 @@
+package com.serenetype.keyboard.ime
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.animation.core.Animatable
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import com.serenetype.keyboard.theme.SereneMotion
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.KeyboardLayouts
+import com.serenetype.keyboard.data.LanguageLayout
+import com.serenetype.keyboard.theme.KeyboardPalette
+
+@Composable
+internal fun KeyboardBottomRow(
+    currentLayer: KeyboardLayer,
+    langLayout: LanguageLayout,
+    isIncognito: Boolean = false,
+    config: KeyboardConfig,
+    palette: KeyboardPalette,
+    fontFamily: FontFamily,
+    uniformFontSp: Float,
+    concentricBottomOuterDp: Float = config.funcCornerRadiusDp,
+    previewController: KeyPreviewController,
+    rootWidthPx: Float,
+    isSplit: Boolean = false,
+    quickSymbols: List<String>,
+    showQuickSymOverlay: Boolean,
+    quickSymSelectedIdx: Int,
+    quickSymOverlayBounds: Rect?,
+    showLangMenu: Boolean,
+    onShowQuickSymOverlayChange: (Boolean) -> Unit,
+    onQuickSymSelectedIdxChange: (Int) -> Unit,
+    onQuickSymAnchorXChange: (Float) -> Unit,
+    onShowLangMenuChange: (Boolean) -> Unit,
+    canTriggerUtilityTap: (Long) -> Boolean,
+    onSwitchLayer: (KeyboardLayer) -> Unit,
+    onHaptic: () -> Unit,
+    onChar: (String) -> Unit,
+    onSpace: () -> Unit,
+    onEnter: () -> Unit,
+    onCycleLanguage: (Int) -> Unit,
+    onSelectLanguage: (String) -> Unit,
+    onMoveCursor: (Int) -> Unit = {},
+    onLightHaptic: () -> Unit = {},
+    onMarkTypingActivity: () -> Unit
+) {
+    val density = LocalDensity.current
+    val splitGapDp = if (isSplit) {
+        val totalDp = if (rootWidthPx > 0f) with(density) { rootWidthPx.toDp() } else 600.dp
+        (totalDp * 0.14f).coerceIn(40.dp, 88.dp)
+    } else 0.dp
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(config.horizontalGapDp.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        config.bottomRowOrder.forEachIndexed { idx, btnId ->
+            val isFirst = idx == 0
+            val isLast = idx == config.bottomRowOrder.lastIndex
+            key(btnId) {
+                when (btnId) {
+                    "123" -> {
+                        Sym123KeyCap(
+                            modifier = Modifier.weight(config.symKeyWeight),
+                            label = if (currentLayer == KeyboardLayer.LETTERS) "123" else "abc",
+                            isLettersLayer = currentLayer == KeyboardLayer.LETTERS,
+                            height = config.keyHeightDp.dp,
+                            radius = config.funcCornerRadiusDp.dp,
+                            fontFamily = fontFamily,
+                            config = config,
+                            palette = palette,
+                            quickSymbols = quickSymbols,
+                            showOverlay = showQuickSymOverlay,
+                            selectedIdx = quickSymSelectedIdx,
+                            overlayBounds = quickSymOverlayBounds,
+                            bottomStartOverrideDp = if (isFirst) concentricBottomOuterDp else null,
+                            onShowOverlayChange = onShowQuickSymOverlayChange,
+                            onSelectedIdxChange = onQuickSymSelectedIdxChange,
+                            onAnchorXChange = onQuickSymAnchorXChange,
+                            onHaptic = onHaptic,
+                            onTapSwitch = {
+                                onSwitchLayer(if (currentLayer == KeyboardLayer.LETTERS) KeyboardLayer.SYM1 else KeyboardLayer.LETTERS)
+                            },
+                            onCommitSymbol = onChar
+                        )
+                    }
+
+                    "COMMA" -> {
+                        CharKeyCap(
+                            modifier = Modifier.weight(config.punctWeight),
+                            label = ",",
+                            alts = listOf(";"),
+                            height = config.keyHeightDp.dp,
+                            radius = config.funcCornerRadiusDp.dp,
+                            fontSizeSp = uniformFontSp,
+                            fontFamily = fontFamily,
+                            config = config,
+                            palette = palette,
+                            previewController = previewController,
+                            containerWidthPx = rootWidthPx,
+                            onHaptic = onHaptic,
+                            onCommit = onChar
+                        )
+                    }
+
+                    "PERIOD" -> {
+                        CharKeyCap(
+                            modifier = Modifier.weight(config.punctWeight),
+                            label = ".",
+                            alts = listOf("?", "!", ":", "…"),
+                            height = config.keyHeightDp.dp,
+                            radius = config.funcCornerRadiusDp.dp,
+                            fontSizeSp = uniformFontSp,
+                            fontFamily = fontFamily,
+                            config = config,
+                            palette = palette,
+                            previewController = previewController,
+                            containerWidthPx = rootWidthPx,
+                            onHaptic = onHaptic,
+                            onCommit = onChar
+                        )
+                    }
+
+                    "GLOBE" -> {
+                        Box(modifier = Modifier.weight(config.punctWeight.coerceAtLeast(0.95f))) {
+                            FuncKeyCap(
+                                modifier = Modifier.fillMaxWidth(),
+                                height = config.keyHeightDp.dp,
+                                radius = config.funcCornerRadiusDp.dp,
+                                config = config,
+                                palette = palette,
+                                onClick = { onCycleLanguage(1) },
+                                onLongClick = { onHaptic(); onShowLangMenuChange(true) }
+                            ) {
+                                Icon(
+                                    imageVector = KeyboardIcons.globeIcon(),
+                                    contentDescription = "language",
+                                    tint = palette.keyText,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+
+                            if (showLangMenu) {
+                                var menuHeightPx by remember { mutableIntStateOf(with(density) { 120.dp.roundToPx() }) }
+                                val menuGapPx = with(density) { 8.dp.roundToPx() }
+                                val menuAnim = remember { Animatable(0f) }
+                                LaunchedEffect(Unit) {
+                                    menuAnim.snapTo(0f)
+                                    menuAnim.animateTo(1f, SereneMotion.PressSpring)
+                                }
+                                Popup(
+                                    alignment = Alignment.TopStart,
+                                    offset = IntOffset(0, -(menuHeightPx + menuGapPx)),
+                                    onDismissRequest = { onShowLangMenuChange(false) },
+                                    properties = PopupProperties(focusable = false, clippingEnabled = true)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .graphicsLayer {
+                                                val p = menuAnim.value
+                                                val s = 0.88f + 0.12f * p
+                                                scaleX = s
+                                                scaleY = s
+                                                alpha = p.coerceIn(0f, 1f)
+                                                translationY = (1f - p) * 16f
+                                            }
+                                            .onSizeChanged { menuHeightPx = it.height }
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(palette.popupBackground)
+                                            .border(0.8.dp, palette.divider, RoundedCornerShape(14.dp))
+                                            .padding(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        config.enabledLanguages.forEach { code ->
+                                            val info = KeyboardLayouts.languages[code] ?: return@forEach
+                                            val active = code == config.activeLanguage
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(if (active) palette.accent else Color.Transparent)
+                                                    .pointerInput(code) {
+                                                        detectTapGestures(onTap = {
+                                                            onSelectLanguage(code)
+                                                            onShowLangMenuChange(false)
+                                                        })
+                                                    }
+                                                    .padding(horizontal = 14.dp, vertical = 8.dp)
+                                            ) {
+                                                Text(
+                                                    text = info.displayName.lowercase(),
+                                                    color = if (active) palette.accentText else palette.popupText,
+                                                    fontSize = 14.sp,
+                                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    "EMOJI" -> {
+                        FuncKeyCap(
+                            modifier = Modifier.weight(config.punctWeight.coerceAtLeast(0.95f)),
+                            height = config.keyHeightDp.dp,
+                            radius = config.funcCornerRadiusDp.dp,
+                            config = config,
+                            palette = palette,
+                            commitOnRelease = true,
+                            canTrigger = canTriggerUtilityTap,
+                            onClick = {
+                                onHaptic()
+                                onSwitchLayer(if (currentLayer == KeyboardLayer.EMOJI) KeyboardLayer.LETTERS else KeyboardLayer.EMOJI)
+                            }
+                        ) {
+                            Icon(
+                                imageVector = KeyboardIcons.emojiIcon(),
+                                contentDescription = "emoji",
+                                tint = palette.keyText,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+
+                    "SPACE" -> {
+                        if (isSplit) {
+                            SpacebarKeyCap(
+                                modifier = Modifier.weight(config.spaceWeight * 0.5f),
+                                label = if (config.showSpacebarLabel) langLayout.spaceLabel else "",
+                                height = config.keyHeightDp.dp,
+                                radius = config.cornerRadiusDp.dp,
+                                fontFamily = fontFamily,
+                                config = config,
+                                palette = palette,
+                                onSpace = {
+                                    onMarkTypingActivity()
+                                    onSpace()
+                                },
+                                onSwipeLanguage = onCycleLanguage,
+                                onMoveCursor = onMoveCursor,
+                                onLightHaptic = onLightHaptic
+                            )
+                            Spacer(modifier = Modifier.width((splitGapDp - config.horizontalGapDp.dp * 2).coerceAtLeast(16.dp)))
+                        }
+                        SpacebarKeyCap(
+                            modifier = Modifier.weight(if (isSplit) config.spaceWeight * 0.5f else config.spaceWeight),
+                            label = when {
+                                !config.showSpacebarLabel -> ""
+                                isIncognito -> "${langLayout.spaceLabel} · incognito"
+                                else -> langLayout.spaceLabel
+                            },
+                            height = config.keyHeightDp.dp,
+                            radius = config.cornerRadiusDp.dp,
+                            fontFamily = fontFamily,
+                            config = config,
+                            palette = palette,
+                            onSpace = {
+                                onMarkTypingActivity()
+                                onSpace()
+                            },
+                            onSwipeLanguage = onCycleLanguage,
+                            onMoveCursor = onMoveCursor,
+                            onLightHaptic = onLightHaptic
+                        )
+                    }
+
+                    "ENTER" -> {
+                        FuncKeyCap(
+                            modifier = Modifier.weight(config.enterWeight),
+                            height = config.keyHeightDp.dp,
+                            radius = config.funcCornerRadiusDp.dp,
+                            config = config,
+                            palette = palette,
+                            isActive = true,
+                            activeColor = palette.enterBackground,
+                            bottomEndOverrideDp = if (isLast) concentricBottomOuterDp else null,
+                            onClick = onEnter
+                        ) {
+                            Icon(
+                                imageVector = KeyboardIcons.returnIcon(),
+                                contentDescription = "return",
+                                tint = palette.enterText,
+                                modifier = Modifier.size(23.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

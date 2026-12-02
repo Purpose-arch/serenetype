@@ -1,0 +1,218 @@
+package com.serenetype.keyboard.ime
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.serenetype.keyboard.data.AnimationPreset
+import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.SereneMotion
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun FuncKeyCap(
+    modifier: Modifier,
+    height: Dp,
+    radius: Dp,
+    config: KeyboardConfig,
+    palette: KeyboardPalette,
+    isActive: Boolean = false,
+    activeColor: Color = palette.accent,
+    commitOnRelease: Boolean = false,
+    canTrigger: (Long) -> Boolean = { true },
+    waveDelayMs: Int = 0,
+    waveKey: Any? = null,
+    bottomStartOverrideDp: Float? = null,
+    bottomEndOverrideDp: Float? = null,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var pressed by remember { mutableStateOf(false) }
+    val bs = (bottomStartOverrideDp ?: radius.value).dp
+    val be = (bottomEndOverrideDp ?: radius.value).dp
+    val shape = remember(radius, bs, be) {
+        RoundedCornerShape(topStart = radius, topEnd = radius, bottomStart = bs, bottomEnd = be)
+    }
+    val animEnabled = config.animPreset != AnimationPreset.OFF
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.93f else 1f,
+        animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
+        label = "FuncPressScale"
+    )
+    val bgState = animateColorAsState(
+        targetValue = when {
+            isActive && pressed -> palette.funcKeyPressedBackground
+            isActive -> activeColor
+            pressed -> palette.funcKeyPressedBackground
+            else -> palette.funcKeyBackground
+        },
+        animationSpec = if (animEnabled) tween(85) else tween(0),
+        label = "FuncPressBg"
+    )
+    val waveProgress = remember(waveKey) { Animatable(if (waveKey != null) 0f else 1f) }
+    LaunchedEffect(waveKey) {
+        if (waveKey != null) {
+            waveProgress.snapTo(0f)
+            if (waveDelayMs > 0) delay(waveDelayMs.toLong())
+            waveProgress.animateTo(1f, SereneMotion.WaveSpring)
+        } else {
+            waveProgress.snapTo(1f)
+        }
+    }
+    val latestOnClick by rememberUpdatedState(onClick)
+    val latestOnLongClick by rememberUpdatedState(onLongClick)
+    val latestCanTrigger by rememberUpdatedState(canTrigger)
+    val rimBrush = remember(palette.glassRimTop, palette.glassRimBottom, palette.keyBorder) {
+        val top = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
+        val bot = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
+        Brush.verticalGradient(listOf(top, bot))
+    }
+
+    Box(
+        modifier = modifier
+            .height(height)
+            .graphicsLayer {
+                val wp = waveProgress.value
+                val waveScale = 0.80f + 0.20f * wp
+                scaleX = scale * waveScale
+                scaleY = scale * waveScale
+                alpha = wp.coerceIn(0f, 1f)
+                translationX = (1f - wp) * -14f
+                translationY = (1f - wp) * 18f
+            }
+    ) {
+        if (config.showKeyShadow) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .offset(y = 1.dp)
+                    .background(palette.keyShadow, shape)
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    drawOutline(
+                        outline = shape.createOutline(size, layoutDirection, this),
+                        color = bgState.value
+                    )
+                }
+                .then(
+                    if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
+                        Modifier.border(0.75.dp, rimBrush, shape)
+                    } else Modifier
+                )
+                .pointerInput(onLongClick != null, commitOnRelease) {
+                    if (onLongClick == null) {
+                        if (!commitOnRelease) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                down.consume()
+                                pressed = true
+                                latestOnClick()
+                                waitForUpOrCancellation()
+                                pressed = false
+                            }
+                        } else {
+                            val touchSlop = viewConfiguration.touchSlop
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false)
+                                val downTimeMs = android.os.SystemClock.uptimeMillis()
+                                if (!latestCanTrigger(downTimeMs)) {
+                                    waitForUpOrCancellation()
+                                    return@awaitEachGesture
+                                }
+                                down.consume()
+                                pressed = true
+                                val downPos = down.position
+                                var upInside = false
+                                try {
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                        val pos = change.position
+                                        val movedTooFar = (pos - downPos).getDistance() > touchSlop
+                                        val inBounds = pos.x in 0f..size.width.toFloat() &&
+                                            pos.y in 0f..size.height.toFloat()
+                                        if (!change.pressed) {
+                                            upInside = !movedTooFar && inBounds
+                                            break
+                                        }
+                                        if (movedTooFar || !inBounds) {
+                                            pressed = false
+                                            break
+                                        }
+                                    }
+                                } finally {
+                                    pressed = false
+                                }
+                                if (upInside && latestCanTrigger(downTimeMs)) {
+                                    latestOnClick()
+                                }
+                            }
+                        }
+                    } else {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            pressed = true
+                            var longTriggered = false
+                            val holdJob = scope.launch {
+                                delay(350L)
+                                longTriggered = true
+                                pressed = false
+                                latestOnLongClick?.invoke()
+                            }
+                            try {
+                                val up = waitForUpOrCancellation()
+                                holdJob.cancel()
+                                if (up != null && !longTriggered) {
+                                    latestOnClick()
+                                }
+                            } finally {
+                                holdJob.cancel()
+                                pressed = false
+                            }
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center,
+            content = content
+        )
+    }
+}

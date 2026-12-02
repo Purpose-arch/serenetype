@@ -1,0 +1,29 @@
+<resources>
+    <string name="app_name">serenetype</string>
+    <string name="route_home">serenetype</string>
+    <string name="route_themes">темы</string>
+    <string name="route_appearance">внешний вид</string>
+    <string name="route_layout">раскладка</string>
+    <string name="route_animations">анимации</string>
+    <string name="route_typing">ввод</string>
+    <string name="route_about">о приложении</string>
+
+    <string name="action_back">назад</string>
+    <string name="action_test">тест</string>
+    <string name="setup_title">включить serenetype</string>
+    <string name="setup_enable">1. включить</string>
+    <string name="setup_enabled">1. включена</string>
+    <string name="setup_select">2. выбрать</string>
+    <string name="setup_selected">2. выбрана</string>
+    <string name="test_placeholder">попробуйте ввести текст…</string>
+
+    <string name="home_layout_sub">отступ %d dp · верхняя панель</string>
+    <string name="home_animations_sub">пресет: %s</string>
+    <string name="home_about_sub">версия, бэкап и ссылки</string>
+
+    <string name="about_tagline">минималистичная клавиатура для android с оффлайн-предиктивным вводом, liquid glass и нулевой телеметрией.</string>
+    <string name="backup_title">резервная копия</string>
+    <string name="backup_subtitle">экспорт и импорт всех настроек, тем, сниппетов и словаря</string>
+    <string name="backup_export">экспорт</string>
+    <string name="backup_import">импорт</string>
+</resources>

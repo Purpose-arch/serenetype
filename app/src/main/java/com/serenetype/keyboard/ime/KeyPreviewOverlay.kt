@@ -1,0 +1,369 @@
+package com.serenetype.keyboard.ime
+
+import android.os.SystemClock
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.SereneMotion
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+@Immutable
+internal data class KeyPreviewState(
+    val pointerId: PointerId,
+    val label: String,
+    val centerX: Float,
+    val topY: Float,
+    val shownAtMs: Long
+)
+
+@Stable
+internal class KeyPreviewController(private val scope: CoroutineScope) {
+    var active by mutableStateOf<KeyPreviewState?>(null)
+        private set
+    private var hideJob: Job? = null
+
+    fun show(pointerId: PointerId, label: String, centerX: Float, topY: Float) {
+        hideJob?.cancel()
+        hideJob = null
+        active = KeyPreviewState(
+            pointerId = pointerId,
+            label = label,
+            centerX = centerX,
+            topY = topY,
+            shownAtMs = SystemClock.uptimeMillis()
+        )
+    }
+
+    fun hide(pointerId: PointerId) {
+        val cur = active ?: return
+        if (cur.pointerId != pointerId) return
+        val elapsed = SystemClock.uptimeMillis() - cur.shownAtMs
+        val lingerMs = (120L - elapsed).coerceAtLeast(40L)
+        hideJob?.cancel()
+        hideJob = scope.launch {
+            delay(lingerMs)
+            if (active?.pointerId == pointerId) {
+                active = null
+            }
+        }
+    }
+
+    fun hideImmediate(pointerId: PointerId) {
+        hideJob?.cancel()
+        hideJob = null
+        if (active?.pointerId == pointerId) {
+            active = null
+        }
+    }
+
+    fun clear() {
+        hideJob?.cancel()
+        hideJob = null
+        active = null
+    }
+}
+
+@Composable
+internal fun KeyPreviewOverlay(
+    controller: KeyPreviewController,
+    palette: KeyboardPalette,
+    fontFamily: FontFamily,
+    containerWidthPx: Float,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val preview = controller.active
+    var lastLabel by remember { mutableStateOf("") }
+    val lastPos = remember {
+        object {
+            var centerX = 0f
+            var topY = 0f
+        }
+    }
+    if (preview != null) {
+        lastPos.centerX = preview.centerX
+        lastPos.topY = preview.topY
+    }
+    SideEffect {
+        if (preview != null && preview.label != lastLabel) {
+            lastLabel = preview.label
+        }
+    }
+    val displayLabel = preview?.label ?: lastLabel
+    val boxW = if (displayLabel.length >= 2) 58.dp else 50.dp
+    val boxH = 58.dp
+    val boxWPx = with(density) { boxW.toPx() }
+    val boxHPx = with(density) { boxH.toPx() }
+    val minXPx = with(density) { 4.dp.toPx() }
+    val minYPx = with(density) { 2.dp.toPx() }
+    val gapYPx = with(density) { 8.dp.toPx() }
+    val liftStartPx = with(density) { 10.dp.toPx() }
+    val settleDropPx = with(density) { 5.dp.toPx() }
+    val shape = remember { RoundedCornerShape(14.dp) }
+    val rimBrush = remember(palette.popupBackground, palette.glassRimTop, palette.glassRimBottom, palette.divider) {
+        val isDark = palette.popupBackground.luminance() < 0.5f
+        val topCol = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else Color.White.copy(alpha = if (isDark) 0.24f else 0.80f)
+        val botCol = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.divider
+        Brush.verticalGradient(listOf(topCol, botCol))
+    }
+    val cornerRadPx = with(density) { 14.dp.toPx() }
+    val rimWidthPx = with(density) { 0.9.dp.toPx() }
+    val shadowDropPx = with(density) { 2.5.dp.toPx() }
+
+    val isVisible = preview != null
+    var wasVisible by remember { mutableStateOf(false) }
+    val animAlpha = remember { Animatable(0f) }
+    val popScale = remember { Animatable(0.84f) }
+    val liftOffsetPx = remember { Animatable(0f) }
+
+    LaunchedEffect(isVisible, preview?.pointerId, preview?.label) {
+        if (isVisible) {
+            val freshOpen = !wasVisible
+            wasVisible = true
+            if (freshOpen) {
+                coroutineScope {
+                    launch {
+                        animAlpha.snapTo(0.60f)
+                        animAlpha.animateTo(1f, tween(45, easing = SereneMotion.SmoothEase))
+                    }
+                    launch {
+                        popScale.snapTo(0.82f)
+                        popScale.animateTo(1f, SereneMotion.AppleSnappy)
+                    }
+                    launch {
+                        liftOffsetPx.snapTo(liftStartPx)
+                        liftOffsetPx.animateTo(0f, SereneMotion.AppleInteractive)
+                    }
+                }
+            } else {
+                coroutineScope {
+                    launch { animAlpha.snapTo(1f) }
+                    launch { liftOffsetPx.snapTo(0f) }
+                    launch {
+                        popScale.snapTo(0.93f)
+                        popScale.animateTo(1f, SereneMotion.AppleInteractive)
+                    }
+                }
+            }
+        } else {
+            wasVisible = false
+            coroutineScope {
+                launch { animAlpha.animateTo(0f, tween(110, easing = SereneMotion.SmoothEase)) }
+                launch { popScale.animateTo(0.88f, tween(110, easing = SereneMotion.SmoothEase)) }
+                launch { liftOffsetPx.animateTo(settleDropPx, tween(110, easing = SereneMotion.SmoothEase)) }
+            }
+        }
+    }
+
+    if (!isVisible && animAlpha.value <= 0.001f) return
+
+    val fittedSp = when {
+        displayLabel.length <= 1 -> 30.sp
+        displayLabel.length == 2 -> 24.sp
+        else -> 18.sp
+    }
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                val a = animAlpha.value
+                alpha = a
+                val s = popScale.value
+                scaleX = s
+                scaleY = s
+                if (a > 0.001f) {
+                    val maxXPx = if (containerWidthPx > boxWPx + minXPx * 2f) {
+                        containerWidthPx - boxWPx - minXPx
+                    } else minXPx
+                    translationX = (lastPos.centerX - boxWPx / 2f).coerceIn(minXPx, maxXPx)
+                    translationY = (lastPos.topY - boxHPx - gapYPx).coerceAtLeast(minYPx) + liftOffsetPx.value
+                }
+            }
+            .width(boxW)
+            .height(boxH)
+            .drawBehind {
+                val cr = CornerRadius(cornerRadPx, cornerRadPx)
+                drawRoundRect(
+                    color = Color.Black.copy(alpha = 0.16f),
+                    topLeft = Offset(0f, shadowDropPx),
+                    size = Size(size.width, size.height),
+                    cornerRadius = cr
+                )
+                drawRoundRect(
+                    color = palette.popupBackground,
+                    topLeft = Offset.Zero,
+                    size = size,
+                    cornerRadius = cr
+                )
+                drawRoundRect(
+                    brush = rimBrush,
+                    topLeft = Offset.Zero,
+                    size = size,
+                    cornerRadius = cr,
+                    style = Stroke(width = rimWidthPx)
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = displayLabel,
+            color = palette.popupText,
+            fontSize = fittedSp,
+            fontWeight = FontWeight.Medium,
+            fontFamily = fontFamily,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+internal fun CandidateStrip(
+    candidates: List<String>,
+    palette: KeyboardPalette,
+    fontFamily: FontFamily,
+    baseCornerDp: Float = 8f,
+    firstTopStartDp: Float = baseCornerDp,
+    lastTopEndDp: Float = baseCornerDp,
+    showBorder: Boolean = false,
+    animEnabled: Boolean = true,
+    onCandidateClick: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(34.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        for (idx in 0 until 3) {
+            val cand = candidates.getOrNull(idx)
+            val nextCand = candidates.getOrNull(idx + 1)
+            val chipShape = remember(baseCornerDp, firstTopStartDp, lastTopEndDp, idx) {
+                RoundedCornerShape(
+                    topStart = (if (idx == 0) firstTopStartDp else baseCornerDp).dp,
+                    topEnd = (if (idx == 2) lastTopEndDp else baseCornerDp).dp,
+                    bottomStart = baseCornerDp.dp,
+                    bottomEnd = baseCornerDp.dp
+                )
+            }
+            var chipPressed by remember(idx) { mutableStateOf(false) }
+            val chipScale by animateFloatAsState(
+                targetValue = if (chipPressed && cand != null) 0.94f else 1f,
+                animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
+                label = "CandChipScale"
+            )
+            val latestCand by rememberUpdatedState(cand)
+            val latestOnClick by rememberUpdatedState(onCandidateClick)
+            val isPrimary = idx == 0 && cand != null
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .graphicsLayer { scaleX = chipScale; scaleY = chipScale }
+                    .clip(chipShape)
+                    .background(if (isPrimary) palette.funcKeyBackground else Color.Transparent)
+                    .then(
+                        if (isPrimary && showBorder && palette.keyBorder != Color.Transparent) {
+                            Modifier.border(0.75.dp, palette.keyBorder, chipShape)
+                        } else Modifier
+                    )
+                    .pointerInput(idx) {
+                        detectTapGestures(
+                            onPress = {
+                                if (latestCand != null) {
+                                    chipPressed = true
+                                    tryAwaitRelease()
+                                    chipPressed = false
+                                }
+                            },
+                            onTap = {
+                                latestCand?.let { latestOnClick(it) }
+                            }
+                        )
+                    }
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                AnimatedContent(
+                    targetState = cand,
+                    transitionSpec = {
+                        if (!animEnabled) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            (fadeIn(tween(110, easing = SereneMotion.SmoothEase)) +
+                                scaleIn(tween(120, easing = SereneMotion.SmoothEase), initialScale = 0.94f))
+                                .togetherWith(fadeOut(tween(80)))
+                        }
+                    },
+                    label = "CandSlot$idx"
+                ) { text ->
+                    if (text != null) {
+                        Text(
+                            text = text,
+                            color = if (idx == 0) palette.keyText else palette.secondaryText,
+                            fontSize = 14.sp,
+                            fontWeight = if (idx == 0) FontWeight.SemiBold else FontWeight.Normal,
+                            fontFamily = fontFamily,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+            if (idx < 2) {
+                Box(
+                    modifier = Modifier
+                        .width(0.8.dp)
+                        .height(16.dp)
+                        .background(
+                            if (cand != null && nextCand != null) palette.divider else Color.Transparent
+                        )
+                )
+            }
+        }
+    }
+}
