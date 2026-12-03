@@ -243,6 +243,29 @@ fun KeyboardUI(
             }
         }
     }
+    val topBackdropShape = remember(cardRadiusPx) {
+        if (cardRadiusPx <= 0f) {
+            RoundedCornerShape(0.dp)
+        } else {
+            GenericShape { size, _ ->
+                val full = Path().apply {
+                    addRect(Rect(0f, 0f, size.width, size.height))
+                }
+                val cardCutout = Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            left = 0f,
+                            top = size.height - cardRadiusPx,
+                            right = size.width,
+                            bottom = size.height + cardRadiusPx,
+                            cornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx)
+                        )
+                    )
+                }
+                op(full, cardCutout, PathOperation.Difference)
+            }
+        }
+    }
     val effectiveBottomDp = maxOf(config.bottomPaddingDp.dp, navBottomDp + 6.dp)
     val concentricBottomOuterDp = if (cardRadiusDp > 0f) {
         (cardRadiusDp - maxOf(config.sidePaddingDp, cardBottomPadDp)).coerceAtLeast(config.funcCornerRadiusDp)
@@ -257,6 +280,22 @@ fun KeyboardUI(
             .fillMaxWidth()
             .onSizeChanged { rootWidthPx = it.width.toFloat() }
     ) {
+        if (config.topStripEnabled) {
+            BackdropLayer(
+                backdropType = config.topBackdropType,
+                colorArgb = config.topBackdropColorArgb,
+                path = config.topBackdropPath,
+                palette = palette,
+                smoothVideoLoop = config.smoothVideoLoop,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(effectiveBottomDp + cardRadiusDp.dp)
+                    .clip(topBackdropShape)
+                    .clipToBounds()
+            )
+        }
+
         BottomBackdropLayer(
             config = config,
             palette = palette,
@@ -269,6 +308,13 @@ fun KeyboardUI(
         )
 
         Column(modifier = Modifier.fillMaxWidth()) {
+            if (config.topStripEnabled) {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(effectiveBottomDp)
+                )
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

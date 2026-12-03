@@ -51,6 +51,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -66,13 +67,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.serenetype.keyboard.R
+import com.serenetype.keyboard.data.AppLocaleManager
+import com.serenetype.keyboard.data.AppStrings
 import com.serenetype.keyboard.data.CustomThemeSpec
+import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.LocalLocalizedContext
+import com.serenetype.keyboard.data.appStringRes
 import com.serenetype.keyboard.data.DictionaryEngine
 import com.serenetype.keyboard.data.EmojiFontManager
 import com.serenetype.keyboard.data.KeyboardConfig
@@ -147,6 +152,9 @@ private fun SereneSettingsApp(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val config by repository.configFlow.collectAsState(initial = KeyboardConfig())
+    val resolvedAppLang = remember(config.appLanguage) { AppLocaleManager.resolveCode(config.appLanguage) }
+    val localizedContext = remember(context, resolvedAppLang) { AppLocaleManager.localizedContext(context, resolvedAppLang) }
+    val appStrings = remember(resolvedAppLang) { AppStrings.forCode(resolvedAppLang) }
     val isDark = isSystemInDarkTheme()
     val previewPalette = remember(
         config.themeMode,
@@ -290,6 +298,7 @@ private fun SereneSettingsApp(
         route = SettingsRoute.HOME
     }
 
+    CompositionLocalProvider(LocalLocalizedContext provides localizedContext, LocalAppStrings provides appStrings) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background,
@@ -308,7 +317,7 @@ private fun SereneSettingsApp(
                         },
                         label = "TopBarTitle",
                     ) { current ->
-                        Text(text = stringResource(current.titleRes), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(text = appStringRes(current.titleRes), fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 },
                 navigationIcon = {
@@ -320,7 +329,7 @@ private fun SereneSettingsApp(
                             fadeOut(tween(120, easing = SereneMotion.AppleEase)),
                     ) {
                         IconButton(onClick = { route = SettingsRoute.HOME }) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = appStringRes(R.string.action_back))
                         }
                     }
                 },
@@ -331,7 +340,7 @@ private fun SereneSettingsApp(
                         exit = fadeOut(tween(120, easing = SereneMotion.AppleEase)) + scaleOut(SereneMotion.AppleSnappy, targetScale = 0.84f),
                     ) {
                         IconButton(onClick = { showTestBox = !showTestBox }) {
-                            Icon(Icons.Rounded.Keyboard, contentDescription = stringResource(R.string.action_test))
+                            Icon(Icons.Rounded.Keyboard, contentDescription = appStringRes(R.string.action_test))
                         }
                     }
                 },
@@ -512,6 +521,7 @@ private fun SereneSettingsApp(
                 showEditor = false
             },
         )
+    }
     }
 }
 

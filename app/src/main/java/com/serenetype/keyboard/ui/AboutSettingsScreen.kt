@@ -28,7 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.stringResource
+import com.serenetype.keyboard.data.appStringRes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.R
@@ -88,7 +88,7 @@ internal fun AboutSettingsScreen(
                         }
                     }
                     Text(
-                        text = stringResource(R.string.about_tagline),
+                        text = appStringRes(R.string.about_tagline),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -106,9 +106,9 @@ internal fun AboutSettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(stringResource(R.string.backup_title), fontWeight = FontWeight.Medium)
+                    Text(appStringRes(R.string.backup_title), fontWeight = FontWeight.Medium)
                     Text(
-                        text = stringResource(R.string.backup_subtitle),
+                        text = appStringRes(R.string.backup_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -118,14 +118,14 @@ internal fun AboutSettingsScreen(
                             modifier = Modifier.weight(1f),
                             shape = SereneTokens.InnerShape,
                         ) {
-                            Text(stringResource(R.string.backup_export))
+                            Text(appStringRes(R.string.backup_export))
                         }
                         Button(
                             onClick = onImportClick,
                             modifier = Modifier.weight(1f),
                             shape = SereneTokens.InnerShape,
                         ) {
-                            Text(stringResource(R.string.backup_import))
+                            Text(appStringRes(R.string.backup_import))
                         }
                     }
                 }

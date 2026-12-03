@@ -345,7 +345,13 @@ data class KeyboardConfig(
     val cardBorderWidthDp: Float = 1.0f,
     val bottomBackdropType: BottomBackdropType = BottomBackdropType.NONE,
     val bottomBackdropColorArgb: Long = 0xFF10131AL,
-    val bottomBackdropPath: String = ""
+    val bottomBackdropPath: String = "",
+    val topStripEnabled: Boolean = false,
+    val topBackdropType: BottomBackdropType = BottomBackdropType.NONE,
+    val topBackdropColorArgb: Long = 0xFF10131AL,
+    val topBackdropPath: String = "",
+    val appLanguage: String = AppLocaleManager.SYSTEM_CODE,
+    val smoothVideoLoop: Boolean = true
 ) {
     companion object {
         val DEFAULT_TOP_BAR_LONG_PRESS: Map<String, String> = mapOf(
@@ -484,6 +490,12 @@ class SettingsRepository(private val context: Context) {
         val BOTTOM_BACKDROP_TYPE = stringPreferencesKey("bottom_backdrop_type")
         val BOTTOM_BACKDROP_COLOR = longPreferencesKey("bottom_backdrop_color")
         val BOTTOM_BACKDROP_PATH = stringPreferencesKey("bottom_backdrop_path")
+        val TOP_STRIP_ENABLED = booleanPreferencesKey("top_strip_enabled")
+        val TOP_BACKDROP_TYPE = stringPreferencesKey("top_backdrop_type")
+        val TOP_BACKDROP_COLOR = longPreferencesKey("top_backdrop_color")
+        val TOP_BACKDROP_PATH = stringPreferencesKey("top_backdrop_path")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
+        val SMOOTH_VIDEO_LOOP = booleanPreferencesKey("smooth_video_loop")
     }
 
     val recentEmojisFlow: Flow<List<String>> = context.keyboardDataStore.data
@@ -624,7 +636,13 @@ class SettingsRepository(private val context: Context) {
                 cardBorderWidthDp = (prefs[Keys.CARD_BORDER_WIDTH] ?: default.cardBorderWidthDp).coerceIn(0.5f, 3.0f),
                 bottomBackdropType = BottomBackdropType.fromId(prefs[Keys.BOTTOM_BACKDROP_TYPE] ?: default.bottomBackdropType.id),
                 bottomBackdropColorArgb = prefs[Keys.BOTTOM_BACKDROP_COLOR] ?: default.bottomBackdropColorArgb,
-                bottomBackdropPath = prefs[Keys.BOTTOM_BACKDROP_PATH] ?: default.bottomBackdropPath
+                bottomBackdropPath = prefs[Keys.BOTTOM_BACKDROP_PATH] ?: default.bottomBackdropPath,
+                topStripEnabled = prefs[Keys.TOP_STRIP_ENABLED] ?: default.topStripEnabled,
+                topBackdropType = BottomBackdropType.fromId(prefs[Keys.TOP_BACKDROP_TYPE] ?: default.topBackdropType.id),
+                topBackdropColorArgb = prefs[Keys.TOP_BACKDROP_COLOR] ?: default.topBackdropColorArgb,
+                topBackdropPath = prefs[Keys.TOP_BACKDROP_PATH] ?: default.topBackdropPath,
+                appLanguage = prefs[Keys.APP_LANGUAGE] ?: default.appLanguage,
+                smoothVideoLoop = prefs[Keys.SMOOTH_VIDEO_LOOP] ?: default.smoothVideoLoop
             )
         }
         .distinctUntilChanged()
@@ -779,6 +797,26 @@ class SettingsRepository(private val context: Context) {
             if (colorArgb != null) prefs[Keys.BOTTOM_BACKDROP_COLOR] = colorArgb
             if (path != null) prefs[Keys.BOTTOM_BACKDROP_PATH] = path
         }
+    }
+
+    suspend fun setTopStripEnabled(enabled: Boolean) {
+        context.keyboardDataStore.edit { it[Keys.TOP_STRIP_ENABLED] = enabled }
+    }
+
+    suspend fun setTopBackdrop(type: BottomBackdropType, colorArgb: Long? = null, path: String? = null) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.TOP_BACKDROP_TYPE] = type.id
+            if (colorArgb != null) prefs[Keys.TOP_BACKDROP_COLOR] = colorArgb
+            if (path != null) prefs[Keys.TOP_BACKDROP_PATH] = path
+        }
+    }
+
+    suspend fun setSmoothVideoLoop(enabled: Boolean) {
+        context.keyboardDataStore.edit { it[Keys.SMOOTH_VIDEO_LOOP] = enabled }
+    }
+
+    suspend fun setAppLanguage(code: String) {
+        context.keyboardDataStore.edit { it[Keys.APP_LANGUAGE] = code }
     }
 
     suspend fun setSmartTapMode(mode: SmartTapMode) = context.keyboardDataStore.edit {

@@ -2,6 +2,10 @@ package com.serenetype.keyboard.ui
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.BuildConfig
+import com.serenetype.keyboard.data.AppLocaleManager
+import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.EmojiFontManager
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SettingsRepository
@@ -39,6 +45,7 @@ import com.serenetype.keyboard.data.SplitKeyboardMode
 import com.serenetype.keyboard.theme.KeyboardPalette
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AppearanceSettingsScreen(
     context: Context,
@@ -52,6 +59,8 @@ internal fun AppearanceSettingsScreen(
     onEmojiDeleted: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val s = LocalAppStrings.current
+    var langExpanded by remember { mutableStateOf(false) }
 
     var cornerRadiusDraft by remember(config.cornerRadiusDp) { mutableFloatStateOf(config.cornerRadiusDp) }
     var funcCornerRadiusDraft by remember(config.funcCornerRadiusDp) { mutableFloatStateOf(config.funcCornerRadiusDp) }
@@ -98,14 +107,54 @@ internal fun AppearanceSettingsScreen(
         }
 
         item {
+            val resolvedLang = AppLocaleManager.resolveCode(config.appLanguage)
+            val currentLabel = if (config.appLanguage == AppLocaleManager.SYSTEM_CODE) {
+                "${s.langSystem} (${AppLocaleManager.displayNameFor(resolvedLang, s)})"
+            } else {
+                AppLocaleManager.displayNameFor(config.appLanguage, s)
+            }
             ExpandableGlassSection(
-                title = "size & spacing",
+                title = s.appLanguageTitle,
+                summary = "${s.appLanguageSummaryPrefix}: $currentLabel",
+                expanded = langExpanded,
+                onToggle = { langExpanded = !langExpanded },
+            ) {
+                val options = remember { listOf(AppLocaleManager.SYSTEM_CODE) + AppLocaleManager.supportedCodes() }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    options.forEach { code ->
+                        val selected = config.appLanguage == code
+                        FilterChip(
+                            selected = selected,
+                            onClick = { scope.launch { repository.setAppLanguage(code) } },
+                            label = {
+                                Text(
+                                    text = AppLocaleManager.displayNameFor(code, s),
+                                    maxLines = 1,
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            ExpandableGlassSection(
+                title = s.sizeAndSpacing,
                 summary = "${cornerRadiusDraft.toInt()} dp key · ${topBarCornerRadiusDraft.toInt()} dp bar · ${formatCleanFloat(textSizeDraft)} sp",
                 expanded = slidersExpanded,
                 onToggle = { slidersExpanded = !slidersExpanded },
             ) {
                 SliderItem(
-                    title = "key radius",
+                    title = s.keyRadius,
                     valueText = "${formatCleanFloat(cornerRadiusDraft)} dp",
                     value = cornerRadiusDraft,
                     range = 0f..20f,
@@ -113,7 +162,7 @@ internal fun AppearanceSettingsScreen(
                     onChangeFinished = { scope.launch { repository.setFloat("cornerRadius", cornerRadiusDraft) } },
                 )
                 SliderItem(
-                    title = "func radius",
+                    title = s.funcRadius,
                     valueText = "${formatCleanFloat(funcCornerRadiusDraft)} dp",
                     value = funcCornerRadiusDraft,
                     range = 0f..20f,
@@ -121,7 +170,7 @@ internal fun AppearanceSettingsScreen(
                     onChangeFinished = { scope.launch { repository.setFloat("funcCornerRadius", funcCornerRadiusDraft) } },
                 )
                 SliderItem(
-                    title = "top bar radius",
+                    title = s.topBarRadius,
                     valueText = "${formatCleanFloat(topBarCornerRadiusDraft)} dp",
                     value = topBarCornerRadiusDraft,
                     range = 0f..20f,
@@ -129,7 +178,7 @@ internal fun AppearanceSettingsScreen(
                     onChangeFinished = { scope.launch { repository.setFloat("topBarCornerRadius", topBarCornerRadiusDraft) } },
                 )
                 SliderItem(
-                    title = "top sheet radius",
+                    title = s.cardCorners,
                     valueText = "${topCornerDraft.toInt()} dp",
                     value = topCornerDraft,
                     range = 0f..32f,
@@ -137,7 +186,7 @@ internal fun AppearanceSettingsScreen(
                     onChangeFinished = { scope.launch { repository.setFloat("topCornerRadius", topCornerDraft) } },
                 )
                 SliderItem(
-                    title = "horizontal gap",
+                    title = s.horizontalGap,
                     valueText = "${formatCleanFloat(hGapDraft)} dp",
                     value = hGapDraft,
                     range = 1f..8f,
@@ -145,7 +194,7 @@ internal fun AppearanceSettingsScreen(
                     onChangeFinished = { scope.launch { repository.setFloat("hGap", hGapDraft) } },
                 )
                 SliderItem(
-                    title = "vertical gap",
+                    title = s.verticalGap,
                     valueText = "${formatCleanFloat(vGapDraft)} dp",
                     value = vGapDraft,
                     range = 2f..14f,
@@ -153,7 +202,7 @@ internal fun AppearanceSettingsScreen(
                     onChangeFinished = { scope.launch { repository.setFloat("vGap", vGapDraft) } },
                 )
                 SliderItem(
-                    title = "font size",
+                    title = s.keyTextSize,
                     valueText = "${formatCleanFloat(textSizeDraft)} sp",
                     value = textSizeDraft,
                     range = 16f..30f,
@@ -177,13 +226,13 @@ internal fun AppearanceSettingsScreen(
                 ExpressiveSwitchRow("glass specular rim", config.glassSpecularRim, expressiveShape(0, 5)) {
                     scope.launch { repository.setBool("glassSpecularRim", it) }
                 }
-                ExpressiveSwitchRow("key shadow", config.showKeyShadow, expressiveShape(1, 5)) {
+                ExpressiveSwitchRow(s.keyShadows, config.showKeyShadow, expressiveShape(1, 5)) {
                     scope.launch { repository.setBool("showShadow", it) }
                 }
-                ExpressiveSwitchRow("key border", config.showKeyBorder, expressiveShape(2, 5)) {
+                ExpressiveSwitchRow(s.keyBorders, config.showKeyBorder, expressiveShape(2, 5)) {
                     scope.launch { repository.setBool("showBorder", it) }
                 }
-                ExpressiveSwitchRow("key popup", config.showKeyPopup, expressiveShape(3, 5)) {
+                ExpressiveSwitchRow(s.keyPopup, config.showKeyPopup, expressiveShape(3, 5)) {
                     scope.launch { repository.setBool("showPopup", it) }
                 }
                 ExpressiveSwitchRow("show on hardware keyboard", config.showSoftOnHardwareKeyboard, expressiveShape(4, 5)) {

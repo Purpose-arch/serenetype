@@ -41,7 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.res.stringResource
+import com.serenetype.keyboard.data.appStringRes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.R
@@ -85,7 +85,7 @@ internal fun HomeSettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = stringResource(R.string.setup_title),
+                            text = appStringRes(R.string.setup_title),
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.titleMedium,
                         )
@@ -97,7 +97,7 @@ internal fun HomeSettingsScreen(
                                 modifier = Modifier.weight(1f),
                                 shape = SereneTokens.InnerShape,
                             ) {
-                                Text(stringResource(if (isEnabled) R.string.setup_enabled else R.string.setup_enable))
+                                Text(appStringRes(if (isEnabled) R.string.setup_enabled else R.string.setup_enable))
                             }
                             FilledTonalButton(
                                 onClick = {
@@ -107,7 +107,7 @@ internal fun HomeSettingsScreen(
                                 modifier = Modifier.weight(1f),
                                 shape = SereneTokens.InnerShape,
                             ) {
-                                Text(stringResource(if (isSelected) R.string.setup_selected else R.string.setup_select))
+                                Text(appStringRes(if (isSelected) R.string.setup_selected else R.string.setup_select))
                             }
                         }
                     }
@@ -130,7 +130,7 @@ internal fun HomeSettingsScreen(
                 OutlinedTextField(
                     value = testText,
                     onValueChange = onTestTextChange,
-                    placeholder = { Text(stringResource(R.string.test_placeholder)) },
+                    placeholder = { Text(appStringRes(R.string.test_placeholder)) },
                     maxLines = 3,
                     shape = SereneTokens.InnerShape,
                     modifier = Modifier
@@ -150,35 +150,35 @@ internal fun HomeSettingsScreen(
                     val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                     CleanNavRow(
                         icon = Icons.Rounded.Palette,
-                        title = stringResource(R.string.route_themes),
+                        title = appStringRes(R.string.route_themes),
                         subtitle = config.themeMode.label,
                         onClick = { onNavigate(SettingsRoute.THEMES) },
                     )
                     HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
                     CleanNavRow(
                         icon = Icons.Rounded.Tune,
-                        title = stringResource(R.string.route_appearance),
+                        title = appStringRes(R.string.route_appearance),
                         subtitle = "${formatCleanFloat(config.keyTextSizeSp)} sp · ${formatCleanFloat(config.horizontalGapDp)} dp gap",
                         onClick = { onNavigate(SettingsRoute.APPEARANCE) },
                     )
                     HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
                     CleanNavRow(
                         icon = Icons.Rounded.OpenWith,
-                        title = stringResource(R.string.route_layout),
-                        subtitle = stringResource(R.string.home_layout_sub, config.bottomPaddingDp.toInt()),
+                        title = appStringRes(R.string.route_layout),
+                        subtitle = appStringRes(R.string.home_layout_sub, config.bottomPaddingDp.toInt()),
                         onClick = { onNavigate(SettingsRoute.LAYOUT) },
                     )
                     HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
                     CleanNavRow(
                         icon = Icons.Rounded.AutoAwesome,
-                        title = stringResource(R.string.route_animations),
-                        subtitle = stringResource(R.string.home_animations_sub, config.animPreset.label),
+                        title = appStringRes(R.string.route_animations),
+                        subtitle = appStringRes(R.string.home_animations_sub, config.animPreset.label),
                         onClick = { onNavigate(SettingsRoute.ANIMATIONS) },
                     )
                     HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
                     CleanNavRow(
                         icon = Icons.Rounded.Language,
-                        title = stringResource(R.string.route_typing),
+                        title = appStringRes(R.string.route_typing),
                         subtitle = config.enabledLanguages.joinToString(", ") {
                             KeyboardLayouts.languages[it]?.displayName ?: it
                         },
@@ -187,8 +187,8 @@ internal fun HomeSettingsScreen(
                     HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
                     CleanNavRow(
                         icon = Icons.Rounded.Info,
-                        title = stringResource(R.string.route_about),
-                        subtitle = stringResource(R.string.home_about_sub),
+                        title = appStringRes(R.string.route_about),
+                        subtitle = appStringRes(R.string.home_about_sub),
                         onClick = { onNavigate(SettingsRoute.ABOUT) },
                     )
                 }
