@@ -193,29 +193,12 @@ internal fun AppearanceSettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text("split keyboard", fontWeight = FontWeight.Medium)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        SplitKeyboardMode.entries.forEach { mode ->
-                            val selected = config.splitKeyboardMode == mode
-                            Surface(
-                                onClick = { scope.launch { repository.setSplitKeyboardMode(mode) } },
-                                modifier = Modifier.weight(1f),
-                                shape = SereneTokens.InnerShape,
-                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            ) {
-                                Text(
-                                    text = mode.label,
-                                    modifier = Modifier.padding(vertical = 10.dp),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                )
-                            }
-                        }
-                    }
+                    LiquidGlassSegmentedRow(
+                        items = SplitKeyboardMode.entries,
+                        selectedItem = config.splitKeyboardMode,
+                        labelProvider = { it.label },
+                        onSelect = { mode -> scope.launch { repository.setSplitKeyboardMode(mode) } },
+                    )
                 }
             }
         }

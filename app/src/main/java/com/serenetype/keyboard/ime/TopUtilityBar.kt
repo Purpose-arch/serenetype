@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -183,7 +184,9 @@ internal fun TopUtilityBar(
                         .background(bg, shape)
                         .then(
                             if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
-                                Modifier.border(0.75.dp, palette.keyBorder, shape)
+                                val topRim = if (config.glassSpecularRim && palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
+                                val botRim = if (config.glassSpecularRim && palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
+                                Modifier.border(0.85.dp, Brush.verticalGradient(listOf(topRim, botRim)), shape)
                             } else Modifier
                         )
                         .pointerInput(id) {
@@ -390,7 +393,9 @@ internal fun CompactTopBarButton(
             .drawBehind { drawRect(bgState.value) }
             .then(
                 if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
-                    Modifier.border(0.75.dp, palette.keyBorder, shape)
+                    val topRim = if (config.glassSpecularRim && palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
+                    val botRim = if (config.glassSpecularRim && palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
+                    Modifier.border(0.85.dp, Brush.verticalGradient(listOf(topRim, botRim)), shape)
                 } else Modifier
             )
             .pointerInput(id) {
