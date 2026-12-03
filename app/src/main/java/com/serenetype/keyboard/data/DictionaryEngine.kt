@@ -5,6 +5,7 @@ import com.serenetype.keyboard.BuildConfig
 import android.net.Uri
 import android.os.UserManager
 import com.serenetype.keyboard.nlp.BinaryDict
+import com.serenetype.keyboard.nlp.GrammarContextScorer
 import com.serenetype.keyboard.nlp.MorphologyEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -262,6 +263,8 @@ class DictionaryEngine private constructor(private val context: Context) {
     private val wordBigramsByLang = ConcurrentHashMap<String, ConcurrentHashMap<String, ConcurrentHashMap<String, Int>>>()
     private val wordTrigramsByLang = ConcurrentHashMap<String, ConcurrentHashMap<String, ConcurrentHashMap<String, Int>>>()
     private val suppressedWords = ConcurrentHashMap.newKeySet<String>()
+    private val noAutocorrectWords = ConcurrentHashMap.newKeySet<String>()
+    private val rejectedCorrectionPairs = ConcurrentHashMap<String, MutableSet<String>>()
     private val blacklistedWords = ConcurrentHashMap.newKeySet<String>()
     private val disabledExtendedLangs = ConcurrentHashMap.newKeySet<String>()
     private val precalcBigrams = ConcurrentHashMap<String, MutableMap<String, List<String>>>()
@@ -657,11 +660,27 @@ class DictionaryEngine private constructor(private val context: Context) {
         }
     }
 
-    fun suppressCorrection(rawWord: String, lang: String = "en") {
+    fun suppressCorrection(rawWord: String, lang: String = "en", rejectedReplacement: String? = null) {
         val w = rawWord.trim().lowercase()
         if (w.isEmpty()) return
-        suppressedWords.add(w)
-        stagingWordsByLang[lang]?.remove(w)
+        noAutocorrectWords.add(w)
+        val rej = rejectedReplacement?.trim()?.lowercase()
+        if (!rej.isNullOrEmpty() && rej != w) {
+            rejectedCorrectionPairs.getOrPut(w) { ConcurrentHashMap.newKeySet() }.add(rej)
+        }
+        // Learn user's preference when they explicitly undo an autocorrect
+        if (w.length >= 2 && isValidWordToken(w) && w !in blacklistedWords) {
+            val staging = stagingWordsByLang.getOrPut(lang) { ConcurrentHashMap() }
+            val hits = staging.merge(w, 1, Int::plus) ?: 1
+            if (hits >= STAGING_PROMOTE_THRESHOLD) {
+                staging.remove(w)
+                userWordsByLang.getOrPut(lang) { ConcurrentHashMap() }.putIfAbsent(w, STAGING_PROMOTE_THRESHOLD)
+                userWordsByFirstChar.getOrPut(lang) { ConcurrentHashMap() }
+                    .getOrPut(w[0]) { ConcurrentHashMap() }.putIfAbsent(w, STAGING_PROMOTE_THRESHOLD)
+                dirtyWords = true
+                scheduleSave()
+            }
+        }
     }
 
     fun rejectWord(rawWord: String, lang: String = "en") {
@@ -711,7 +730,7 @@ class DictionaryEngine private constructor(private val context: Context) {
     }
 
     private fun contextBonus(cand: String, lang: String, p1: String?, p2: String?): Int {
-        var bonus = 0
+        var bonus = GrammarContextScorer.score(cand, lang, p1, p2)
         if (!p1.isNullOrEmpty()) {
             if (SEEDED_BIGRAMS[lang]?.get(p1)?.contains(cand) == true ||
                 precalcBigrams[lang]?.get(p1)?.contains(cand) == true
@@ -963,22 +982,24 @@ class DictionaryEngine private constructor(private val context: Context) {
                 }
             }
         }
+        val rejectedForLower = rejectedCorrectionPairs[lower]
         val topCands = binaryDicts[lang]?.findTopCandidates(
             lowerWord = lower,
             touchPoints = touchPoints,
             keyCenters = keyCenters,
             avgKeyWidthPx = avgKeyWidthPx,
-            maxResults = 6,
+            maxResults = 12,
             maxEditsOverride = 1,
-            maxVisitsOverride = 1200
+            maxVisitsOverride = 1400
         ).orEmpty()
         for ((cand, baseScore) in topCands) {
             if (isBlocked(cand)) continue
+            if (rejectedForLower != null && cand in rejectedForLower) continue
             val sc = baseScore + contextBonus(cand, lang, p1, p2)
             val prev = scored[cand]
             if (prev == null || sc > prev) scored[cand] = sc
         }
-        val prefixCands = binaryDicts[lang]?.findPrefixCompletions(lower, maxResults = 3).orEmpty()
+        val prefixCands = binaryDicts[lang]?.findPrefixCompletions(lower, maxResults = 12).orEmpty()
         for ((cand, baseScore) in prefixCands) {
             if (isBlocked(cand)) continue
             val sc = baseScore + contextBonus(cand, lang, p1, p2)
@@ -987,8 +1008,10 @@ class DictionaryEngine private constructor(private val context: Context) {
         }
         if (!isKnown(lower, lang)) {
             binaryDicts[lang]?.let { dict ->
-                MorphologyEngine.suggestInflectedCorrection(lower, lang, dict, ::isBlocked)?.let { inf ->
-                    val sc = 7800 + contextBonus(inf, lang, p1, p2)
+                val infList = MorphologyEngine.suggestInflectedCorrections(lower, lang, dict, ::isBlocked, maxResults = 6)
+                for ((inf, infBaseScore) in infList) {
+                    if (rejectedForLower != null && inf in rejectedForLower) continue
+                    val sc = infBaseScore + contextBonus(inf, lang, p1, p2)
                     val prev = scored[inf]
                     if (prev == null || sc > prev) scored[inf] = sc
                 }
@@ -1050,7 +1073,8 @@ class DictionaryEngine private constructor(private val context: Context) {
 
         val midUpper = hasAccidentalMidUpper(word)
         val lower = word.lowercase()
-        if (isBlocked(lower)) return null
+        if (lower in noAutocorrectWords || isBlocked(lower)) return null
+        val rejectedForLower = rejectedCorrectionPairs[lower]
         if (lang == "en") {
             ENGLISH_CONTRACTIONS[lower]?.let { contraction ->
                 return preserveCase(word, contraction)
@@ -1094,11 +1118,12 @@ class DictionaryEngine private constructor(private val context: Context) {
             touchPoints = touchPoints,
             keyCenters = keyCenters,
             avgKeyWidthPx = avgKeyWidthPx,
-            maxResults = if (p1 != null) 8 else 6
+            maxResults = 12
         ).orEmpty()
 
         for ((cand, baseScore) in topCandidates) {
             if (isBlocked(cand)) continue
+            if (rejectedForLower != null && cand in rejectedForLower) continue
             val total = baseScore + contextBonus(cand, lang, p1, p2)
             if (total > bestScore) {
                 bestScore = total
@@ -1106,15 +1131,15 @@ class DictionaryEngine private constructor(private val context: Context) {
             }
         }
 
-        // 3. Inflected ending correction (declensions & conjugations) competes by score
-        if (bestWord == null || bestScore < 4400) {
-            binaryDicts[lang]?.let { dict ->
-                MorphologyEngine.suggestInflectedCorrection(lower, lang, dict, ::isBlocked)?.let { inf ->
-                    val infScore = 4400 + contextBonus(inf, lang, p1, p2)
-                    if (infScore > bestScore) {
-                        bestScore = infScore
-                        bestWord = inf
-                    }
+        // 3. POS-consistent inflected ending correction (declensions & conjugations) competes by score
+        binaryDicts[lang]?.let { dict ->
+            val infList = MorphologyEngine.suggestInflectedCorrections(lower, lang, dict, ::isBlocked, maxResults = 6)
+            for ((inf, infBaseScore) in infList) {
+                if (rejectedForLower != null && inf in rejectedForLower) continue
+                val infScore = infBaseScore + contextBonus(inf, lang, p1, p2)
+                if (infScore > bestScore) {
+                    bestScore = infScore
+                    bestWord = inf
                 }
             }
         }

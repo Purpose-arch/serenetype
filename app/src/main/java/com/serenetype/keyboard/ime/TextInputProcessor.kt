@@ -445,7 +445,7 @@ internal class TextInputProcessor(
                 }
                 editorCache.onDeleteSurrounding(expectedSuffix.length)
                 editorCache.onCommitText(lc.originalWord)
-                dictionary.suppressCorrection(lc.originalWord, config.activeLanguage)
+                dictionary.suppressCorrection(lc.originalWord, config.activeLanguage, lc.correctedWord)
                 session.restoreWord(lc.originalWord)
                 session.lastCorrection = null
                 if (config.candidateBarMode != CandidateBarMode.OFF) {

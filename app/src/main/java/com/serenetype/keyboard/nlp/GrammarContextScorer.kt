@@ -1,0 +1,330 @@
+package com.serenetype.keyboard.nlp
+
+/**
+ * Lightweight grammatical agreement scorer for Russian, Ukrainian, and English.
+ * Reranks candidate completions and autocorrections using the preceding 1-2 words:
+ * - Subject pronoun / noun -> verb person, number, gender, and past/present tense
+ * - Modal / auxiliary -> infinitive
+ * - Preposition -> noun / adjective / pronoun case
+ */
+internal object GrammarContextScorer {
+
+    private val RU_SKIP_ADVERBS = setOf(
+        "не", "уже", "тоже", "еще", "ещё", "всегда", "никогда", "часто", "иногда",
+        "редко", "просто", "очень", "сейчас", "теперь", "потом", "скоро", "сразу",
+        "вчера", "сегодня", "завтра", "точно", "конечно", "наверное", "наверно",
+        "почти", "совсем", "вообще", "быстро", "долго", "опять", "снова", "тут", "там"
+    )
+
+    private val UK_SKIP_ADVERBS = setOf(
+        "не", "вже", "теж", "ще", "завжди", "ніколи", "часто", "іноді", "інколи",
+        "просто", "дуже", "зараз", "тепер", "потім", "скоро", "одразу",
+        "вчора", "сьогодні", "завтра", "точно", "звичайно", "напевно", "мабуть",
+        "майже", "зовсім", "взагалі", "швидко", "довго", "знову", "тут", "там"
+    )
+
+    private val RU_INFINITIVE_TRIGGERS = setOf(
+        "хочу", "хочешь", "хочет", "хотим", "хотите", "хотят", "хотел", "хотела", "хотели",
+        "могу", "можешь", "может", "можем", "можете", "могут", "мог", "могла", "могли",
+        "буду", "будешь", "будет", "будем", "будете", "будут",
+        "стану", "станешь", "станет", "станем", "станете", "станут",
+        "начну", "начнешь", "начнёшь", "начнет", "начнёт", "перестану", "продолжу",
+        "попробую", "попробуешь", "попробует", "постараюсь", "успею", "забыл", "забыла",
+        "надо", "нужно", "можно", "нельзя", "пора", "готов", "готова", "готовы",
+        "должен", "должна", "должно", "должны", "рад", "рада", "рады",
+        "хочется", "придется", "придётся", "стоит", "лучше", "нравится", "лень"
+    )
+
+    private val UK_INFINITIVE_TRIGGERS = setOf(
+        "хочу", "хочеш", "хоче", "хочемо", "хочете", "хочуть", "хотів", "хотіла",
+        "можу", "можеш", "може", "можемо", "можете", "можуть", "міг", "могла",
+        "буду", "будеш", "буде", "будемо", "будете", "будуть",
+        "треба", "потрібно", "можна", "варто", "пора", "готовий", "готова", "готові",
+        "повинен", "повинна", "повинні", "хочеться", "доведеться", "подобається"
+    )
+
+    private val RU_PREP_GENITIVE = setOf(
+        "без", "для", "до", "из", "изо", "от", "ото", "у", "около", "возле",
+        "после", "кроме", "ради", "против", "вместо", "среди", "вокруг", "мимо",
+        "нет", "нету", "много", "мало", "сколько", "несколько"
+    )
+    private val RU_PREP_DATIVE = setOf("к", "ко", "по", "благодаря", "вопреки", "навстречу")
+    private val RU_PREP_INSTRUMENTAL = setOf(
+        "с", "со", "под", "подо", "над", "надо", "перед", "передо", "между", "рядом"
+    )
+    private val RU_PREP_PREPOSITIONAL = setOf("о", "об", "обо", "при")
+    private val RU_PREP_LOC_ACC = setOf("в", "во", "на", "за")
+    private val RU_PREP_ACC = setOf("про", "через", "сквозь")
+
+    private val UK_PREP_GENITIVE = setOf(
+        "без", "для", "до", "з", "із", "від", "біля", "після", "крім", "окрім",
+        "проти", "замість", "серед", "навколо", "нема", "немає", "багато", "мало"
+    )
+    private val UK_PREP_DATIVE = setOf("завдяки", "всупереч", "назустріч")
+    private val UK_PREP_INSTRUMENTAL = setOf("під", "над", "перед", "між", "поруч", "разом")
+    private val UK_PREP_LOC = setOf("в", "у", "на", "по", "при", "о", "об")
+
+    private val RU_1SG_ENDINGS = arrayOf("юсь", "усь", "ю", "у")
+    private val RU_1SG_IRREG = setOf("ем", "дам", "буду", "могу", "хочу", "бегу", "иду", "еду")
+    private val RU_2SG_ENDINGS = arrayOf("ешься", "ёшься", "ишься", "ешь", "ёшь", "ишь")
+    private val RU_2SG_IRREG = setOf("ешь", "дашь")
+    private val RU_3SG_ENDINGS = arrayOf("ется", "ётся", "ится", "ет", "ёт", "ит")
+    private val RU_1PL_ENDINGS = arrayOf("емся", "ёмся", "имся", "ем", "ём", "им")
+    private val RU_2PL_ENDINGS = arrayOf("етесь", "ётесь", "итесь", "ете", "ёте", "ите")
+    private val RU_3PL_ENDINGS = arrayOf("утся", "ются", "атся", "ятся", "ут", "ют", "ат", "ят")
+    private val RU_INF_ENDINGS = arrayOf("ться", "тись", "чься", "ть", "ти", "чь")
+    private val RU_PAST_M = arrayOf("лся", "л")
+    private val RU_PAST_F = arrayOf("лась", "ла")
+    private val RU_PAST_N = arrayOf("лось", "ло")
+    private val RU_PAST_P = arrayOf("лись", "ли")
+
+    fun score(candLower: String, lang: String, prevWord1: String?, prevWord2: String?): Int {
+        if (candLower.length < 2 || prevWord1.isNullOrEmpty()) return 0
+        return when (lang) {
+            "ru" -> scoreRussian(candLower, prevWord1, prevWord2)
+            "uk" -> scoreUkrainian(candLower, prevWord1, prevWord2)
+            "en" -> scoreEnglish(candLower, prevWord1, prevWord2)
+            else -> 0
+        }
+    }
+
+    private fun resolveEffectiveSubject(p1: String, p2: String?, skipSet: Set<String>): String {
+        return if (p1 in skipSet && !p2.isNullOrEmpty()) p2 else p1
+    }
+
+    private fun endsWithAny(word: String, suffixes: Array<String>, minStem: Int = 2): Boolean {
+        for (s in suffixes) {
+            if (word.length - s.length >= minStem && word.endsWith(s)) return true
+        }
+        return false
+    }
+
+    private fun scoreRussian(cand: String, p1: String, p2: String?): Int {
+        // 1. Prepositions directly before the word
+        when (p1) {
+            in RU_PREP_PREPOSITIONAL -> {
+                if (cand in setOf("мне", "тебе", "нём", "нем", "ней", "нас", "вас", "них", "себе", "чём", "чем", "ком", "этом", "этой", "том", "той")) return 2100
+                if (cand.endsWith("ом") || cand.endsWith("ем") || cand.endsWith("ой") || cand.endsWith("ей") ||
+                    cand.endsWith("ых") || cand.endsWith("их") || cand.endsWith("ах") || cand.endsWith("ях") ||
+                    cand.endsWith("ии") || cand.endsWith("е") || cand.endsWith("и")
+                ) return 1450
+                if (cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ами") || cand.endsWith("ями") || cand.endsWith("ого") || cand.endsWith("его")) return -850
+            }
+            in RU_PREP_LOC_ACC -> {
+                if (cand in setOf("этом", "этой", "эту", "это", "ней", "нём", "нем", "них", "нас", "вас", "неё", "нее", "него", "него", "себе", "себя")) return 1850
+                if (cand.endsWith("е") || cand.endsWith("и") || cand.endsWith("ии") ||
+                    cand.endsWith("ах") || cand.endsWith("ях") || cand.endsWith("ом") || cand.endsWith("ем") ||
+                    cand.endsWith("ой") || cand.endsWith("ей") || cand.endsWith("ую") || cand.endsWith("юю") ||
+                    cand.endsWith("у") || cand.endsWith("ю")
+                ) return 1200
+                if (cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ами") || cand.endsWith("ями")) return -700
+            }
+            in RU_PREP_GENITIVE -> {
+                if (cand in setOf("меня", "тебя", "него", "неё", "нее", "нас", "вас", "них", "себя", "этого", "этой", "того", "той", "чего", "кого")) return 2100
+                if (cand.endsWith("ого") || cand.endsWith("его") || cand.endsWith("ов") || cand.endsWith("ев") || cand.endsWith("ёв") ||
+                    cand.endsWith("ых") || cand.endsWith("их") || cand.endsWith("ей") || cand.endsWith("ой") ||
+                    cand.endsWith("а") || cand.endsWith("я") || cand.endsWith("ы") || cand.endsWith("и")
+                ) return 1350
+                if (cand.endsWith("ом") || cand.endsWith("ем") || cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ами") || cand.endsWith("ями")) return -750
+            }
+            in RU_PREP_DATIVE -> {
+                if (cand in setOf("мне", "тебе", "нему", "ней", "нам", "вам", "ним", "себе", "этому", "этой", "тому", "той", "чему", "кому")) return 2100
+                if (cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ам") || cand.endsWith("ям") ||
+                    cand.endsWith("ым") || cand.endsWith("им") || cand.endsWith("ой") || cand.endsWith("ей") ||
+                    cand.endsWith("у") || cand.endsWith("ю") || cand.endsWith("е") || cand.endsWith("и")
+                ) return 1350
+                if (cand.endsWith("ого") || cand.endsWith("его") || cand.endsWith("ами") || cand.endsWith("ями") || cand.endsWith("ах") || cand.endsWith("ях")) return -750
+            }
+            in RU_PREP_INSTRUMENTAL -> {
+                if (cand in setOf("мной", "мною", "тобой", "тобою", "ним", "ней", "нами", "вами", "ними", "собой", "собою", "этим", "этой", "тем", "той", "кем", "чем")) return 2100
+                if (cand.endsWith("ым") || cand.endsWith("им") || cand.endsWith("ыми") || cand.endsWith("ими") ||
+                    cand.endsWith("ами") || cand.endsWith("ями") || cand.endsWith("ом") || cand.endsWith("ем") || cand.endsWith("ём") ||
+                    cand.endsWith("ой") || cand.endsWith("ей") || cand.endsWith("ёй") || cand.endsWith("ью")
+                ) return 1450
+                if (cand.endsWith("ого") || cand.endsWith("его") || cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ах") || cand.endsWith("ях")) return -800
+            }
+            in RU_PREP_ACC -> {
+                if (cand in setOf("меня", "тебя", "него", "неё", "нее", "нас", "вас", "них", "себя", "это", "эту", "того", "ту")) return 1950
+                if (cand.endsWith("ую") || cand.endsWith("юю") || cand.endsWith("ого") || cand.endsWith("его") || cand.endsWith("у") || cand.endsWith("ю")) return 1150
+            }
+        }
+
+        // 2. Auxiliary / modal -> infinitive (only when no stronger subject overrides)
+        if (p1 in RU_INFINITIVE_TRIGGERS) {
+            if (endsWithAny(cand, RU_INF_ENDINGS, minStem = 2)) return 1850
+            if (endsWithAny(cand, RU_2SG_ENDINGS) || endsWithAny(cand, RU_3SG_ENDINGS)) return -800
+        }
+
+        // 3. Subject pronoun -> verb person/number/gender agreement
+        val subj = resolveEffectiveSubject(p1, p2, RU_SKIP_ADVERBS)
+        val is1sg = cand in RU_1SG_IRREG || (endsWithAny(cand, RU_1SG_ENDINGS) && !cand.endsWith("ому") && !cand.endsWith("ему"))
+        val is2sg = cand in RU_2SG_IRREG || endsWithAny(cand, RU_2SG_ENDINGS)
+        val is3sg = endsWithAny(cand, RU_3SG_ENDINGS) && !cand.endsWith("нет") && !cand.endsWith("привет") && !cand.endsWith("ответ") && !cand.endsWith("билет") && !cand.endsWith("совет") && !cand.endsWith("цвет") && !cand.endsWith("свет")
+        val is1pl = endsWithAny(cand, RU_1PL_ENDINGS) && !cand.endsWith("ом") && !cand.endsWith("ым") && !cand.endsWith("им")
+        val is2pl = endsWithAny(cand, RU_2PL_ENDINGS)
+        val is3pl = endsWithAny(cand, RU_3PL_ENDINGS)
+        val isInf = endsWithAny(cand, RU_INF_ENDINGS)
+        val isPastM = endsWithAny(cand, RU_PAST_M, minStem = 3)
+        val isPastF = endsWithAny(cand, RU_PAST_F, minStem = 3)
+        val isPastN = endsWithAny(cand, RU_PAST_N, minStem = 3)
+        val isPastP = endsWithAny(cand, RU_PAST_P, minStem = 3)
+
+        return when (subj) {
+            "я" -> when {
+                is1sg || isPastM || isPastF -> 1850
+                is2sg || is3sg || is1pl || is2pl || is3pl || isPastN || isPastP -> -1250
+                isInf && p1 == "я" -> -700
+                else -> 0
+            }
+            "ты" -> when {
+                is2sg || isPastM || isPastF -> 1850
+                is1sg || is3sg || is1pl || is2pl || is3pl || isPastN || isPastP -> -1250
+                isInf && p1 == "ты" -> -700
+                else -> 0
+            }
+            "он" -> when {
+                is3sg || isPastM -> 1850
+                is1sg || is2sg || is1pl || is2pl || is3pl || isPastF || isPastN || isPastP -> -1250
+                isInf && p1 == "он" -> -700
+                else -> 0
+            }
+            "она" -> when {
+                is3sg || isPastF -> 1850
+                is1sg || is2sg || is1pl || is2pl || is3pl || isPastM || isPastN || isPastP -> -1250
+                isInf && p1 == "она" -> -700
+                else -> 0
+            }
+            "оно", "это", "всё" -> when {
+                is3sg || isPastN -> 1650
+                is1sg || is2sg || is1pl || is2pl || is3pl -> -1100
+                else -> 0
+            }
+            "мы" -> when {
+                is1pl || isPastP -> 1850
+                is1sg || is2sg || is3sg || is2pl || is3pl || isPastM || isPastF || isPastN -> -1250
+                isInf && p1 == "мы" -> -700
+                else -> 0
+            }
+            "вы" -> when {
+                is2pl || isPastP -> 1850
+                is1sg || is2sg || is3sg || is1pl || is3pl || isPastM || isPastF || isPastN -> -1250
+                isInf && p1 == "вы" -> -700
+                else -> 0
+            }
+            "они" -> when {
+                is3pl || isPastP -> 1850
+                is1sg || is2sg || is3sg || is1pl || is2pl || isPastM || isPastF || isPastN -> -1250
+                isInf && p1 == "они" -> -700
+                else -> 0
+            }
+            else -> 0
+        }
+    }
+
+    private fun scoreUkrainian(cand: String, p1: String, p2: String?): Int {
+        when (p1) {
+            in UK_PREP_LOC -> {
+                if (cand in setOf("мені", "тобі", "ньому", "ній", "нас", "вас", "них", "собі", "цьому", "цій", "тому", "тій")) return 2000
+                if (cand.endsWith("і") || cand.endsWith("ї") || cand.endsWith("ому") || cand.endsWith("ьому") ||
+                    cand.endsWith("ій") || cand.endsWith("ах") || cand.endsWith("ях") || cand.endsWith("у") || cand.endsWith("ю")
+                ) return 1300
+            }
+            in UK_PREP_GENITIVE -> {
+                if (cand in setOf("мене", "тебе", "нього", "неї", "нас", "вас", "них", "себе", "цього", "цієї", "того", "тієї")) return 2000
+                if (cand.endsWith("ого") || cand.endsWith("ього") || cand.endsWith("ів") || cand.endsWith("їв") ||
+                    cand.endsWith("их") || cand.endsWith("іх") || cand.endsWith("ої") || cand.endsWith("єї") ||
+                    cand.endsWith("а") || cand.endsWith("я") || cand.endsWith("и") || cand.endsWith("і")
+                ) return 1300
+            }
+            in UK_PREP_DATIVE -> {
+                if (cand in setOf("мені", "тобі", "йому", "їй", "нам", "вам", "їм", "собі")) return 2000
+                if (cand.endsWith("ові") || cand.endsWith("еві") || cand.endsWith("єві") || cand.endsWith("ому") ||
+                    cand.endsWith("ам") || cand.endsWith("ям") || cand.endsWith("у") || cand.endsWith("ю")
+                ) return 1300
+            }
+            in UK_PREP_INSTRUMENTAL -> {
+                if (cand in setOf("мною", "тобою", "ним", "нею", "нами", "вами", "ними", "собою")) return 2000
+                if (cand.endsWith("им") || cand.endsWith("ім") || cand.endsWith("ом") || cand.endsWith("ем") || cand.endsWith("єм") ||
+                    cand.endsWith("ою") || cand.endsWith("ею") || cand.endsWith("єю") || cand.endsWith("ами") || cand.endsWith("ями")
+                ) return 1400
+            }
+        }
+
+        if (p1 in UK_INFINITIVE_TRIGGERS) {
+            if (cand.endsWith("ти") || cand.endsWith("тися") || cand.endsWith("ться")) return 1800
+        }
+
+        val subj = resolveEffectiveSubject(p1, p2, UK_SKIP_ADVERBS)
+        return when (subj) {
+            "я" -> when {
+                cand.endsWith("у") || cand.endsWith("ю") || cand.endsWith("усь") || cand.endsWith("юсь") ||
+                    cand.endsWith("уся") || cand.endsWith("юся") || cand.endsWith("ла") || cand.endsWith("в") -> 1650
+                cand.endsWith("еш") || cand.endsWith("єш") || cand.endsWith("иш") || cand.endsWith("емо") ||
+                    cand.endsWith("ємо") || cand.endsWith("ете") || cand.endsWith("єте") || cand.endsWith("уть") || cand.endsWith("ють") || cand.endsWith("ли") -> -1150
+                else -> 0
+            }
+            "ти" -> when {
+                cand.endsWith("еш") || cand.endsWith("єш") || cand.endsWith("иш") || cand.endsWith("їш") ||
+                    cand.endsWith("ешся") || cand.endsWith("єшся") || cand.endsWith("ишся") || cand.endsWith("ла") || cand.endsWith("в") -> 1650
+                cand.endsWith("емо") || cand.endsWith("ємо") || cand.endsWith("ете") || cand.endsWith("єте") || cand.endsWith("уть") || cand.endsWith("ють") || cand.endsWith("ли") -> -1150
+                else -> 0
+            }
+            "він" -> when {
+                cand.endsWith("е") || cand.endsWith("є") || cand.endsWith("ить") || cand.endsWith("їть") ||
+                    cand.endsWith("ється") || cand.endsWith("иться") || cand.endsWith("в") || cand.endsWith("вся") -> 1650
+                cand.endsWith("ла") || cand.endsWith("ло") || cand.endsWith("ли") || cand.endsWith("еш") || cand.endsWith("емо") || cand.endsWith("ете") -> -1150
+                else -> 0
+            }
+            "вона" -> when {
+                cand.endsWith("е") || cand.endsWith("є") || cand.endsWith("ить") || cand.endsWith("їть") ||
+                    cand.endsWith("ється") || cand.endsWith("ла") || cand.endsWith("лася") -> 1650
+                cand.endsWith("ло") || cand.endsWith("ли") || cand.endsWith("еш") || cand.endsWith("емо") || cand.endsWith("ете") -> -1150
+                else -> 0
+            }
+            "ми" -> when {
+                cand.endsWith("емо") || cand.endsWith("ємо") || cand.endsWith("имо") || cand.endsWith("їмо") ||
+                    cand.endsWith("ли") || cand.endsWith("лися") -> 1650
+                cand.endsWith("еш") || cand.endsWith("єш") || cand.endsWith("ла") || cand.endsWith("ло") -> -1150
+                else -> 0
+            }
+            "ви" -> when {
+                cand.endsWith("ете") || cand.endsWith("єте") || cand.endsWith("ите") || cand.endsWith("їте") ||
+                    cand.endsWith("ли") || cand.endsWith("лися") -> 1650
+                cand.endsWith("еш") || cand.endsWith("єш") || cand.endsWith("емо") || cand.endsWith("ємо") -> -1150
+                else -> 0
+            }
+            "вони" -> when {
+                cand.endsWith("уть") || cand.endsWith("ють") || cand.endsWith("ать") || cand.endsWith("ять") ||
+                    cand.endsWith("уться") || cand.endsWith("ються") || cand.endsWith("ли") || cand.endsWith("лися") -> 1650
+                cand.endsWith("еш") || cand.endsWith("емо") || cand.endsWith("ете") || cand.endsWith("ла") || cand.endsWith("ло") -> -1150
+                else -> 0
+            }
+            else -> 0
+        }
+    }
+
+    private fun scoreEnglish(cand: String, p1: String, p2: String?): Int {
+        val subj = if (p1 in setOf("not", "always", "never", "just", "really", "also", "already", "still") && !p2.isNullOrEmpty()) p2 else p1
+        return when (subj) {
+            "i" -> when (cand) {
+                "am", "was", "have", "had", "do", "did", "will", "would", "can", "could" -> 1600
+                "is", "are", "has", "does" -> -1400
+                else -> 0
+            }
+            "you", "we", "they" -> when (cand) {
+                "are", "were", "have", "had", "do", "did" -> 1600
+                "am", "is", "has", "does" -> -1400
+                else -> 0
+            }
+            "he", "she", "it" -> when (cand) {
+                "is", "was", "has", "had", "does", "did" -> 1600
+                "am", "are", "have", "do" -> -1400
+                else -> 0
+            }
+            "to", "will", "would", "can", "could", "should", "must", "did", "didn't", "don't", "doesn't", "won't" -> {
+                if (cand.endsWith("ing") || cand.endsWith("ed")) -900 else 0
+            }
+            else -> 0
+        }
+    }
+}
