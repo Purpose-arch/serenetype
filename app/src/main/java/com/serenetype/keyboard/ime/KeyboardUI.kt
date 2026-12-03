@@ -906,6 +906,8 @@ fun KeyboardUI(
                 palette = palette,
                 fontFamily = fontFamily,
                 containerWidthPx = rootWidthPx,
+                glassRimEnabled = config.glassSpecularRim,
+                showKeyBorder = config.showKeyBorder,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .zIndex(40f)

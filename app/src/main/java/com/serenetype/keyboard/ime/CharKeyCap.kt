@@ -355,6 +355,8 @@ internal fun CharKeyCap(
                 containerWidthPx = containerWidthPx,
                 fontFamily = fontFamily,
                 palette = palette,
+                glassRimEnabled = config.glassSpecularRim,
+                showKeyBorder = config.showKeyBorder,
                 onDismiss = {
                     showAlts = false
                     onDismissExternalAlts()
@@ -377,6 +379,8 @@ internal fun GridLetterKeyCap(
     height: Dp,
     fontFamily: FontFamily,
     palette: KeyboardPalette,
+    glassRimEnabled: Boolean = false,
+    showKeyBorder: Boolean = false,
     containerWidthPx: Float = 0f,
     showAlts: Boolean,
     altsSelectedIdx: Int,
@@ -408,6 +412,8 @@ internal fun GridLetterKeyCap(
                 containerWidthPx = containerWidthPx,
                 fontFamily = fontFamily,
                 palette = palette,
+                glassRimEnabled = glassRimEnabled,
+                showKeyBorder = showKeyBorder,
                 onDismiss = onDismissAlts,
                 onSelectAlt = onCommitAlt
             )

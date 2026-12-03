@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -208,8 +209,16 @@ internal fun KeyboardBottomRow(
                                             }
                                             .onSizeChanged { menuHeightPx = it.height }
                                             .clip(RoundedCornerShape(14.dp))
-                                            .background(palette.popupBackground)
-                                            .border(0.8.dp, palette.divider, RoundedCornerShape(14.dp))
+                                            .background(palette.keyBackground)
+                                            .then(
+                                                if ((config.glassSpecularRim || config.showKeyBorder) &&
+                                                    (palette.glassRimTop != Color.Transparent || palette.glassRimBottom != Color.Transparent || palette.keyBorder != Color.Transparent)
+                                                ) {
+                                                    val topRim = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
+                                                    val botRim = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
+                                                    Modifier.border(0.85.dp, Brush.verticalGradient(listOf(topRim, botRim)), RoundedCornerShape(14.dp))
+                                                } else Modifier
+                                            )
                                             .padding(6.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
@@ -230,7 +239,7 @@ internal fun KeyboardBottomRow(
                                             ) {
                                                 Text(
                                                     text = info.displayName.lowercase(),
-                                                    color = if (active) palette.accentText else palette.popupText,
+                                                    color = if (active) palette.accentText else palette.keyText,
                                                     fontSize = 14.sp,
                                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                                     maxLines = 1,

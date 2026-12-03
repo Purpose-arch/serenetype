@@ -110,6 +110,8 @@ internal fun KeyPreviewOverlay(
     palette: KeyboardPalette,
     fontFamily: FontFamily,
     containerWidthPx: Float,
+    glassRimEnabled: Boolean = false,
+    showKeyBorder: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -141,19 +143,21 @@ internal fun KeyPreviewOverlay(
     val liftStartPx = with(density) { 10.dp.toPx() }
     val settleDropPx = with(density) { 5.dp.toPx() }
     val shape = remember { RoundedCornerShape(16.dp) }
-    val isDark = palette.popupBackground.luminance() < 0.5f
-    val glassSheenBrush = remember(palette.popupBackground, isDark) {
+    val isDark = palette.keyBackground.luminance() < 0.5f
+    val glassSheenBrush = remember(palette.keyBackground, isDark) {
         Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = if (isDark) 0.12f else 0.45f),
+                Color.White.copy(alpha = if (isDark) 0.10f else 0.35f),
                 Color.Transparent,
-                Color.Black.copy(alpha = if (isDark) 0.10f else 0.04f)
+                Color.Black.copy(alpha = if (isDark) 0.08f else 0.03f)
             )
         )
     }
-    val rimBrush = remember(palette.popupBackground, palette.glassRimTop, palette.glassRimBottom, palette.divider) {
-        val topCol = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else Color.White.copy(alpha = if (isDark) 0.24f else 0.80f)
-        val botCol = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.divider
+    val showRim = (glassRimEnabled || showKeyBorder) &&
+        (palette.glassRimTop != Color.Transparent || palette.glassRimBottom != Color.Transparent || palette.keyBorder != Color.Transparent)
+    val rimBrush = remember(palette.glassRimTop, palette.glassRimBottom, palette.keyBorder) {
+        val topCol = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
+        val botCol = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
         Brush.verticalGradient(listOf(topCol, botCol))
     }
     val cornerRadPx = with(density) { 16.dp.toPx() }
@@ -240,30 +244,34 @@ internal fun KeyPreviewOverlay(
                     cornerRadius = cr
                 )
                 drawRoundRect(
-                    color = palette.popupBackground,
+                    color = palette.keyBackground,
                     topLeft = Offset.Zero,
                     size = size,
                     cornerRadius = cr
                 )
-                drawRoundRect(
-                    brush = glassSheenBrush,
-                    topLeft = Offset.Zero,
-                    size = size,
-                    cornerRadius = cr
-                )
-                drawRoundRect(
-                    brush = rimBrush,
-                    topLeft = Offset.Zero,
-                    size = size,
-                    cornerRadius = cr,
-                    style = Stroke(width = rimWidthPx)
-                )
+                if (glassRimEnabled) {
+                    drawRoundRect(
+                        brush = glassSheenBrush,
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = cr
+                    )
+                }
+                if (showRim) {
+                    drawRoundRect(
+                        brush = rimBrush,
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = cr,
+                        style = Stroke(width = rimWidthPx)
+                    )
+                }
             },
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = displayLabel,
-            color = palette.popupText,
+            color = palette.keyText,
             fontSize = fittedSp,
             fontWeight = FontWeight.Medium,
             fontFamily = fontFamily,

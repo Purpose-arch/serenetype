@@ -392,6 +392,7 @@ internal fun KeyRowsGrid(
                                         val ptr = pointerQueue.find(change.id) ?: continue
                                         val rootPos = gridRootOrigin + change.position
                                         if (ptr.altsTriggered) {
+                                            gridAltsTouchRootX = rootPos.x
                                             val alts = KeyboardLayouts.altChars[ptr.keyId.lowercase()].orEmpty()
                                             if (alts.size > 1) {
                                                 val idx = computeAltPopupIndex(
@@ -698,7 +699,7 @@ internal fun KeyRowsGrid(
                                         val onBounds = remember(keyDetector, key) {
                                             { rect: Rect -> keyDetector.updateKeyBounds(key, rect) }
                                         }
-                                        val onDismiss = remember { { gridAltsKey = null } }
+                                        val onDismiss = remember { { gridAltsKey = null; gridAltsTouchRootX = Float.NaN } }
                                         val waveFrac = remember(rowIdx, colIdx, totalRows, maxRowLen) {
                                             val nx = (colIdx.toFloat() / maxRowLen.coerceAtLeast(1)).coerceIn(0f, 1f)
                                             val ny = (1f - rowIdx.toFloat() / totalRows.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -711,6 +712,8 @@ internal fun KeyRowsGrid(
                                             height = config.keyHeightDp.dp,
                                             fontFamily = fontFamily,
                                             palette = palette,
+                                            glassRimEnabled = config.glassSpecularRim,
+                                            showKeyBorder = config.showKeyBorder,
                                             containerWidthPx = rootWidthPx,
                                             showAlts = gridAltsKey == key,
                                             altsSelectedIdx = if (gridAltsKey == key) gridAltsSelectedIdx else -1,

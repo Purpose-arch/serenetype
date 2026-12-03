@@ -29,8 +29,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -42,7 +42,9 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.tanh
 
 internal fun computeAltPopupClampedLeft(
     anchorCenterX: Float,
@@ -99,6 +101,8 @@ internal fun AltCharsPopup(
     containerWidthPx: Float,
     fontFamily: FontFamily,
     palette: KeyboardPalette,
+    glassRimEnabled: Boolean = false,
+    showKeyBorder: Boolean = false,
     onDismiss: () -> Unit,
     onSelectAlt: (String) -> Unit
 ) {
@@ -128,20 +132,36 @@ internal fun AltCharsPopup(
     val stepPx = altCellPx + altGapPx
     val safeSelectedIdx = selectedIdx.coerceIn(0, alts.lastIndex)
 
-    val targetLeftX = safeSelectedIdx * stepPx
-    val pillLeftX by animateFloatAsState(
-        targetValue = targetLeftX,
-        animationSpec = spring(dampingRatio = 0.88f, stiffness = 580f),
-        label = "AltLiquidPillX"
+    // Kyant0/AndroidLiquidGlass-inspired damped spring animation:
+    // tracks both continuous index position and instantaneous velocity for volume-preserving squash & stretch.
+    val pillIndexAnim = remember(alts) { Animatable(safeSelectedIdx.toFloat()) }
+    LaunchedEffect(safeSelectedIdx) {
+        pillIndexAnim.animateTo(
+            targetValue = safeSelectedIdx.toFloat(),
+            animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)
+        )
+    }
+
+    val isDragging = !touchRootX.isNaN()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isDragging) 1.04f else 1f,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 450f),
+        label = "AltLiquidPressScale"
     )
 
-    val isDark = palette.popupBackground.luminance() < 0.5f
-    val outerRimBrush = remember(palette.glassRimTop, palette.glassRimBottom, palette.divider, isDark) {
-        val top = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else Color.White.copy(alpha = if (isDark) 0.26f else 0.82f)
-        val bot = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.divider
+    val showOuterRim = (glassRimEnabled || showKeyBorder) &&
+        (palette.glassRimTop != Color.Transparent || palette.glassRimBottom != Color.Transparent || palette.keyBorder != Color.Transparent)
+    val outerRimBrush = remember(palette.glassRimTop, palette.glassRimBottom, palette.keyBorder) {
+        val top = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
+        val bot = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
         Brush.verticalGradient(listOf(top, bot))
     }
-    val pillRimColor = Color.White.copy(alpha = if (isDark) 0.34f else 0.70f)
+    val showPillRim = glassRimEnabled && (palette.glassRimTop != Color.Transparent || palette.glassRimBottom != Color.Transparent)
+    val pillRimBrush = remember(palette.glassRimTop, palette.glassRimBottom, palette.keyBorder) {
+        val top = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
+        val bot = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
+        Brush.verticalGradient(listOf(top, bot))
+    }
     val popupShape = remember { RoundedCornerShape(16.dp) }
 
     val enterAnim = remember(alts) { Animatable(0f) }
@@ -172,29 +192,55 @@ internal fun AltCharsPopup(
                     spotColor = Color.Black.copy(alpha = 0.28f)
                 )
                 .clip(popupShape)
-                .background(palette.popupBackground)
-                .border(0.85.dp, outerRimBrush, popupShape)
+                .background(palette.keyBackground)
+                .then(
+                    if (showOuterRim) Modifier.border(0.85.dp, outerRimBrush, popupShape)
+                    else Modifier
+                )
                 .padding(6.dp)
         ) {
             Row(
                 modifier = Modifier.drawBehind {
                     if (selectedIdx in alts.indices) {
-                        val left = pillLeftX.coerceIn(0f, (size.width - altCellPx).coerceAtLeast(0f))
+                        val baseLeft = pillIndexAnim.value * stepPx
+                        // Tanh sticky pull toward finger (asymptotically bounded, zero boundary jumps)
+                        val stickyPullPx = if (!touchRootX.isNaN() && alts.size > 1) {
+                            val contentStartX = clampedLeft + altPadPx
+                            val pillCenterInRoot = contentStartX + baseLeft + altCellPx / 2f
+                            val deltaPx = touchRootX - pillCenterInRoot
+                            val maxPullPx = altCellPx * 0.16f
+                            maxPullPx * tanh((deltaPx / (altCellPx * 0.75f)).toDouble()).toFloat()
+                        } else {
+                            0f
+                        }
+
+                        val left = (baseLeft + stickyPullPx).coerceIn(0f, (size.width - altCellPx).coerceAtLeast(0f))
                         val h = size.height
                         val cr = CornerRadius(pillRadiusPx, pillRadiusPx)
-                        drawRoundRect(
-                            color = palette.accent,
-                            topLeft = Offset(left, 0f),
-                            size = Size(altCellPx, h),
-                            cornerRadius = cr
-                        )
-                        drawRoundRect(
-                            color = pillRimColor,
-                            topLeft = Offset(left + pillStrokePx / 2f, pillStrokePx / 2f),
-                            size = Size(altCellPx - pillStrokePx, h - pillStrokePx),
-                            cornerRadius = cr,
-                            style = Stroke(width = pillStrokePx)
-                        )
+                        val pillCenter = Offset(left + altCellPx / 2f, h / 2f)
+
+                        // Volume-preserving symmetric velocity squash & stretch around pillCenter
+                        val velFactor = (abs(pillIndexAnim.velocity) / 14f).coerceIn(0f, 0.20f)
+                        val stretchX = (1f / (1f - velFactor * 0.75f)) * pressScale
+                        val squashY = (1f - velFactor * 0.25f) * pressScale
+
+                        scale(scaleX = stretchX, scaleY = squashY, pivot = pillCenter) {
+                            drawRoundRect(
+                                color = palette.accent,
+                                topLeft = Offset(left, 0f),
+                                size = Size(altCellPx, h),
+                                cornerRadius = cr
+                            )
+                            if (showPillRim) {
+                                drawRoundRect(
+                                    brush = pillRimBrush,
+                                    topLeft = Offset(left + pillStrokePx / 2f, pillStrokePx / 2f),
+                                    size = Size(altCellPx - pillStrokePx, h - pillStrokePx),
+                                    cornerRadius = cr,
+                                    style = Stroke(width = pillStrokePx)
+                                )
+                            }
+                        }
                     }
                 },
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -222,7 +268,7 @@ internal fun AltCharsPopup(
                     ) {
                         Text(
                             text = alt,
-                            color = if (isSel) palette.accentText else palette.popupText,
+                            color = if (isSel) palette.accentText else palette.keyText,
                             fontSize = 20.sp,
                             fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
                             fontFamily = fontFamily,
