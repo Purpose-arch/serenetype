@@ -1,5 +1,6 @@
 package com.serenetype.keyboard.ime
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -24,9 +25,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.serenetype.keyboard.data.BottomBackdropType
 import com.serenetype.keyboard.data.KeyboardConfig
@@ -41,25 +44,25 @@ internal fun BottomBackdropLayer(
     palette: KeyboardPalette,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val clippedModifier = modifier.clipToBounds()
     when (config.bottomBackdropType) {
         BottomBackdropType.NONE -> {
-            Box(modifier = modifier.background(palette.trayBackground))
+            Box(modifier = clippedModifier.background(palette.trayBackground))
         }
         BottomBackdropType.COLOR -> {
-            Box(modifier = modifier.background(Color(config.bottomBackdropColorArgb)))
+            Box(modifier = clippedModifier.background(Color(config.bottomBackdropColorArgb)))
         }
         BottomBackdropType.IMAGE -> {
-            val bitmap by produceState<Bitmap?>(initialValue = null, config.bottomBackdropPath) {
+            val targetWidthPx = context.resources.displayMetrics.widthPixels.coerceAtLeast(720)
+            val bitmap by produceState<Bitmap?>(initialValue = null, config.bottomBackdropPath, targetWidthPx) {
                 value = if (config.bottomBackdropPath.isNotBlank()) {
                     withContext(Dispatchers.IO) {
-                        runCatching {
-                            val file = File(config.bottomBackdropPath)
-                            if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
-                        }.getOrNull()
+                        decodeSampledBitmap(config.bottomBackdropPath, targetWidthPx)
                     }
                 } else null
             }
-            Box(modifier = modifier.background(palette.trayBackground)) {
+            Box(modifier = clippedModifier.background(palette.trayBackground)) {
                 val bmp = bitmap
                 if (bmp != null) {
                     Image(
@@ -75,7 +78,7 @@ internal fun BottomBackdropLayer(
         BottomBackdropType.VIDEO -> {
             val path = config.bottomBackdropPath
             val fileExists = path.isNotBlank() && File(path).exists()
-            Box(modifier = modifier.background(palette.trayBackground)) {
+            Box(modifier = clippedModifier.background(palette.trayBackground)) {
                 if (fileExists) {
                     if (path.endsWith(".gif", ignoreCase = true)) {
                         CenterCroppedGifView(path = path, modifier = Modifier.fillMaxSize())
@@ -87,6 +90,19 @@ internal fun BottomBackdropLayer(
         }
     }
 }
+
+private fun decodeSampledBitmap(path: String, reqWidth: Int): Bitmap? = runCatching {
+    val file = File(path)
+    if (!file.exists()) return null
+    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, opts)
+    var sample = 1
+    while (opts.outWidth / sample > reqWidth * 2) {
+        sample *= 2
+    }
+    val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+    BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
+}.getOrNull()
 
 @Composable
 private fun CenterCroppedGifView(path: String, modifier: Modifier = Modifier) {
@@ -124,7 +140,7 @@ private fun CenterCroppedGifView(path: String, modifier: Modifier = Modifier) {
 }
 
 @Suppress("DEPRECATION")
-private class LegacyGifView(context: android.content.Context) : View(context) {
+private class LegacyGifView(context: Context) : View(context) {
     private var movie: Movie? = null
     private var startTimeMs: Long = 0L
     private var currentPath: String = ""
@@ -177,7 +193,7 @@ private fun CenterCroppedVideoView(path: String, modifier: Modifier = Modifier) 
     )
 }
 
-private class LoopingVideoTextureView(context: android.content.Context) : TextureView(context) {
+private class LoopingVideoTextureView(context: Context) : TextureView(context) {
     private var mediaPlayer: MediaPlayer? = null
     private var currentPath: String = ""
     private var videoW: Int = 0
@@ -204,6 +220,18 @@ private class LoopingVideoTextureView(context: android.content.Context) : Textur
             }
 
             override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+        }
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        val mp = mediaPlayer ?: return
+        runCatching {
+            if (visibility == VISIBLE) {
+                if (!mp.isPlaying) mp.start()
+            } else {
+                if (mp.isPlaying) mp.pause()
+            }
         }
     }
 
@@ -234,7 +262,7 @@ private class LoopingVideoTextureView(context: android.content.Context) : Textur
                     videoW = player.videoWidth
                     videoH = player.videoHeight
                     applyCenterCropTransform(width, height)
-                    player.start()
+                    if (visibility == VISIBLE) player.start()
                 }
                 prepareAsync()
             }

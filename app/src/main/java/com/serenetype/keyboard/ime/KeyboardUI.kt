@@ -22,7 +22,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -213,6 +219,30 @@ fun KeyboardUI(
     val cardBottomPadDp = if (cardRadiusDp > 0f) maxOf(config.sidePaddingDp, 3f) else 3f
     val topBarExtraSideDp = if (cardRadiusDp > 0f) (topPadDp - config.sidePaddingDp).coerceAtLeast(0f) else 0f
     val navBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val cardRadiusPx = with(LocalDensity.current) { cardRadiusDp.dp.toPx() }
+    val backdropShape = remember(cardRadiusPx) {
+        if (cardRadiusPx <= 0f) {
+            RoundedCornerShape(0.dp)
+        } else {
+            GenericShape { size, _ ->
+                val full = Path().apply {
+                    addRect(Rect(0f, 0f, size.width, size.height))
+                }
+                val cardCutout = Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            left = 0f,
+                            top = -cardRadiusPx,
+                            right = size.width,
+                            bottom = cardRadiusPx,
+                            cornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx)
+                        )
+                    )
+                }
+                op(full, cardCutout, PathOperation.Difference)
+            }
+        }
+    }
     val effectiveBottomDp = maxOf(config.bottomPaddingDp.dp, navBottomDp + 6.dp)
     val concentricBottomOuterDp = if (cardRadiusDp > 0f) {
         (cardRadiusDp - maxOf(config.sidePaddingDp, cardBottomPadDp)).coerceAtLeast(config.funcCornerRadiusDp)
@@ -232,6 +262,8 @@ fun KeyboardUI(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(effectiveBottomDp + cardRadiusDp.dp)
+                .clip(backdropShape)
+                .clipToBounds()
         )
 
         Column(modifier = Modifier.fillMaxWidth()) {
