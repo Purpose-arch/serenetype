@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/Purpose-arch/serenetype)](https://github.com/Purpose-arch/serenetype/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Android keyboard written in Kotlin and Jetpack Compose for English, Russian, and Ukrainian. Supports Android 8.0+ (API 26–35).
+Multilingual Android keyboard written in Kotlin and Jetpack Compose. Supports Android 8.0+ (API 26–35).
 
 ## Download
 
@@ -21,7 +21,7 @@ Both flavors use separate application IDs so you can keep them installed side by
 | --- | --- | --- |
 | Application ID | `com.serenetype.keyboard` | `com.serenetype.keyboard.offline` |
 | `INTERNET` permission | Yes (downloads optional assets) | Removed from manifest |
-| Extended dictionaries (`en`, `ru`, `uk`) | Downloaded on demand | Bundled in APK |
+| Extended dictionaries | Downloaded on demand | Bundled in APK |
 | Apple Color Emoji font | Downloaded on demand | Bundled in APK |
 | APK size | Smaller | Larger |
 
@@ -30,7 +30,7 @@ Both flavors use separate application IDs so you can keep them installed side by
 ### Typing and text correction
 - Multi-touch FIFO pointer queue (`PointerTrackerQueue`) and per-key touch bias adaptation (`TouchBiasStore`).
 - Memory-mapped binary Trie dictionary (`.sdict v2`) with Damerau-Levenshtein search, spatial key scoring, phonetic pairs, and double-letter tolerance.
-- Part-of-speech morphology and context agreement (`MorphologyEngine`, `GrammarContextScorer`) for Russian, Ukrainian, and English: handles subject-verb conjugation, preposition-case agreement, consonant alternations, and `-ова-`/`-ева-` stems without overriding valid inflections.
+- Part-of-speech morphology and context agreement (`MorphologyEngine`, `GrammarContextScorer`) across supported languages (currently English, Russian, and Ukrainian): handles subject-verb conjugation, preposition-case agreement, consonant alternations, and `-ова-`/`-ева-` stems without overriding valid inflections.
 - Autocorrect strength presets (`Light`, `Balanced`, `Aggressive`), instant Backspace undo with pair memory, and long-press word blacklisting.
 - Smart punctuation, Auto-Caps, and Double-space period across standard inputs, messengers, and browsers.
 

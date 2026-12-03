@@ -54,7 +54,8 @@ internal fun KeyboardBottomRow(
     palette: KeyboardPalette,
     fontFamily: FontFamily,
     uniformFontSp: Float,
-    concentricBottomOuterDp: Float = config.funcCornerRadiusDp,
+    concentricBottomStartDp: Float = config.funcCornerRadiusDp,
+    concentricBottomEndDp: Float = config.funcCornerRadiusDp,
     previewController: KeyPreviewController,
     rootWidthPx: Float,
     isSplit: Boolean = false,
@@ -108,7 +109,7 @@ internal fun KeyboardBottomRow(
                             showOverlay = showQuickSymOverlay,
                             selectedIdx = quickSymSelectedIdx,
                             overlayBounds = quickSymOverlayBounds,
-                            bottomStartOverrideDp = if (isFirst) concentricBottomOuterDp else null,
+                            bottomStartOverrideDp = if (isFirst) concentricBottomStartDp else null,
                             onShowOverlayChange = onShowQuickSymOverlayChange,
                             onSelectedIdxChange = onQuickSymSelectedIdxChange,
                             onAnchorXChange = onQuickSymAnchorXChange,
@@ -134,6 +135,8 @@ internal fun KeyboardBottomRow(
                             previewController = previewController,
                             containerWidthPx = rootWidthPx,
                             onHaptic = onHaptic,
+                            bottomStartOverrideDp = if (isFirst) concentricBottomStartDp else null,
+                            bottomEndOverrideDp = if (isLast) concentricBottomEndDp else null,
                             onCommit = onChar
                         )
                     }
@@ -152,6 +155,8 @@ internal fun KeyboardBottomRow(
                             previewController = previewController,
                             containerWidthPx = rootWidthPx,
                             onHaptic = onHaptic,
+                            bottomStartOverrideDp = if (isFirst) concentricBottomStartDp else null,
+                            bottomEndOverrideDp = if (isLast) concentricBottomEndDp else null,
                             onCommit = onChar
                         )
                     }
@@ -164,6 +169,8 @@ internal fun KeyboardBottomRow(
                                 radius = config.funcCornerRadiusDp.dp,
                                 config = config,
                                 palette = palette,
+                                bottomStartOverrideDp = if (isFirst) concentricBottomStartDp else null,
+                                bottomEndOverrideDp = if (isLast) concentricBottomEndDp else null,
                                 onClick = { onCycleLanguage(1) },
                                 onLongClick = { onHaptic(); onShowLangMenuChange(true) }
                             ) {
@@ -246,6 +253,8 @@ internal fun KeyboardBottomRow(
                             palette = palette,
                             commitOnRelease = true,
                             canTrigger = canTriggerUtilityTap,
+                            bottomStartOverrideDp = if (isFirst) concentricBottomStartDp else null,
+                            bottomEndOverrideDp = if (isLast) concentricBottomEndDp else null,
                             onClick = {
                                 onHaptic()
                                 onSwitchLayer(if (currentLayer == KeyboardLayer.EMOJI) KeyboardLayer.LETTERS else KeyboardLayer.EMOJI)
@@ -270,6 +279,7 @@ internal fun KeyboardBottomRow(
                                 fontFamily = fontFamily,
                                 config = config,
                                 palette = palette,
+                                bottomStartOverrideDp = if (isFirst) concentricBottomStartDp else null,
                                 onSpace = {
                                     onMarkTypingActivity()
                                     onSpace()
@@ -292,6 +302,8 @@ internal fun KeyboardBottomRow(
                             fontFamily = fontFamily,
                             config = config,
                             palette = palette,
+                            bottomStartOverrideDp = if (!isSplit && isFirst) concentricBottomStartDp else null,
+                            bottomEndOverrideDp = if (isLast) concentricBottomEndDp else null,
                             onSpace = {
                                 onMarkTypingActivity()
                                 onSpace()
@@ -311,7 +323,7 @@ internal fun KeyboardBottomRow(
                             palette = palette,
                             isActive = true,
                             activeColor = palette.enterBackground,
-                            bottomEndOverrideDp = if (isLast) concentricBottomOuterDp else null,
+                            bottomEndOverrideDp = if (isLast) concentricBottomEndDp else null,
                             onClick = onEnter
                         ) {
                             Icon(

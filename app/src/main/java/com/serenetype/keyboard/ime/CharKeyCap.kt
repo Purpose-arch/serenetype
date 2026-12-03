@@ -29,7 +29,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -72,6 +75,8 @@ internal fun CharKeyCap(
     onDismissExternalAlts: () -> Unit = {},
     waveDelayMs: Int = 0,
     waveKey: Any? = null,
+    bottomStartOverrideDp: Float? = null,
+    bottomEndOverrideDp: Float? = null,
     onBoundsChanged: (Rect) -> Unit = {},
     onCommit: (String) -> Unit
 ) {
@@ -90,6 +95,17 @@ internal fun CharKeyCap(
     val altPadPx = with(density) { 4.dp.toPx() }
     val altMarginPx = with(density) { 4.dp.toPx() }
     val cornerRad = remember(radiusPx) { CornerRadius(radiusPx, radiusPx) }
+    val hasAsymmetricCorners = bottomStartOverrideDp != null || bottomEndOverrideDp != null
+    val asymmetricShape = remember(radius, bottomStartOverrideDp, bottomEndOverrideDp) {
+        if (bottomStartOverrideDp != null || bottomEndOverrideDp != null) {
+            RoundedCornerShape(
+                topStart = radius,
+                topEnd = radius,
+                bottomStart = (bottomStartOverrideDp ?: radius.value).dp,
+                bottomEnd = (bottomEndOverrideDp ?: radius.value).dp
+            )
+        } else null
+    }
     val borderStroke = remember(borderWidthPx) { Stroke(width = borderWidthPx) }
 
     val latestLabel by rememberUpdatedState(label)
@@ -159,29 +175,43 @@ internal fun CharKeyCap(
                 .then(
                     if (!externalTouchEnabled) {
                         Modifier.drawBehind {
-                            val cr = cornerRad
-                            if (config.showKeyShadow) {
+                            val asym = asymmetricShape
+                            if (hasAsymmetricCorners && asym != null) {
+                                val outline = asym.createOutline(size, layoutDirection, this)
+                                if (config.showKeyShadow) {
+                                    translate(top = shadowOffsetPx) {
+                                        drawOutline(outline = outline, color = palette.keyShadow)
+                                    }
+                                }
+                                drawOutline(outline = outline, color = bg)
+                                if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
+                                    drawOutline(outline = outline, brush = rimBrush, style = borderStroke)
+                                }
+                            } else {
+                                val cr = cornerRad
+                                if (config.showKeyShadow) {
+                                    drawRoundRect(
+                                        color = palette.keyShadow,
+                                        topLeft = Offset(0f, shadowOffsetPx),
+                                        size = size,
+                                        cornerRadius = cr
+                                    )
+                                }
                                 drawRoundRect(
-                                    color = palette.keyShadow,
-                                    topLeft = Offset(0f, shadowOffsetPx),
+                                    color = bg,
+                                    topLeft = Offset.Zero,
                                     size = size,
                                     cornerRadius = cr
                                 )
-                            }
-                            drawRoundRect(
-                                color = bg,
-                                topLeft = Offset.Zero,
-                                size = size,
-                                cornerRadius = cr
-                            )
-                            if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
-                                drawRoundRect(
-                                    brush = rimBrush,
-                                    topLeft = Offset.Zero,
-                                    size = size,
-                                    cornerRadius = cr,
-                                    style = borderStroke
-                                )
+                                if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
+                                    drawRoundRect(
+                                        brush = rimBrush,
+                                        topLeft = Offset.Zero,
+                                        size = size,
+                                        cornerRadius = cr,
+                                        style = borderStroke
+                                    )
+                                }
                             }
                         }
                     } else Modifier

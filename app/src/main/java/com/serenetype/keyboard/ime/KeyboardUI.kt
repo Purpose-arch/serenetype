@@ -249,6 +249,8 @@ fun KeyboardUI(
     } else {
         config.funcCornerRadiusDp
     }
+    val concentricBottomStartDp = if (config.oneHandedMode != OneHandedMode.RIGHT) concentricBottomOuterDp else config.funcCornerRadiusDp
+    val concentricBottomEndDp = if (config.oneHandedMode != OneHandedMode.LEFT) concentricBottomOuterDp else config.funcCornerRadiusDp
 
     Box(
         modifier = Modifier
@@ -583,6 +585,8 @@ fun KeyboardUI(
                             palette = palette,
                             recentEmojis = recentEmojis,
                             emojiFontFamily = emojiFontFamily,
+                            concentricBottomStartDp = concentricBottomStartDp,
+                            concentricBottomEndDp = concentricBottomEndDp,
                             onOpenSearch = {
                                 onHaptic()
                                 emojiSearchQuery = ""
@@ -755,7 +759,8 @@ fun KeyboardUI(
                                 palette = palette,
                                 fontFamily = fontFamily,
                                 uniformFontSp = bottomUniformFontSp,
-                                concentricBottomOuterDp = concentricBottomOuterDp,
+                                concentricBottomStartDp = concentricBottomStartDp,
+                                concentricBottomEndDp = concentricBottomEndDp,
                                 previewController = previewController,
                                 rootWidthPx = rootWidthPx,
                                 isSplit = isSplitActive,

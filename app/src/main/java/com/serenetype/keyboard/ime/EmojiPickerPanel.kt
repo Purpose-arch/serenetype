@@ -72,6 +72,8 @@ internal fun IosEmojiPickerPanel(
     palette: KeyboardPalette,
     recentEmojis: List<String>,
     emojiFontFamily: FontFamily,
+    concentricBottomStartDp: Float = config.funcCornerRadiusDp,
+    concentricBottomEndDp: Float = config.funcCornerRadiusDp,
     onOpenSearch: () -> Unit = {},
     onEmojiClick: (String) -> Unit,
     onBackspace: () -> Unit,
@@ -297,6 +299,7 @@ internal fun IosEmojiPickerPanel(
                 radius = config.funcCornerRadiusDp.dp,
                 config = config,
                 palette = palette,
+                bottomStartOverrideDp = concentricBottomStartDp,
                 onClick = onBackToLetters,
             ) {
                 Text("abc", color = palette.keyText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -374,6 +377,7 @@ internal fun IosEmojiPickerPanel(
                 radius = config.funcCornerRadiusDp.dp,
                 config = config,
                 palette = palette,
+                bottomEndOverrideDp = concentricBottomEndDp,
                 onBackspace = onBackspace,
                 onDeleteWord = onDeleteWord,
             )

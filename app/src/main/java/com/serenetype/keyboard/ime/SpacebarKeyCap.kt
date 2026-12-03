@@ -27,7 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -56,6 +56,8 @@ internal fun SpacebarKeyCap(
     fontFamily: FontFamily,
     config: KeyboardConfig,
     palette: KeyboardPalette,
+    bottomStartOverrideDp: Float? = null,
+    bottomEndOverrideDp: Float? = null,
     onSpace: () -> Unit,
     onSwipeLanguage: (Int) -> Unit,
     onMoveCursor: (Int) -> Unit = {},
@@ -64,7 +66,11 @@ internal fun SpacebarKeyCap(
     val scope = rememberCoroutineScope()
     var pressed by remember { mutableStateOf(false) }
     var cursorMode by remember { mutableStateOf(false) }
-    val shape = remember(radius) { RoundedCornerShape(radius) }
+    val bs = (bottomStartOverrideDp ?: radius.value).dp
+    val be = (bottomEndOverrideDp ?: radius.value).dp
+    val shape = remember(radius, bs, be) {
+        RoundedCornerShape(topStart = radius, topEnd = radius, bottomStart = bs, bottomEnd = be)
+    }
     val latestSwipeEnabled by rememberUpdatedState(config.spacebarSwipeLang)
     val latestCursorEnabled by rememberUpdatedState(config.spacebarCursorControl)
     val latestOnSpace by rememberUpdatedState(onSpace)
@@ -101,13 +107,14 @@ internal fun SpacebarKeyCap(
             )
         }
 
-        val spaceRadiusPx = with(density) { radius.toPx() }
-        val spaceCr = remember(spaceRadiusPx) { CornerRadius(spaceRadiusPx, spaceRadiusPx) }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    drawRoundRect(color = bgState.value, cornerRadius = spaceCr)
+                    drawOutline(
+                        outline = shape.createOutline(size, layoutDirection, this),
+                        color = bgState.value
+                    )
                 }
                 .then(
                     if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
