@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.ime
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -11,10 +13,14 @@ import android.graphics.SurfaceTexture
 import android.graphics.drawable.AnimatedImageDrawable
 import android.media.MediaPlayer
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.Surface
 import android.view.TextureView
 import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -180,7 +186,7 @@ private fun CenterCroppedVideoView(path: String, modifier: Modifier = Modifier) 
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
-            LoopingVideoTextureView(ctx).apply {
+            SmoothLoopingVideoContainer(ctx).apply {
                 setVideoPath(path)
             }
         },
@@ -188,89 +194,295 @@ private fun CenterCroppedVideoView(path: String, modifier: Modifier = Modifier) 
             view.setVideoPath(path)
         },
         onRelease = { view ->
-            view.releasePlayer()
+            view.releasePlayers()
         }
     )
 }
 
-private class LoopingVideoTextureView(context: Context) : TextureView(context) {
-    private var mediaPlayer: MediaPlayer? = null
+/**
+ * Plays a muted video backdrop with a smooth crossfade across the loop boundary
+ * using two stacked TextureViews so short clips (like Live Photos) do not snap
+ * abruptly from the last frame back to the first.
+ */
+private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(context) {
+    private val slots = Array(2) { idx -> VideoSlot(idx) }
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var currentPath: String = ""
+    private var activeIndex: Int = 0
+    private var isCrossfading: Boolean = false
+    private var singlePlayerFallback: Boolean = false
     private var videoW: Int = 0
     private var videoH: Int = 0
-    private var activeSurface: Surface? = null
+
+    private val pollRunnable = object : Runnable {
+        override fun run() {
+            checkCrossfadeTrigger()
+            if (isAttachedToWindow && visibility == VISIBLE && !singlePlayerFallback) {
+                mainHandler.postDelayed(this, 24L)
+            }
+        }
+    }
 
     init {
-        isOpaque = true
-        surfaceTextureListener = object : SurfaceTextureListener {
-            override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-                activeSurface = Surface(st)
-                startPlayerIfReady()
-            }
-
-            override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
-                applyCenterCropTransform(w, h)
-            }
-
-            override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
-                releasePlayer()
-                activeSurface?.release()
-                activeSurface = null
-                return true
-            }
-
-            override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+        slots.forEach { slot ->
+            addView(
+                slot.view,
+                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+            )
         }
+        slots[0].view.alpha = 1f
+        slots[1].view.alpha = 0f
+    }
+
+    fun setVideoPath(path: String) {
+        if (currentPath == path && slots[activeIndex].player != null) return
+        currentPath = path
+        releasePlayers()
+        activeIndex = 0
+        isCrossfading = false
+        singlePlayerFallback = false
+        slots[0].view.alpha = 1f
+        slots[1].view.alpha = 0f
+        slots[0].view.bringToFront()
+        slots.forEach { it.prepareIfSurfaceReady() }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        startPolling()
+    }
+
+    override fun onDetachedFromWindow() {
+        stopPolling()
+        super.onDetachedFromWindow()
     }
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
-        val mp = mediaPlayer ?: return
+        if (visibility == VISIBLE) {
+            val active = slots[activeIndex]
+            if (active.prepared) {
+                active.player?.runCatching { if (!isPlaying) start() }
+            }
+            startPolling()
+        } else {
+            stopPolling()
+            slots.forEach { slot ->
+                slot.view.animate().cancel()
+                slot.player?.runCatching { if (isPlaying) pause() }
+            }
+            isCrossfading = false
+        }
+    }
+
+    private fun startPolling() {
+        mainHandler.removeCallbacks(pollRunnable)
+        if (isAttachedToWindow && visibility == VISIBLE && !singlePlayerFallback) {
+            mainHandler.postDelayed(pollRunnable, 24L)
+        }
+    }
+
+    private fun stopPolling() {
+        mainHandler.removeCallbacks(pollRunnable)
+    }
+
+    private fun checkCrossfadeTrigger() {
+        if (isCrossfading || singlePlayerFallback || visibility != VISIBLE) return
+        val active = slots[activeIndex]
+        val standbyIndex = 1 - activeIndex
+        val standby = slots[standbyIndex]
+        val mp = active.player ?: return
+        if (!active.prepared || !standby.prepared) return
+
+        val duration = runCatching { mp.duration }.getOrDefault(0)
+        if (duration <= 700) {
+            enableSinglePlayerFallback()
+            return
+        }
+        val pos = runCatching { mp.currentPosition }.getOrDefault(0)
+        val fadeMs = (duration * 0.25f).toLong().coerceIn(260L, 520L)
+        if (pos >= duration - fadeMs) {
+            beginCrossfade(activeIndex, standbyIndex, fadeMs)
+        }
+    }
+
+    private fun beginCrossfade(fromIdx: Int, toIdx: Int, fadeMs: Long) {
+        if (isCrossfading) return
+        val fromSlot = slots[fromIdx]
+        val toSlot = slots[toIdx]
+        val toPlayer = toSlot.player ?: return
+        if (!toSlot.prepared) return
+
+        isCrossfading = true
         runCatching {
-            if (visibility == VISIBLE) {
-                if (!mp.isPlaying) mp.start()
-            } else {
-                if (mp.isPlaying) mp.pause()
+            toPlayer.seekTo(0)
+            toPlayer.start()
+        }.onFailure {
+            isCrossfading = false
+            enableSinglePlayerFallback()
+            return
+        }
+
+        toSlot.view.animate().cancel()
+        toSlot.view.alpha = 0f
+        toSlot.view.bringToFront()
+        toSlot.view.animate()
+            .alpha(1f)
+            .setDuration(fadeMs)
+            .setInterpolator(DecelerateInterpolator())
+            .setListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    finishCrossfade(fromIdx, toIdx)
+                }
+
+                override fun onAnimationCancel(animation: Animator) {
+                    isCrossfading = false
+                }
+            })
+            .start()
+    }
+
+    private fun finishCrossfade(fromIdx: Int, toIdx: Int) {
+        val fromSlot = slots[fromIdx]
+        fromSlot.view.alpha = 0f
+        fromSlot.player?.runCatching {
+            if (isPlaying) pause()
+            seekTo(0)
+        }
+        activeIndex = toIdx
+        isCrossfading = false
+    }
+
+    private fun enableSinglePlayerFallback() {
+        if (singlePlayerFallback) return
+        singlePlayerFallback = true
+        stopPolling()
+        val standbyIdx = 1 - activeIndex
+        slots[standbyIdx].release()
+        slots[standbyIdx].view.alpha = 0f
+        slots[activeIndex].view.alpha = 1f
+        slots[activeIndex].player?.runCatching {
+            isLooping = true
+            if (visibility == VISIBLE && !isPlaying) start()
+        }
+    }
+
+    fun releasePlayers() {
+        stopPolling()
+        isCrossfading = false
+        slots.forEach { slot ->
+            slot.view.animate().cancel()
+            slot.release()
+        }
+    }
+
+    private inner class VideoSlot(val index: Int) {
+        var player: MediaPlayer? = null
+        var surface: Surface? = null
+        var prepared: Boolean = false
+
+        val view = TextureView(context).apply {
+            isOpaque = false
+            surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                    surface = Surface(st)
+                    prepareIfSurfaceReady()
+                }
+
+                override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+                    applyCenterCropTransform(this@apply, w, h)
+                }
+
+                override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                    release()
+                    surface?.release()
+                    surface = null
+                    return true
+                }
+
+                override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
             }
         }
-    }
 
-    fun setVideoPath(path: String) {
-        if (currentPath == path && mediaPlayer != null) return
-        currentPath = path
-        releasePlayer()
-        if (isAvailable && activeSurface != null) {
-            startPlayerIfReady()
-        }
-    }
-
-    private fun startPlayerIfReady() {
-        val surface = activeSurface ?: return
-        if (currentPath.isBlank() || !File(currentPath).exists()) return
-        runCatching {
-            val mp = MediaPlayer().apply {
-                setDataSource(currentPath)
-                setSurface(surface)
-                isLooping = true
-                setVolume(0f, 0f)
-                setOnVideoSizeChangedListener { _, vw, vh ->
-                    videoW = vw
-                    videoH = vh
-                    applyCenterCropTransform(width, height)
+        fun prepareIfSurfaceReady() {
+            val s = surface ?: return
+            if (currentPath.isBlank() || !File(currentPath).exists()) return
+            if (index != activeIndex && singlePlayerFallback) return
+            release()
+            runCatching {
+                val mp = MediaPlayer().apply {
+                    setDataSource(currentPath)
+                    setSurface(s)
+                    isLooping = false
+                    setVolume(0f, 0f)
+                    setOnVideoSizeChangedListener { _, vw, vh ->
+                        if (vw > 0 && vh > 0) {
+                            videoW = vw
+                            videoH = vh
+                            applyCenterCropTransform(view, view.width, view.height)
+                        }
+                    }
+                    setOnPreparedListener { p ->
+                        prepared = true
+                        if (p.videoWidth > 0 && p.videoHeight > 0) {
+                            videoW = p.videoWidth
+                            videoH = p.videoHeight
+                        }
+                        applyCenterCropTransform(view, view.width, view.height)
+                        if (index == activeIndex) {
+                            val dur = runCatching { p.duration }.getOrDefault(0)
+                            if (dur <= 700 || singlePlayerFallback) {
+                                singlePlayerFallback = true
+                                p.isLooping = true
+                            }
+                            if (visibility == VISIBLE) {
+                                p.start()
+                                startPolling()
+                            }
+                        } else {
+                            p.seekTo(0)
+                        }
+                    }
+                    setOnCompletionListener {
+                        if (!singlePlayerFallback && index == activeIndex && !isCrossfading) {
+                            val standby = slots[1 - index]
+                            if (standby.prepared) {
+                                beginCrossfade(index, 1 - index, 260L)
+                            } else {
+                                runCatching {
+                                    seekTo(0)
+                                    if (visibility == VISIBLE) start()
+                                }
+                            }
+                        }
+                    }
+                    setOnErrorListener { _, _, _ ->
+                        if (index != activeIndex) {
+                            enableSinglePlayerFallback()
+                        }
+                        true
+                    }
+                    prepareAsync()
                 }
-                setOnPreparedListener { player ->
-                    videoW = player.videoWidth
-                    videoH = player.videoHeight
-                    applyCenterCropTransform(width, height)
-                    if (visibility == VISIBLE) player.start()
+                player = mp
+            }.onFailure {
+                if (index != activeIndex) {
+                    enableSinglePlayerFallback()
                 }
-                prepareAsync()
             }
-            mediaPlayer = mp
+        }
+
+        fun release() {
+            prepared = false
+            player?.runCatching {
+                if (isPlaying) stop()
+                release()
+            }
+            player = null
         }
     }
 
-    private fun applyCenterCropTransform(viewW: Int, viewH: Int) {
+    private fun applyCenterCropTransform(tv: TextureView, viewW: Int, viewH: Int) {
         if (viewW <= 0 || viewH <= 0 || videoW <= 0 || videoH <= 0) return
         val scaleX = viewW.toFloat() / videoW.toFloat()
         val scaleY = viewH.toFloat() / videoH.toFloat()
@@ -283,14 +495,6 @@ private class LoopingVideoTextureView(context: Context) : TextureView(context) {
             setScale(scaledW / viewW, scaledH / viewH)
             postTranslate(tx, ty)
         }
-        setTransform(matrix)
-    }
-
-    fun releasePlayer() {
-        mediaPlayer?.runCatching {
-            if (isPlaying) stop()
-            release()
-        }
-        mediaPlayer = null
+        tv.setTransform(matrix)
     }
 }

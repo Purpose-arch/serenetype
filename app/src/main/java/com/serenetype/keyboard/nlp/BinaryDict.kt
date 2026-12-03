@@ -537,7 +537,7 @@ class BinaryDict private constructor(
                     dfs(childOff, wordIdx + 1, depth + 1, editsLeft - 1, editsUsed + 1, scoreAcc + subScore)
                 }
 
-                // Insertion (missed letter before targetCh — allow double-letters & any omitted key)
+                // Insertion (missed letter before targetCh; allow double-letters & any omitted key)
                 if (editsUsed == 0 || len >= 6) {
                     val isDouble = ch == targetCh || (wordIdx > 0 && ch == lowerWord[wordIdx - 1])
                     val insBonus = if (isDouble) {

@@ -607,6 +607,10 @@ internal class TextInputProcessor(
             editorCache.onCommitText(". ")
             pushUndo(" ", ". ")
             if (config.autoCap && shiftStateProvider() != 2) onShiftStateChange(1)
+            if (config.candidateBarMode == CandidateBarMode.SEPARATE || config.candidateBarMode == CandidateBarMode.INLINE) {
+                refreshCandidates()
+            }
+        } else {
             commitWithAutocorrect(" ", config, prefetchedBefore = before)
             if (!isPassword && config.autoCap && shiftStateProvider() != 2 && shouldAutoCap()) {
                 onShiftStateChange(1)

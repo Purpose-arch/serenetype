@@ -357,7 +357,7 @@ internal fun ClipboardPanel(
                                 },
                             contentAlignment = Alignment.CenterStart
                         ) {
-                            // Seamless frosted red reveal on the left (zero gap, matches card height & corner)
+                            // Frosted red reveal on the left (zero gap, matches card height & corner)
                             if (isDragging || isDismissing || settleOffsetX > 1f) {
                                 Box(
                                     modifier = Modifier
