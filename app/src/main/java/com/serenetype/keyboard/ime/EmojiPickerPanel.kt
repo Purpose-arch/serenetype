@@ -43,6 +43,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.emojiCategoryLabel
+import com.serenetype.keyboard.data.emojiEmptyRecentLabel
+import com.serenetype.keyboard.data.emojiRecentLabel
+import com.serenetype.keyboard.data.emojiSearchLabel
 import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.data.PanelAnim
 import com.serenetype.keyboard.data.ScrollAnim
@@ -89,11 +94,12 @@ internal fun IosEmojiPickerPanel(
     val playedWavePages = remember(totalPages) { BooleanArray(totalPages) }
     val pagerState = rememberPagerState(initialPage = 1, pageCount = { totalPages })
 
+    val s = LocalAppStrings.current
     val activePage = pagerState.targetPage.coerceIn(0, totalPages - 1)
     val pageTitle = if (activePage == 0) {
-        "recent"
+        s.emojiRecentLabel()
     } else {
-        categories[activePage - 1].title
+        s.emojiCategoryLabel(categories[activePage - 1].title)
     }
 
     val rowCount = if (config.showNumberRow) 5 else 4
@@ -163,7 +169,7 @@ internal fun IosEmojiPickerPanel(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Search,
-                    contentDescription = "search emoji",
+                    contentDescription = s.emojiSearchLabel(),
                     tint = palette.secondaryText,
                     modifier = Modifier.size(15.dp),
                 )
@@ -189,7 +195,7 @@ internal fun IosEmojiPickerPanel(
             if (emojis.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
-                        text = "no recent emojis",
+                        text = s.emojiEmptyRecentLabel(),
                         color = palette.secondaryText,
                         fontSize = 13.sp,
                     )
@@ -358,7 +364,7 @@ internal fun IosEmojiPickerPanel(
                     ) {
                         Icon(
                             imageVector = vec,
-                            contentDescription = if (idx == 0) "recent" else categories[idx - 1].title,
+                            contentDescription = if (idx == 0) s.emojiRecentLabel() else s.emojiCategoryLabel(categories[idx - 1].title),
                             tint = iconTint,
                             modifier = Modifier
                                 .size(17.dp)

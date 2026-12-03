@@ -140,14 +140,23 @@ internal fun KeyPreviewOverlay(
     val gapYPx = with(density) { 8.dp.toPx() }
     val liftStartPx = with(density) { 10.dp.toPx() }
     val settleDropPx = with(density) { 5.dp.toPx() }
-    val shape = remember { RoundedCornerShape(14.dp) }
+    val shape = remember { RoundedCornerShape(16.dp) }
+    val isDark = palette.popupBackground.luminance() < 0.5f
+    val glassSheenBrush = remember(palette.popupBackground, isDark) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (isDark) 0.12f else 0.45f),
+                Color.Transparent,
+                Color.Black.copy(alpha = if (isDark) 0.10f else 0.04f)
+            )
+        )
+    }
     val rimBrush = remember(palette.popupBackground, palette.glassRimTop, palette.glassRimBottom, palette.divider) {
-        val isDark = palette.popupBackground.luminance() < 0.5f
         val topCol = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else Color.White.copy(alpha = if (isDark) 0.24f else 0.80f)
         val botCol = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.divider
         Brush.verticalGradient(listOf(topCol, botCol))
     }
-    val cornerRadPx = with(density) { 14.dp.toPx() }
+    val cornerRadPx = with(density) { 16.dp.toPx() }
     val rimWidthPx = with(density) { 0.9.dp.toPx() }
     val shadowDropPx = with(density) { 2.5.dp.toPx() }
 
@@ -232,6 +241,12 @@ internal fun KeyPreviewOverlay(
                 )
                 drawRoundRect(
                     color = palette.popupBackground,
+                    topLeft = Offset.Zero,
+                    size = size,
+                    cornerRadius = cr
+                )
+                drawRoundRect(
+                    brush = glassSheenBrush,
                     topLeft = Offset.Zero,
                     size = size,
                     cornerRadius = cr

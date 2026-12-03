@@ -3,12 +3,10 @@ package com.serenetype.keyboard.ime
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.graphics.graphicsLayer
-import com.serenetype.keyboard.theme.SereneMotion
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -27,12 +25,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +69,23 @@ internal fun QuickSymbolOverlay(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
+    val isDark = palette.popupBackground.luminance() < 0.5f
+    val glassSheenBrush = remember(palette.popupBackground, isDark) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (isDark) 0.11f else 0.44f),
+                Color.Transparent,
+                Color.Black.copy(alpha = if (isDark) 0.10f else 0.04f)
+            )
+        )
+    }
+    val outerRimBrush = remember(palette.glassRimTop, palette.glassRimBottom, palette.divider, isDark) {
+        val top = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else Color.White.copy(alpha = if (isDark) 0.28f else 0.85f)
+        val bot = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.divider
+        Brush.verticalGradient(listOf(top, bot))
+    }
+    val popupShape = remember { RoundedCornerShape(16.dp) }
+
     AnimatedVisibility(
         visible = visible && quickSymbols.isNotEmpty(),
         enter = when (config.quickSymbolPopupAnim) {
@@ -92,21 +117,76 @@ internal fun QuickSymbolOverlay(
         val maxAvailDp = if (rootWidthPx > 0f) with(density) { (rootWidthPx - config.sidePaddingDp.dp.toPx() * 2f).toDp() } else 360.dp
         val gapDp = 4.dp
         val padDp = 6.dp
-        val maxCellDp = ((maxAvailDp - padDp * 2 - gapDp * (cols - 1)) / cols).coerceIn(30.dp, 42.dp)
-        val cellSizeDp = maxCellDp
+        val cellSizeDp = ((maxAvailDp - padDp * 2 - gapDp * (cols - 1)) / cols).coerceIn(32.dp, 42.dp)
+
+        val cellPx = with(density) { cellSizeDp.toPx() }
+        val gapPx = with(density) { gapDp.toPx() }
+        val stepPx = cellPx + gapPx
+        val pillRadiusPx = with(density) { 10.dp.toPx() }
+        val pillStrokePx = with(density) { 0.9.dp.toPx() }
+        val pillRimColor = Color.White.copy(alpha = if (isDark) 0.42f else 0.78f)
+
+        val safeIdx = selectedIdx.coerceIn(0, (quickSymbols.size - 1).coerceAtLeast(0))
+        val targetCol = safeIdx % cols
+        val targetRow = safeIdx / cols
+
+        val pillX by animateFloatAsState(
+            targetValue = targetCol * stepPx,
+            animationSpec = spring(dampingRatio = 0.68f, stiffness = 560f),
+            label = "QuickLiquidPillX"
+        )
+        val pillY by animateFloatAsState(
+            targetValue = targetRow * stepPx,
+            animationSpec = spring(dampingRatio = 0.68f, stiffness = 560f),
+            label = "QuickLiquidPillY"
+        )
+
         Column(
             modifier = Modifier
                 .onGloballyPositioned { coords -> onBoundsChange(coords.boundsInRoot()) }
                 .shadow(
-                    elevation = 6.dp,
-                    shape = RoundedCornerShape(14.dp),
-                    ambientColor = Color.Black.copy(alpha = 0.24f),
-                    spotColor = Color.Black.copy(alpha = 0.28f)
+                    elevation = 10.dp,
+                    shape = popupShape,
+                    ambientColor = Color.Black.copy(alpha = 0.26f),
+                    spotColor = Color.Black.copy(alpha = 0.32f)
                 )
-                .clip(RoundedCornerShape(14.dp))
+                .clip(popupShape)
                 .background(palette.popupBackground)
-                .border(0.75.dp, palette.divider, RoundedCornerShape(14.dp))
-                .padding(padDp),
+                .background(glassSheenBrush)
+                .border(0.9.dp, outerRimBrush, popupShape)
+                .padding(padDp)
+                .drawBehind {
+                    if (selectedIdx in quickSymbols.indices) {
+                        val cr = CornerRadius(pillRadiusPx, pillRadiusPx)
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(palette.accent.copy(alpha = 0.94f), palette.accent),
+                                startY = pillY,
+                                endY = pillY + cellPx
+                            ),
+                            topLeft = Offset(pillX, pillY),
+                            size = Size(cellPx, cellPx),
+                            cornerRadius = cr
+                        )
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.White.copy(alpha = 0.34f), Color.Transparent),
+                                startY = pillY,
+                                endY = pillY + cellPx * 0.55f
+                            ),
+                            topLeft = Offset(pillX, pillY),
+                            size = Size(cellPx, cellPx),
+                            cornerRadius = cr
+                        )
+                        drawRoundRect(
+                            color = pillRimColor,
+                            topLeft = Offset(pillX + pillStrokePx / 2f, pillY + pillStrokePx / 2f),
+                            size = Size(cellPx - pillStrokePx, cellPx - pillStrokePx),
+                            cornerRadius = cr,
+                            style = Stroke(width = pillStrokePx)
+                        )
+                    }
+                },
             verticalArrangement = Arrangement.spacedBy(gapDp)
         ) {
             for (r in 0 until rowsCount) {
@@ -115,22 +195,16 @@ internal fun QuickSymbolOverlay(
                         val idx = r * cols + c
                         if (idx < quickSymbols.size) {
                             val isSel = idx == selectedIdx
-                            val qBg by animateColorAsState(
-                                targetValue = if (isSel) palette.accent else palette.funcKeyBackground,
-                                animationSpec = tween(75),
-                                label = "QuickSymBg"
-                            )
                             val qScale by animateFloatAsState(
-                                targetValue = if (isSel) 1.06f else 1f,
-                                animationSpec = SereneMotion.PressSpring,
+                                targetValue = if (isSel) 1.09f else 1f,
+                                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
                                 label = "QuickSymScale"
                             )
                             Box(
                                 modifier = Modifier
                                     .size(cellSizeDp)
                                     .graphicsLayer { scaleX = qScale; scaleY = qScale }
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(qBg),
+                                    .clip(RoundedCornerShape(10.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 val qSym = quickSymbols[idx]

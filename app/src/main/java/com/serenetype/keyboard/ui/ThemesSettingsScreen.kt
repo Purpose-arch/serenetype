@@ -130,7 +130,7 @@ internal fun ThemesSettingsScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Add,
-                                contentDescription = "add theme",
+                                contentDescription = s.addTheme,
                                 modifier = Modifier.size(19.dp),
                             )
                         }

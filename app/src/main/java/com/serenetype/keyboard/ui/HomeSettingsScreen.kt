@@ -155,7 +155,7 @@ internal fun HomeSettingsScreen(
                     CleanNavRow(
                         icon = Icons.Rounded.Palette,
                         title = appStringRes(R.string.route_themes),
-                        subtitle = config.themeMode.label,
+                        subtitle = s.labelFor(config.themeMode),
                         onClick = { onNavigate(SettingsRoute.THEMES) },
                     )
                     HorizontalDivider(thickness = 0.5.dp, color = dividerColor)

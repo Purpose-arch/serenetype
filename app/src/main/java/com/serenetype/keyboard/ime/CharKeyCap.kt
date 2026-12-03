@@ -85,14 +85,15 @@ internal fun CharKeyCap(
     var pressed by remember { mutableStateOf(false) }
     var showAlts by remember { mutableStateOf(false) }
     var altsSelectedIdx by remember { mutableIntStateOf(-1) }
+    var altsTouchRootX by remember { mutableFloatStateOf(Float.NaN) }
     var keyRootOrigin by remember { mutableStateOf(Offset.Zero) }
     var keySizePx by remember { mutableStateOf(IntSize.Zero) }
     val radiusPx = with(density) { radius.toPx() }
     val shadowOffsetPx = with(density) { 1.dp.toPx() }
     val borderWidthPx = with(density) { 0.75.dp.toPx() }
-    val altCellPx = with(density) { 38.dp.toPx() }
+    val altCellPx = with(density) { 40.dp.toPx() }
     val altGapPx = with(density) { 4.dp.toPx() }
-    val altPadPx = with(density) { 4.dp.toPx() }
+    val altPadPx = with(density) { 6.dp.toPx() }
     val altMarginPx = with(density) { 4.dp.toPx() }
     val cornerRad = remember(radiusPx) { CornerRadius(radiusPx, radiusPx) }
     val hasAsymmetricCorners = bottomStartOverrideDp != null || bottomEndOverrideDp != null
@@ -247,6 +248,7 @@ internal fun CharKeyCap(
                                             pressed = false
                                             previewController.hideImmediate(down.id)
                                             val anchorCenterX = keyRootOrigin.x + keySizePx.width / 2f
+                                            altsTouchRootX = keyRootOrigin.x + lastPos.x
                                             altsSelectedIdx = computeAltPopupIndex(
                                                 touchRootX = keyRootOrigin.x + lastPos.x,
                                                 anchorCenterX = anchorCenterX,
@@ -273,6 +275,7 @@ internal fun CharKeyCap(
                                                 break
                                             }
                                             if (altsTriggered && latestAlts.size > 1) {
+                                                altsTouchRootX = keyRootOrigin.x + lastPos.x
                                                 val anchorCenterX = keyRootOrigin.x + keySizePx.width / 2f
                                                 val idx = computeAltPopupIndex(
                                                     touchRootX = keyRootOrigin.x + lastPos.x,
@@ -297,6 +300,7 @@ internal fun CharKeyCap(
                                         val chosenIdx = altsSelectedIdx
                                         showAlts = false
                                         altsSelectedIdx = -1
+                                        altsTouchRootX = Float.NaN
                                         if (released && altsTriggered) {
                                             val rawAlt = latestAlts.getOrNull(chosenIdx)
                                             if (rawAlt != null) {
@@ -345,6 +349,7 @@ internal fun CharKeyCap(
                 alts = alts,
                 uppercaseAlts = uppercaseAlts,
                 selectedIdx = if (externalTouchEnabled) externalAltsSelectedIdx else altsSelectedIdx,
+                touchRootX = if (externalTouchEnabled) Float.NaN else altsTouchRootX,
                 anchorCenterX = keyRootOrigin.x + keySizePx.width / 2f,
                 hasValidAnchor = keySizePx.width > 0,
                 containerWidthPx = containerWidthPx,
@@ -375,6 +380,7 @@ internal fun GridLetterKeyCap(
     containerWidthPx: Float = 0f,
     showAlts: Boolean,
     altsSelectedIdx: Int,
+    altsTouchRootX: Float = Float.NaN,
     onDismissAlts: () -> Unit,
     onBoundsChanged: (Rect) -> Unit,
     onCommitAlt: (String) -> Unit
@@ -396,6 +402,7 @@ internal fun GridLetterKeyCap(
                 alts = alts,
                 uppercaseAlts = uppercaseAlts,
                 selectedIdx = altsSelectedIdx,
+                touchRootX = altsTouchRootX,
                 anchorCenterX = keyCenterX,
                 hasValidAnchor = keyCenterX > 0f,
                 containerWidthPx = containerWidthPx,

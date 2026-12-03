@@ -72,7 +72,7 @@ fun TextExpanderSheet(
                         showForm = true
                     }
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "add")
+                    Icon(Icons.Rounded.Add, contentDescription = s.actionAdd)
                 }
             }
 
@@ -105,7 +105,7 @@ fun TextExpanderSheet(
                                 showForm = true
                             }
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = "add snippet")
+                            Icon(Icons.Rounded.Add, contentDescription = s.expanderAddSnippet)
                         }
                     }
                 }
@@ -200,7 +200,7 @@ fun TextExpanderSheet(
                     OutlinedTextField(
                         value = expansion,
                         onValueChange = { expansion = it },
-                        label = { Text("expansion") },
+                        label = { Text(s.expanderExpansionLabel) },
                         minLines = 2,
                         maxLines = 6,
                         shape = SereneTokens.SmallShape,

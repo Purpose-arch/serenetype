@@ -49,6 +49,10 @@ import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.ClipDeleteAnim
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.clipClearLabel
+import com.serenetype.keyboard.data.clipEmptyLabel
+import com.serenetype.keyboard.data.clipTabLabel
 import com.serenetype.keyboard.data.PanelAnim
 import com.serenetype.keyboard.data.ScrollAnim
 import com.serenetype.keyboard.theme.KeyboardPalette
@@ -100,7 +104,8 @@ internal fun ClipboardPanel(
     val rowCount = if (config.showNumberRow) 5 else 4
     val animEnabled = config.animPreset != AnimationPreset.OFF
     val totalHeight = (config.keyHeightDp * rowCount + config.verticalGapDp * (rowCount - 1)).dp
-    val pinnedLabel = "pinned"
+    val s = LocalAppStrings.current
+    val pinnedLabel = s.clipTabLabel(pinned = true)
     val latestOnRemove by rememberUpdatedState(onRemove)
     val latestOnRemovePinned by rememberUpdatedState(onRemovePinned)
 
@@ -118,7 +123,7 @@ internal fun ClipboardPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             ClipboardFrostedTabPill(
-                labels = listOf("recent", pinnedLabel),
+                labels = listOf(s.clipTabLabel(pinned = false), pinnedLabel),
                 selectedIndex = pagerState.targetPage,
                 palette = palette,
                 onSelect = { idx ->
@@ -146,7 +151,7 @@ internal fun ClipboardPanel(
                         }
                     }
                 ) {
-                    Text("clear", color = if (activeHasItems) Color(0xFFE0524B) else palette.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(s.clipClearLabel(), color = if (activeHasItems) Color(0xFFE0524B) else palette.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
                 FuncKeyCap(
                     modifier = Modifier.width(52.dp),
@@ -181,7 +186,7 @@ internal fun ClipboardPanel(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = if (page == 1) "hold any clip to pin" else "clipboard is empty",
+                            text = s.clipEmptyLabel(pinned = page == 1),
                             color = palette.secondaryText,
                             fontSize = 13.sp
                         )
@@ -383,7 +388,7 @@ internal fun ClipboardPanel(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.DeleteOutline,
-                                            contentDescription = "delete",
+                                            contentDescription = s.actionDelete,
                                             tint = Color.White.copy(alpha = 0.92f),
                                             modifier = Modifier.size(17.dp)
                                         )

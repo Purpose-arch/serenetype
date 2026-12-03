@@ -55,6 +55,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.collapseLabel
+import com.serenetype.keyboard.data.expandLabel
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -747,7 +750,7 @@ fun ExpandableGlassSection(
                 }
                 Icon(
                     imageVector = Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = if (expanded) "collapse" else "expand",
+                    contentDescription = if (expanded) LocalAppStrings.current.collapseLabel() else LocalAppStrings.current.expandLabel(),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.graphicsLayer { rotationZ = chevronRotation }
                 )

@@ -253,12 +253,12 @@ internal data class AppStrings(
             clearMedia = "clear",
             hexColorLabel = "hex color",
             applyHex = "apply",
-            backdropModeDefault = "Default",
-            backdropModeColor = "Color",
-            backdropModePhoto = "Photo",
-            backdropModeVideo = "Video / GIF",
-            borderModeGlassRim = "Glass Rim",
-            borderModeBorderless = "Borderless",
+            backdropModeDefault = "default",
+            backdropModeColor = "color",
+            backdropModePhoto = "photo",
+            backdropModeVideo = "video / gif",
+            borderModeGlassRim = "glass rim",
+            borderModeBorderless = "borderless",
             smoothVideoLoop = "smooth video loop (crossfade)",
             glassSpecularRim = "glass specular rim",
             keyBorders = "key border",
@@ -450,12 +450,12 @@ internal data class AppStrings(
             clearMedia = "сбросить",
             hexColorLabel = "hex-цвет",
             applyHex = "применить",
-            backdropModeDefault = "Обычный",
-            backdropModeColor = "Цвет",
-            backdropModePhoto = "Фото",
-            backdropModeVideo = "Видео / GIF",
-            borderModeGlassRim = "Glass Rim",
-            borderModeBorderless = "Без рамки",
+            backdropModeDefault = "обычный",
+            backdropModeColor = "цвет",
+            backdropModePhoto = "фото",
+            backdropModeVideo = "видео / gif",
+            borderModeGlassRim = "glass rim",
+            borderModeBorderless = "без рамки",
             smoothVideoLoop = "плавный переход видео",
             glassSpecularRim = "стеклянный блик рамки",
             keyBorders = "рамка клавиш",
@@ -647,12 +647,12 @@ internal data class AppStrings(
             clearMedia = "скинути",
             hexColorLabel = "hex-колір",
             applyHex = "застосувати",
-            backdropModeDefault = "Звичайний",
-            backdropModeColor = "Колір",
-            backdropModePhoto = "Фото",
-            backdropModeVideo = "Відео / GIF",
-            borderModeGlassRim = "Glass Rim",
-            borderModeBorderless = "Без рамки",
+            backdropModeDefault = "звичайний",
+            backdropModeColor = "колір",
+            backdropModePhoto = "фото",
+            backdropModeVideo = "відео / gif",
+            borderModeGlassRim = "glass rim",
+            borderModeBorderless = "без рамки",
             smoothVideoLoop = "плавний перехід відео",
             glassSpecularRim = "скляний відблиск рамки",
             keyBorders = "рамка клавіш",
@@ -1061,4 +1061,112 @@ internal fun AppStrings.cornerRadiusHintLabel(stripDp: Int, cornerDp: Int): Stri
     this === AppStrings.RU -> "$stripDp dp + $cornerDp dp скругление углов"
     this === AppStrings.UK -> "$stripDp dp + $cornerDp dp заокруглення кутів"
     else -> "$stripDp dp + $cornerDp dp corner radius"
+}
+
+internal fun AppStrings.collapseLabel(): String = when {
+    this === AppStrings.RU -> "свернуть"
+    this === AppStrings.UK -> "згорнути"
+    else -> "collapse"
+}
+
+internal fun AppStrings.expandLabel(): String = when {
+    this === AppStrings.RU -> "развернуть"
+    this === AppStrings.UK -> "розгорнути"
+    else -> "expand"
+}
+
+internal fun AppStrings.labelFor(mode: ThemeMode): String = when (mode) {
+    ThemeMode.AUTO_SYSTEM -> when { this === AppStrings.RU -> "авто (система)"; this === AppStrings.UK -> "авто (система)"; else -> "auto (system)" }
+    ThemeMode.IOS_LIGHT -> when { this === AppStrings.RU -> "светлая ios"; this === AppStrings.UK -> "світла ios"; else -> "light" }
+    ThemeMode.IOS_DARK -> when { this === AppStrings.RU -> "тёмная ios"; this === AppStrings.UK -> "темна ios"; else -> "dark" }
+    ThemeMode.LIQUID_GLASS_LIGHT -> when { this === AppStrings.RU -> "светлое стекло"; this === AppStrings.UK -> "світле скло"; else -> "liquid glass light" }
+    ThemeMode.LIQUID_GLASS_DARK -> when { this === AppStrings.RU -> "тёмное стекло"; this === AppStrings.UK -> "темне скло"; else -> "liquid glass dark" }
+    ThemeMode.OLED_PURE -> when { this === AppStrings.RU -> "oled чёрная"; this === AppStrings.UK -> "oled чорна"; else -> "oled black" }
+    ThemeMode.CUSTOM -> when { this === AppStrings.RU -> "своя тема"; this === AppStrings.UK -> "власна тема"; else -> "custom palette" }
+}
+
+internal fun AppStrings.imeFullWidthLabel(): String = when {
+    this === AppStrings.RU -> "на всю ширину"
+    this === AppStrings.UK -> "на всю ширину"
+    else -> "full width"
+}
+
+internal fun AppStrings.clipClearLabel(): String = when {
+    this === AppStrings.RU -> "очистить"
+    this === AppStrings.UK -> "очистити"
+    else -> "clear"
+}
+
+internal fun AppStrings.clipTabLabel(pinned: Boolean): String = if (pinned) {
+    when { this === AppStrings.RU -> "закреплено"; this === AppStrings.UK -> "закріплено"; else -> "pinned" }
+} else {
+    when { this === AppStrings.RU -> "недавние"; this === AppStrings.UK -> "нещодавні"; else -> "recent" }
+}
+
+internal fun AppStrings.clipEmptyLabel(pinned: Boolean): String = if (pinned) {
+    when { this === AppStrings.RU -> "закреплённых записей нет"; this === AppStrings.UK -> "закріплених записів немає"; else -> "no pinned clips yet" }
+} else {
+    when { this === AppStrings.RU -> "буфер обмена пуст"; this === AppStrings.UK -> "буфер обміну порожній"; else -> "clipboard is empty" }
+}
+
+internal fun AppStrings.emojiSearchLabel(): String = when {
+    this === AppStrings.RU -> "поиск эмодзи"
+    this === AppStrings.UK -> "пошук емодзі"
+    else -> "search emoji"
+}
+
+internal fun AppStrings.emojiRecentLabel(): String = when {
+    this === AppStrings.RU -> "недавние"
+    this === AppStrings.UK -> "нещодавні"
+    else -> "recent"
+}
+
+internal fun AppStrings.emojiEmptyRecentLabel(): String = when {
+    this === AppStrings.RU -> "недавних эмодзи пока нет"
+    this === AppStrings.UK -> "нещодавніх емодзі поки немає"
+    else -> "no recent emojis yet"
+}
+
+internal fun AppStrings.emojiNoMatchLabel(): String = when {
+    this === AppStrings.RU -> "ничего не найдено"
+    this === AppStrings.UK -> "нічого не знайдено"
+    else -> "no matches"
+}
+
+internal fun AppStrings.emojiCategoryLabel(rawTitle: String): String = when (rawTitle.lowercase()) {
+    "recent" -> emojiRecentLabel()
+    "smileys" -> when { this === AppStrings.RU -> "смайлы"; this === AppStrings.UK -> "смайли"; else -> "smileys" }
+    "people" -> when { this === AppStrings.RU -> "люди"; this === AppStrings.UK -> "люди"; else -> "people" }
+    "animals" -> when { this === AppStrings.RU -> "животные"; this === AppStrings.UK -> "тварини"; else -> "animals" }
+    "food" -> when { this === AppStrings.RU -> "еда"; this === AppStrings.UK -> "їжа"; else -> "food" }
+    "travel" -> when { this === AppStrings.RU -> "путешествия"; this === AppStrings.UK -> "подорожі"; else -> "travel" }
+    "activities" -> when { this === AppStrings.RU -> "занятия"; this === AppStrings.UK -> "заняття"; else -> "activities" }
+    "objects" -> when { this === AppStrings.RU -> "предметы"; this === AppStrings.UK -> "предмети"; else -> "objects" }
+    "symbols" -> when { this === AppStrings.RU -> "символы"; this === AppStrings.UK -> "символи"; else -> "symbols" }
+    "flags" -> when { this === AppStrings.RU -> "флаги"; this === AppStrings.UK -> "прапори"; else -> "flags" }
+    else -> rawTitle.lowercase()
+}
+
+internal fun AppStrings.topBarSearchLabel(): String = when {
+    this === AppStrings.RU -> "поиск"
+    this === AppStrings.UK -> "пошук"
+    else -> "search"
+}
+
+internal fun AppStrings.topBarCloseSearchDesc(): String = when {
+    this === AppStrings.RU -> "закрыть поиск"
+    this === AppStrings.UK -> "закрити пошук"
+    else -> "close search"
+}
+
+internal fun AppStrings.topBarDismissDesc(): String = when {
+    this === AppStrings.RU -> "скрыть"
+    this === AppStrings.UK -> "приховати"
+    else -> "dismiss"
+}
+
+internal fun AppStrings.topBarSensitiveDesc(): String = when {
+    this === AppStrings.RU -> "приватное поле"
+    this === AppStrings.UK -> "приватне поле"
+    else -> "sensitive"
 }

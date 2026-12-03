@@ -51,6 +51,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.topBarCloseSearchDesc
+import com.serenetype.keyboard.data.topBarDismissDesc
+import com.serenetype.keyboard.data.topBarSearchLabel
+import com.serenetype.keyboard.data.topBarSensitiveDesc
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.delay
@@ -472,7 +477,7 @@ internal fun OneTimeSensitivePasteChip(
     ) {
         Icon(
             imageVector = Icons.Rounded.Lock,
-            contentDescription = "sensitive",
+            contentDescription = LocalAppStrings.current.topBarSensitiveDesc(),
             tint = palette.accent,
             modifier = Modifier.size(15.dp)
         )
@@ -494,7 +499,7 @@ internal fun OneTimeSensitivePasteChip(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
-                contentDescription = "dismiss",
+                contentDescription = LocalAppStrings.current.topBarDismissDesc(),
                 tint = palette.secondaryText,
                 modifier = Modifier.size(13.dp)
             )
@@ -543,12 +548,12 @@ internal fun EmojiSearchBarStrip(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Search,
-                contentDescription = "search",
+                contentDescription = LocalAppStrings.current.topBarSearchLabel(),
                 tint = palette.accent,
                 modifier = Modifier.size(15.dp)
             )
             Text(
-                text = if (query.isEmpty()) "search..." else query,
+                text = if (query.isEmpty()) "${LocalAppStrings.current.topBarSearchLabel()}..." else query,
                 color = if (query.isEmpty()) palette.secondaryText else palette.keyText,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
@@ -595,7 +600,7 @@ internal fun EmojiSearchBarStrip(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
-                contentDescription = "close search",
+                contentDescription = LocalAppStrings.current.topBarCloseSearchDesc(),
                 tint = palette.keyText,
                 modifier = Modifier.size(16.dp)
             )

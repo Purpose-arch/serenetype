@@ -102,7 +102,7 @@ internal fun BlacklistSheet(
                 OutlinedTextField(
                     value = input,
                     onValueChange = { raw -> input = raw.filter { !it.isWhitespace() } },
-                    label = { Text("word to block") },
+                    label = { Text(s.blacklistWordLabel) },
                     singleLine = true,
                     shape = SereneTokens.InnerShape,
                     modifier = Modifier.weight(1f)
@@ -118,7 +118,7 @@ internal fun BlacklistSheet(
                     },
                     shape = SereneTokens.InnerShape
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "add", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Add, contentDescription = s.actionAdd, modifier = Modifier.size(18.dp))
                 }
             }
 

@@ -70,7 +70,12 @@ import androidx.compose.ui.zIndex
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.CandidateBarMode
 import com.serenetype.keyboard.data.CardBorderMode
+import androidx.compose.runtime.CompositionLocalProvider
+import com.serenetype.keyboard.data.AppLocaleManager
+import com.serenetype.keyboard.data.AppStrings
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.imeFullWidthLabel
 import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.input.TypingTimeRecorder
 import com.serenetype.keyboard.theme.KeyboardPalette
@@ -287,6 +292,9 @@ fun KeyboardUI(
     val concentricBottomStartDp = if (config.oneHandedMode != OneHandedMode.RIGHT) concentricBottomOuterDp else config.funcCornerRadiusDp
     val concentricBottomEndDp = if (config.oneHandedMode != OneHandedMode.LEFT) concentricBottomOuterDp else config.funcCornerRadiusDp
 
+    val resolvedLang = remember(config.appLanguage) { AppLocaleManager.resolveCode(config.appLanguage) }
+    val appStrings = remember(resolvedLang) { AppStrings.forCode(resolvedLang) }
+    CompositionLocalProvider(LocalAppStrings provides appStrings) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -920,6 +928,7 @@ fun KeyboardUI(
                 .zIndex(50f)
         )
     }
+    }
 }
 
 @Composable
@@ -939,7 +948,7 @@ private fun OneHandedSideHandle(
     ) {
         Icon(
             imageVector = Icons.Rounded.OpenInFull,
-            contentDescription = "full width",
+            contentDescription = LocalAppStrings.current.imeFullWidthLabel(),
             tint = palette.secondaryText
         )
     }

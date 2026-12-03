@@ -15,6 +15,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -114,10 +115,11 @@ internal fun KeyRowsGrid(
     var gridRootOrigin by remember { mutableStateOf(Offset.Zero) }
     var gridAltsKey by remember { mutableStateOf<String?>(null) }
     var gridAltsSelectedIdx by remember { mutableIntStateOf(0) }
+    var gridAltsTouchRootX by remember { mutableFloatStateOf(Float.NaN) }
 
-    val altCellPx = remember(density) { with(density) { 38.dp.toPx() } }
+    val altCellPx = remember(density) { with(density) { 40.dp.toPx() } }
     val altGapPx = remember(density) { with(density) { 4.dp.toPx() } }
-    val altPadPx = remember(density) { with(density) { 4.dp.toPx() } }
+    val altPadPx = remember(density) { with(density) { 6.dp.toPx() } }
     val altMarginPx = remember(density) { with(density) { 4.dp.toPx() } }
     val flickUpPx = remember(density) { with(density) { 24.dp.toPx() } }
     val edgeGuardPx = remember(density) { with(density) { 14.dp.toPx() } }
@@ -371,6 +373,7 @@ internal fun KeyRowsGrid(
                                                 val c = (pressedKeyCounts[ptr.keyId] ?: 1) - 1
                                                 if (c <= 0) pressedKeyCounts.remove(ptr.keyId) else pressedKeyCounts[ptr.keyId] = c
                                                 previewController.hideImmediate(change.id)
+                                                gridAltsTouchRootX = ptr.lastPos.x
                                                 gridAltsSelectedIdx = computeAltPopupIndex(
                                                     touchRootX = ptr.lastPos.x,
                                                     anchorCenterX = ptr.rect.center.x,
@@ -466,6 +469,7 @@ internal fun KeyRowsGrid(
                                                         val c = (pressedKeyCounts[ptr.keyId] ?: 1) - 1
                                                         if (c <= 0) pressedKeyCounts.remove(ptr.keyId) else pressedKeyCounts[ptr.keyId] = c
                                                         previewController.hideImmediate(change.id)
+                                                        gridAltsTouchRootX = ptr.lastPos.x
                                                         gridAltsSelectedIdx = computeAltPopupIndex(
                                                             touchRootX = ptr.lastPos.x,
                                                             anchorCenterX = ptr.rect.center.x,
@@ -710,6 +714,7 @@ internal fun KeyRowsGrid(
                                             containerWidthPx = rootWidthPx,
                                             showAlts = gridAltsKey == key,
                                             altsSelectedIdx = if (gridAltsKey == key) gridAltsSelectedIdx else -1,
+                                            altsTouchRootX = if (gridAltsKey == key) gridAltsTouchRootX else Float.NaN,
                                             onDismissAlts = onDismiss,
                                             onBoundsChanged = onBounds,
                                             onCommitAlt = onChar
