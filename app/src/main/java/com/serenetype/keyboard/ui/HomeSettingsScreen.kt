@@ -43,6 +43,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.appStringRes
+import com.serenetype.keyboard.data.labelFor
+import com.serenetype.keyboard.data.languageDisplayName
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.R
@@ -63,6 +65,7 @@ internal fun HomeSettingsScreen(
     onRefreshImeStatus: () -> Unit,
     onNavigate: (SettingsRoute) -> Unit,
 ) {
+    val s = LocalAppStrings.current
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -173,7 +176,7 @@ internal fun HomeSettingsScreen(
                     CleanNavRow(
                         icon = Icons.Rounded.AutoAwesome,
                         title = appStringRes(R.string.route_animations),
-                        subtitle = appStringRes(R.string.home_animations_sub, config.animPreset.label),
+                        subtitle = appStringRes(R.string.home_animations_sub, s.labelFor(config.animPreset)),
                         onClick = { onNavigate(SettingsRoute.ANIMATIONS) },
                     )
                     HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
@@ -181,7 +184,7 @@ internal fun HomeSettingsScreen(
                         icon = Icons.Rounded.Language,
                         title = appStringRes(R.string.route_typing),
                         subtitle = config.enabledLanguages.joinToString(", ") {
-                            KeyboardLayouts.languages[it]?.displayName ?: it
+                            s.languageDisplayName(it)
                         },
                         onClick = { onNavigate(SettingsRoute.TYPING) },
                     )

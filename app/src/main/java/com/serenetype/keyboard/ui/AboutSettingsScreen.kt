@@ -40,6 +40,7 @@ internal fun AboutSettingsScreen(
     onExportClick: () -> Unit,
     onImportClick: () -> Unit,
 ) {
+    val s = LocalAppStrings.current
     val versionName = remember(context) {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
