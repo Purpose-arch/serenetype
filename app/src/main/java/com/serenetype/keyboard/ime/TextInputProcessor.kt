@@ -220,8 +220,7 @@ internal class TextInputProcessor(
         if (imeCaps) return true
         val before = runCatching { ic.getTextBeforeCursor(32, 0)?.toString() }.getOrNull()
             ?: editorCache.getBefore(32, ic)
-        if (before.isEmpty() || before.endsWith('
-')) return true
+        if (before.isEmpty() || before.endsWith('\n')) return true
         val trimmed = before.trimEnd()
         if (trimmed.isEmpty()) return true
         val last = trimmed.last()
@@ -588,7 +587,7 @@ internal class TextInputProcessor(
             runCatching { ic.getTextBeforeCursor(64, 0)?.toString() }.getOrNull() ?: ""
         } else ""
 
-        val prevForDot = if (before.length >= 2 && before.endsWith(" ")) before[before.length - 2] else ' '
+        val prevForDot = if (before.length >= 2 && before.endsWith(" ")) before[before.length - 2] else '\u0000'
         if (!isPassword &&
             config.doubleSpacePeriod &&
             now - lastSpaceTime < 650L &&
