@@ -205,10 +205,32 @@ internal class TextInputProcessor(
     }
 
     fun shouldAutoCap(): Boolean {
+        if (isPasswordProvider() || isNoSuggestionsProvider()) return false
         val ic = icProvider() ?: return false
         val info = editorInfoProvider() ?: return false
         if (info.inputType == InputType.TYPE_NULL) return false
-        return runCatching { ic.getCursorCapsMode(info.inputType) != 0 }.getOrDefault(false)
+        val inputClass = info.inputType and InputType.TYPE_MASK_CLASS
+        if (inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE) return false
+        val variation = info.inputType and InputType.TYPE_MASK_VARIATION
+        if (variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+            variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
+            variation == InputType.TYPE_TEXT_VARIATION_URI
+        ) return false
+        val imeCaps = runCatching { ic.getCursorCapsMode(info.inputType) != 0 }.getOrDefault(false)
+        if (imeCaps) return true
+        val before = runCatching { ic.getTextBeforeCursor(32, 0)?.toString() }.getOrNull()
+            ?: editorCache.getBefore(32, ic)
+        if (before.isEmpty() || before.endsWith('
+')) return true
+        val trimmed = before.trimEnd()
+        if (trimmed.isEmpty()) return true
+        val last = trimmed.last()
+        if ((last == '.' || last == '!' || last == '?') &&
+            (before.last().isWhitespace() || pendingSmartSpace)
+        ) {
+            return true
+        }
+        return false
     }
 
     fun refreshCandidates() {
@@ -353,13 +375,28 @@ internal class TextInputProcessor(
                     return
                 }
             }
+            if (!isPassword && config.smartPunctuation && session.currentWord.isEmpty()) {
+                val ic = icProvider()
+                val beforePunct = prefetched ?: (if (ic != null) runCatching { ic.getTextBeforeCursor(4, 0)?.toString() }.getOrNull() else null)
+                if (ic != null && beforePunct != null && beforePunct.length >= 2 && beforePunct.last() == ' ') {
+                    val prevCh = beforePunct[beforePunct.length - 2]
+                    if (prevCh.isLetterOrDigit() || prevCh in charArrayOf(')', '"', '»', '’')) {
+                        markSelfEdit()
+                        ic.deleteSurroundingText(1, 0)
+                        editorCache.onDeleteSurrounding(1)
+                        prefetched = beforePunct.dropLast(1)
+                    }
+                }
+            }
             commitWithAutocorrect(ch, config, prefetchedBefore = prefetched)
             if (!isPassword && config.smartPunctuation) {
                 pendingSmartSpace = true
             }
             autoInsertedSpaceAfterPunct = false
-            if (!isPassword && config.autoCap && (ch == "." || ch == "!" || ch == "?") && shiftStateProvider() == 0 && shouldAutoCap()) {
-                onShiftStateChange(1)
+            if (!isPassword && config.autoCap && (ch == "." || ch == "!" || ch == "?") && shiftStateProvider() != 2) {
+                if (config.smartPunctuation || shouldAutoCap()) {
+                    onShiftStateChange(1)
+                }
             } else if (shiftStateProvider() == 1) {
                 onShiftStateChange(0)
             }
@@ -551,12 +588,14 @@ internal class TextInputProcessor(
             runCatching { ic.getTextBeforeCursor(64, 0)?.toString() }.getOrNull() ?: ""
         } else ""
 
+        val prevForDot = if (before.length >= 2 && before.endsWith(" ")) before[before.length - 2] else ' '
         if (!isPassword &&
             config.doubleSpacePeriod &&
-            now - lastSpaceTime < 350 &&
+            now - lastSpaceTime < 650L &&
             before.length >= 2 &&
             before.endsWith(" ") &&
-            before[before.length - 2].isLetterOrDigit()
+            !prevForDot.isWhitespace() &&
+            prevForDot !in charArrayOf('.', ',', '!', '?', ';', ':', '-')
         ) {
             session.lastCorrection = null
             session.finishWord(null)
@@ -565,9 +604,10 @@ internal class TextInputProcessor(
             ic.deleteSurroundingText(1, 0)
             ic.commitText(". ", 1)
             ic.endBatchEdit()
+            editorCache.onDeleteSurrounding(1)
+            editorCache.onCommitText(". ")
             pushUndo(" ", ". ")
             if (config.autoCap && shiftStateProvider() != 2) onShiftStateChange(1)
-        } else {
             commitWithAutocorrect(" ", config, prefetchedBefore = before)
             if (!isPassword && config.autoCap && shiftStateProvider() != 2 && shouldAutoCap()) {
                 onShiftStateChange(1)

@@ -552,20 +552,20 @@ internal fun KeyRowsGrid(
             ) {
                 val totalRows = rowMeta.size
                 rowMeta.forEachIndexed { rowIdx, rowKeys ->
-                    val hasFuncKeys = rowKeys.any { it.raw == "SHIFT" || it.raw == "BACK" || it.raw == "ALT_SYM" || it.raw == "ALT_123" }
-                    val letterKeysInRow = rowKeys.count { it.raw != "SHIFT" && it.raw != "BACK" && it.raw != "ALT_SYM" && it.raw != "ALT_123" }
+                    val funcKeysInRow = rowKeys.count { it.raw == "SHIFT" || it.raw == "BACK" || it.raw == "ALT_SYM" || it.raw == "ALT_123" }
+                    val letterKeysInRow = rowKeys.size - funcKeysInRow
                     val minFuncWidth = unitKeyWidth * if (maxRowLen >= 11) 1.24f else 1.32f
                     val rawRemaining = effectiveGridWidth - unitKeyWidth * letterKeysInRow - gapDp * (rowKeys.size - 1)
-                    val (rowKeyWidth, funcWidth) = if (!hasFuncKeys) {
+                    val (rowKeyWidth, funcWidth) = if (currentLayer == KeyboardLayer.NUMPAD || funcKeysInRow == 0) {
                         unitKeyWidth to unitKeyWidth
-                    } else if (rawRemaining / 2f >= minFuncWidth) {
-                        unitKeyWidth to (rawRemaining / 2f)
+                    } else if (rawRemaining / funcKeysInRow >= minFuncWidth) {
+                        unitKeyWidth to (rawRemaining / funcKeysInRow)
                     } else if (letterKeysInRow > 0) {
-                        val rowLetterW = ((effectiveGridWidth - minFuncWidth * 2f - gapDp * (rowKeys.size - 1)) / letterKeysInRow)
+                        val rowLetterW = ((effectiveGridWidth - minFuncWidth * funcKeysInRow - gapDp * (rowKeys.size - 1)) / letterKeysInRow)
                             .coerceAtLeast(20.dp)
                         rowLetterW to minFuncWidth
                     } else {
-                        unitKeyWidth to (rawRemaining / 2f).coerceAtLeast(unitKeyWidth)
+                        unitKeyWidth to (rawRemaining / funcKeysInRow).coerceAtLeast(unitKeyWidth)
                     }
                     val splitIdx = (rowKeys.size + 1) / 2
 

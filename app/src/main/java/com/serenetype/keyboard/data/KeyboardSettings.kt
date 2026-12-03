@@ -215,6 +215,26 @@ data class CustomThemeSpec(
     val accentColorHex: String
 )
 
+enum class CardBorderMode(val id: String, val label: String) {
+    GLASS_RIM("glass_rim", "Glass Rim"),
+    BORDERLESS("borderless", "Borderless");
+
+    companion object {
+        fun fromId(id: String?): CardBorderMode = entries.firstOrNull { it.id == id } ?: GLASS_RIM
+    }
+}
+
+enum class BottomBackdropType(val id: String, val label: String) {
+    NONE("none", "Default"),
+    COLOR("color", "Color"),
+    IMAGE("image", "Photo"),
+    VIDEO("video", "Video / GIF");
+
+    companion object {
+        fun fromId(id: String?): BottomBackdropType = entries.firstOrNull { it.id == id } ?: NONE
+    }
+}
+
 @Immutable
 data class KeyboardConfig(
     val themeMode: ThemeMode = ThemeMode.IOS_26_GLASS,
@@ -320,7 +340,12 @@ data class KeyboardConfig(
     val splitKeyboardMode: SplitKeyboardMode = SplitKeyboardMode.AUTO,
     val showSoftOnHardwareKeyboard: Boolean = false,
     val bilingualSuggestionsEnabled: Boolean = true,
-    val inlineAutofillEnabled: Boolean = true
+    val inlineAutofillEnabled: Boolean = true,
+    val cardBorderMode: CardBorderMode = CardBorderMode.GLASS_RIM,
+    val cardBorderWidthDp: Float = 1.0f,
+    val bottomBackdropType: BottomBackdropType = BottomBackdropType.NONE,
+    val bottomBackdropColorArgb: Long = 0xFF10131AL,
+    val bottomBackdropPath: String = ""
 ) {
     companion object {
         val DEFAULT_TOP_BAR_LONG_PRESS: Map<String, String> = mapOf(
@@ -454,6 +479,11 @@ class SettingsRepository(private val context: Context) {
         val SHOW_SOFT_ON_HW_KEYBOARD = booleanPreferencesKey("show_soft_on_hw_keyboard")
         val BILINGUAL_SUGGESTIONS = booleanPreferencesKey("bilingual_suggestions")
         val INLINE_AUTOFILL = booleanPreferencesKey("inline_autofill")
+        val CARD_BORDER_MODE = stringPreferencesKey("card_border_mode")
+        val CARD_BORDER_WIDTH = floatPreferencesKey("card_border_width")
+        val BOTTOM_BACKDROP_TYPE = stringPreferencesKey("bottom_backdrop_type")
+        val BOTTOM_BACKDROP_COLOR = longPreferencesKey("bottom_backdrop_color")
+        val BOTTOM_BACKDROP_PATH = stringPreferencesKey("bottom_backdrop_path")
     }
 
     val recentEmojisFlow: Flow<List<String>> = context.keyboardDataStore.data
@@ -589,7 +619,12 @@ class SettingsRepository(private val context: Context) {
                 splitKeyboardMode = SplitKeyboardMode.fromId(prefs[Keys.SPLIT_KEYBOARD_MODE] ?: default.splitKeyboardMode.id),
                 showSoftOnHardwareKeyboard = prefs[Keys.SHOW_SOFT_ON_HW_KEYBOARD] ?: default.showSoftOnHardwareKeyboard,
                 bilingualSuggestionsEnabled = prefs[Keys.BILINGUAL_SUGGESTIONS] ?: default.bilingualSuggestionsEnabled,
-                inlineAutofillEnabled = prefs[Keys.INLINE_AUTOFILL] ?: default.inlineAutofillEnabled
+                inlineAutofillEnabled = prefs[Keys.INLINE_AUTOFILL] ?: default.inlineAutofillEnabled,
+                cardBorderMode = CardBorderMode.fromId(prefs[Keys.CARD_BORDER_MODE] ?: default.cardBorderMode.id),
+                cardBorderWidthDp = (prefs[Keys.CARD_BORDER_WIDTH] ?: default.cardBorderWidthDp).coerceIn(0.5f, 3.0f),
+                bottomBackdropType = BottomBackdropType.fromId(prefs[Keys.BOTTOM_BACKDROP_TYPE] ?: default.bottomBackdropType.id),
+                bottomBackdropColorArgb = prefs[Keys.BOTTOM_BACKDROP_COLOR] ?: default.bottomBackdropColorArgb,
+                bottomBackdropPath = prefs[Keys.BOTTOM_BACKDROP_PATH] ?: default.bottomBackdropPath
             )
         }
         .distinctUntilChanged()
@@ -690,6 +725,7 @@ class SettingsRepository(private val context: Context) {
             "punctWeight" -> prefs[Keys.PUNCT_WEIGHT] = value.coerceIn(0.6f, 1.5f)
             "textSize" -> prefs[Keys.TEXT_SIZE] = value.coerceIn(16f, 30f)
             "topCornerRadius" -> prefs[Keys.TOP_CORNER_RADIUS] = value.coerceIn(0f, 32f)
+            "cardBorderWidth" -> prefs[Keys.CARD_BORDER_WIDTH] = value.coerceIn(0.5f, 3.0f)
         }
     }
 
@@ -731,6 +767,18 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setSplitKeyboardMode(mode: SplitKeyboardMode) {
         context.keyboardDataStore.edit { it[Keys.SPLIT_KEYBOARD_MODE] = mode.id }
+    }
+
+    suspend fun setCardBorderMode(mode: CardBorderMode) {
+        context.keyboardDataStore.edit { it[Keys.CARD_BORDER_MODE] = mode.id }
+    }
+
+    suspend fun setBottomBackdrop(type: BottomBackdropType, colorArgb: Long? = null, path: String? = null) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.BOTTOM_BACKDROP_TYPE] = type.id
+            if (colorArgb != null) prefs[Keys.BOTTOM_BACKDROP_COLOR] = colorArgb
+            if (path != null) prefs[Keys.BOTTOM_BACKDROP_PATH] = path
+        }
     }
 
     suspend fun setSmartTapMode(mode: SmartTapMode) = context.keyboardDataStore.edit {

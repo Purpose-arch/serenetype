@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.CandidateBarMode
+import com.serenetype.keyboard.data.CardBorderMode
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.input.TypingTimeRecorder
@@ -178,56 +179,84 @@ fun KeyboardUI(
         }
     }
 
-    val topSheetShape = remember(config.topCornerRadiusDp) {
-        if (config.topCornerRadiusDp > 0f) {
-            RoundedCornerShape(topStart = config.topCornerRadiusDp.dp, topEnd = config.topCornerRadiusDp.dp)
-        } else {
-            RoundedCornerShape(0.dp)
-        }
+    val cardRadiusDp = config.topCornerRadiusDp.coerceAtLeast(0f)
+    val cardShape = remember(cardRadiusDp) {
+        if (cardRadiusDp > 0f) RoundedCornerShape(cardRadiusDp.dp) else RoundedCornerShape(0.dp)
     }
-    val topSpecularBrush = remember(palette.topSpecularHighlight) {
-        if (palette.topSpecularHighlight != Color.Transparent) {
+    val cardRimBrush = remember(
+        config.cardBorderMode,
+        palette.topSpecularHighlight,
+        palette.glassRimTop,
+        palette.glassRimBottom
+    ) {
+        if (config.cardBorderMode == CardBorderMode.GLASS_RIM) {
+            val topRim = when {
+                palette.topSpecularHighlight != Color.Transparent -> palette.topSpecularHighlight
+                palette.glassRimTop != Color.Transparent -> palette.glassRimTop
+                else -> Color.White.copy(alpha = 0.28f)
+            }
+            val bottomRim = if (palette.glassRimBottom != Color.Transparent) {
+                palette.glassRimBottom
+            } else {
+                Color.White.copy(alpha = 0.14f)
+            }
+            val midRim = topRim.copy(alpha = topRim.alpha * 0.22f)
             Brush.verticalGradient(
-                0.0f to palette.topSpecularHighlight,
-                0.35f to palette.topSpecularHighlight.copy(alpha = palette.topSpecularHighlight.alpha * 0.25f),
-                1.0f to Color.Transparent
+                0.0f to topRim,
+                0.28f to midRim,
+                0.72f to midRim,
+                1.0f to bottomRim
             )
         } else null
+    }
+    val topPadDp = if (cardRadiusDp > 0f) maxOf(config.sidePaddingDp, 10f) else 6f
+    val cardBottomPadDp = if (cardRadiusDp > 0f) maxOf(config.sidePaddingDp, 3f) else 3f
+    val topBarExtraSideDp = if (cardRadiusDp > 0f) (topPadDp - config.sidePaddingDp).coerceAtLeast(0f) else 0f
+    val navBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val effectiveBottomDp = maxOf(config.bottomPaddingDp.dp, navBottomDp + 6.dp)
+    val concentricBottomOuterDp = if (cardRadiusDp > 0f) {
+        (cardRadiusDp - maxOf(config.sidePaddingDp, cardBottomPadDp)).coerceAtLeast(config.funcCornerRadiusDp)
+    } else {
+        config.funcCornerRadiusDp
     }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .onSizeChanged { rootWidthPx = it.width.toFloat() }
-            .then(if (config.topCornerRadiusDp > 0f) Modifier.clip(topSheetShape) else Modifier)
-            .background(palette.trayBackground, topSheetShape)
-            .then(
-                if (topSpecularBrush != null) {
-                    Modifier.border(0.85.dp, topSpecularBrush, topSheetShape)
-                } else Modifier
-            )
     ) {
-        val topPadDp = if (config.topCornerRadiusDp > 0f) maxOf(config.sidePaddingDp, 10f) else 6f
-        val topBarExtraSideDp = if (config.topCornerRadiusDp > 0f) (topPadDp - config.sidePaddingDp).coerceAtLeast(0f) else 0f
-        val navBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val effectiveBottomDp = maxOf(config.bottomPaddingDp.dp, navBottomDp + 6.dp)
-        val concentricBottomOuterDp = if (config.topCornerRadiusDp > 0f) {
-            (config.topCornerRadiusDp - config.sidePaddingDp).coerceAtLeast(config.funcCornerRadiusDp)
-        } else {
-            config.funcCornerRadiusDp
-        }
-
-        Row(
+        BottomBackdropLayer(
+            config = config,
+            palette = palette,
             modifier = Modifier
+                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(
-                    start = config.sidePaddingDp.dp,
-                    end = config.sidePaddingDp.dp,
-                    top = topPadDp.dp,
-                    bottom = effectiveBottomDp
-                ),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+                .height(effectiveBottomDp + cardRadiusDp.dp)
+        )
+
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (cardRadiusDp > 0f) Modifier.clip(cardShape) else Modifier)
+                    .background(palette.trayBackground, cardShape)
+                    .then(
+                        if (cardRimBrush != null) {
+                            Modifier.border(config.cardBorderWidthDp.coerceIn(0.5f, 3.0f).dp, cardRimBrush, cardShape)
+                        } else Modifier
+                    )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = config.sidePaddingDp.dp,
+                            end = config.sidePaddingDp.dp,
+                            top = topPadDp.dp,
+                            bottom = cardBottomPadDp.dp
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
             if (config.oneHandedMode == OneHandedMode.RIGHT) {
                 OneHandedSideHandle(
                     palette = palette,
@@ -758,6 +787,14 @@ fun KeyboardUI(
                     modifier = Modifier.weight(0.14f)
                 )
             }
+                }
+            }
+
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(effectiveBottomDp)
+            )
         }
 
         if (config.showKeyPopup) {

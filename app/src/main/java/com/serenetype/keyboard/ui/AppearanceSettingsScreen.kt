@@ -164,6 +164,15 @@ internal fun AppearanceSettingsScreen(
         }
 
         item {
+            BottomAreaSettingsSection(
+                context = context,
+                config = config,
+                topCornerDraft = topCornerDraft,
+                repository = repository,
+            )
+        }
+
+        item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 ExpressiveSwitchRow("glass specular rim", config.glassSpecularRim, expressiveShape(0, 5)) {
                     scope.launch { repository.setBool("glassSpecularRim", it) }
