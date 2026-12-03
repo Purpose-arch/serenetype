@@ -30,8 +30,12 @@ jobs:
             VER="${GITHUB_REF_NAME#v}"
             CODE="${GITHUB_RUN_NUMBER}"
             IS_RELEASE="true"
+            IS_PRERELEASE="false"
+            if [[ "$VER" == *-* ]]; then
+              IS_PRERELEASE="true"
+            fi
           else
-            LAST_TAG="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo 'v1.0')"
+            LAST_TAG="$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-beta-*' 2>/dev/null || echo 'v1.0')"
             BASE="${LAST_TAG#v}"
             MAJOR="${BASE%%.*}"
             REST="${BASE#*.}"
@@ -46,10 +50,12 @@ jobs:
             VER="${MAJOR}.${NEXT_MINOR}-beta-${COUNT}"
             CODE="$((100 + GITHUB_RUN_NUMBER))"
             IS_RELEASE="false"
+            IS_PRERELEASE="true"
           fi
           echo "name=$VER" >> "$GITHUB_OUTPUT"
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "is_release=$IS_RELEASE" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
 
       - name: Cache offline assets
         uses: actions/cache@v4
@@ -114,26 +120,29 @@ jobs:
           if [ "${{ steps.version.outputs.is_release }}" = "true" ]; then
             cp app/build/outputs/apk/online/release/app-online-release.apk dist/SereneType-online.apk
             cp app/build/outputs/apk/offline/release/app-offline-release.apk dist/SereneType-offline.apk
-            (cd dist && sha256sum SereneType-online.apk SereneType-offline.apk > SHA256SUMS.txt)
           else
             cp app/build/outputs/apk/online/release/app-online-release.apk "dist/SereneType-${VER}-online.apk"
             cp app/build/outputs/apk/offline/release/app-offline-release.apk "dist/SereneType-${VER}-offline.apk"
           fi
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
 
-      - name: Upload Beta APKs as workflow artifacts
-        if: steps.version.outputs.is_release == 'false'
+      - name: Upload PR Artifacts
+        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: serenetype-${{ steps.version.outputs.name }}
           path: dist/*.apk
-          retention-days: 30
+          retention-days: 14
 
-      - name: Publish GitHub Release
-        if: steps.version.outputs.is_release == 'true'
+      - name: Publish GitHub Release or Beta Pre-release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ steps.version.outputs.name }}
+          name: SereneType v${{ steps.version.outputs.name }}
+          prerelease: ${{ steps.version.outputs.is_prerelease == 'true' }}
+          make_latest: ${{ steps.version.outputs.is_prerelease == 'false' }}
           files: |
-            dist/SereneType-online.apk
-            dist/SereneType-offline.apk
+            dist/*.apk
             dist/SHA256SUMS.txt
           generate_release_notes: true
