@@ -163,6 +163,8 @@ internal object MorphologyEngine {
                 if (dict.getWordFrequency(beforeLast + "е" + last) >= 60 ||
                     dict.getWordFrequency(beforeLast + "о" + last) >= 60 ||
                     dict.getWordFrequency(beforeLast + "ё" + last) >= 60 ||
+                    dict.getWordFrequency(beforeLast + "е" + last + "ь") >= 60 ||
+                    dict.getWordFrequency(beforeLast + "о" + last + "ь") >= 60 ||
                     dict.getWordFrequency(beforeLast + "е" + last + "а") >= 60 ||
                     dict.getWordFrequency(beforeLast + "о" + last + "а") >= 60
                 ) return true

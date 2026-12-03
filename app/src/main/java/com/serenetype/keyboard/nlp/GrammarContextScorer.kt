@@ -104,44 +104,44 @@ internal object GrammarContextScorer {
         when (p1) {
             in RU_PREP_PREPOSITIONAL -> {
                 if (cand in setOf("мне", "тебе", "нём", "нем", "ней", "нас", "вас", "них", "себе", "чём", "чем", "ком", "этом", "этой", "том", "той")) return 2100
+                if (cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ами") || cand.endsWith("ями") || cand.endsWith("ого") || cand.endsWith("его")) return -850
                 if (cand.endsWith("ом") || cand.endsWith("ем") || cand.endsWith("ой") || cand.endsWith("ей") ||
                     cand.endsWith("ых") || cand.endsWith("их") || cand.endsWith("ах") || cand.endsWith("ях") ||
                     cand.endsWith("ии") || cand.endsWith("е") || cand.endsWith("и")
                 ) return 1450
-                if (cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ами") || cand.endsWith("ями") || cand.endsWith("ого") || cand.endsWith("его")) return -850
             }
             in RU_PREP_LOC_ACC -> {
-                if (cand in setOf("этом", "этой", "эту", "это", "ней", "нём", "нем", "них", "нас", "вас", "неё", "нее", "него", "него", "себе", "себя")) return 1850
+                if (cand in setOf("этом", "этой", "эту", "это", "ней", "нём", "нем", "них", "нас", "вас", "неё", "нее", "него", "себе", "себя")) return 1850
+                if (cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ами") || cand.endsWith("ями")) return -700
                 if (cand.endsWith("е") || cand.endsWith("и") || cand.endsWith("ии") ||
                     cand.endsWith("ах") || cand.endsWith("ях") || cand.endsWith("ом") || cand.endsWith("ем") ||
                     cand.endsWith("ой") || cand.endsWith("ей") || cand.endsWith("ую") || cand.endsWith("юю") ||
                     cand.endsWith("у") || cand.endsWith("ю")
                 ) return 1200
-                if (cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ами") || cand.endsWith("ями")) return -700
             }
             in RU_PREP_GENITIVE -> {
                 if (cand in setOf("меня", "тебя", "него", "неё", "нее", "нас", "вас", "них", "себя", "этого", "этой", "того", "той", "чего", "кого")) return 2100
+                if (cand.endsWith("ом") || cand.endsWith("ем") || cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ами") || cand.endsWith("ями")) return -750
                 if (cand.endsWith("ого") || cand.endsWith("его") || cand.endsWith("ов") || cand.endsWith("ев") || cand.endsWith("ёв") ||
                     cand.endsWith("ых") || cand.endsWith("их") || cand.endsWith("ей") || cand.endsWith("ой") ||
                     cand.endsWith("а") || cand.endsWith("я") || cand.endsWith("ы") || cand.endsWith("и")
                 ) return 1350
-                if (cand.endsWith("ом") || cand.endsWith("ем") || cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ами") || cand.endsWith("ями")) return -750
             }
             in RU_PREP_DATIVE -> {
                 if (cand in setOf("мне", "тебе", "нему", "ней", "нам", "вам", "ним", "себе", "этому", "этой", "тому", "той", "чему", "кому")) return 2100
+                if (cand.endsWith("ого") || cand.endsWith("его") || cand.endsWith("ами") || cand.endsWith("ями") || cand.endsWith("ах") || cand.endsWith("ях")) return -750
                 if (cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ам") || cand.endsWith("ям") ||
                     cand.endsWith("ым") || cand.endsWith("им") || cand.endsWith("ой") || cand.endsWith("ей") ||
                     cand.endsWith("у") || cand.endsWith("ю") || cand.endsWith("е") || cand.endsWith("и")
                 ) return 1350
-                if (cand.endsWith("ого") || cand.endsWith("его") || cand.endsWith("ами") || cand.endsWith("ями") || cand.endsWith("ах") || cand.endsWith("ях")) return -750
             }
             in RU_PREP_INSTRUMENTAL -> {
                 if (cand in setOf("мной", "мною", "тобой", "тобою", "ним", "ней", "нами", "вами", "ними", "собой", "собою", "этим", "этой", "тем", "той", "кем", "чем")) return 2100
+                if (cand.endsWith("ого") || cand.endsWith("его") || cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ах") || cand.endsWith("ях")) return -800
                 if (cand.endsWith("ым") || cand.endsWith("им") || cand.endsWith("ыми") || cand.endsWith("ими") ||
                     cand.endsWith("ами") || cand.endsWith("ями") || cand.endsWith("ом") || cand.endsWith("ем") || cand.endsWith("ём") ||
                     cand.endsWith("ой") || cand.endsWith("ей") || cand.endsWith("ёй") || cand.endsWith("ью")
                 ) return 1450
-                if (cand.endsWith("ого") || cand.endsWith("его") || cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ах") || cand.endsWith("ях")) return -800
             }
             in RU_PREP_ACC -> {
                 if (cand in setOf("меня", "тебя", "него", "неё", "нее", "нас", "вас", "них", "себя", "это", "эту", "того", "ту")) return 1950
