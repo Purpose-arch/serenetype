@@ -901,7 +901,8 @@ internal class TextInputProcessor(
                     prevWord2 = p2,
                     touchPoints = touches,
                     keyCenters = keyCentersMap,
-                    avgKeyWidthPx = avgKeyWidthPx
+                    avgKeyWidthPx = avgKeyWidthPx,
+                    autocorrectMode = config.autocorrectMode
                 )
             }
             if (suggestion != null && suggestion != word) {

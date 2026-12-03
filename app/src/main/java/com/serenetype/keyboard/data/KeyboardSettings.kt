@@ -57,6 +57,21 @@ enum class SmartTapMode(val label: String, val alphaWeight: Float) {
     STRONG("strong", 2.35f)
 }
 
+enum class AutocorrectMode(
+    val id: String,
+    val label: String,
+    val marginDelta: Int,
+    val minUnknownScore: Int
+) {
+    LIGHT("light", "light", 1100, 3400),
+    BALANCED("balanced", "balanced", 550, 2600),
+    AGGRESSIVE("aggressive", "aggressive", 150, 2100);
+
+    companion object {
+        fun fromId(id: String?): AutocorrectMode = entries.find { it.id == id } ?: BALANCED
+    }
+}
+
 enum class CandidateBarMode(val label: String) {
     OFF("off"),
     SEPARATE("separate"),
@@ -252,6 +267,7 @@ data class KeyboardConfig(
     val autoCap: Boolean = false,
     val doubleSpacePeriod: Boolean = false,
     val autocorrectEnabled: Boolean = true,
+    val autocorrectMode: AutocorrectMode = AutocorrectMode.BALANCED,
     val smartTapMode: SmartTapMode = SmartTapMode.BALANCED,
     val candidateBarMode: CandidateBarMode = CandidateBarMode.OFF,
 
@@ -383,6 +399,7 @@ class SettingsRepository(private val context: Context) {
         val AUTO_CAP = booleanPreferencesKey("auto_cap")
         val DOUBLE_SPACE_DOT = booleanPreferencesKey("double_space_dot")
         val AUTOCORRECT = booleanPreferencesKey("autocorrect")
+        val AUTOCORRECT_MODE = stringPreferencesKey("autocorrect_mode")
         val SMART_TAP_MODE = stringPreferencesKey("smart_tap_mode")
         val CANDIDATE_BAR_MODE = stringPreferencesKey("candidate_bar_mode")
         val PINNED_CLIPS_JSON = stringPreferencesKey("pinned_clips_json")
@@ -520,6 +537,7 @@ class SettingsRepository(private val context: Context) {
                 autoCap = prefs[Keys.AUTO_CAP] ?: default.autoCap,
                 doubleSpacePeriod = prefs[Keys.DOUBLE_SPACE_DOT] ?: default.doubleSpacePeriod,
                 autocorrectEnabled = prefs[Keys.AUTOCORRECT] ?: default.autocorrectEnabled,
+                autocorrectMode = AutocorrectMode.fromId(prefs[Keys.AUTOCORRECT_MODE] ?: default.autocorrectMode.id),
                 smartTapMode = runCatching {
                     SmartTapMode.valueOf(prefs[Keys.SMART_TAP_MODE] ?: default.smartTapMode.name)
                 }.getOrDefault(default.smartTapMode),
@@ -717,6 +735,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setSmartTapMode(mode: SmartTapMode) = context.keyboardDataStore.edit {
         it[Keys.SMART_TAP_MODE] = mode.name
+    }
+
+    suspend fun setAutocorrectMode(mode: AutocorrectMode) = context.keyboardDataStore.edit {
+        it[Keys.AUTOCORRECT_MODE] = mode.id
     }
 
     suspend fun setCandidateBarMode(mode: CandidateBarMode) = context.keyboardDataStore.edit {

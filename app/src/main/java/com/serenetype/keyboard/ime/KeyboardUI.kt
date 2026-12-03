@@ -119,6 +119,7 @@ fun KeyboardUI(
     onRemovePinnedClip: (String) -> Unit = {},
     onClearPinnedClips: () -> Unit = {},
     onCandidateClick: (String) -> Unit = {},
+    onCandidateLongPress: (String) -> Unit = {},
     inlineAutofillChips: List<InlineAutofillChip> = emptyList(),
     forceNumpad: Boolean = false,
     onToggleNumberRow: () -> Unit = {},
@@ -419,6 +420,7 @@ fun KeyboardUI(
                             showBorder = showTopBorder,
                             animEnabled = config.animPreset != AnimationPreset.OFF,
                             onCandidateClick = onCandidateClick,
+                            onCandidateLongPress = onCandidateLongPress,
                             modifier = Modifier.padding(horizontal = topBarExtraSideDp.dp)
                         )
                         2 -> Row(
@@ -457,6 +459,7 @@ fun KeyboardUI(
                                 showBorder = showTopBorder,
                                 animEnabled = config.animPreset != AnimationPreset.OFF,
                                 onCandidateClick = onCandidateClick,
+                            onCandidateLongPress = onCandidateLongPress,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -495,6 +498,7 @@ fun KeyboardUI(
                         showBorder = showTopBorder,
                         animEnabled = config.animPreset != AnimationPreset.OFF,
                         onCandidateClick = onCandidateClick,
+                            onCandidateLongPress = onCandidateLongPress,
                         modifier = Modifier.padding(horizontal = if (!showTopUtility) topBarExtraSideDp.dp else 0.dp)
                     )
                     Spacer(modifier = Modifier.height(6.dp))

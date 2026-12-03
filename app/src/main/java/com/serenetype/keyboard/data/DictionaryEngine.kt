@@ -581,7 +581,9 @@ class DictionaryEngine private constructor(private val context: Context) {
     }
 
     fun learnWord(rawWord: String, lang: String = "en", prevWord1: String? = null, prevWord2: String? = null) {
-        val w = rawWord.trim().lowercase()
+        val trimmed = rawWord.trim()
+        if (hasAccidentalMidUpper(trimmed)) return
+        val w = trimmed.lowercase()
         if (w.length < 2 || w.length > 32 || !isValidWordToken(w)) return
         for (i in 0 until w.length - 2) {
             if (w[i] == w[i + 1] && w[i + 1] == w[i + 2]) return
@@ -737,25 +739,27 @@ class DictionaryEngine private constructor(private val context: Context) {
     }
 
     private fun trySplitMissedSpace(lower: String, lang: String): String? {
-        if (lower.length < 5) return null
+        if (lower.length < 3) return null
         val dict = binaryDicts[lang] ?: return null
         var bestSplit: String? = null
         var bestScore = Long.MIN_VALUE
 
         // 0. 1-letter common word split: "уменя" -> "у меня", "iam" -> "I am", "alot" -> "a lot"
         val singleSet = ONE_LETTER_WORDS[lang]
-        if (singleSet != null && lower.length >= 3) {
+        if (singleSet != null) {
             val firstCh = lower.substring(0, 1)
             if (firstCh in singleSet) {
                 val right = lower.substring(1)
                 val rf = dict.getWordFrequency(right)
                 if (rf >= 280) {
                     val outLeft = if (lang == "en" && firstCh == "i") "I" else firstCh
-                    bestScore = rf.toLong() * 800L
+                    val bgBoost = contextBonus(right, lang, firstCh, null).toLong() * 400L
+                    bestScore = rf.toLong() * 800L + bgBoost
                     bestSplit = "$outLeft $right"
                 }
             }
         }
+        if (lower.length < 4) return bestSplit
 
         // 1. Direct split: "goodmorning" -> "good morning" (pick highest joint frequency)
         val userMap = userWordsByLang[lang]
@@ -1018,6 +1022,15 @@ class DictionaryEngine private constructor(private val context: Context) {
         return primary
     }
 
+    internal fun hasAccidentalMidUpper(word: String): Boolean {
+        if (word.length < 2) return false
+        if (word.all { !it.isLetter() || it.isUpperCase() }) return false
+        for (i in 1 until word.length) {
+            if (word[i].isUpperCase()) return true
+        }
+        return false
+    }
+
     fun suggestCorrection(
         word: String,
         lang: String,
@@ -1025,7 +1038,8 @@ class DictionaryEngine private constructor(private val context: Context) {
         prevWord2: String? = null,
         touchPoints: List<Pair<Float, Float>?> = emptyList(),
         keyCenters: Map<Char, Pair<Float, Float>> = emptyMap(),
-        avgKeyWidthPx: Float = 0f
+        avgKeyWidthPx: Float = 0f,
+        autocorrectMode: AutocorrectMode = AutocorrectMode.BALANCED
     ): String? {
         if (!loaded) return null
         if (lang == "en" && word == "i") return "I"
@@ -1034,6 +1048,7 @@ class DictionaryEngine private constructor(private val context: Context) {
         if (!isValidWordToken(word)) return null
         if (word.all { it.isUpperCase() } && len > 1) return null
 
+        val midUpper = hasAccidentalMidUpper(word)
         val lower = word.lowercase()
         if (isBlocked(lower)) return null
         if (lang == "en") {
@@ -1045,7 +1060,9 @@ class DictionaryEngine private constructor(private val context: Context) {
                 return preserveCase(word, hyphenated)
             }
         }
-        if (isKnown(lower, lang)) return null
+        if (isKnown(lower, lang)) {
+            return if (midUpper) preserveCase(word, lower) else null
+        }
 
         var bestWord: String? = null
         var bestScore = Int.MIN_VALUE
@@ -1089,47 +1106,53 @@ class DictionaryEngine private constructor(private val context: Context) {
             }
         }
 
-        // 3. Inflected ending correction (declensions & conjugations)
-        if (bestWord == null || bestScore < 4200) {
+        // 3. Inflected ending correction (declensions & conjugations) competes by score
+        if (bestWord == null || bestScore < 4400) {
             binaryDicts[lang]?.let { dict ->
                 MorphologyEngine.suggestInflectedCorrection(lower, lang, dict, ::isBlocked)?.let { inf ->
-                    return preserveCase(word, inf)
+                    val infScore = 4400 + contextBonus(inf, lang, p1, p2)
+                    if (infScore > bestScore) {
+                        bestScore = infScore
+                        bestWord = inf
+                    }
                 }
             }
         }
 
-        // 4. Missed-space split fallback if stronger than weak single-word edit
-        if (bestWord == null || bestScore < 4200) {
+        // 4. Missed-space split competes by score against weak single-word edits
+        if (bestWord == null || bestScore < 4300) {
             trySplitMissedSpace(lower, lang)?.let { split ->
-                return preserveCase(word, split)
+                val firstPart = split.substringBefore(' ')
+                val splitScore = 4300 + contextBonus(firstPart, lang, p1, p2)
+                if (splitScore > bestScore) {
+                    bestScore = splitScore
+                    bestWord = split
+                }
             }
         }
 
-        if (bestScore < 2600) return null
+        val minScore = if (len <= 2) autocorrectMode.minUnknownScore + 800 else autocorrectMode.minUnknownScore
+        if (bestScore < minScore) return null
+        val userOrigHits = langUserWords?.get(lower) ?: 0
+        if (userOrigHits > 0) {
+            val origScore = 4500 + (ln((userOrigHits + 1).toDouble()) * 900.0).toInt() + contextBonus(lower, lang, p1, p2)
+            if (bestScore - origScore < autocorrectMode.marginDelta) return null
+        }
         val result = bestWord ?: return null
         return preserveCase(word, result)
     }
 
-    private fun preserveCase(original: String, corrected: String): String {
+    internal fun preserveCase(original: String, corrected: String): String {
         if (corrected.startsWith("i'") || corrected.startsWith("I'")) {
             return "I" + corrected.substring(1)
         }
-        if (original.length > 1 && original.all { it.isUpperCase() }) {
+        if (original.length > 1 && original.all { !it.isLetter() || it.isUpperCase() } && original.any { it.isLetter() }) {
             return corrected.uppercase()
         }
-        val hasMixedCase = original.any { it.isUpperCase() } && original.any { it.isLowerCase() }
-        if (hasMixedCase && original.length == corrected.length) {
-            val sb = StringBuilder(corrected.length)
-            for (i in corrected.indices) {
-                val c = corrected[i]
-                sb.append(if (original[i].isUpperCase()) c.uppercaseChar() else c)
-            }
-            return sb.toString()
-        }
         return if (original.firstOrNull()?.isUpperCase() == true) {
-            corrected.replaceFirstChar { it.uppercase() }
+            corrected.lowercase().replaceFirstChar { it.uppercase() }
         } else {
-            corrected
+            corrected.lowercase()
         }
     }
 

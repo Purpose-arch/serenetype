@@ -437,6 +437,23 @@ class BinaryDict private constructor(
             return if (dx * dx + dy * dy <= maxNeighborDistSq) hitBonus else -600
         }
 
+        fun phoneticPairScore(a: Char, b: Char): Int = when {
+            (a == 'о' && b == 'а') || (a == 'а' && b == 'о') -> 1150
+            (a == 'е' && b == 'и') || (a == 'и' && b == 'е') -> 1100
+            (a == 'и' && b == 'я') || (a == 'я' && b == 'и') -> 950
+            (a == 'т' && b == 'д') || (a == 'д' && b == 'т') -> 1050
+            (a == 'п' && b == 'б') || (a == 'б' && b == 'п') -> 1050
+            (a == 'с' && b == 'з') || (a == 'з' && b == 'с') -> 1050
+            (a == 'ф' && b == 'в') || (a == 'в' && b == 'ф') -> 1000
+            (a == 'г' && b == 'к') || (a == 'к' && b == 'г') -> 1000
+            (a == 'е' && b == 'ё') || (a == 'ё' && b == 'е') -> 1400
+            (a == 'a' && b == 'e') || (a == 'e' && b == 'a') -> 1100
+            (a == 'e' && b == 'i') || (a == 'i' && b == 'e') -> 1050
+            (a == 'c' && b == 'k') || (a == 'k' && b == 'c') -> 1050
+            (a == 'c' && b == 's') || (a == 's' && b == 'c') -> 1050
+            else -> Int.MIN_VALUE
+        }
+
         var currentVisitBudget = maxDfsVisits
         fun dfs(nodeOff: Int, wordIdx: Int, depth: Int, editsLeft: Int, editsUsed: Int, scoreAcc: Int) {
             if (depth >= pathBuf.size || dfsVisits >= currentVisitBudget) return
@@ -497,8 +514,12 @@ class BinaryDict private constructor(
                 }
             }
 
-            // 3. Deletion (skip accidental extra tap at wordIdx)
-            val delBonus = if (wordIdx > 0) neighborProximityBonus(targetCh, lowerWord[wordIdx - 1], 1800) else 0
+            // 3. Deletion (skip accidental double-tap or adjacent extra tap at wordIdx)
+            val delBonus = when {
+                wordIdx > 0 && targetCh == lowerWord[wordIdx - 1] -> 2050
+                wordIdx > 0 -> neighborProximityBonus(targetCh, lowerWord[wordIdx - 1], 1800)
+                else -> 0
+            }
             dfs(nodeOff, wordIdx + 1, depth, editsLeft - 1, editsUsed + 1, scoreAcc + delBonus)
 
             // 4. Substitution & Insertion across children
@@ -508,11 +529,12 @@ class BinaryDict private constructor(
                 if (ch == targetCh) continue
                 val childOff = buf.getInt(entryOff + 2)
 
-                // Substitution with continuous spatial score
-                val subSpatial = continuousSpatialScore(wordIdx, ch)
-                if (subSpatial != Int.MIN_VALUE) {
+                // Substitution with continuous spatial score + phonetic fallback
+                val spatialSub = continuousSpatialScore(wordIdx, ch)
+                val subScore = if (spatialSub != Int.MIN_VALUE) spatialSub else phoneticPairScore(targetCh, ch)
+                if (subScore != Int.MIN_VALUE) {
                     pathBuf[depth] = ch
-                    dfs(childOff, wordIdx + 1, depth + 1, editsLeft - 1, editsUsed + 1, scoreAcc + subSpatial)
+                    dfs(childOff, wordIdx + 1, depth + 1, editsLeft - 1, editsUsed + 1, scoreAcc + subScore)
                 }
 
                 // Insertion (missed letter before targetCh — allow double-letters & any omitted key)

@@ -269,6 +269,7 @@ internal fun CandidateStrip(
     showBorder: Boolean = false,
     animEnabled: Boolean = true,
     onCandidateClick: (String) -> Unit,
+    onCandidateLongPress: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -297,6 +298,7 @@ internal fun CandidateStrip(
             )
             val latestCand by rememberUpdatedState(cand)
             val latestOnClick by rememberUpdatedState(onCandidateClick)
+            val latestOnLongPress by rememberUpdatedState(onCandidateLongPress)
             val isPrimary = idx == 0 && cand != null
 
             Box(
@@ -307,9 +309,13 @@ internal fun CandidateStrip(
                     .clip(chipShape)
                     .background(if (isPrimary) palette.funcKeyBackground else Color.Transparent)
                     .then(
-                        if (isPrimary && showBorder && palette.keyBorder != Color.Transparent) {
-                            Modifier.border(0.75.dp, palette.keyBorder, chipShape)
-                        } else Modifier
+                        when {
+                            isPrimary && palette.accent != Color.Transparent ->
+                                Modifier.border(0.9.dp, palette.accent.copy(alpha = 0.35f), chipShape)
+                            isPrimary && showBorder && palette.keyBorder != Color.Transparent ->
+                                Modifier.border(0.75.dp, palette.keyBorder, chipShape)
+                            else -> Modifier
+                        }
                     )
                     .pointerInput(idx) {
                         detectTapGestures(
@@ -322,6 +328,9 @@ internal fun CandidateStrip(
                             },
                             onTap = {
                                 latestCand?.let { latestOnClick(it) }
+                            },
+                            onLongPress = {
+                                latestCand?.let { latestOnLongPress(it) }
                             }
                         )
                     }

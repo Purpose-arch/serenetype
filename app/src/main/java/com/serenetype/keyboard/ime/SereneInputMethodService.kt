@@ -380,6 +380,14 @@ class SereneInputMethodService : InputMethodService(),
                     }
                 }
                 val onCandidateClickCb = remember { { cand: String -> inputProcessor.handleCandidateClick(cand) } }
+                val onCandidateLongPressCb = remember {
+                    { cand: String ->
+                        hapticHelper.perform(latestConfig)
+                        dictionary.rejectWord(cand, latestConfig.activeLanguage)
+                        serviceScope.launch(Dispatchers.IO) { repository.addBlacklistedWord(cand) }
+                        inputProcessor.refreshCandidates()
+                    }
+                }
 
                 KeyboardUI(
                     inputSessionId = inputSessionId,
@@ -425,6 +433,7 @@ class SereneInputMethodService : InputMethodService(),
                     onRemovePinnedClip = onRemovePinnedClipCb,
                     onClearPinnedClips = onClearPinnedClipsCb,
                     onCandidateClick = onCandidateClickCb,
+                    onCandidateLongPress = onCandidateLongPressCb,
                     inlineAutofillChips = inlineAutofillChips,
                     forceNumpad = forceNumpad,
                     onSetOneHandedMode = { mode ->

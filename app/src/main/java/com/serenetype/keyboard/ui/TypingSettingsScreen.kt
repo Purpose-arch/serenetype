@@ -38,6 +38,7 @@ import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.theme.SereneMotion
+import com.serenetype.keyboard.data.AutocorrectMode
 import com.serenetype.keyboard.data.SmartTapMode
 import kotlinx.coroutines.launch
 
@@ -118,6 +119,38 @@ internal fun TypingSettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 ExpressiveSwitchRow("t9 autocorrect", config.autocorrectEnabled, expressiveShape(0, 4)) {
                     scope.launch { repository.setBool("autocorrect", it) }
+                }
+                if (config.autocorrectEnabled) {
+                    Surface(
+                        shape = SereneTokens.InnerShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            AutocorrectMode.entries.forEach { mode ->
+                                val selected = config.autocorrectMode == mode
+                                Surface(
+                                    onClick = { scope.launch { repository.setAutocorrectMode(mode) } },
+                                    modifier = Modifier.weight(1f),
+                                    shape = SereneTokens.SmallShape,
+                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                ) {
+                                    Text(
+                                        text = mode.label,
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
                 ExpressiveSwitchRow("auto-caps", config.autoCap, expressiveShape(1, 4)) {
                     scope.launch { repository.setBool("autoCap", it) }
