@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.theme.SereneMotion
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -55,6 +56,7 @@ internal fun BlacklistSheet(
     onClearAll: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val s = LocalAppStrings.current
     var input by remember { mutableStateOf("") }
     val sortedWords = remember(words) { words.sorted() }
 
@@ -78,7 +80,7 @@ internal fun BlacklistSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("word blacklist", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text(s.wordBlacklistCount.replace(" (%d)", "").trim(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     Text(
                         "blocked words are never suggested or learned",
                         fontSize = 12.sp,
@@ -87,7 +89,7 @@ internal fun BlacklistSheet(
                 }
                 if (sortedWords.isNotEmpty()) {
                     TextButton(onClick = onClearAll) {
-                        Text("clear all")
+                        Text(s.actionClearAll)
                     }
                 }
             }
@@ -137,7 +139,7 @@ internal fun BlacklistSheet(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("blacklist is empty", fontWeight = FontWeight.Medium)
+                            Text(s.blacklistEmpty, fontWeight = FontWeight.Medium)
                             Text(
                                 "add typos or unwanted words to hide them from t9",
                                 fontSize = 12.sp,
@@ -165,7 +167,7 @@ internal fun BlacklistSheet(
                                     ) {
                                         Icon(
                                             Icons.Rounded.Close,
-                                            contentDescription = "remove",
+                                            contentDescription = s.actionRemove,
                                             modifier = Modifier.size(14.dp)
                                         )
                                     }

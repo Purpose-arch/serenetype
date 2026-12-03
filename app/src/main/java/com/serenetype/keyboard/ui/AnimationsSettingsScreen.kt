@@ -17,6 +17,7 @@ fun AnimationsSettingsScreen(
     repository: SettingsRepository
 ) {
     val scope = rememberCoroutineScope()
+    val s = LocalAppStrings.current
 
     LazyColumn(
         modifier = Modifier
@@ -32,13 +33,13 @@ fun AnimationsSettingsScreen(
                 color = MaterialTheme.colorScheme.surfaceContainerLow
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("preset", fontWeight = FontWeight.Medium)
+                    Text(s.animPresetTitle, fontWeight = FontWeight.Medium)
                     Text(
                         text = when (config.animPreset) {
-                            AnimationPreset.OFF -> "all keyboard animations disabled"
-                            AnimationPreset.BALANCED -> "clean, fast fades & minimal motion"
-                            AnimationPreset.FLUID -> "signature radial wave, slide & fly-out physics"
-                            AnimationPreset.CUSTOM -> "custom per-transition configuration"
+                            AnimationPreset.OFF -> s.animDescOff
+                            AnimationPreset.BALANCED -> s.animDescMinimal
+                            AnimationPreset.FLUID -> s.animDescApple
+                            AnimationPreset.CUSTOM -> s.animDescCustom
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -46,7 +47,7 @@ fun AnimationsSettingsScreen(
                     LiquidGlassSegmentedRow(
                         items = AnimationPreset.entries,
                         selectedItem = config.animPreset,
-                        labelProvider = { it.label },
+                        labelProvider = { s.labelFor(it) },
                         onSelect = { preset ->
                             scope.launch { repository.applyAnimationPreset(preset) }
                         }
@@ -56,108 +57,108 @@ fun AnimationsSettingsScreen(
         }
 
         item(contentType = "sym_header") {
-            Text("symbols & layers", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text(s.animSymbolsHeader, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         }
 
         item(contentType = "sym_enter") {
             AnimOptionCard(
-                title = "123 enter",
-                subtitle = "opening numbers & symbols",
+                title = s.animSymEnter,
+                subtitle = s.animSymEnterSub,
                 items = SymEnterAnim.entries,
                 selected = config.symEnterAnim,
-                labelProvider = { it.label },
+                labelProvider = { s.labelFor(it) },
                 onSelect = { scope.launch { repository.setCustomAnimation(symEnter = it) } }
             )
         }
 
         item(contentType = "sym_return") {
             AnimOptionCard(
-                title = "abc return",
-                subtitle = "returning back to letters",
+                title = s.animSymReturn,
+                subtitle = s.animSymReturnSub,
                 items = SymReturnAnim.entries,
                 selected = config.symReturnAnim,
-                labelProvider = { it.label },
+                labelProvider = { s.labelFor(it) },
                 onSelect = { scope.launch { repository.setCustomAnimation(symReturn = it) } }
             )
         }
 
         item(contentType = "sym_switch") {
             AnimOptionCard(
-                title = "123 ↔ #+= switch",
-                subtitle = "switching between symbol pages",
+                title = s.animSymSwitch,
+                subtitle = s.animSymSwitchSub,
                 items = SymSwitchAnim.entries,
                 selected = config.symSwitchAnim,
-                labelProvider = { it.label },
+                labelProvider = { s.labelFor(it) },
                 onSelect = { scope.launch { repository.setCustomAnimation(symSwitch = it) } }
             )
         }
 
         item(contentType = "panels_header") {
-            Text("panels & popups", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text(s.animPanelsHeader, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         }
 
         item(contentType = "emoji_panel") {
             AnimOptionCard(
-                title = "emoji panel",
-                subtitle = "opening & grid wave",
+                title = s.animEmojiPanel,
+                subtitle = s.animEmojiPanelSub,
                 items = PanelAnim.entries,
                 selected = config.emojiPanelAnim,
-                labelProvider = { it.label },
+                labelProvider = { s.labelFor(it) },
                 onSelect = { scope.launch { repository.setCustomAnimation(emojiPanel = it) } }
             )
         }
 
         item(contentType = "clip_panel") {
             AnimOptionCard(
-                title = "clipboard panel",
-                subtitle = "opening & card cascade",
+                title = s.animClipPanel,
+                subtitle = s.animClipPanelSub,
                 items = PanelAnim.entries,
                 selected = config.clipboardPanelAnim,
-                labelProvider = { it.label },
+                labelProvider = { s.labelFor(it) },
                 onSelect = { scope.launch { repository.setCustomAnimation(clipboardPanel = it) } }
             )
         }
 
         item(contentType = "clip_del") {
             AnimOptionCard(
-                title = "clipboard delete",
-                subtitle = "swipe-to-delete card exit",
+                title = s.animClipDelete,
+                subtitle = s.animClipDeleteSub,
                 items = ClipDeleteAnim.entries,
                 selected = config.clipboardDeleteAnim,
-                labelProvider = { it.label },
+                labelProvider = { s.labelFor(it) },
                 onSelect = { scope.launch { repository.setCustomAnimation(clipboardDelete = it) } }
             )
         }
 
         item(contentType = "quick_popup") {
             AnimOptionCard(
-                title = "hold 123 popup",
-                subtitle = "quick symbol tray when holding 123",
+                title = s.animQuickPopup,
+                subtitle = s.animQuickPopupSub,
                 items = QuickPopupAnim.entries,
                 selected = config.quickSymbolPopupAnim,
-                labelProvider = { it.label },
+                labelProvider = { s.labelFor(it) },
                 onSelect = { scope.launch { repository.setCustomAnimation(quickPopup = it) } }
             )
         }
 
         item(contentType = "emoji_scroll") {
             AnimOptionCard(
-                title = "emoji scroll",
-                subtitle = "animating emojis while scrolling",
+                title = s.animEmojiScroll,
+                subtitle = s.animEmojiScrollSub,
                 items = ScrollAnim.entries,
                 selected = config.emojiScrollAnim,
-                labelProvider = { it.label },
+                labelProvider = { s.labelFor(it) },
                 onSelect = { scope.launch { repository.setCustomAnimation(emojiScroll = it) } }
             )
         }
 
         item(contentType = "clip_scroll") {
             AnimOptionCard(
-                title = "clipboard scroll",
-                subtitle = "animating cards while scrolling",
+                title = s.animClipScroll,
+                subtitle = s.animClipScrollSub,
                 items = ScrollAnim.entries,
                 selected = config.clipboardScrollAnim,
-                labelProvider = { it.label },
+                labelProvider = { s.labelFor(it) },
                 onSelect = { scope.launch { repository.setCustomAnimation(clipboardScroll = it) } }
             )
         }

@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.appStringRes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -159,7 +160,7 @@ internal fun AboutSettingsScreen(
                     }
                     Icon(
                         imageVector = Icons.Rounded.OpenInNew,
-                        contentDescription = "open github",
+                        contentDescription = s.openGithub,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(19.dp),
                     )

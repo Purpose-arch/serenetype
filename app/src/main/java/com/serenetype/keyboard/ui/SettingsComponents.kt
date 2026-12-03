@@ -30,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.dictDisabledLabel
 import com.serenetype.keyboard.ime.KeyboardIcons
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
@@ -211,6 +213,7 @@ internal fun DictDownloadRow(
     onToggleEnabled: (Boolean) -> Unit,
     onDelete: () -> Unit
 ) {
+    val s = LocalAppStrings.current
     Surface(
         onClick = { if (!BuildConfig.IS_OFFLINE_BUILD && !isLoading && !isDownloaded) onDownload() },
         shape = shape,
@@ -233,7 +236,7 @@ internal fun DictDownloadRow(
                     )
                 } else if (isDownloaded && !isEnabled) {
                     Text(
-                        text = "disabled",
+                        text = s.dictDisabledLabel(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -263,7 +266,7 @@ internal fun DictDownloadRow(
                         IconButton(onClick = onDelete) {
                             Icon(
                                 imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = "delete dictionary",
+                                contentDescription = s.actionDelete,
                                 modifier = Modifier.size(19.dp)
                             )
                         }
@@ -271,7 +274,7 @@ internal fun DictDownloadRow(
                 }
                 else -> Icon(
                     imageVector = Icons.Rounded.Download,
-                    contentDescription = "download",
+                    contentDescription = s.emojiDownloadDesc,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )

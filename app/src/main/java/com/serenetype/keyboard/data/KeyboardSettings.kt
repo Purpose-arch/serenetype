@@ -259,6 +259,7 @@ data class KeyboardConfig(
     val keyHeightDp: Float = 36.0f,
     val sidePaddingDp: Float = 2.5f,
     val bottomPaddingDp: Float = 46.2f,
+    val topPaddingDp: Float = 46.2f,
     val showKeyShadow: Boolean = true,
     val showKeyBorder: Boolean = false,
 
@@ -403,6 +404,7 @@ class SettingsRepository(private val context: Context) {
         val KEY_HEIGHT = floatPreferencesKey("key_height")
         val SIDE_PAD = floatPreferencesKey("side_pad")
         val BOTTOM_PAD = floatPreferencesKey("bottom_pad")
+        val TOP_PAD = floatPreferencesKey("top_pad")
         val SHOW_SHADOW = booleanPreferencesKey("show_shadow")
         val SHOW_BORDER = booleanPreferencesKey("show_border")
         val TOP_CORNER_RADIUS = floatPreferencesKey("top_corner_radius")
@@ -556,6 +558,7 @@ class SettingsRepository(private val context: Context) {
                 keyHeightDp = (prefs[Keys.KEY_HEIGHT] ?: default.keyHeightDp).coerceIn(36f, 62f),
                 sidePaddingDp = (prefs[Keys.SIDE_PAD] ?: default.sidePaddingDp).coerceIn(0f, 24f),
                 bottomPaddingDp = (prefs[Keys.BOTTOM_PAD] ?: default.bottomPaddingDp).coerceIn(2f, 102f),
+                topPaddingDp = (prefs[Keys.TOP_PAD] ?: prefs[Keys.BOTTOM_PAD] ?: default.topPaddingDp).coerceIn(2f, 102f),
                 showKeyShadow = prefs[Keys.SHOW_SHADOW] ?: default.showKeyShadow,
                 showKeyBorder = prefs[Keys.SHOW_BORDER] ?: default.showKeyBorder,
                 topCornerRadiusDp = (prefs[Keys.TOP_CORNER_RADIUS] ?: default.topCornerRadiusDp).coerceIn(0f, 32f),
@@ -737,6 +740,7 @@ class SettingsRepository(private val context: Context) {
             "keyHeight" -> prefs[Keys.KEY_HEIGHT] = value.coerceIn(36f, 62f)
             "sidePad" -> prefs[Keys.SIDE_PAD] = value.coerceIn(0f, 24f)
             "bottomPad" -> prefs[Keys.BOTTOM_PAD] = value.coerceIn(2f, 102f)
+            "topPad" -> prefs[Keys.TOP_PAD] = value.coerceIn(2f, 102f)
             "symWeight" -> prefs[Keys.SYM_WEIGHT] = value.coerceIn(0.9f, 2.2f)
             "spaceWeight" -> prefs[Keys.SPACE_WEIGHT] = value.coerceIn(2.4f, 6.5f)
             "enterWeight" -> prefs[Keys.ENTER_WEIGHT] = value.coerceIn(1.1f, 2.6f)
@@ -970,6 +974,7 @@ class SettingsRepository(private val context: Context) {
         prefs[Keys.KEY_HEIGHT] = 47.0f
         prefs[Keys.SIDE_PAD] = 2.5f
         prefs[Keys.BOTTOM_PAD] = 36.0f
+        prefs[Keys.TOP_PAD] = 36.0f
         prefs[Keys.BOTTOM_ORDER] = "123,COMMA,SPACE,PERIOD,ENTER"
         prefs[Keys.SYM_WEIGHT] = 1.4f
         prefs[Keys.SPACE_WEIGHT] = 4.3f

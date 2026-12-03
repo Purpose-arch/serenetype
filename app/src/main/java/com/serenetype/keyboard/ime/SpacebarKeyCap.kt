@@ -12,6 +12,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -110,6 +114,7 @@ internal fun SpacebarKeyCap(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .clip(shape)
                 .drawBehind {
                     drawOutline(
                         outline = shape.createOutline(size, layoutDirection, this),
@@ -205,21 +210,39 @@ internal fun SpacebarKeyCap(
                 },
             contentAlignment = Alignment.Center
         ) {
-            val shownLabel = if (cursorMode) "◀  cursor  ▶" else label
-            if (shownLabel.isNotEmpty()) {
-                AnimatedContent(
-                    targetState = shownLabel,
-                    transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(100)) },
-                    label = "SpaceLangLabel"
-                ) { text ->
-                    Text(
-                        text = text,
-                        color = palette.secondaryText,
-                        fontSize = 14.sp,
-                        fontFamily = fontFamily,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val shownLabel = when {
+                    cursorMode && maxWidth >= 104.dp -> "◀  cursor  ▶"
+                    cursorMode && maxWidth >= 72.dp -> "◀ cursor ▶"
+                    cursorMode -> "◀  ▶"
+                    else -> label
+                }
+                val labelFontSize = when {
+                    cursorMode && maxWidth < 104.dp -> 11.sp
+                    maxWidth < 90.dp -> 12.sp
+                    else -> 14.sp
+                }
+                if (shownLabel.isNotEmpty()) {
+                    AnimatedContent(
+                        targetState = shownLabel,
+                        transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(100)) },
+                        label = "SpaceLangLabel"
+                    ) { text ->
+                        Text(
+                            text = text,
+                            color = palette.secondaryText,
+                            fontSize = labelFontSize,
+                            fontFamily = fontFamily,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }

@@ -213,7 +213,23 @@ internal fun AppearanceSettingsScreen(
         }
 
         item {
-            BottomAreaSettingsSection(
+            CardBorderSettingsSection(
+                config = config,
+                repository = repository,
+            )
+        }
+
+        item {
+            BottomStripSettingsSection(
+                context = context,
+                config = config,
+                topCornerDraft = topCornerDraft,
+                repository = repository,
+            )
+        }
+
+        item {
+            TopStripSettingsSection(
                 context = context,
                 config = config,
                 topCornerDraft = topCornerDraft,
@@ -223,7 +239,7 @@ internal fun AppearanceSettingsScreen(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                ExpressiveSwitchRow("glass specular rim", config.glassSpecularRim, expressiveShape(0, 5)) {
+                ExpressiveSwitchRow(s.glassSpecularRim, config.glassSpecularRim, expressiveShape(0, 5)) {
                     scope.launch { repository.setBool("glassSpecularRim", it) }
                 }
                 ExpressiveSwitchRow(s.keyShadows, config.showKeyShadow, expressiveShape(1, 5)) {
@@ -235,7 +251,7 @@ internal fun AppearanceSettingsScreen(
                 ExpressiveSwitchRow(s.keyPopup, config.showKeyPopup, expressiveShape(3, 5)) {
                     scope.launch { repository.setBool("showPopup", it) }
                 }
-                ExpressiveSwitchRow("show on hardware keyboard", config.showSoftOnHardwareKeyboard, expressiveShape(4, 5)) {
+                ExpressiveSwitchRow(s.showOnHardwareKeyboard, config.showSoftOnHardwareKeyboard, expressiveShape(4, 5)) {
                     scope.launch { repository.setBool("showSoftOnHwKeyboard", it) }
                 }
             }
@@ -250,11 +266,11 @@ internal fun AppearanceSettingsScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("split keyboard", fontWeight = FontWeight.Medium)
+                    Text(s.splitKeyboardTitle, fontWeight = FontWeight.Medium)
                     LiquidGlassSegmentedRow(
                         items = SplitKeyboardMode.entries,
                         selectedItem = config.splitKeyboardMode,
-                        labelProvider = { it.label },
+                        labelProvider = { when (it) { SplitKeyboardMode.AUTO -> s.splitAuto; SplitKeyboardMode.ON -> s.splitOn; SplitKeyboardMode.OFF -> s.splitOff } },
                         onSelect = { mode -> scope.launch { repository.setSplitKeyboardMode(mode) } },
                     )
                 }
@@ -279,17 +295,17 @@ internal fun AppearanceSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("apple color emoji", fontWeight = FontWeight.Medium)
+                        Text(s.appleColorEmoji, fontWeight = FontWeight.Medium)
                         Text(
                             text = when {
                                 downloadingEmojiFont && emojiFontProgress != null ->
-                                    "downloading ${(emojiFontProgress * 100).toInt()}%"
-                                downloadingEmojiFont -> "downloading…"
-                                BuildConfig.IS_OFFLINE_BUILD && config.appleEmojiFontEnabled -> "bundled offline · active"
-                                BuildConfig.IS_OFFLINE_BUILD -> "bundled offline · disabled"
-                                hasEmojiFont && config.appleEmojiFontEnabled -> "ios emoji font active"
-                                hasEmojiFont -> "downloaded · disabled"
-                                else -> "optional download · uses system font otherwise"
+                                    String.format(s.emojiDownloadingPct, (emojiFontProgress * 100).toInt())
+                                downloadingEmojiFont -> s.emojiDownloading
+                                BuildConfig.IS_OFFLINE_BUILD && config.appleEmojiFontEnabled -> s.emojiOfflineActive
+                                BuildConfig.IS_OFFLINE_BUILD -> s.emojiOfflineDisabled
+                                hasEmojiFont && config.appleEmojiFontEnabled -> s.emojiIosActive
+                                hasEmojiFont -> s.emojiDownloadedDisabled
+                                else -> s.emojiOptionalDownload
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -332,7 +348,7 @@ internal fun AppearanceSettingsScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.DeleteOutline,
-                                        contentDescription = "remove emoji font",
+                                        contentDescription = s.emojiRemoveDesc,
                                         modifier = Modifier.size(19.dp),
                                     )
                                 }
@@ -340,7 +356,7 @@ internal fun AppearanceSettingsScreen(
                         }
                         else -> Icon(
                             imageVector = Icons.Rounded.Download,
-                            contentDescription = "download",
+                            contentDescription = s.emojiDownloadDesc,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp),
                         )

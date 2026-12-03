@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.CustomThemeSpec
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.KeyboardThemeEngine
 import com.serenetype.keyboard.theme.SereneMotion
@@ -50,7 +51,8 @@ fun ThemeEditorDialog(
     onDismiss: () -> Unit,
     onSave: (CustomThemeSpec) -> Unit
 ) {
-    var name by remember(initial?.id) { mutableStateOf(initial?.name ?: "new theme") }
+    val s = LocalAppStrings.current
+    var name by remember(initial?.id) { mutableStateOf(initial?.name ?: s.themeNewTitle) }
     var trayHex by remember(initial?.id) { mutableStateOf(initial?.trayColorHex ?: "#18181B") }
     var keyHex by remember(initial?.id) { mutableStateOf(initial?.keyColorHex ?: "#2C2C2E") }
     var funcHex by remember(initial?.id) { mutableStateOf(initial?.funcKeyColorHex ?: "#3A3A3C") }
@@ -108,7 +110,7 @@ fun ThemeEditorDialog(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = if (initial == null) "new theme" else "edit theme",
+                text = if (initial == null) s.themeNewTitle else s.themeEditTitle,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold
             )
@@ -121,17 +123,17 @@ fun ThemeEditorDialog(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("name") },
+                label = { Text(s.themeNameLabel) },
                 singleLine = true,
                 shape = SereneTokens.InnerShape,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            ColorFieldRow("tray", trayHex, onChange = { trayHex = it }, onOpenWheel = { pickerTarget = "tray" })
-            ColorFieldRow("keys", keyHex, onChange = { keyHex = it }, onOpenWheel = { pickerTarget = "keys" })
-            ColorFieldRow("func keys", funcHex, onChange = { funcHex = it }, onOpenWheel = { pickerTarget = "func keys" })
-            ColorFieldRow("text", textHex, onChange = { textHex = it }, onOpenWheel = { pickerTarget = "text" })
-            ColorFieldRow("accent", accentHex, onChange = { accentHex = it }, onOpenWheel = { pickerTarget = "accent" })
+            ColorFieldRow(s.themeTray, trayHex, onChange = { trayHex = it }, onOpenWheel = { pickerTarget = s.themeTray })
+            ColorFieldRow(s.themeKeys, keyHex, onChange = { keyHex = it }, onOpenWheel = { pickerTarget = s.themeKeys })
+            ColorFieldRow(s.themeFuncKeys, funcHex, onChange = { funcHex = it }, onOpenWheel = { pickerTarget = s.themeFuncKeys })
+            ColorFieldRow(s.themeText, textHex, onChange = { textHex = it }, onOpenWheel = { pickerTarget = s.themeText })
+            ColorFieldRow(s.themeAccent, accentHex, onChange = { accentHex = it }, onOpenWheel = { pickerTarget = s.themeAccent })
 
             Button(
                 enabled = allHexValid,
@@ -153,17 +155,17 @@ fun ThemeEditorDialog(
                     .height(50.dp),
                 shape = SereneTokens.InnerShape
             ) {
-                Text("save")
+                Text(s.actionSave)
             }
         }
     }
 
     pickerTarget?.let { role ->
         val currentHex = when (role) {
-            "tray" -> trayHex
-            "keys" -> keyHex
-            "func keys" -> funcHex
-            "text" -> textHex
+            s.themeTray -> trayHex
+            s.themeKeys -> keyHex
+            s.themeFuncKeys -> funcHex
+            s.themeText -> textHex
             else -> accentHex
         }
         ColorWheelPickerDialog(
@@ -172,10 +174,10 @@ fun ThemeEditorDialog(
             onDismiss = { pickerTarget = null },
             onConfirm = { newHex ->
                 when (role) {
-                    "tray" -> trayHex = newHex
-                    "keys" -> keyHex = newHex
-                    "func keys" -> funcHex = newHex
-                    "text" -> textHex = newHex
+                    s.themeTray -> trayHex = newHex
+                    s.themeKeys -> keyHex = newHex
+                    s.themeFuncKeys -> funcHex = newHex
+                    s.themeText -> textHex = newHex
                     else -> accentHex = newHex
                 }
                 pickerTarget = null
@@ -191,6 +193,7 @@ private fun ColorFieldRow(
     onChange: (String) -> Unit,
     onOpenWheel: () -> Unit
 ) {
+    val s = LocalAppStrings.current
     val isValid = KeyboardThemeEngine.isValidHexColor(hex)
     val parsed = KeyboardThemeEngine.parseHexColor(hex, Color.Gray)
     val animatedSwatch by animateColorAsState(parsed, SereneMotion.ColorTween, label = "ThemeRowSwatch")
@@ -217,7 +220,7 @@ private fun ColorFieldRow(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Colorize,
-                    contentDescription = "pick $label color",
+                    contentDescription = String.format(s.themePickColor, label),
                     tint = iconTint,
                     modifier = Modifier.size(16.dp)
                 )
@@ -242,6 +245,7 @@ private fun ColorWheelPickerDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
+    val str = LocalAppStrings.current
     val initHsv = remember(initialColor) {
         FloatArray(3).also { android.graphics.Color.colorToHSV(initialColor.toArgb(), it) }
     }
@@ -383,7 +387,7 @@ private fun ColorWheelPickerDialog(
                 // Brightness bar (Black -> Color -> White saturation control)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        "brightness",
+                        str.themeBrightness,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -473,11 +477,11 @@ private fun ColorWheelPickerDialog(
                     onConfirm(out)
                 }
             ) {
-                Text("apply")
+                Text(str.actionApply)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("cancel") }
+            TextButton(onClick = onDismiss) { Text(str.actionCancel) }
         }
     )
 }

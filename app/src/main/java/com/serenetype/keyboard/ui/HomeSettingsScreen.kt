@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.appStringRes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -158,7 +159,7 @@ internal fun HomeSettingsScreen(
                     CleanNavRow(
                         icon = Icons.Rounded.Tune,
                         title = appStringRes(R.string.route_appearance),
-                        subtitle = "${formatCleanFloat(config.keyTextSizeSp)} sp · ${formatCleanFloat(config.horizontalGapDp)} dp gap",
+                        subtitle = "${formatCleanFloat(config.keyTextSizeSp)} sp · ${formatCleanFloat(config.horizontalGapDp)} dp ${s.homeGapLabel}",
                         onClick = { onNavigate(SettingsRoute.APPEARANCE) },
                     )
                     HorizontalDivider(thickness = 0.5.dp, color = dividerColor)

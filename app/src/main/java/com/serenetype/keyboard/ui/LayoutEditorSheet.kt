@@ -31,6 +31,8 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.labelFor
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.data.TopBarButton
@@ -45,6 +47,7 @@ fun InteractiveLayoutEditor(
     repository: SettingsRepository
 ) {
     val scope = rememberCoroutineScope()
+    val s = LocalAppStrings.current
 
     var keyHeight by remember(config.keyHeightDp) { mutableFloatStateOf(config.keyHeightDp) }
     var sidePad by remember(config.sidePaddingDp) { mutableFloatStateOf(config.sidePaddingDp) }
@@ -80,16 +83,16 @@ fun InteractiveLayoutEditor(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "interactive layout",
+                    s.interactiveLayout,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
                 IconButton(onClick = { scope.launch { repository.resetIosDefaults() } }) {
-                    Icon(Icons.Rounded.RestartAlt, contentDescription = "reset")
+                    Icon(Icons.Rounded.RestartAlt, contentDescription = s.actionReset)
                 }
             }
             Text(
-                "hold & drag bottom keys to reorder",
+                s.holdDragBottomHint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -152,19 +155,19 @@ fun InteractiveLayoutEditor(
                             when (btnId) {
                                 "GLOBE" -> Icon(
                                     imageVector = KeyboardIcons.globeIcon(),
-                                    contentDescription = "language",
+                                    contentDescription = s.keyLabelLanguage,
                                     tint = contentTint,
                                     modifier = Modifier.size(17.dp)
                                 )
                                 "EMOJI" -> Icon(
                                     imageVector = KeyboardIcons.emojiIcon(),
-                                    contentDescription = "emoji",
+                                    contentDescription = s.keyLabelEmoji,
                                     tint = contentTint,
                                     modifier = Modifier.size(17.dp)
                                 )
                                 "ENTER" -> Icon(
                                     imageVector = KeyboardIcons.returnIcon(),
-                                    contentDescription = "enter",
+                                    contentDescription = s.keyLabelEnter,
                                     tint = contentTint,
                                     modifier = Modifier.size(17.dp)
                                 )
@@ -201,12 +204,12 @@ fun InteractiveLayoutEditor(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("bottom keys", fontWeight = FontWeight.Medium)
+                    Text(s.bottomKeys, fontWeight = FontWeight.Medium)
                     val optionalKeys = listOf(
-                        "COMMA" to "comma (,)",
-                        "PERIOD" to "period (.)",
-                        "EMOJI" to "emoji",
-                        "GLOBE" to "language"
+                        "COMMA" to s.keyLabelComma,
+                        "PERIOD" to s.keyLabelPeriod,
+                        "EMOJI" to s.keyLabelEmoji,
+                        "GLOBE" to s.keyLabelLanguage
                     )
                     Column(
                         modifier = Modifier
@@ -281,7 +284,7 @@ fun InteractiveLayoutEditor(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("top bar", fontWeight = FontWeight.Medium)
+                    Text(s.topBar, fontWeight = FontWeight.Medium)
                     LiquidGlassSwitch(
                         checked = config.showTopBar,
                         onCheckedChange = { scope.launch { repository.setBool("showTopBar", it) } }
@@ -298,7 +301,7 @@ fun InteractiveLayoutEditor(
 
                     if (topButtons.isNotEmpty()) {
                         Text(
-                            "hold & drag to reorder",
+                            s.holdDragReorder,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -344,7 +347,7 @@ fun InteractiveLayoutEditor(
                                 ) {
                                     Icon(
                                         imageVector = KeyboardIcons.topBarIcon(btnId),
-                                        contentDescription = info?.label ?: btnId,
+                                        contentDescription = info?.let { s.labelFor(it) } ?: btnId,
                                         tint = if (isDraggingThis) palette.accentText else palette.keyText,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -392,7 +395,7 @@ fun InteractiveLayoutEditor(
                                         )
                                     }
                                     Text(
-                                        text = btn.label,
+                                        text = s.labelFor(btn),
                                         fontWeight = if (enabled) FontWeight.Medium else FontWeight.Normal,
                                         color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -417,13 +420,13 @@ fun InteractiveLayoutEditor(
         }
 
         ExpandableGlassSection(
-            title = "dimensions",
-            summary = "${keyHeight.toInt()} dp height · space ${String.format(Locale.US, "%.1f", spaceWeight)}x · pad ${bottomPad.toInt()} dp",
+            title = s.dimensions,
+            summary = "${keyHeight.toInt()} dp · ${s.spaceWidth} ${String.format(Locale.US, "%.1f", spaceWeight)}x · ${s.bottomPadding} ${bottomPad.toInt()} dp",
             expanded = dimensionsExpanded,
             onToggle = { dimensionsExpanded = !dimensionsExpanded }
         ) {
                 LabeledSlider(
-                    title = "key height",
+                    title = s.keyHeight,
                     valueText = "${keyHeight.toInt()} dp",
                     value = keyHeight,
                     range = 36f..62f,
@@ -431,7 +434,7 @@ fun InteractiveLayoutEditor(
                     onChangeFinished = { scope.launch { repository.setFloat("keyHeight", keyHeight) } }
                 )
                 LabeledSlider(
-                    title = "side padding",
+                    title = s.sidePadding,
                     valueText = "${sidePad.toInt()} dp",
                     value = sidePad,
                     range = 0f..24f,
@@ -439,7 +442,7 @@ fun InteractiveLayoutEditor(
                     onChangeFinished = { scope.launch { repository.setFloat("sidePad", sidePad) } }
                 )
                 LabeledSlider(
-                    title = "bottom padding",
+                    title = s.bottomPadding,
                     valueText = "${bottomPad.toInt()} dp",
                     value = bottomPad,
                     range = 2f..102f,
@@ -447,7 +450,7 @@ fun InteractiveLayoutEditor(
                     onChangeFinished = { scope.launch { repository.setFloat("bottomPad", bottomPad) } }
                 )
                 LabeledSlider(
-                    title = "space width",
+                    title = s.spaceWidth,
                     valueText = "${String.format(Locale.US, "%.1f", spaceWeight)}x",
                     value = spaceWeight,
                     range = 2.4f..6.5f,
@@ -455,7 +458,7 @@ fun InteractiveLayoutEditor(
                     onChangeFinished = { scope.launch { repository.setFloat("spaceWeight", spaceWeight) } }
                 )
                 LabeledSlider(
-                    title = "comma & period",
+                    title = s.commaAndPeriodWidth,
                     valueText = "${String.format(Locale.US, "%.1f", punctWeight)}x",
                     value = punctWeight,
                     range = 0.6f..1.5f,
@@ -463,7 +466,7 @@ fun InteractiveLayoutEditor(
                     onChangeFinished = { scope.launch { repository.setFloat("punctWeight", punctWeight) } }
                 )
                 LabeledSlider(
-                    title = "enter width",
+                    title = s.enterWidth,
                     valueText = "${String.format(Locale.US, "%.1f", enterWeight)}x",
                     value = enterWeight,
                     range = 1.1f..2.6f,
@@ -471,7 +474,7 @@ fun InteractiveLayoutEditor(
                     onChangeFinished = { scope.launch { repository.setFloat("enterWeight", enterWeight) } }
                 )
                 LabeledSlider(
-                    title = "123 width",
+                    title = s.sym123Width,
                     valueText = "${String.format(Locale.US, "%.1f", symWeight)}x",
                     value = symWeight,
                     range = 0.9f..2.2f,

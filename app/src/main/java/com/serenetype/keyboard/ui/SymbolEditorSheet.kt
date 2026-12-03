@@ -27,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.serenetype.keyboard.data.AppStrings
+import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.ime.KeyboardIcons
@@ -58,6 +60,7 @@ fun InteractiveSymbolEditor(
     repository: SettingsRepository
 ) {
     val scope = rememberCoroutineScope()
+    val str = LocalAppStrings.current
 
     fun parse(s: String): MutableList<String> =
         s.trim().split(SYM_WHITESPACE_REGEX).filter { it.isNotEmpty() }.toMutableList()
@@ -129,9 +132,9 @@ fun InteractiveSymbolEditor(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("symbols", fontWeight = FontWeight.Medium)
+                    Text(str.symbolsSection, fontWeight = FontWeight.Medium)
                     Text(
-                        text = if (tab == SymTab.HOLD_123) "tap to edit · + to add" else "tap any key to replace",
+                        text = if (tab == SymTab.HOLD_123) str.tapToEditAdd else str.tapAnyKeyToReplace,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -148,7 +151,7 @@ fun InteractiveSymbolEditor(
                             },
                             modifier = Modifier.size(34.dp)
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = "add quick symbol", modifier = Modifier.size(19.dp))
+                            Icon(Icons.Rounded.Add, contentDescription = str.addQuickSymbol, modifier = Modifier.size(19.dp))
                         }
                     }
                     IconButton(
@@ -171,7 +174,7 @@ fun InteractiveSymbolEditor(
                         },
                         modifier = Modifier.size(34.dp)
                     ) {
-                        Icon(Icons.Rounded.RestartAlt, contentDescription = "reset symbols", modifier = Modifier.size(19.dp))
+                        Icon(Icons.Rounded.RestartAlt, contentDescription = str.resetSymbols, modifier = Modifier.size(19.dp))
                     }
                 }
             }
@@ -179,7 +182,7 @@ fun InteractiveSymbolEditor(
             LiquidGlassSegmentedRow(
                 items = SymTab.entries,
                 selectedItem = tab,
-                labelProvider = { it.label },
+                labelProvider = { if (it == SymTab.HOLD_123) str.hold123Title else it.label },
                 onSelect = { tab = it }
             )
 
@@ -221,9 +224,9 @@ fun InteractiveSymbolEditor(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("quick 123 popup", fontWeight = FontWeight.Medium)
+                                Text(str.quick123Popup, fontWeight = FontWeight.Medium)
                                 Text(
-                                    "hold 123 and slide to insert",
+                                    str.quick123PopupSub,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -239,7 +242,7 @@ fun InteractiveSymbolEditor(
 
                         if (quickEnabled) {
                             ExpandableGlassSection(
-                                title = "hold delay",
+                                title = str.holdDelay,
                                 summary = "${quickDelay.toInt()} ms",
                                 expanded = delayExpanded,
                                 onToggle = { delayExpanded = !delayExpanded }
@@ -303,7 +306,7 @@ fun InteractiveSymbolEditor(
                                             ) {
                                                 Icon(
                                                     Icons.Rounded.Close,
-                                                    contentDescription = "remove",
+                                                    contentDescription = str.actionRemove,
                                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     modifier = Modifier.size(8.dp)
                                                 )
@@ -378,7 +381,7 @@ fun InteractiveSymbolEditor(
                         }
                     }
                     Text(
-                        text = if (isAddingQuick) "add symbol" else "replace key",
+                        text = if (isAddingQuick) str.addSymbolTitle else str.replaceKeyTitle,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -391,12 +394,12 @@ fun InteractiveSymbolEditor(
                             val clean = input.filter { !it.isWhitespace() }
                             dialogInput = if (allowMultiChar) clean else lastGrapheme(clean)
                         },
-                        label = { Text(if (allowMultiChar) "symbol or short text" else "single symbol") },
+                        label = { Text(if (allowMultiChar) when { str === AppStrings.RU -> "символ или короткий текст"; str === AppStrings.UK -> "символ або короткий текст"; else -> "symbol or short text" } else when { str === AppStrings.RU -> "один символ"; str === AppStrings.UK -> "один символ"; else -> "single symbol" }) },
                         singleLine = true,
                         shape = SereneTokens.SmallShape,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Text("presets:", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(str.presetsLabel, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -424,7 +427,7 @@ fun InteractiveSymbolEditor(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { editTarget = null }) { Text("cancel") }
+                TextButton(onClick = { editTarget = null }) { Text(str.actionCancel) }
             },
             confirmButton = {
                 Button(
@@ -432,7 +435,7 @@ fun InteractiveSymbolEditor(
                     onClick = { commitSingleChar(dialogInput) },
                     shape = SereneTokens.SmallShape
                 ) {
-                    Text(if (isAddingQuick) "add" else "save")
+                    Text(if (isAddingQuick) str.actionAdd else str.actionSave)
                 }
             }
         )
@@ -447,6 +450,7 @@ private fun StaticSymbolGrid(
     palette: KeyboardPalette,
     onTapKey: (rowIdx: Int, keyIdx: Int) -> Unit
 ) {
+    val str = LocalAppStrings.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -507,7 +511,7 @@ private fun StaticSymbolGrid(
                     ) {
                         Icon(
                             imageVector = KeyboardIcons.backspaceIcon(),
-                            contentDescription = "backspace",
+                            contentDescription = str.backspaceLabel,
                             tint = palette.keyText,
                             modifier = Modifier.size(18.dp)
                         )

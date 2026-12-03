@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.CustomThemeSpec
+import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.data.ThemeMode
@@ -50,6 +51,7 @@ internal fun ThemesSettingsScreen(
     onEditTheme: (CustomThemeSpec?) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val s = LocalAppStrings.current
 
     LazyColumn(
         modifier = Modifier
@@ -121,7 +123,7 @@ internal fun ThemesSettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("custom themes", fontWeight = FontWeight.Medium)
+                        Text(s.customThemes, fontWeight = FontWeight.Medium)
                         FilledTonalIconButton(
                             onClick = { onEditTheme(null) },
                             modifier = Modifier.size(34.dp),
@@ -189,7 +191,7 @@ internal fun ThemesSettingsScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Edit,
-                                            contentDescription = "edit",
+                                            contentDescription = s.actionEdit,
                                             modifier = Modifier.size(18.dp),
                                         )
                                     }
@@ -202,7 +204,7 @@ internal fun ThemesSettingsScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Rounded.DeleteOutline,
-                                                contentDescription = "delete",
+                                                contentDescription = s.actionDelete,
                                                 modifier = Modifier.size(18.dp),
                                             )
                                         }

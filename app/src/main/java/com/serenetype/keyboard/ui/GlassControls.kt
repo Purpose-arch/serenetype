@@ -147,9 +147,7 @@ fun LiquidGlassSlider(
             .pointerInput(valueRange) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    down.consume()
-                    isDragging = true
-
+                    val touchSlop = viewConfiguration.touchSlop
                     val baseThumbPx = with(density) { 26.dp.toPx() }
                     fun updateFromX(x: Float) {
                         val curUsable = (size.width - baseThumbPx).coerceAtLeast(1f)
@@ -162,18 +160,45 @@ fun LiquidGlassSlider(
                         latestOnChange(newVal)
                     }
 
-                    updateFromX(down.position.x)
+                    var horizontalLocked = false
+                    var cancelledByVertical = false
+                    var lastX = down.position.x
+
                     try {
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
-                            change.consume()
-                            updateFromX(change.position.x)
+                            lastX = change.position.x
+                            if (!change.pressed) {
+                                if (!horizontalLocked && !cancelledByVertical) {
+                                    updateFromX(lastX)
+                                    latestOnFinished()
+                                }
+                                break
+                            }
+                            if (!horizontalLocked) {
+                                val dx = kotlin.math.abs(change.position.x - down.position.x)
+                                val dy = kotlin.math.abs(change.position.y - down.position.y)
+                                if (dy > touchSlop && dy > dx) {
+                                    cancelledByVertical = true
+                                    break
+                                }
+                                if (dx > touchSlop && dx >= dy) {
+                                    horizontalLocked = true
+                                    isDragging = true
+                                    change.consume()
+                                    updateFromX(change.position.x)
+                                }
+                            } else {
+                                change.consume()
+                                updateFromX(change.position.x)
+                            }
                         }
                     } finally {
-                        isDragging = false
-                        latestOnFinished()
+                        if (horizontalLocked) {
+                            isDragging = false
+                            latestOnFinished()
+                        }
                     }
                 }
             },

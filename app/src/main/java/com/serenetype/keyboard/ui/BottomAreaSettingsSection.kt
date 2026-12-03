@@ -17,18 +17,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -53,6 +50,11 @@ import com.serenetype.keyboard.data.CardBorderMode
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.SettingsRepository
+import com.serenetype.keyboard.data.bottomStripSectionTitle
+import com.serenetype.keyboard.data.cornerRadiusHintLabel
+import com.serenetype.keyboard.data.statusOffLabel
+import com.serenetype.keyboard.data.topStripHeightLabel
+import com.serenetype.keyboard.data.topStripSectionTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -70,24 +72,14 @@ private val PRESET_STRIP_COLORS = listOf(
 )
 
 @Composable
-internal fun BottomAreaSettingsSection(
-    context: Context,
+internal fun CardBorderSettingsSection(
     config: KeyboardConfig,
-    topCornerDraft: Float,
     repository: SettingsRepository
 ) {
     val scope = rememberCoroutineScope()
     val s = LocalAppStrings.current
     var borderWidthDraft by remember(config.cardBorderWidthDp) { mutableFloatStateOf(config.cardBorderWidthDp) }
-    var stripHeightDraft by remember(config.bottomPaddingDp) { mutableFloatStateOf(config.bottomPaddingDp) }
     var expanded by remember { mutableStateOf(false) }
-
-    val dm = context.resources.displayMetrics
-    val navBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().value
-    val effectiveStripDp = maxOf(stripHeightDraft, navBottomDp + 6f)
-    val totalHeightDp = effectiveStripDp + topCornerDraft.coerceAtLeast(0f)
-    val recWidthPx = dm.widthPixels
-    val recHeightPx = (totalHeightDp * dm.density).roundToInt().coerceAtLeast(1)
 
     val borderLabel: (CardBorderMode) -> String = { mode ->
         when (mode) {
@@ -95,22 +87,19 @@ internal fun BottomAreaSettingsSection(
             CardBorderMode.BORDERLESS -> s.borderModeBorderless
         }
     }
-    val backdropLabel: (BottomBackdropType) -> String = { type ->
-        when (type) {
-            BottomBackdropType.NONE -> s.backdropModeDefault
-            BottomBackdropType.COLOR -> s.backdropModeColor
-            BottomBackdropType.IMAGE -> s.backdropModePhoto
-            BottomBackdropType.VIDEO -> s.backdropModeVideo
-        }
+
+    val summaryText = if (config.cardBorderMode == CardBorderMode.GLASS_RIM) {
+        "${borderLabel(config.cardBorderMode)} · ${formatCleanFloat(borderWidthDraft)} dp"
+    } else {
+        borderLabel(config.cardBorderMode)
     }
 
     ExpandableGlassSection(
-        title = s.stripsAndBorderTitle,
-        summary = "${borderLabel(config.cardBorderMode)} · ${backdropLabel(config.bottomBackdropType)} · ${recWidthPx}×${recHeightPx} px",
+        title = s.cardBorder,
+        summary = summaryText,
         expanded = expanded,
         onToggle = { expanded = !expanded }
     ) {
-        Text(s.cardBorder, fontWeight = FontWeight.Medium)
         LiquidGlassSegmentedRow(
             items = CardBorderMode.entries,
             selectedItem = config.cardBorderMode,
@@ -128,39 +117,52 @@ internal fun BottomAreaSettingsSection(
                 onChangeFinished = { scope.launch { repository.setFloat("cardBorderWidth", borderWidthDraft) } }
             )
         }
+    }
+}
 
-        ExpressiveSwitchRow(
-            title = s.topStripToggle,
-            checked = config.topStripEnabled,
-            shape = RoundedCornerShape(14.dp),
-            onCheckedChange = { enabled ->
-                scope.launch { repository.setTopStripEnabled(enabled) }
-            }
-        )
+@Composable
+internal fun BottomStripSettingsSection(
+    context: Context,
+    config: KeyboardConfig,
+    topCornerDraft: Float,
+    repository: SettingsRepository
+) {
+    val scope = rememberCoroutineScope()
+    val s = LocalAppStrings.current
+    var bottomHeightDraft by remember(config.bottomPaddingDp) { mutableFloatStateOf(config.bottomPaddingDp) }
+    var expanded by remember { mutableStateOf(false) }
 
-        SliderItem(
-            title = if (config.topStripEnabled) s.sharedStripHeight else s.bottomStripHeight,
-            valueText = "${stripHeightDraft.roundToInt()} dp",
-            value = stripHeightDraft,
-            range = 2f..96f,
-            onChange = { stripHeightDraft = it },
-            onChangeFinished = { scope.launch { repository.setFloat("bottomPad", stripHeightDraft) } }
-        )
+    val dm = context.resources.displayMetrics
+    val navBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().value
+    val effectiveBottomDp = maxOf(bottomHeightDraft, navBottomDp + 6f)
+    val totalHeightDp = effectiveBottomDp + topCornerDraft.coerceAtLeast(0f)
+    val recWidthPx = dm.widthPixels
+    val recHeightPx = (totalHeightDp * dm.density).roundToInt().coerceAtLeast(1)
 
-        val hasVideoBackdrop = config.bottomBackdropType == BottomBackdropType.VIDEO ||
-            (config.topStripEnabled && config.topBackdropType == BottomBackdropType.VIDEO)
-        if (hasVideoBackdrop) {
-            ExpressiveSwitchRow(
-                title = s.smoothVideoLoop,
-                checked = config.smoothVideoLoop,
-                shape = RoundedCornerShape(14.dp),
-                onCheckedChange = { enabled ->
-                    scope.launch { repository.setSmoothVideoLoop(enabled) }
-                }
-            )
+    val backdropLabel: (BottomBackdropType) -> String = { type ->
+        when (type) {
+            BottomBackdropType.NONE -> s.backdropModeDefault
+            BottomBackdropType.COLOR -> s.backdropModeColor
+            BottomBackdropType.IMAGE -> s.backdropModePhoto
+            BottomBackdropType.VIDEO -> s.backdropModeVideo
         }
+    }
 
-        Spacer(modifier = Modifier.height(4.dp))
+    ExpandableGlassSection(
+        title = s.bottomStripSectionTitle(),
+        summary = "${backdropLabel(config.bottomBackdropType)} · ${bottomHeightDraft.roundToInt()} dp · ${recWidthPx}×${recHeightPx} px",
+        expanded = expanded,
+        onToggle = { expanded = !expanded }
+    ) {
+        SliderItem(
+            title = s.bottomStripHeight,
+            valueText = "${bottomHeightDraft.roundToInt()} dp",
+            value = bottomHeightDraft,
+            range = 2f..96f,
+            onChange = { bottomHeightDraft = it },
+            onChangeFinished = { scope.launch { repository.setFloat("bottomPad", bottomHeightDraft) } }
+        )
+
         StripBackdropEditor(
             context = context,
             title = s.bottomBackground,
@@ -179,16 +181,90 @@ internal fun BottomAreaSettingsSection(
             }
         )
 
+        if (config.bottomBackdropType == BottomBackdropType.VIDEO) {
+            ExpressiveSwitchRow(
+                title = s.smoothVideoLoop,
+                checked = config.smoothVideoLoop,
+                shape = RoundedCornerShape(14.dp),
+                onCheckedChange = { enabled ->
+                    scope.launch { repository.setSmoothVideoLoop(enabled) }
+                }
+            )
+        }
+
+        RecommendedStripSizeCard(
+            strings = s,
+            recWidthPx = recWidthPx,
+            recHeightPx = recHeightPx,
+            effectiveStripDp = effectiveBottomDp,
+            topCornerDraft = topCornerDraft
+        )
+    }
+}
+
+@Composable
+internal fun TopStripSettingsSection(
+    context: Context,
+    config: KeyboardConfig,
+    topCornerDraft: Float,
+    repository: SettingsRepository
+) {
+    val scope = rememberCoroutineScope()
+    val s = LocalAppStrings.current
+    var topHeightDraft by remember(config.topPaddingDp) { mutableFloatStateOf(config.topPaddingDp) }
+    var expanded by remember { mutableStateOf(false) }
+
+    val dm = context.resources.displayMetrics
+    val effectiveTopDp = topHeightDraft.coerceAtLeast(2f)
+    val totalHeightDp = effectiveTopDp + topCornerDraft.coerceAtLeast(0f)
+    val recWidthPx = dm.widthPixels
+    val recHeightPx = (totalHeightDp * dm.density).roundToInt().coerceAtLeast(1)
+
+    val backdropLabel: (BottomBackdropType) -> String = { type ->
+        when (type) {
+            BottomBackdropType.NONE -> s.backdropModeDefault
+            BottomBackdropType.COLOR -> s.backdropModeColor
+            BottomBackdropType.IMAGE -> s.backdropModePhoto
+            BottomBackdropType.VIDEO -> s.backdropModeVideo
+        }
+    }
+
+    val summaryText = if (config.topStripEnabled) {
+        "${backdropLabel(config.topBackdropType)} · ${topHeightDraft.roundToInt()} dp · ${recWidthPx}×${recHeightPx} px"
+    } else {
+        s.statusOffLabel()
+    }
+
+    ExpandableGlassSection(
+        title = s.topStripSectionTitle(),
+        summary = summaryText,
+        expanded = expanded,
+        onToggle = { expanded = !expanded }
+    ) {
+        ExpressiveSwitchRow(
+            title = s.topStripToggle,
+            checked = config.topStripEnabled,
+            shape = RoundedCornerShape(14.dp),
+            onCheckedChange = { enabled ->
+                scope.launch { repository.setTopStripEnabled(enabled) }
+            }
+        )
+
         AnimatedVisibility(
             visible = config.topStripEnabled,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 6.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                SliderItem(
+                    title = s.topStripHeightLabel(),
+                    valueText = "${topHeightDraft.roundToInt()} dp",
+                    value = topHeightDraft,
+                    range = 2f..96f,
+                    onChange = { topHeightDraft = it },
+                    onChangeFinished = { scope.launch { repository.setFloat("topPad", topHeightDraft) } }
                 )
+
                 StripBackdropEditor(
                     context = context,
                     title = s.topBackground,
@@ -206,31 +282,59 @@ internal fun BottomAreaSettingsSection(
                         scope.launch { repository.setTopBackdrop(BottomBackdropType.NONE, path = "") }
                     }
                 )
+
+                if (config.topBackdropType == BottomBackdropType.VIDEO) {
+                    ExpressiveSwitchRow(
+                        title = s.smoothVideoLoop,
+                        checked = config.smoothVideoLoop,
+                        shape = RoundedCornerShape(14.dp),
+                        onCheckedChange = { enabled ->
+                            scope.launch { repository.setSmoothVideoLoop(enabled) }
+                        }
+                    )
+                }
+
+                RecommendedStripSizeCard(
+                    strings = s,
+                    recWidthPx = recWidthPx,
+                    recHeightPx = recHeightPx,
+                    effectiveStripDp = effectiveTopDp,
+                    topCornerDraft = topCornerDraft
+                )
             }
         }
+    }
+}
 
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp),
-            shape = RoundedCornerShape(14.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh
+@Composable
+private fun RecommendedStripSizeCard(
+    strings: AppStrings,
+    recWidthPx: Int,
+    recHeightPx: Int,
+    effectiveStripDp: Float,
+    topCornerDraft: Float
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = String.format(s.recommendedSizeHint, recWidthPx, recHeightPx),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = "${effectiveStripDp.roundToInt()} dp + ${topCornerDraft.roundToInt()} dp corner radius",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                text = String.format(strings.recommendedSizeHint, recWidthPx, recHeightPx),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = strings.cornerRadiusHintLabel(effectiveStripDp.roundToInt(), topCornerDraft.roundToInt()),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.TextSnippet
 import com.serenetype.keyboard.theme.SereneMotion
 
@@ -38,6 +39,7 @@ fun TextExpanderSheet(
     onDeleteSnippet: (String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val s = LocalAppStrings.current
     var editing by remember { mutableStateOf<TextSnippet?>(null) }
     var showForm by remember { mutableStateOf(false) }
 
@@ -61,8 +63,8 @@ fun TextExpanderSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("text expander", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                    Text("expand triggers into phrases", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(s.textExpander, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text(s.expanderSubtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 FilledTonalIconButton(
                     onClick = {
@@ -91,7 +93,7 @@ fun TextExpanderSheet(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("no snippets yet", fontWeight = FontWeight.Medium)
+                        Text(s.expanderEmpty, fontWeight = FontWeight.Medium)
                         Text(
                             "add a trigger like \"omw\" → \"on my way\"",
                             fontSize = 12.sp,
@@ -141,7 +143,7 @@ fun TextExpanderSheet(
                                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                                         ) {
                                             Text(
-                                                text = if (item.requireSpace) "on space" else "instant",
+                                                text = if (item.requireSpace) s.expanderOnSpace else s.expanderInstant,
                                                 fontSize = 10.sp,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -160,10 +162,10 @@ fun TextExpanderSheet(
                                         editing = item
                                         showForm = true
                                     }) {
-                                        Icon(Icons.Rounded.Edit, contentDescription = "edit", modifier = Modifier.size(19.dp))
+                                        Icon(Icons.Rounded.Edit, contentDescription = s.actionEdit, modifier = Modifier.size(19.dp))
                                     }
                                     IconButton(onClick = { onDeleteSnippet(item.id) }) {
-                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "delete", modifier = Modifier.size(19.dp))
+                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = s.actionDelete, modifier = Modifier.size(19.dp))
                                     }
                                 }
                             }
@@ -184,13 +186,13 @@ fun TextExpanderSheet(
             onDismissRequest = { showForm = false },
             shape = SereneTokens.OuterShape,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            title = { Text(if (editing == null) "new snippet" else "edit snippet", fontWeight = FontWeight.SemiBold) },
+            title = { Text(if (editing == null) s.expanderNewSnippet else s.expanderEditSnippet, fontWeight = FontWeight.SemiBold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(
                         value = trigger,
                         onValueChange = { trigger = it.filter { ch -> !ch.isWhitespace() } },
-                        label = { Text("trigger") },
+                        label = { Text(s.expanderTriggerLabel) },
                         singleLine = true,
                         shape = SereneTokens.SmallShape,
                         modifier = Modifier.fillMaxWidth()
@@ -213,9 +215,9 @@ fun TextExpanderSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("require space", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Text(s.expanderRequireSpace, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                             Text(
-                                text = if (requireSpace) "expands after space" else "expands immediately",
+                                text = if (requireSpace) s.expanderAfterSpaceSub else s.expanderImmediateSub,
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -225,7 +227,7 @@ fun TextExpanderSheet(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showForm = false }) { Text("cancel") }
+                TextButton(onClick = { showForm = false }) { Text(s.actionCancel) }
             },
             confirmButton = {
                 Button(
@@ -243,7 +245,7 @@ fun TextExpanderSheet(
                     },
                     shape = SereneTokens.SmallShape
                 ) {
-                    Text("save")
+                    Text(s.actionSave)
                 }
             }
         )

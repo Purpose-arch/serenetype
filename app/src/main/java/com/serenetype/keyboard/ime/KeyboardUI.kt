@@ -249,7 +249,18 @@ fun KeyboardUI(
         } else {
             GenericShape { size, _ ->
                 val full = Path().apply {
-                    addRect(Rect(0f, 0f, size.width, size.height))
+                    addRoundRect(
+                        RoundRect(
+                            left = 0f,
+                            top = 0f,
+                            right = size.width,
+                            bottom = size.height,
+                            topLeftCornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx),
+                            topRightCornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx),
+                            bottomLeftCornerRadius = CornerRadius.Zero,
+                            bottomRightCornerRadius = CornerRadius.Zero
+                        )
+                    )
                 }
                 val cardCutout = Path().apply {
                     addRoundRect(
@@ -267,6 +278,7 @@ fun KeyboardUI(
         }
     }
     val effectiveBottomDp = maxOf(config.bottomPaddingDp.dp, navBottomDp + 6.dp)
+    val effectiveTopDp = config.topPaddingDp.coerceAtLeast(2f).dp
     val concentricBottomOuterDp = if (cardRadiusDp > 0f) {
         (cardRadiusDp - maxOf(config.sidePaddingDp, cardBottomPadDp)).coerceAtLeast(config.funcCornerRadiusDp)
     } else {
@@ -290,7 +302,7 @@ fun KeyboardUI(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(effectiveBottomDp + cardRadiusDp.dp)
+                    .height(effectiveTopDp + cardRadiusDp.dp)
                     .clip(topBackdropShape)
                     .clipToBounds()
             )
@@ -312,7 +324,7 @@ fun KeyboardUI(
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(effectiveBottomDp)
+                        .height(effectiveTopDp)
                 )
             }
             Box(

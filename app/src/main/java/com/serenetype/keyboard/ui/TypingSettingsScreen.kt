@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.CandidateBarMode
 import com.serenetype.keyboard.data.DictionaryEngine
 import com.serenetype.keyboard.data.IncognitoMode
+import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.labelFor
+import com.serenetype.keyboard.data.languageDisplayName
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.data.SettingsRepository
@@ -64,6 +67,7 @@ internal fun TypingSettingsScreen(
     onOpenBlacklist: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val s = LocalAppStrings.current
 
     LazyColumn(
         modifier = Modifier
@@ -74,7 +78,7 @@ internal fun TypingSettingsScreen(
     ) {
         item {
             Text(
-                text = "languages",
+                text = s.typingLanguages,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -95,7 +99,7 @@ internal fun TypingSettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(lang.displayName, fontWeight = FontWeight.Medium)
+                            Text(s.languageDisplayName(lang.code), fontWeight = FontWeight.Medium)
                             LiquidGlassCheckbox(
                                 checked = checked,
                                 onCheckedChange = { scope.launch { repository.toggleLanguage(lang.code) } },
@@ -113,25 +117,25 @@ internal fun TypingSettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "typing & t9",
+                    text = s.typingSection,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
                 TextButton(onClick = { scope.launch { repository.disableAllHelpers() } }) {
-                    Text("disable all")
+                    Text(s.disableAll)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                ExpressiveSwitchRow("t9 autocorrect", config.autocorrectEnabled, expressiveShape(0, 4)) {
+                ExpressiveSwitchRow(s.t9Autocorrect, config.autocorrectEnabled, expressiveShape(0, 4)) {
                     scope.launch { repository.setBool("autocorrect", it) }
                 }
-                ExpressiveSwitchRow("auto-caps", config.autoCap, expressiveShape(1, 4)) {
+                ExpressiveSwitchRow(s.autoCaps, config.autoCap, expressiveShape(1, 4)) {
                     scope.launch { repository.setBool("autoCap", it) }
                 }
-                ExpressiveSwitchRow("double-space period", config.doubleSpacePeriod, expressiveShape(2, 4)) {
+                ExpressiveSwitchRow(s.doubleSpacePeriod, config.doubleSpacePeriod, expressiveShape(2, 4)) {
                     scope.launch { repository.setBool("doubleSpaceDot", it) }
                 }
-                ExpressiveSwitchRow("smart punctuation", config.smartPunctuation, expressiveShape(3, 4)) {
+                ExpressiveSwitchRow(s.smartPunctuation, config.smartPunctuation, expressiveShape(3, 4)) {
                     scope.launch { repository.setBool("smartPunctuation", it) }
                 }
             }
@@ -148,44 +152,44 @@ internal fun TypingSettingsScreen(
                         exit = shrinkVertically(SereneMotion.AppleResize) + fadeOut(),
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("autocorrect strength", fontWeight = FontWeight.Medium)
+                            Text(s.autocorrectStrength, fontWeight = FontWeight.Medium)
                             Text(
-                                text = "how aggressively typos are replaced",
+                                text = s.autocorrectStrengthSub,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             LiquidGlassSegmentedRow(
                                 items = AutocorrectMode.entries,
                                 selectedItem = config.autocorrectMode,
-                                labelProvider = { it.label },
+                                labelProvider = { s.labelFor(it) },
                                 onSelect = { mode -> scope.launch { repository.setAutocorrectMode(mode) } },
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                         }
                     }
-                    Text("smart tap zones", fontWeight = FontWeight.Medium)
+                    Text(s.smartTapZones, fontWeight = FontWeight.Medium)
                     Text(
-                        text = "expands hitboxes of likely next letters",
+                        text = s.smartTapZonesSub,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     LiquidGlassSegmentedRow(
                         items = SmartTapMode.entries,
                         selectedItem = config.smartTapMode,
-                        labelProvider = { it.label },
+                        labelProvider = { s.labelFor(it) },
                         onSelect = { mode -> scope.launch { repository.setSmartTapMode(mode) } },
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("suggestions bar", fontWeight = FontWeight.Medium)
+                    Text(s.suggestionsBar, fontWeight = FontWeight.Medium)
                     Text(
-                        text = "word candidates above keyboard",
+                        text = s.suggestionsBarSub,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     LiquidGlassSegmentedRow(
                         items = CandidateBarMode.entries,
                         selectedItem = config.candidateBarMode,
-                        labelProvider = { it.label },
+                        labelProvider = { s.labelFor(it) },
                         onSelect = { mode -> scope.launch { repository.setCandidateBarMode(mode) } },
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -199,7 +203,7 @@ internal fun TypingSettingsScreen(
                     var altExpanded by remember { mutableStateOf(false) }
 
                     ExpandableGlassSection(
-                        title = "123 quick popup delay",
+                        title = s.quick123PopupDelay,
                         summary = "${quickDelaySlider.toInt()} ms",
                         expanded = quickExpanded,
                         onToggle = { quickExpanded = !quickExpanded },
@@ -215,7 +219,7 @@ internal fun TypingSettingsScreen(
                     }
 
                     ExpandableGlassSection(
-                        title = "special chars hold delay",
+                        title = s.altCharDelay,
                         summary = "${altDelaySlider.toInt()} ms",
                         expanded = altExpanded,
                         onToggle = { altExpanded = !altExpanded },
@@ -235,13 +239,13 @@ internal fun TypingSettingsScreen(
 
         item {
             Text(
-                text = "text expander",
+                text = s.textExpander,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
             Spacer(modifier = Modifier.height(6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                ExpressiveSwitchRow("enable snippets", config.textExpanderEnabled, expressiveShape(0, 2)) {
+                ExpressiveSwitchRow(s.enableSnippets, config.textExpanderEnabled, expressiveShape(0, 2)) {
                     scope.launch { repository.setBool("textExpander", it) }
                 }
                 Surface(
@@ -257,16 +261,16 @@ internal fun TypingSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("snippets (${config.textSnippets.size})", fontWeight = FontWeight.Medium)
+                            Text(String.format(s.snippetsCount, config.textSnippets.size), fontWeight = FontWeight.Medium)
                             Text(
-                                text = "custom triggers & phrases",
+                                text = s.snippetsSub,
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Icon(
                             imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = "open snippets",
+                            contentDescription = s.openSnippets,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -276,7 +280,7 @@ internal fun TypingSettingsScreen(
 
         item {
             Text(
-                text = "privacy & blacklist",
+                text = s.privacyAndBlacklist,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -288,12 +292,12 @@ internal fun TypingSettingsScreen(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("incognito mode", fontWeight = FontWeight.Medium)
+                        Text(s.incognitoMode, fontWeight = FontWeight.Medium)
                         Text(
                             text = when (config.incognitoMode) {
-                                IncognitoMode.AUTO -> "auto: activates in password & private browser fields"
-                                IncognitoMode.ALWAYS_ON -> "always on: never learns words, touch bias or clips"
-                                IncognitoMode.ALWAYS_OFF -> "always off: only password fields stay protected"
+                                IncognitoMode.AUTO -> s.incognitoAutoSub
+                                IncognitoMode.ALWAYS_ON -> s.incognitoOnSub
+                                IncognitoMode.ALWAYS_OFF -> s.incognitoOffSub
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -301,7 +305,7 @@ internal fun TypingSettingsScreen(
                         LiquidGlassSegmentedRow(
                             items = IncognitoMode.entries,
                             selectedItem = config.incognitoMode,
-                            labelProvider = { it.label },
+                            labelProvider = { s.labelFor(it) },
                             onSelect = { mode -> scope.launch { repository.setIncognitoMode(mode) } },
                         )
                     }
@@ -319,16 +323,16 @@ internal fun TypingSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("word blacklist (${config.wordBlacklist.size})", fontWeight = FontWeight.Medium)
+                            Text(String.format(s.wordBlacklistCount, config.wordBlacklist.size), fontWeight = FontWeight.Medium)
                             Text(
-                                text = "hide unwanted words from t9 & autocorrect",
+                                text = s.wordBlacklistSub,
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Icon(
                             imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = "open blacklist",
+                            contentDescription = s.openBlacklist,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -338,16 +342,16 @@ internal fun TypingSettingsScreen(
 
         item {
             Text(
-                text = "dictionaries ($userWordCount local)",
+                text = String.format(s.dictionariesCount, userWordCount),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
             Spacer(modifier = Modifier.height(6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 val dictEntries = listOf(
-                    Triple("en", "english", hasEnExt),
-                    Triple("ru", "russian", hasRuExt),
-                    Triple("uk", "ukrainian", hasUkExt),
+                    Triple("en", s.languageDisplayName("en"), hasEnExt),
+                    Triple("ru", s.languageDisplayName("ru"), hasRuExt),
+                    Triple("uk", s.languageDisplayName("uk"), hasUkExt),
                 )
                 dictEntries.forEachIndexed { idx, (code, title, downloaded) ->
                     val isDictEnabled = code !in config.disabledExtendedDicts
@@ -373,37 +377,37 @@ internal fun TypingSettingsScreen(
 
         item {
             Text(
-                text = "keys & haptics",
+                text = s.keysAndHaptics,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
             )
             Spacer(modifier = Modifier.height(6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                ExpressiveSwitchRow("instant key commit", config.instantKeyCommit, expressiveShape(0, 9)) {
+                ExpressiveSwitchRow(s.instantKeyCommit, config.instantKeyCommit, expressiveShape(0, 9)) {
                     scope.launch { repository.setBool("instantKeyCommit", it) }
                 }
-                ExpressiveSwitchRow("spacebar label", config.showSpacebarLabel, expressiveShape(1, 9)) {
+                ExpressiveSwitchRow(s.spacebarLabel, config.showSpacebarLabel, expressiveShape(1, 9)) {
                     scope.launch { repository.setBool("showSpaceLabel", it) }
                 }
-                ExpressiveSwitchRow("swipe space for language", config.spacebarSwipeLang, expressiveShape(2, 9)) {
+                ExpressiveSwitchRow(s.swipeSpaceLang, config.spacebarSwipeLang, expressiveShape(2, 9)) {
                     scope.launch { repository.setBool("spaceSwipe", it) }
                 }
-                ExpressiveSwitchRow("hold spacebar for cursor", config.spacebarCursorControl, expressiveShape(3, 9)) {
+                ExpressiveSwitchRow(s.holdSpaceCursor, config.spacebarCursorControl, expressiveShape(3, 9)) {
                     scope.launch { repository.setBool("spacebarCursor", it) }
                 }
-                ExpressiveSwitchRow("swipe backspace to delete words", config.backspaceSwipeDelete, expressiveShape(4, 9)) {
+                ExpressiveSwitchRow(s.swipeBackspaceDelete, config.backspaceSwipeDelete, expressiveShape(4, 9)) {
                     scope.launch { repository.setBool("backspaceSwipeDel", it) }
                 }
-                ExpressiveSwitchRow("swipe down top bar to hide", config.swipeDownToHide, expressiveShape(5, 9)) {
+                ExpressiveSwitchRow(s.swipeDownHide, config.swipeDownToHide, expressiveShape(5, 9)) {
                     scope.launch { repository.setBool("swipeDownHide", it) }
                 }
-                ExpressiveSwitchRow("one-time password paste chip", config.sensitiveOneTimePaste, expressiveShape(6, 9)) {
+                ExpressiveSwitchRow(s.otpPasteChip, config.sensitiveOneTimePaste, expressiveShape(6, 9)) {
                     scope.launch { repository.setBool("sensitiveOneTimePaste", it) }
                 }
-                ExpressiveSwitchRow("number row", config.showNumberRow, expressiveShape(7, 9)) {
+                ExpressiveSwitchRow(s.numberRow, config.showNumberRow, expressiveShape(7, 9)) {
                     scope.launch { repository.setBool("showNumRow", it) }
                 }
-                ExpressiveSwitchRow("haptics", config.hapticEnabled, expressiveShape(8, 9)) {
+                ExpressiveSwitchRow(s.hapticsTitle, config.hapticEnabled, expressiveShape(8, 9)) {
                     scope.launch { repository.setBool("hapticEnabled", it) }
                 }
             }
@@ -419,8 +423,8 @@ internal fun TypingSettingsScreen(
                         .animateContentSize(SereneMotion.AppleResize),
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("haptic strength", fontWeight = FontWeight.Medium)
-                        val levels = listOf(1 to "light", 2 to "medium", 3 to "crisp")
+                        Text(s.hapticStrength, fontWeight = FontWeight.Medium)
+                        val levels = listOf(1 to s.hapticLight, 2 to s.hapticMedium, 3 to s.hapticCrisp)
                         val selectedPair = levels.find { it.first == config.hapticStrength } ?: levels[1]
                         LiquidGlassSegmentedRow(
                             items = levels,
