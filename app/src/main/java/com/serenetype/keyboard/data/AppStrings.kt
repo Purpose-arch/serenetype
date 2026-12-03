@@ -1076,13 +1076,12 @@ internal fun AppStrings.expandLabel(): String = when {
 }
 
 internal fun AppStrings.labelFor(mode: ThemeMode): String = when (mode) {
-    ThemeMode.AUTO_SYSTEM -> when { this === AppStrings.RU -> "авто (система)"; this === AppStrings.UK -> "авто (система)"; else -> "auto (system)" }
-    ThemeMode.IOS_LIGHT -> when { this === AppStrings.RU -> "светлая ios"; this === AppStrings.UK -> "світла ios"; else -> "light" }
-    ThemeMode.IOS_DARK -> when { this === AppStrings.RU -> "тёмная ios"; this === AppStrings.UK -> "темна ios"; else -> "dark" }
-    ThemeMode.LIQUID_GLASS_LIGHT -> when { this === AppStrings.RU -> "светлое стекло"; this === AppStrings.UK -> "світле скло"; else -> "liquid glass light" }
-    ThemeMode.LIQUID_GLASS_DARK -> when { this === AppStrings.RU -> "тёмное стекло"; this === AppStrings.UK -> "темне скло"; else -> "liquid glass dark" }
+    ThemeMode.IOS_CLASSIC -> when { this === AppStrings.RU -> "классическая ios"; this === AppStrings.UK -> "класична ios"; else -> "ios classic" }
+    ThemeMode.IOS_26_GLASS -> when { this === AppStrings.RU -> "ios 26 стекло"; this === AppStrings.UK -> "ios 26 скло"; else -> "ios 26" }
+    ThemeMode.GRAPHITE_SCREENSHOT -> when { this === AppStrings.RU -> "графитовая"; this === AppStrings.UK -> "графітова"; else -> "graphite" }
+    ThemeMode.MATERIAL_YOU -> "material you"
     ThemeMode.OLED_PURE -> when { this === AppStrings.RU -> "oled чёрная"; this === AppStrings.UK -> "oled чорна"; else -> "oled black" }
-    ThemeMode.CUSTOM -> when { this === AppStrings.RU -> "своя тема"; this === AppStrings.UK -> "власна тема"; else -> "custom palette" }
+    ThemeMode.CUSTOM -> when { this === AppStrings.RU -> "своя тема"; this === AppStrings.UK -> "власна тема"; else -> "custom" }
 }
 
 internal fun AppStrings.imeFullWidthLabel(): String = when {
