@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
@@ -168,6 +169,12 @@ internal fun AltCharsPopup(
         Brush.verticalGradient(listOf(top, bot))
     }
     val pillRimColor = Color.White.copy(alpha = if (isDark) 0.42f else 0.78f)
+    val pillAccentBrush = remember(palette.accent) {
+        Brush.verticalGradient(listOf(palette.accent.copy(alpha = 0.94f), palette.accent))
+    }
+    val pillSheenBrush = remember {
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.34f), Color.Transparent))
+    }
     val popupShape = remember { RoundedCornerShape(16.dp) }
 
     val enterAnim = remember(alts) { Animatable(0f) }
@@ -211,39 +218,17 @@ internal fun AltCharsPopup(
                         val left = (pillCenterX - w / 2f).coerceIn(0f, (size.width - w).coerceAtLeast(0f))
                         val h = size.height
                         val cr = CornerRadius(pillRadiusPx, pillRadiusPx)
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    palette.accent.copy(alpha = 0.94f),
-                                    palette.accent
-                                ),
-                                startY = 0f,
-                                endY = h
-                            ),
-                            topLeft = Offset(left, 0f),
-                            size = Size(w, h),
-                            cornerRadius = cr
-                        )
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = 0.34f),
-                                    Color.Transparent
-                                ),
-                                startY = 0f,
-                                endY = h * 0.55f
-                            ),
-                            topLeft = Offset(left, 0f),
-                            size = Size(w, h),
-                            cornerRadius = cr
-                        )
-                        drawRoundRect(
-                            color = pillRimColor,
-                            topLeft = Offset(left + pillStrokePx / 2f, pillStrokePx / 2f),
-                            size = Size(w - pillStrokePx, h - pillStrokePx),
-                            cornerRadius = cr,
-                            style = Stroke(width = pillStrokePx)
-                        )
+                        translate(left = left, top = 0f) {
+                            drawRoundRect(brush = pillAccentBrush, topLeft = Offset.Zero, size = Size(w, h), cornerRadius = cr)
+                            drawRoundRect(brush = pillSheenBrush, topLeft = Offset.Zero, size = Size(w, h * 0.55f), cornerRadius = cr)
+                            drawRoundRect(
+                                color = pillRimColor,
+                                topLeft = Offset(pillStrokePx / 2f, pillStrokePx / 2f),
+                                size = Size(w - pillStrokePx, h - pillStrokePx),
+                                cornerRadius = cr,
+                                style = Stroke(width = pillStrokePx)
+                            )
+                        }
                     }
                 },
                 horizontalArrangement = Arrangement.spacedBy(4.dp)

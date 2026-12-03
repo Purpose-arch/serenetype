@@ -170,4 +170,5 @@ jobs:
           files: |
             dist/*.apk
             dist/SHA256SUMS.txt
+          body_path: CHANGELOG.md
           generate_release_notes: true

@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInRoot
@@ -125,6 +126,12 @@ internal fun QuickSymbolOverlay(
         val pillRadiusPx = with(density) { 10.dp.toPx() }
         val pillStrokePx = with(density) { 0.9.dp.toPx() }
         val pillRimColor = Color.White.copy(alpha = if (isDark) 0.42f else 0.78f)
+        val pillAccentBrush = remember(palette.accent) {
+            Brush.verticalGradient(listOf(palette.accent.copy(alpha = 0.94f), palette.accent))
+        }
+        val pillSheenBrush = remember {
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.34f), Color.Transparent))
+        }
 
         val safeIdx = selectedIdx.coerceIn(0, (quickSymbols.size - 1).coerceAtLeast(0))
         val targetCol = safeIdx % cols
@@ -158,33 +165,17 @@ internal fun QuickSymbolOverlay(
                 .drawBehind {
                     if (selectedIdx in quickSymbols.indices) {
                         val cr = CornerRadius(pillRadiusPx, pillRadiusPx)
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(palette.accent.copy(alpha = 0.94f), palette.accent),
-                                startY = pillY,
-                                endY = pillY + cellPx
-                            ),
-                            topLeft = Offset(pillX, pillY),
-                            size = Size(cellPx, cellPx),
-                            cornerRadius = cr
-                        )
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(Color.White.copy(alpha = 0.34f), Color.Transparent),
-                                startY = pillY,
-                                endY = pillY + cellPx * 0.55f
-                            ),
-                            topLeft = Offset(pillX, pillY),
-                            size = Size(cellPx, cellPx),
-                            cornerRadius = cr
-                        )
-                        drawRoundRect(
-                            color = pillRimColor,
-                            topLeft = Offset(pillX + pillStrokePx / 2f, pillY + pillStrokePx / 2f),
-                            size = Size(cellPx - pillStrokePx, cellPx - pillStrokePx),
-                            cornerRadius = cr,
-                            style = Stroke(width = pillStrokePx)
-                        )
+                        translate(left = pillX, top = pillY) {
+                            drawRoundRect(brush = pillAccentBrush, topLeft = Offset.Zero, size = Size(cellPx, cellPx), cornerRadius = cr)
+                            drawRoundRect(brush = pillSheenBrush, topLeft = Offset.Zero, size = Size(cellPx, cellPx * 0.55f), cornerRadius = cr)
+                            drawRoundRect(
+                                color = pillRimColor,
+                                topLeft = Offset(pillStrokePx / 2f, pillStrokePx / 2f),
+                                size = Size(cellPx - pillStrokePx, cellPx - pillStrokePx),
+                                cornerRadius = cr,
+                                style = Stroke(width = pillStrokePx)
+                            )
+                        }
                     }
                 },
             verticalArrangement = Arrangement.spacedBy(gapDp)

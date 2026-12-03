@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -101,7 +102,7 @@ internal fun BackdropLayer(
             }
         }
         BottomBackdropType.VIDEO -> {
-            val fileExists = path.isNotBlank() && File(path).exists()
+            val fileExists = remember(path) { path.isNotBlank() && File(path).exists() }
             Box(modifier = clippedModifier.background(palette.trayBackground)) {
                 if (fileExists) {
                     if (path.endsWith(".gif", ignoreCase = true)) {
