@@ -53,8 +53,21 @@ internal data class AppStrings(
     val borderModeGlassRim: String,
     val borderModeBorderless: String,
     val smoothVideoLoop: String,
-    val frostedBlurExperimental: String,
-    val frostedBlurExperimentalDesc: String,
+    val frostedBlurTitle: String,
+    val frostedBlurEnable: String,
+    val frostedBlurRadius: String,
+    val frostedBlurOpacity: String,
+    val frostedBlurAutoFallback: String,
+    val frostedBlurAutoFallbackSub: String,
+    val frostedBlurInfoDesc: String,
+    val frostedBlurInfoTitle: String,
+    val frostedBlurInfoBody: String,
+    val frostedBlurInfoOk: String,
+    val floatingModeTitle: String,
+    val floatingModeToggle: String,
+    val floatingWidthLabel: String,
+    val spacebarLongPressTitle: String,
+    val bottomStripToggle: String,
     val glassSpecularRim: String,
     val keyBorders: String,
     val keyShadows: String,
@@ -262,8 +275,21 @@ internal data class AppStrings(
             borderModeGlassRim = "glass rim",
             borderModeBorderless = "borderless",
             smoothVideoLoop = "smooth video loop (crossfade)",
-            frostedBlurExperimental = "frosted blur (experimental)",
-            frostedBlurExperimentalDesc = "blurs the screen behind keyboard (android 12+)",
+            frostedBlurTitle = "frosted blur",
+            frostedBlurEnable = "enable frosted blur",
+            frostedBlurRadius = "blur intensity",
+            frostedBlurOpacity = "glass opacity",
+            frostedBlurAutoFallback = "smart theme fallback",
+            frostedBlurAutoFallbackSub = "use active theme when blur has no effect",
+            frostedBlurInfoDesc = "frosted blur info",
+            frostedBlurInfoTitle = "frosted blur",
+            frostedBlurInfoBody = "blur may be useless or not work in many apps due to how those apps behave (for example, resizing above the keyboard, opaque or secure windows, or power-saving mode). in those apps, the active theme selected in the themes section will be used instead.",
+            frostedBlurInfoOk = "got it",
+            floatingModeTitle = "floating window",
+            floatingModeToggle = "floating keyboard",
+            floatingWidthLabel = "floating width",
+            spacebarLongPressTitle = "spacebar long press",
+            bottomStripToggle = "show bottom strip",
             glassSpecularRim = "glass specular rim",
             keyBorders = "key border",
             keyShadows = "key shadow",
@@ -461,8 +487,21 @@ internal data class AppStrings(
             borderModeGlassRim = "glass rim",
             borderModeBorderless = "без рамки",
             smoothVideoLoop = "плавный переход видео",
-            frostedBlurExperimental = "размытие фона (эксперимент)",
-            frostedBlurExperimentalDesc = "блюрит экран под клавиатурой (android 12+)",
+            frostedBlurTitle = "frosted blur",
+            frostedBlurEnable = "включить frosted blur",
+            frostedBlurRadius = "сила размытия",
+            frostedBlurOpacity = "прозрачность стекла",
+            frostedBlurAutoFallback = "умный возврат к теме",
+            frostedBlurAutoFallbackSub = "включать тему, если блюр не работает",
+            frostedBlurInfoDesc = "информация о frosted blur",
+            frostedBlurInfoTitle = "frosted blur",
+            frostedBlurInfoBody = "блюр может быть бесполезен и/или не работать во многих приложениях из-за особенностей этих приложений (например, сдвиг окна над клавиатурой, непрозрачный фон, защищённые окна или режим энергосбережения). в таких приложениях автоматически будет включаться тема, выбранная в разделе themes.",
+            frostedBlurInfoOk = "понятно",
+            floatingModeTitle = "плавающее окно",
+            floatingModeToggle = "плавающая клавиатура",
+            floatingWidthLabel = "ширина окна",
+            spacebarLongPressTitle = "долгое зажатие пробела",
+            bottomStripToggle = "показывать нижнюю полосу",
             glassSpecularRim = "стеклянный блик рамки",
             keyBorders = "рамка клавиш",
             keyShadows = "тень клавиш",
@@ -660,8 +699,21 @@ internal data class AppStrings(
             borderModeGlassRim = "glass rim",
             borderModeBorderless = "без рамки",
             smoothVideoLoop = "плавний перехід відео",
-            frostedBlurExperimental = "розмиття фону (експеримент)",
-            frostedBlurExperimentalDesc = "блюрить екран під клавіатурою (android 12+)",
+            frostedBlurTitle = "frosted blur",
+            frostedBlurEnable = "увімкнути frosted blur",
+            frostedBlurRadius = "сила розмиття",
+            frostedBlurOpacity = "прозорість скла",
+            frostedBlurAutoFallback = "розумне повернення до теми",
+            frostedBlurAutoFallbackSub = "вмикати тему, якщо блюр не працює",
+            frostedBlurInfoDesc = "інформація про frosted blur",
+            frostedBlurInfoTitle = "frosted blur",
+            frostedBlurInfoBody = "блюр може бути марним і/або не працювати у багатьох додатках через особливості цих додатків (наприклад, зсув вікна над клавіатурою, непрозорий фон, захищені вікна чи енергозбереження). у таких додатках автоматично вмикатиметься тема, обрана в розділі themes.",
+            frostedBlurInfoOk = "зрозуміло",
+            floatingModeTitle = "плаваюче вікно",
+            floatingModeToggle = "плаваюча клавіатура",
+            floatingWidthLabel = "ширина вікна",
+            spacebarLongPressTitle = "довге затискання пробілу",
+            bottomStripToggle = "показувати нижню смугу",
             glassSpecularRim = "скляний відблиск рамки",
             keyBorders = "рамка клавіш",
             keyShadows = "тінь клавіш",
@@ -962,6 +1014,44 @@ internal fun AppStrings.labelFor(btn: TopBarButton): String = when (btn) {
         this === AppStrings.UK -> "скасувати"
         else -> "undo"
     }
+    TopBarButton.FLOATING -> when {
+        this === AppStrings.RU -> "плавающая"
+        this === AppStrings.UK -> "плаваюча"
+        else -> "floating"
+    }
+    TopBarButton.SPLIT -> when {
+        this === AppStrings.RU -> "разделение"
+        this === AppStrings.UK -> "розділення"
+        else -> "split"
+    }
+}
+
+internal fun AppStrings.labelFor(action: SpacebarLongPressAction): String = when (action) {
+    SpacebarLongPressAction.CURSOR -> when {
+        this === AppStrings.RU -> "курсор"
+        this === AppStrings.UK -> "курсор"
+        else -> "cursor"
+    }
+    SpacebarLongPressAction.SPLIT_KEYBOARD -> when {
+        this === AppStrings.RU -> "разделить"
+        this === AppStrings.UK -> "розділити"
+        else -> "split"
+    }
+    SpacebarLongPressAction.FLOATING_MODE -> when {
+        this === AppStrings.RU -> "плавающая"
+        this === AppStrings.UK -> "плаваюча"
+        else -> "floating"
+    }
+    SpacebarLongPressAction.SWITCH_LANGUAGE -> when {
+        this === AppStrings.RU -> "язык"
+        this === AppStrings.UK -> "мова"
+        else -> "language"
+    }
+    SpacebarLongPressAction.NONE -> when {
+        this === AppStrings.RU -> "выкл"
+        this === AppStrings.UK -> "вимк"
+        else -> "off"
+    }
 }
 
 internal fun AppStrings.labelFor(preset: AnimationPreset): String = when (preset) {
@@ -1084,13 +1174,8 @@ internal fun AppStrings.expandLabel(): String = when {
 }
 
 internal fun AppStrings.labelFor(mode: ThemeMode): String = when (mode) {
-    ThemeMode.IOS_CLASSIC -> when { this === AppStrings.RU -> "классическая ios (авто)"; this === AppStrings.UK -> "класична ios (авто)"; else -> "ios classic (auto)" }
-    ThemeMode.IOS_CLASSIC_LIGHT -> when { this === AppStrings.RU -> "классическая ios светлая"; this === AppStrings.UK -> "класична ios світла"; else -> "ios classic light" }
-    ThemeMode.IOS_CLASSIC_DARK -> when { this === AppStrings.RU -> "классическая ios тёмная"; this === AppStrings.UK -> "класична ios темна"; else -> "ios classic dark" }
-    ThemeMode.IOS_26_GLASS -> when { this === AppStrings.RU -> "ios 26 стекло (авто)"; this === AppStrings.UK -> "ios 26 скло (авто)"; else -> "ios 26 (auto)" }
-    ThemeMode.IOS_26_LIGHT -> when { this === AppStrings.RU -> "ios 26 светлая"; this === AppStrings.UK -> "ios 26 світла"; else -> "ios 26 light" }
-    ThemeMode.IOS_26_DARK -> when { this === AppStrings.RU -> "ios 26 тёмная"; this === AppStrings.UK -> "ios 26 темна"; else -> "ios 26 dark" }
-    ThemeMode.IVORY_SILK -> when { this === AppStrings.RU -> "слоновая кость"; this === AppStrings.UK -> "слонова кістка"; else -> "ivory" }
+    ThemeMode.IOS_CLASSIC -> when { this === AppStrings.RU -> "классическая ios"; this === AppStrings.UK -> "класична ios"; else -> "ios classic" }
+    ThemeMode.IOS_26_GLASS -> when { this === AppStrings.RU -> "ios 26 стекло"; this === AppStrings.UK -> "ios 26 скло"; else -> "ios 26" }
     ThemeMode.GRAPHITE_SCREENSHOT -> when { this === AppStrings.RU -> "графитовая"; this === AppStrings.UK -> "графітова"; else -> "graphite" }
     ThemeMode.MATERIAL_YOU -> "material you"
     ThemeMode.OLED_PURE -> when { this === AppStrings.RU -> "oled чёрная"; this === AppStrings.UK -> "oled чорна"; else -> "oled black" }

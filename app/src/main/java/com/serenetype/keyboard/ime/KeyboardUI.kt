@@ -42,6 +42,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.viewinterop.AndroidView
 import com.serenetype.keyboard.data.OneHandedMode
 import com.serenetype.keyboard.data.SplitKeyboardMode
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -91,6 +99,7 @@ fun KeyboardUI(
     inputSessionId: Int = 0,
     config: KeyboardConfig,
     palette: KeyboardPalette,
+    topCornerFillColor: Color = Color.Transparent,
     shiftState: Int,
     isIncognito: Boolean = false,
     oneTimeSensitiveClip: String? = null,
@@ -135,7 +144,11 @@ fun KeyboardUI(
     inlineAutofillChips: List<InlineAutofillChip> = emptyList(),
     forceNumpad: Boolean = false,
     onToggleNumberRow: () -> Unit = {},
-    onSetOneHandedMode: (OneHandedMode) -> Unit = {}
+    onSetOneHandedMode: (OneHandedMode) -> Unit = {},
+    onToggleSplit: (Boolean) -> Unit = {},
+    onToggleFloating: () -> Unit = {},
+    onUpdateFloatingPosition: (Float, Float) -> Unit = { _, _ -> },
+    onFloatingCardBoundsChanged: (Rect?) -> Unit = {}
 ) {
     var layer by remember { mutableStateOf(KeyboardLayer.LETTERS) }
     var prevLayer by remember { mutableStateOf(KeyboardLayer.LETTERS) }
@@ -152,6 +165,19 @@ fun KeyboardUI(
     }
 
     val fontFamily = FontFamily.SansSerif
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val isFloating = config.floatingModeEnabled
+    val isSplitActive = config.oneHandedMode == OneHandedMode.OFF && when (config.splitKeyboardMode) {
+        SplitKeyboardMode.ON -> true
+        SplitKeyboardMode.AUTO -> screenWidthDp >= 600
+        SplitKeyboardMode.OFF -> false
+    }
+    var dragOffsetXDp by remember(config.floatingOffsetX, isFloating) { mutableFloatStateOf(config.floatingOffsetX) }
+    var dragOffsetYDp by remember(config.floatingOffsetY, isFloating) { mutableFloatStateOf(config.floatingOffsetY) }
+    LaunchedEffect(isFloating) {
+        if (!isFloating) onFloatingCardBoundsChanged(null)
+    }
 
     val langLayout = KeyboardLayouts.languages[config.activeLanguage]
         ?: KeyboardLayouts.languages.getValue("en")
@@ -163,7 +189,6 @@ fun KeyboardUI(
     val previewController = remember(uiScope) { KeyPreviewController(uiScope) }
     var showQuickSymOverlay by remember { mutableStateOf(false) }
     var quickSymSelectedIdx by remember { mutableIntStateOf(-1) }
-    var quickSymTouchRootX by remember { mutableFloatStateOf(Float.NaN) }
 
     LaunchedEffect(inputSessionId, forceNumpad) {
         val initialLayer = if (forceNumpad) KeyboardLayer.NUMPAD else KeyboardLayer.LETTERS
@@ -172,7 +197,6 @@ fun KeyboardUI(
         showLangMenu = false
         showQuickSymOverlay = false
         quickSymSelectedIdx = -1
-        quickSymTouchRootX = Float.NaN
         isEmojiSearchActive = false
         emojiSearchQuery = ""
         previewController.clear()
@@ -193,8 +217,18 @@ fun KeyboardUI(
     }
 
     val cardRadiusDp = config.topCornerRadiusDp.coerceAtLeast(0f)
-    val cardShape = remember(cardRadiusDp) {
-        if (cardRadiusDp > 0f) RoundedCornerShape(cardRadiusDp.dp) else RoundedCornerShape(0.dp)
+    val showBottomStrip = !config.floatingModeEnabled && config.bottomStripEnabled
+    val cardShape = remember(cardRadiusDp, showBottomStrip) {
+        when {
+            cardRadiusDp <= 0f -> RoundedCornerShape(0.dp)
+            showBottomStrip || config.floatingModeEnabled -> RoundedCornerShape(cardRadiusDp.dp)
+            else -> RoundedCornerShape(
+                topStart = cardRadiusDp.dp,
+                topEnd = cardRadiusDp.dp,
+                bottomStart = 0.dp,
+                bottomEnd = 0.dp,
+            )
+        }
     }
     val cardRimBrush = remember(
         config.cardBorderMode,
@@ -250,6 +284,29 @@ fun KeyboardUI(
             }
         }
     }
+    val topCornerCutoutShape = remember(cardRadiusPx) {
+        if (cardRadiusPx <= 0f) {
+            RoundedCornerShape(0.dp)
+        } else {
+            GenericShape { size, _ ->
+                val full = Path().apply {
+                    addRect(Rect(0f, 0f, size.width, size.height))
+                }
+                val cardCutout = Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            left = 0f,
+                            top = 0f,
+                            right = size.width,
+                            bottom = cardRadiusPx * 2f,
+                            cornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx),
+                        )
+                    )
+                }
+                op(full, cardCutout, PathOperation.Difference)
+            }
+        }
+    }
     val topBackdropShape = remember(cardRadiusPx) {
         if (cardRadiusPx <= 0f) {
             RoundedCornerShape(0.dp)
@@ -286,7 +343,7 @@ fun KeyboardUI(
     }
     val effectiveBottomDp = maxOf(config.bottomPaddingDp.dp, navBottomDp + 6.dp)
     val effectiveTopDp = config.topPaddingDp.coerceAtLeast(2f).dp
-    val concentricBottomOuterDp = if (cardRadiusDp > 0f) {
+    val concentricBottomOuterDp = if (cardRadiusDp > 0f && (showBottomStrip || config.floatingModeEnabled)) {
         (cardRadiusDp - maxOf(config.sidePaddingDp, cardBottomPadDp)).coerceAtLeast(config.funcCornerRadiusDp)
     } else {
         config.funcCornerRadiusDp
@@ -302,7 +359,7 @@ fun KeyboardUI(
             .fillMaxWidth()
             .onSizeChanged { rootWidthPx = it.width.toFloat() }
     ) {
-        if (config.topStripEnabled && !config.experimentalFrostedBlur) {
+        if (!isFloating && config.topStripEnabled) {
             BackdropLayer(
                 backdropType = config.topBackdropType,
                 colorArgb = config.topBackdropColorArgb,
@@ -318,7 +375,7 @@ fun KeyboardUI(
             )
         }
 
-        if (!config.experimentalFrostedBlur) {
+        if (showBottomStrip) {
             BottomBackdropLayer(
                 config = config,
                 palette = palette,
@@ -331,8 +388,25 @@ fun KeyboardUI(
             )
         }
 
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (config.topStripEnabled) {
+        if (!isFloating && !config.topStripEnabled && cardRadiusDp > 0f && topCornerFillColor != Color.Transparent) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(cardRadiusDp.dp)
+                    .clip(topCornerCutoutShape)
+                    .background(topCornerFillColor)
+            )
+        }
+
+        val densityForFloat = LocalDensity.current
+        val maxFloatX = ((screenWidthDp * (1f - config.floatingWidthFraction)) * 0.5f).coerceAtLeast(0f)
+        val maxFloatY = (screenHeightDp * 0.45f).coerceAtLeast(48f)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (!isFloating && config.topStripEnabled) {
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -340,8 +414,23 @@ fun KeyboardUI(
                 )
             }
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
+                modifier = (if (isFloating) {
+                    Modifier
+                        .width((screenWidthDp * config.floatingWidthFraction).dp)
+                        .offset {
+                            with(densityForFloat) {
+                                IntOffset(
+                                    dragOffsetXDp.coerceIn(-maxFloatX, maxFloatX).dp.roundToPx(),
+                                    0,
+                                )
+                            }
+                        }
+                        .onGloballyPositioned { coords ->
+                            onFloatingCardBoundsChanged(coords.boundsInRoot())
+                        }
+                } else {
+                    Modifier.fillMaxWidth()
+                })
                     .then(if (cardRadiusDp > 0f) Modifier.clip(cardShape) else Modifier)
                     .background(palette.trayBackground, cardShape)
                     .then(
@@ -350,6 +439,7 @@ fun KeyboardUI(
                         } else Modifier
                     )
             ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -357,7 +447,7 @@ fun KeyboardUI(
                             start = config.sidePaddingDp.dp,
                             end = config.sidePaddingDp.dp,
                             top = topPadDp.dp,
-                            bottom = cardBottomPadDp.dp
+                            bottom = if (!showBottomStrip && !isFloating) (navBottomDp + cardBottomPadDp.dp) else cardBottomPadDp.dp
                         ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -368,12 +458,7 @@ fun KeyboardUI(
                     modifier = Modifier.weight(0.14f)
                 )
             }
-        val screenWidthDp = LocalConfiguration.current.screenWidthDp
-        val isSplitActive = config.oneHandedMode == OneHandedMode.OFF && when (config.splitKeyboardMode) {
-            SplitKeyboardMode.ON -> true
-            SplitKeyboardMode.AUTO -> screenWidthDp >= 600
-            SplitKeyboardMode.OFF -> false
-        }
+
         Column(
             modifier = if (config.oneHandedMode == OneHandedMode.OFF) Modifier.fillMaxWidth() else Modifier.weight(0.86f)
         ) {
@@ -402,6 +487,14 @@ fun KeyboardUI(
                     "HIDE_KEYBOARD" -> {
                         onHaptic()
                         onHideKeyboard()
+                    }
+                    "FLOATING" -> {
+                        onHaptic()
+                        onToggleFloating()
+                    }
+                    "SPLIT" -> {
+                        onHaptic()
+                        onToggleSplit(!isSplitActive)
                     }
                     else -> onTopAction(actId)
                 }
@@ -573,7 +666,9 @@ fun KeyboardUI(
                                         CompactTopBarButton(
                                             id = id,
                                             selected = (id == "EMOJI" && layer == KeyboardLayer.EMOJI) ||
-                                                (id == "CLIPBOARD" && layer == KeyboardLayer.CLIPBOARD),
+                                                (id == "CLIPBOARD" && layer == KeyboardLayer.CLIPBOARD) ||
+                                                (id == "FLOATING" && isFloating) ||
+                                                (id == "SPLIT" && isSplitActive),
                                             config = config,
                                             palette = palette,
                                             topStartOverrideDp = if (idx == 0) concentricTopOuterDp else null,
@@ -601,6 +696,7 @@ fun KeyboardUI(
                             activeLayer = layer,
                             config = config,
                             palette = palette,
+                            isSplitActive = isSplitActive,
                             concentricOuterDp = concentricTopOuterDp,
                             modifier = Modifier.padding(horizontal = topBarExtraSideDp.dp),
                             canTriggerAction = canTriggerUtilityTap,
@@ -841,7 +937,6 @@ fun KeyboardUI(
                                 showLangMenu = showLangMenu,
                                 onShowQuickSymOverlayChange = { showQuickSymOverlay = it },
                                 onQuickSymSelectedIdxChange = { quickSymSelectedIdx = it },
-                                onQuickSymTouchRootXChange = { quickSymTouchRootX = it },
                                 onQuickSymAnchorXChange = { quickSymAnchorX = it },
                                 onShowLangMenuChange = { showLangMenu = it },
                                 canTriggerUtilityTap = canTriggerUtilityTap,
@@ -878,6 +973,8 @@ fun KeyboardUI(
                                 onCycleLanguage = onCycleLanguage,
                                 onSelectLanguage = onSelectLanguage,
                                 onMoveCursor = onMoveCursor,
+                                onToggleSplit = { onToggleSplit(!isSplitActive) },
+                                onToggleFloating = onToggleFloating,
                                 onLightHaptic = onLightHaptic,
                                 onMarkTypingActivity = {
                                     typingRecorder.markActivity(android.os.SystemClock.uptimeMillis())
@@ -896,13 +993,59 @@ fun KeyboardUI(
                 )
             }
                 }
+                if (isFloating) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(18.dp)
+                            .pointerInput(maxFloatX, maxFloatY) {
+                                detectDragGestures(
+                                    onDragEnd = {
+                                        onUpdateFloatingPosition(dragOffsetXDp, dragOffsetYDp)
+                                    },
+                                    onDragCancel = {
+                                        onUpdateFloatingPosition(dragOffsetXDp, dragOffsetYDp)
+                                    }
+                                ) { change, dragAmount ->
+                                    change.consume()
+                                    val dxDp = with(densityForFloat) { dragAmount.x.toDp().value }
+                                    val dyDp = with(densityForFloat) { dragAmount.y.toDp().value }
+                                    dragOffsetXDp = (dragOffsetXDp + dxDp).coerceIn(-maxFloatX, maxFloatX)
+                                    dragOffsetYDp = (dragOffsetYDp - dyDp).coerceIn(0f, maxFloatY)
+                                }
+                            }
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onDoubleTap = { onHaptic(); onToggleFloating() }
+                                )
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(38.dp)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(palette.secondaryText.copy(alpha = 0.45f))
+                        )
+                    }
+                }
+                }
             }
 
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(effectiveBottomDp)
-            )
+            if (showBottomStrip) {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(effectiveBottomDp)
+                )
+            } else if (isFloating) {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(dragOffsetYDp.coerceIn(0f, maxFloatY).dp)
+                )
+            }
         }
 
         if (config.showKeyPopup) {
@@ -923,7 +1066,6 @@ fun KeyboardUI(
             visible = showQuickSymOverlay,
             quickSymbols = quickSymbols,
             selectedIdx = quickSymSelectedIdx,
-            touchRootX = quickSymTouchRootX,
             overlayBounds = quickSymOverlayBounds,
             anchorX = quickSymAnchorX,
             rootWidthPx = rootWidthPx,

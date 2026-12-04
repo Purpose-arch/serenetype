@@ -10,7 +10,6 @@ import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.inline.InlinePresentationSpec
 import androidx.annotation.RequiresApi
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.UserManager
 import android.text.InputType
@@ -18,7 +17,6 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -51,7 +49,12 @@ import com.serenetype.keyboard.data.IncognitoMode
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.input.TouchBiasStore
+import com.serenetype.keyboard.data.SplitKeyboardMode
+import com.serenetype.keyboard.theme.FrostedBlurHelper
+import com.serenetype.keyboard.theme.TopCornerColorResolver
 import com.serenetype.keyboard.theme.KeyboardThemeEngine
+import java.util.function.Consumer
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -93,43 +96,42 @@ class SereneInputMethodService : InputMethodService(),
     private var forceNumpad by mutableStateOf(false)
     private var isHardwareKeyboardConnected by mutableStateOf(false)
     private var inlineAutofillChips by mutableStateOf<List<InlineAutofillChip>>(emptyList())
+    private var currentEditorPackage by mutableStateOf<String?>(null)
+    private var systemBlurEnabled by mutableStateOf(true)
+    private var floatingCardBounds: android.graphics.Rect? = null
+    private var blurEnabledListener: Consumer<Boolean>? = null
+    private var lastBlurActive: Boolean = false
+    private var lastBlurRadiusDp: Float = 28f
+    private var lastTopCornerRadiusDp: Float = 24.8f
+    private var lastFloatingMode: Boolean = false
+
+    private fun applyWindowBlur(w: android.view.Window) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+            return
+        }
+        if (lastBlurActive) {
+            val density = resources.displayMetrics.density
+            val radiusPx = (lastBlurRadiusDp * density).roundToInt().coerceIn(8, 120)
+            val cornerPx = lastTopCornerRadiusDp.coerceAtLeast(0f) * density
+            w.setBackgroundBlurRadius(radiusPx)
+            w.setBackgroundDrawable(
+                FrostedBlurHelper.createBlurOutlineDrawable(
+                    cornerRadiusPx = cornerPx,
+                    roundBottom = lastFloatingMode,
+                    cardBounds = if (lastFloatingMode) floatingCardBounds else null,
+                )
+            )
+        } else {
+            w.setBackgroundBlurRadius(0)
+            w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+        }
+    }
 
     private fun resolveIncognito(mode: IncognitoMode): Boolean = when (mode) {
         IncognitoMode.ALWAYS_ON -> true
         IncognitoMode.ALWAYS_OFF -> isPasswordField
         IncognitoMode.AUTO -> isPasswordField || isAppNoPersonalized
-    }
-
-    private fun applyWindowFrostedBlur(enabled: Boolean, topCornerDp: Float = latestConfig.topCornerRadiusDp) {
-        val w = window?.window ?: return
-        w.setFormat(PixelFormat.TRANSLUCENT)
-        w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-        w.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
-        w.decorView.let { decor ->
-            decor.elevation = 0f
-            decor.findViewById<View>(android.R.id.inputArea)?.apply {
-                background = null
-                elevation = 0f
-            }
-        }
-        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val radiusPx = (topCornerDp.coerceAtLeast(0f) * resources.displayMetrics.density)
-            val bg = GradientDrawable().apply {
-                setColor(android.graphics.Color.TRANSPARENT)
-                cornerRadius = radiusPx
-            }
-            // Non-null Drawable with an outline is required by DecorView for setBackgroundBlurRadius()
-            w.setBackgroundDrawable(bg)
-            val blurRadiusPx = (44f * resources.displayMetrics.density).toInt().coerceIn(24, 150)
-            runCatching { w.setBackgroundBlurRadius(blurRadiusPx) }
-        } else {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                runCatching { w.setBackgroundBlurRadius(0) }
-            }
-            w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-            w.decorView.background = null
-        }
     }
 
     override val lifecycle: Lifecycle get() = lifecycleRegistry
@@ -198,14 +200,33 @@ class SereneInputMethodService : InputMethodService(),
             launch { dictionary.ensureLoaded() }
             launch { EmojiFontManager.ensureLoaded(applicationContext, cfg.appleEmojiFontEnabled) }
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val wm = getSystemService(WindowManager::class.java)
+            if (wm != null) {
+                systemBlurEnabled = wm.isCrossWindowBlurEnabled
+                val listener = Consumer<Boolean> { enabled ->
+                    systemBlurEnabled = enabled
+                }
+                blurEnabledListener = listener
+                runCatching { wm.addCrossWindowBlurEnabledListener(mainExecutor, listener) }
+            }
+        }
         serviceScope.launch { touchBiasStore.loadAsync() }
     }
 
     override fun onCreateInputView(): View {
         window?.window?.let { w ->
             WindowCompat.setDecorFitsSystemWindows(w, false)
-            applyWindowFrostedBlur(latestConfig.experimentalFrostedBlur)
+            w.setFormat(PixelFormat.TRANSLUCENT)
+            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
             w.decorView.let { decor ->
+                decor.background = null
+                decor.elevation = 0f
+                decor.findViewById<View>(android.R.id.inputArea)?.apply {
+                    background = null
+                    elevation = 0f
+                }
                 decor.setViewTreeLifecycleOwner(this@SereneInputMethodService)
                 decor.setViewTreeViewModelStoreOwner(this@SereneInputMethodService)
                 decor.setViewTreeSavedStateRegistryOwner(this@SereneInputMethodService)
@@ -262,51 +283,68 @@ class SereneInputMethodService : InputMethodService(),
                 }
 
                 val isDark = isSystemInDarkTheme()
-                var crossWindowBlurEnabled by remember {
-                    mutableStateOf(
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            runCatching {
-                                getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled != false
-                            }.getOrDefault(true)
-                        } else {
-                            false
-                        }
+                var floatingRectState by remember { mutableStateOf<android.graphics.Rect?>(null) }
+                val isBlurActive = remember(
+                    config.frostedBlurEnabled,
+                    config.frostedBlurAutoFallback,
+                    systemBlurEnabled,
+                    currentEditorPackage,
+                    isFullscreenMode,
+                    isPasswordField
+                ) {
+                    FrostedBlurHelper.shouldUseBlur(
+                        context = applicationContext,
+                        config = config,
+                        systemCrossWindowBlurEnabled = systemBlurEnabled,
+                        editorPackageName = currentEditorPackage,
+                        isFullscreenMode = isFullscreenMode,
+                        isPasswordField = isPasswordField,
                     )
                 }
-                DisposableEffect(Unit) {
-                    val wm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        getSystemService(WindowManager::class.java)
-                    } else null
-                    val listener = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        java.util.function.Consumer<Boolean> { enabled -> crossWindowBlurEnabled = enabled }
-                    } else null
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && wm != null && listener != null) {
-                        runCatching { wm.addCrossWindowBlurEnabledListener(listener) }
+                val topCornerFillColor = remember(
+                    currentEditorPackage,
+                    isFullscreenMode,
+                    config.floatingModeEnabled,
+                    config.topStripEnabled,
+                    isDark
+                ) {
+                    if (TopCornerColorResolver.shouldFillTopCorners(
+                            context = applicationContext,
+                            editorPackageName = currentEditorPackage,
+                            isFullscreenMode = isFullscreenMode,
+                            isFloatingMode = config.floatingModeEnabled,
+                            topStripEnabled = config.topStripEnabled,
+                        )
+                    ) {
+                        TopCornerColorResolver.resolveAppEdgeColor(applicationContext, currentEditorPackage, isDark)
+                    } else {
+                        androidx.compose.ui.graphics.Color.Transparent
                     }
-                    onDispose {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && wm != null && listener != null) {
-                            runCatching { wm.removeCrossWindowBlurEnabledListener(listener) }
-                        }
-                    }
-                }
-                LaunchedEffect(config.experimentalFrostedBlur, config.topCornerRadiusDp) {
-                    applyWindowFrostedBlur(config.experimentalFrostedBlur, config.topCornerRadiusDp)
                 }
                 val palette = remember(
                     config.themeMode,
                     config.activeCustomThemeId,
                     config.customThemes,
                     config.glassSpecularRim,
-                    config.experimentalFrostedBlur,
-                    crossWindowBlurEnabled,
+                    config.frostedBlurOpacity,
+                    isBlurActive,
                     isDark
                 ) {
-                    KeyboardThemeEngine.resolve(
-                        context = applicationContext,
-                        config = config,
-                        isSystemDark = isDark,
-                        crossWindowBlurActive = crossWindowBlurEnabled
-                    )
+                    KeyboardThemeEngine.resolve(applicationContext, config, isDark, blurActive = isBlurActive)
+                }
+
+                LaunchedEffect(
+                    isBlurActive,
+                    config.frostedBlurRadiusDp,
+                    config.topCornerRadiusDp,
+                    config.floatingModeEnabled,
+                    floatingRectState
+                ) {
+                    lastBlurActive = isBlurActive
+                    lastBlurRadiusDp = config.frostedBlurRadiusDp
+                    lastTopCornerRadiusDp = config.topCornerRadiusDp
+                    lastFloatingMode = config.floatingModeEnabled
+                    window?.window?.let { applyWindowBlur(it) }
                 }
 
                 LaunchedEffect(palette.trayBackground) {
@@ -456,6 +494,7 @@ class SereneInputMethodService : InputMethodService(),
                     inputSessionId = inputSessionId,
                     config = config,
                     palette = palette,
+                    topCornerFillColor = topCornerFillColor,
                     shiftState = shiftState,
                     isIncognito = isIncognitoActive,
                     oneTimeSensitiveClip = clipboardHistoryManager.oneTimeSensitiveClip,
@@ -501,6 +540,33 @@ class SereneInputMethodService : InputMethodService(),
                     forceNumpad = forceNumpad,
                     onSetOneHandedMode = { mode ->
                         serviceScope.launch(Dispatchers.IO) { repository.setOneHandedMode(mode) }
+                    },
+                    onToggleSplit = { enable ->
+                        val nextMode = if (enable) SplitKeyboardMode.ON else SplitKeyboardMode.OFF
+                        serviceScope.launch(Dispatchers.IO) { repository.setSplitKeyboardMode(nextMode) }
+                    },
+                    onToggleFloating = {
+                        val next = !latestConfig.floatingModeEnabled
+                        if (!next) {
+                            floatingCardBounds = null
+                            floatingRectState = null
+                        }
+                        serviceScope.launch(Dispatchers.IO) { repository.setFloatingModeEnabled(next) }
+                    },
+                    onUpdateFloatingPosition = { ox, oy ->
+                        serviceScope.launch(Dispatchers.IO) { repository.setFloatingPosition(ox, oy) }
+                    },
+                    onFloatingCardBoundsChanged = { rect ->
+                        val androidRect = rect?.let {
+                            android.graphics.Rect(
+                                it.left.roundToInt(),
+                                it.top.roundToInt(),
+                                it.right.roundToInt(),
+                                it.bottom.roundToInt(),
+                            )
+                        }
+                        floatingCardBounds = androidRect
+                        floatingRectState = androidRect
                     }
                 )
             }
@@ -518,6 +584,7 @@ class SereneInputMethodService : InputMethodService(),
             }
         }
 
+        currentEditorPackage = info?.packageName
         val inputType = info?.inputType ?: InputType.TYPE_NULL
         val inputClass = inputType and InputType.TYPE_MASK_CLASS
         val variation = inputType and InputType.TYPE_MASK_VARIATION
@@ -581,7 +648,11 @@ class SereneInputMethodService : InputMethodService(),
 
     override fun onWindowShown() {
         super.onWindowShown()
-        applyWindowFrostedBlur(latestConfig.experimentalFrostedBlur)
+        window?.window?.let { w ->
+            w.setFormat(PixelFormat.TRANSLUCENT)
+            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            applyWindowBlur(w)
+        }
         if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED) {
             if (lifecycleRegistry.currentState == Lifecycle.State.CREATED) {
                 lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
@@ -656,7 +727,33 @@ class SereneInputMethodService : InputMethodService(),
         return true
     }
 
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        if (latestConfig.floatingModeEnabled) {
+            val decorH = window?.window?.decorView?.height ?: 0
+            if (decorH > 0) {
+                outInsets.contentTopInsets = decorH
+                outInsets.visibleTopInsets = decorH
+            }
+            val bounds = floatingCardBounds
+            if (bounds != null && !bounds.isEmpty) {
+                outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+                outInsets.touchableRegion.set(bounds)
+            } else {
+                outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_FRAME
+            }
+        }
+    }
+
     override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            blurEnabledListener?.let { listener ->
+                runCatching {
+                    getSystemService(WindowManager::class.java)?.removeCrossWindowBlurEnabledListener(listener)
+                }
+            }
+            blurEnabledListener = null
+        }
         clipboardHistoryManager.destroy()
         if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED)) {
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)

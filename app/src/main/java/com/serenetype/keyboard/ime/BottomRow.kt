@@ -67,7 +67,6 @@ internal fun KeyboardBottomRow(
     showLangMenu: Boolean,
     onShowQuickSymOverlayChange: (Boolean) -> Unit,
     onQuickSymSelectedIdxChange: (Int) -> Unit,
-    onQuickSymTouchRootXChange: (Float) -> Unit = {},
     onQuickSymAnchorXChange: (Float) -> Unit,
     onShowLangMenuChange: (Boolean) -> Unit,
     canTriggerUtilityTap: (Long) -> Boolean,
@@ -79,6 +78,8 @@ internal fun KeyboardBottomRow(
     onCycleLanguage: (Int) -> Unit,
     onSelectLanguage: (String) -> Unit,
     onMoveCursor: (Int) -> Unit = {},
+    onToggleSplit: () -> Unit = {},
+    onToggleFloating: () -> Unit = {},
     onLightHaptic: () -> Unit = {},
     onMarkTypingActivity: () -> Unit
 ) {
@@ -114,7 +115,6 @@ internal fun KeyboardBottomRow(
                             bottomStartOverrideDp = if (isFirst) concentricBottomStartDp else null,
                             onShowOverlayChange = onShowQuickSymOverlayChange,
                             onSelectedIdxChange = onQuickSymSelectedIdxChange,
-                            onTouchRootXChange = onQuickSymTouchRootXChange,
                             onAnchorXChange = onQuickSymAnchorXChange,
                             onHaptic = onHaptic,
                             onTapSwitch = {
@@ -297,6 +297,8 @@ internal fun KeyboardBottomRow(
                                 },
                                 onSwipeLanguage = onCycleLanguage,
                                 onMoveCursor = onMoveCursor,
+                                onToggleSplit = onToggleSplit,
+                                onToggleFloating = onToggleFloating,
                                 onLightHaptic = onLightHaptic
                             )
                             Spacer(modifier = Modifier.width((splitGapDp - config.horizontalGapDp.dp * 2).coerceAtLeast(16.dp)))
@@ -321,6 +323,8 @@ internal fun KeyboardBottomRow(
                             },
                             onSwipeLanguage = onCycleLanguage,
                             onMoveCursor = onMoveCursor,
+                            onToggleSplit = onToggleSplit,
+                            onToggleFloating = onToggleFloating,
                             onLightHaptic = onLightHaptic
                         )
                     }

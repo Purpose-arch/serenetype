@@ -91,8 +91,12 @@ internal fun IosEmojiPickerPanel(
         value = com.serenetype.keyboard.data.EmojiFontManager.getFilteredCategories(usingSystemFont)
     }
     val totalPages = 1 + categories.size
-    val playedWavePages = remember(totalPages) { BooleanArray(totalPages) }
     val pagerState = rememberPagerState(initialPage = 1, pageCount = { totalPages })
+    var initialWavePlayed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(220L)
+        initialWavePlayed = true
+    }
 
     val s = LocalAppStrings.current
     val activePage = pagerState.targetPage.coerceIn(0, totalPages - 1)
@@ -178,20 +182,16 @@ internal fun IosEmojiPickerPanel(
 
         HorizontalPager(
             state = pagerState,
+            beyondViewportPageCount = 1,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
         ) { page ->
             val emojis = if (page == 0) recentEmojis else categories[page - 1].emojis
-            val shouldPlayWave = remember(page, config.emojiPanelAnim, animEnabled) {
-                animEnabled && config.emojiPanelAnim == PanelAnim.WAVE && !playedWavePages[page]
-            }
-            LaunchedEffect(page) {
-                if (!playedWavePages[page]) {
-                    delay(220L)
-                    playedWavePages[page] = true
-                }
-            }
+            val shouldPlayWave = animEnabled &&
+                config.emojiPanelAnim == PanelAnim.WAVE &&
+                page == 1 &&
+                !initialWavePlayed
             if (emojis.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
@@ -216,19 +216,17 @@ internal fun IosEmojiPickerPanel(
                         )
                         val scrollAnimStyle = if (animEnabled) config.emojiScrollAnim else ScrollAnim.NONE
                         val animateWaveCell = remember(page, idx) {
-                            shouldPlayWave && idx < 32 && !playedWavePages[page]
+                            shouldPlayWave && idx < 32
                         }
-                        val animateScrollCell = remember(page, idx, scrollAnimStyle) {
-                            !animateWaveCell && scrollAnimStyle != ScrollAnim.NONE
-                        }
-                        val cellWave = remember(page, animateWaveCell) {
+                        val animateScrollCell = scrollAnimStyle != ScrollAnim.NONE && !animateWaveCell
+                        val cellWave = remember(page, idx) {
                             Animatable(if (animateWaveCell) 0f else 1f)
                         }
-                        val scrollProgress = remember(page, idx, animateScrollCell) {
+                        val scrollProgress = remember(page, idx, scrollAnimStyle) {
                             Animatable(if (animateScrollCell) 0f else 1f)
                         }
                         if (animateWaveCell) {
-                            LaunchedEffect(page) {
+                            LaunchedEffect(page, idx) {
                                 val r = idx / 8
                                 val c = idx % 8
                                 delay(((r + c) * 9L).coerceAtMost(85L))
@@ -236,7 +234,6 @@ internal fun IosEmojiPickerPanel(
                             }
                         } else if (animateScrollCell) {
                             LaunchedEffect(page, idx, scrollAnimStyle) {
-                                scrollProgress.snapTo(0f)
                                 if (scrollAnimStyle == ScrollAnim.WAVE) {
                                     delay(((idx % 8) * 10L).coerceAtMost(70L))
                                     scrollProgress.animateTo(1f, SereneMotion.WaveSpring)
@@ -353,7 +350,10 @@ internal fun IosEmojiPickerPanel(
                                 detectTapGestures(onTap = {
                                     scope.launch {
                                         if (animEnabled) {
-                                            pagerState.animateScrollToPage(idx)
+                                            pagerState.animateScrollToPage(
+                                                page = idx,
+                                                animationSpec = tween(220, easing = SereneMotion.AppleEase),
+                                            )
                                         } else {
                                             pagerState.scrollToPage(idx)
                                         }
@@ -364,7 +364,7 @@ internal fun IosEmojiPickerPanel(
                     ) {
                         Icon(
                             imageVector = vec,
-                            contentDescription = if (idx == 0) s.emojiRecentLabel() else s.emojiCategoryLabel(categories[idx - 1].title),
+                            contentDescription = if (idx == 0) s.emojiRecentLabel() else s.emojiCategoryLabel(categories.getOrNull(idx - 1)?.title ?: ""),
                             tint = iconTint,
                             modifier = Modifier
                                 .size(17.dp)

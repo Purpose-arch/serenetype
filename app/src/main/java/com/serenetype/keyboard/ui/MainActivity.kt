@@ -161,7 +161,6 @@ private fun SereneSettingsApp(
         config.activeCustomThemeId,
         config.customThemes,
         config.glassSpecularRim,
-        config.experimentalFrostedBlur,
         isDark,
     ) {
         KeyboardThemeEngine.resolve(context, config, isDark)

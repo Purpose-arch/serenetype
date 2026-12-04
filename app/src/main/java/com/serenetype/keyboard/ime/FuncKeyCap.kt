@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -102,6 +103,8 @@ internal fun FuncKeyCap(
         Brush.verticalGradient(listOf(top, bot))
     }
 
+    val shadowOffsetPx = with(LocalDensity.current) { 1.5.dp.toPx() }
+    val shadowScratchPath = remember { Path() }
     Box(
         modifier = modifier
             .height(height)
@@ -115,22 +118,24 @@ internal fun FuncKeyCap(
                 translationY = (1f - wp) * 18f
             }
     ) {
-        if (config.showKeyShadow && palette.keyShadow != Color.Transparent) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .offset(y = 0.5.dp)
-                    .background(palette.keyShadow, shape)
-            )
-        }
-
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
+                    val outline = shape.createOutline(size, layoutDirection, this)
+                    val bgColor = bgState.value
+                    if (config.showKeyShadow) {
+                        drawKeyShadowOutline(
+                            shadowColor = palette.keyShadow,
+                            keyBgAlpha = bgColor.alpha,
+                            outline = outline,
+                            offsetPx = shadowOffsetPx,
+                            scratchPath = shadowScratchPath,
+                        )
+                    }
                     drawOutline(
-                        outline = shape.createOutline(size, layoutDirection, this),
-                        color = bgState.value
+                        outline = outline,
+                        color = bgColor
                     )
                 }
                 .then(

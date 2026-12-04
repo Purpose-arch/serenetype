@@ -148,12 +148,33 @@ internal fun BottomStripSettingsSection(
         }
     }
 
+    val summaryText = if (config.bottomStripEnabled) {
+        "${backdropLabel(config.bottomBackdropType)} · ${bottomHeightDraft.roundToInt()} dp · ${recWidthPx}×${recHeightPx} px"
+    } else {
+        s.statusOffLabel()
+    }
+
     ExpandableGlassSection(
         title = s.bottomStripSectionTitle(),
-        summary = "${backdropLabel(config.bottomBackdropType)} · ${bottomHeightDraft.roundToInt()} dp · ${recWidthPx}×${recHeightPx} px",
+        summary = summaryText,
         expanded = expanded,
         onToggle = { expanded = !expanded }
     ) {
+        ExpressiveSwitchRow(
+            title = s.bottomStripToggle,
+            checked = config.bottomStripEnabled,
+            shape = RoundedCornerShape(14.dp),
+            onCheckedChange = { enabled ->
+                scope.launch { repository.setBottomStripEnabled(enabled) }
+            }
+        )
+
+        AnimatedVisibility(
+            visible = config.bottomStripEnabled,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SliderItem(
             title = s.bottomStripHeight,
             valueText = "${bottomHeightDraft.roundToInt()} dp",
@@ -199,6 +220,8 @@ internal fun BottomStripSettingsSection(
             effectiveStripDp = effectiveBottomDp,
             topCornerDraft = topCornerDraft
         )
+            }
+        }
     }
 }
 

@@ -43,13 +43,8 @@ val Context.keyboardDataStore: DataStore<Preferences>
     get() = DirectBootDataStoreHolder.get(this)
 
 enum class ThemeMode(val label: String, val subtitle: String) {
-    IOS_CLASSIC("ios classic (auto)", "follows system · #d1d3d9 / #1c1c1e"),
-    IOS_CLASSIC_LIGHT("ios classic light", "always light · #d1d3d9 · #acb3bf"),
-    IOS_CLASSIC_DARK("ios classic dark", "always dark · #1c1c1e · #565659"),
-    IOS_26_GLASS("ios 26 (auto)", "follows system · glass rim"),
-    IOS_26_LIGHT("ios 26 light", "always light · #e4e6ec · glass rim"),
-    IOS_26_DARK("ios 26 dark", "always dark · #18191d · glass rim"),
-    IVORY_SILK("ivory", "warm alabaster #f1efea · #ffffff · #007aff"),
+    IOS_CLASSIC("ios classic", "iphone light/dark"),
+    IOS_26_GLASS("ios 26", "rounded top · dark #18191d · glass rim"),
     GRAPHITE_SCREENSHOT("graphite", "dark #1c1c1e · #0a84ff"),
     MATERIAL_YOU("material you", "dynamic wallpaper colors"),
     OLED_PURE("oled black", "pure #000000"),
@@ -101,6 +96,18 @@ enum class SplitKeyboardMode(val id: String, val label: String) {
 
     companion object {
         fun fromId(id: String?): SplitKeyboardMode = entries.find { it.id == id } ?: AUTO
+    }
+}
+
+enum class SpacebarLongPressAction(val id: String, val label: String) {
+    CURSOR("cursor", "cursor"),
+    SPLIT_KEYBOARD("split", "split"),
+    FLOATING_MODE("floating", "floating"),
+    SWITCH_LANGUAGE("language", "language"),
+    NONE("none", "off");
+
+    companion object {
+        fun fromId(id: String?): SpacebarLongPressAction = entries.find { it.id == id } ?: CURSOR
     }
 }
 
@@ -184,7 +191,9 @@ enum class TopBarButton(val id: String, val label: String) {
     COPY("COPY", "copy"),
     PASTE("PASTE", "paste"),
     CUT("CUT", "cut"),
-    UNDO("UNDO", "undo")
+    UNDO("UNDO", "undo"),
+    FLOATING("FLOATING", "floating"),
+    SPLIT("SPLIT", "split")
 }
 
 enum class TopBarSecondaryAction(val id: String, val label: String) {
@@ -349,6 +358,7 @@ data class KeyboardConfig(
     val inlineAutofillEnabled: Boolean = true,
     val cardBorderMode: CardBorderMode = CardBorderMode.GLASS_RIM,
     val cardBorderWidthDp: Float = 1.0f,
+    val bottomStripEnabled: Boolean = true,
     val bottomBackdropType: BottomBackdropType = BottomBackdropType.NONE,
     val bottomBackdropColorArgb: Long = 0xFF10131AL,
     val bottomBackdropPath: String = "",
@@ -358,7 +368,15 @@ data class KeyboardConfig(
     val topBackdropPath: String = "",
     val appLanguage: String = AppLocaleManager.SYSTEM_CODE,
     val smoothVideoLoop: Boolean = true,
-    val experimentalFrostedBlur: Boolean = false
+    val frostedBlurEnabled: Boolean = false,
+    val frostedBlurRadiusDp: Float = 28f,
+    val frostedBlurOpacity: Float = 0.58f,
+    val frostedBlurAutoFallback: Boolean = true,
+    val floatingModeEnabled: Boolean = false,
+    val floatingOffsetX: Float = 0f,
+    val floatingOffsetY: Float = 24f,
+    val floatingWidthFraction: Float = 0.86f,
+    val spacebarLongPressAction: SpacebarLongPressAction = SpacebarLongPressAction.CURSOR
 ) {
     companion object {
         val DEFAULT_TOP_BAR_LONG_PRESS: Map<String, String> = mapOf(
@@ -495,6 +513,7 @@ class SettingsRepository(private val context: Context) {
         val INLINE_AUTOFILL = booleanPreferencesKey("inline_autofill")
         val CARD_BORDER_MODE = stringPreferencesKey("card_border_mode")
         val CARD_BORDER_WIDTH = floatPreferencesKey("card_border_width")
+        val BOTTOM_STRIP_ENABLED = booleanPreferencesKey("bottom_strip_enabled")
         val BOTTOM_BACKDROP_TYPE = stringPreferencesKey("bottom_backdrop_type")
         val BOTTOM_BACKDROP_COLOR = longPreferencesKey("bottom_backdrop_color")
         val BOTTOM_BACKDROP_PATH = stringPreferencesKey("bottom_backdrop_path")
@@ -504,7 +523,15 @@ class SettingsRepository(private val context: Context) {
         val TOP_BACKDROP_PATH = stringPreferencesKey("top_backdrop_path")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val SMOOTH_VIDEO_LOOP = booleanPreferencesKey("smooth_video_loop")
-        val EXPERIMENTAL_FROSTED_BLUR = booleanPreferencesKey("experimental_frosted_blur")
+        val FROSTED_BLUR_ENABLED = booleanPreferencesKey("frosted_blur_enabled")
+        val FROSTED_BLUR_RADIUS = floatPreferencesKey("frosted_blur_radius")
+        val FROSTED_BLUR_OPACITY = floatPreferencesKey("frosted_blur_opacity")
+        val FROSTED_BLUR_AUTO_FALLBACK = booleanPreferencesKey("frosted_blur_auto_fallback")
+        val FLOATING_MODE_ENABLED = booleanPreferencesKey("floating_mode_enabled")
+        val FLOATING_OFFSET_X = floatPreferencesKey("floating_offset_x")
+        val FLOATING_OFFSET_Y = floatPreferencesKey("floating_offset_y")
+        val FLOATING_WIDTH_FRACTION = floatPreferencesKey("floating_width_fraction")
+        val SPACEBAR_LONG_PRESS = stringPreferencesKey("spacebar_long_press")
     }
 
     val recentEmojisFlow: Flow<List<String>> = context.keyboardDataStore.data
@@ -644,6 +671,7 @@ class SettingsRepository(private val context: Context) {
                 inlineAutofillEnabled = prefs[Keys.INLINE_AUTOFILL] ?: default.inlineAutofillEnabled,
                 cardBorderMode = CardBorderMode.fromId(prefs[Keys.CARD_BORDER_MODE] ?: default.cardBorderMode.id),
                 cardBorderWidthDp = (prefs[Keys.CARD_BORDER_WIDTH] ?: default.cardBorderWidthDp).coerceIn(0.5f, 3.0f),
+                bottomStripEnabled = prefs[Keys.BOTTOM_STRIP_ENABLED] ?: default.bottomStripEnabled,
                 bottomBackdropType = BottomBackdropType.fromId(prefs[Keys.BOTTOM_BACKDROP_TYPE] ?: default.bottomBackdropType.id),
                 bottomBackdropColorArgb = prefs[Keys.BOTTOM_BACKDROP_COLOR] ?: default.bottomBackdropColorArgb,
                 bottomBackdropPath = prefs[Keys.BOTTOM_BACKDROP_PATH] ?: default.bottomBackdropPath,
@@ -653,7 +681,16 @@ class SettingsRepository(private val context: Context) {
                 topBackdropPath = prefs[Keys.TOP_BACKDROP_PATH] ?: default.topBackdropPath,
                 appLanguage = prefs[Keys.APP_LANGUAGE] ?: default.appLanguage,
                 smoothVideoLoop = prefs[Keys.SMOOTH_VIDEO_LOOP] ?: default.smoothVideoLoop,
-                experimentalFrostedBlur = prefs[Keys.EXPERIMENTAL_FROSTED_BLUR] ?: default.experimentalFrostedBlur
+                frostedBlurEnabled = prefs[Keys.FROSTED_BLUR_ENABLED] ?: default.frostedBlurEnabled,
+                frostedBlurRadiusDp = (prefs[Keys.FROSTED_BLUR_RADIUS] ?: default.frostedBlurRadiusDp).coerceIn(8f, 48f),
+                frostedBlurOpacity = (prefs[Keys.FROSTED_BLUR_OPACITY] ?: default.frostedBlurOpacity).coerceIn(0.25f, 0.85f),
+                frostedBlurAutoFallback = prefs[Keys.FROSTED_BLUR_AUTO_FALLBACK] ?: default.frostedBlurAutoFallback,
+                floatingModeEnabled = prefs[Keys.FLOATING_MODE_ENABLED] ?: default.floatingModeEnabled,
+                floatingOffsetX = (prefs[Keys.FLOATING_OFFSET_X] ?: default.floatingOffsetX).coerceIn(-300f, 300f),
+                floatingOffsetY = (prefs[Keys.FLOATING_OFFSET_Y] ?: default.floatingOffsetY).coerceIn(0f, 360f),
+                floatingWidthFraction = (prefs[Keys.FLOATING_WIDTH_FRACTION] ?: default.floatingWidthFraction).coerceIn(0.72f, 0.96f),
+                spacebarLongPressAction = prefs[Keys.SPACEBAR_LONG_PRESS]?.let { SpacebarLongPressAction.fromId(it) }
+                    ?: if (prefs[Keys.SPACEBAR_CURSOR] == false) SpacebarLongPressAction.NONE else default.spacebarLongPressAction
             )
         }
         .distinctUntilChanged()
@@ -756,6 +793,9 @@ class SettingsRepository(private val context: Context) {
             "textSize" -> prefs[Keys.TEXT_SIZE] = value.coerceIn(16f, 30f)
             "topCornerRadius" -> prefs[Keys.TOP_CORNER_RADIUS] = value.coerceIn(0f, 32f)
             "cardBorderWidth" -> prefs[Keys.CARD_BORDER_WIDTH] = value.coerceIn(0.5f, 3.0f)
+            "frostedBlurRadius" -> prefs[Keys.FROSTED_BLUR_RADIUS] = value.coerceIn(8f, 48f)
+            "frostedBlurOpacity" -> prefs[Keys.FROSTED_BLUR_OPACITY] = value.coerceIn(0.25f, 0.85f)
+            "floatingWidthFraction" -> prefs[Keys.FLOATING_WIDTH_FRACTION] = value.coerceIn(0.72f, 0.96f)
         }
     }
 
@@ -785,10 +825,13 @@ class SettingsRepository(private val context: Context) {
             "smartPunctuation" -> prefs[Keys.SMART_PUNCTUATION] = value
             "keyFlicks" -> prefs[Keys.KEY_FLICKS] = value
             "showKeyHints" -> prefs[Keys.SHOW_KEY_HINTS] = value
-            "experimentalFrostedBlur" -> prefs[Keys.EXPERIMENTAL_FROSTED_BLUR] = value
             "bilingualSuggestions" -> prefs[Keys.BILINGUAL_SUGGESTIONS] = value
             "inlineAutofill" -> prefs[Keys.INLINE_AUTOFILL] = value
             "showSoftOnHwKeyboard" -> prefs[Keys.SHOW_SOFT_ON_HW_KEYBOARD] = value
+            "frostedBlur" -> prefs[Keys.FROSTED_BLUR_ENABLED] = value
+            "frostedBlurFallback" -> prefs[Keys.FROSTED_BLUR_AUTO_FALLBACK] = value
+            "floatingMode" -> prefs[Keys.FLOATING_MODE_ENABLED] = value
+            "bottomStripEnabled" -> prefs[Keys.BOTTOM_STRIP_ENABLED] = value
         }
     }
 
@@ -798,6 +841,24 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setSplitKeyboardMode(mode: SplitKeyboardMode) {
         context.keyboardDataStore.edit { it[Keys.SPLIT_KEYBOARD_MODE] = mode.id }
+    }
+
+    suspend fun setFloatingModeEnabled(enabled: Boolean) {
+        context.keyboardDataStore.edit { it[Keys.FLOATING_MODE_ENABLED] = enabled }
+    }
+
+    suspend fun setFloatingPosition(offsetX: Float, offsetY: Float) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.FLOATING_OFFSET_X] = offsetX.coerceIn(-300f, 300f)
+            prefs[Keys.FLOATING_OFFSET_Y] = offsetY.coerceIn(0f, 360f)
+        }
+    }
+
+    suspend fun setSpacebarLongPressAction(action: SpacebarLongPressAction) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.SPACEBAR_LONG_PRESS] = action.id
+            prefs[Keys.SPACEBAR_CURSOR] = action == SpacebarLongPressAction.CURSOR
+        }
     }
 
     suspend fun setCardBorderMode(mode: CardBorderMode) {
@@ -810,6 +871,10 @@ class SettingsRepository(private val context: Context) {
             if (colorArgb != null) prefs[Keys.BOTTOM_BACKDROP_COLOR] = colorArgb
             if (path != null) prefs[Keys.BOTTOM_BACKDROP_PATH] = path
         }
+    }
+
+    suspend fun setBottomStripEnabled(enabled: Boolean) {
+        context.keyboardDataStore.edit { it[Keys.BOTTOM_STRIP_ENABLED] = enabled }
     }
 
     suspend fun setTopStripEnabled(enabled: Boolean) {

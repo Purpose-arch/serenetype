@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.SpacebarLongPressAction
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.delay
@@ -65,6 +67,8 @@ internal fun SpacebarKeyCap(
     onSpace: () -> Unit,
     onSwipeLanguage: (Int) -> Unit,
     onMoveCursor: (Int) -> Unit = {},
+    onToggleSplit: () -> Unit = {},
+    onToggleFloating: () -> Unit = {},
     onLightHaptic: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
@@ -76,10 +80,12 @@ internal fun SpacebarKeyCap(
         RoundedCornerShape(topStart = radius, topEnd = radius, bottomStart = bs, bottomEnd = be)
     }
     val latestSwipeEnabled by rememberUpdatedState(config.spacebarSwipeLang)
-    val latestCursorEnabled by rememberUpdatedState(config.spacebarCursorControl)
+    val latestLongPressAction by rememberUpdatedState(config.spacebarLongPressAction)
     val latestOnSpace by rememberUpdatedState(onSpace)
     val latestOnSwipeLanguage by rememberUpdatedState(onSwipeLanguage)
     val latestOnMoveCursor by rememberUpdatedState(onMoveCursor)
+    val latestOnToggleSplit by rememberUpdatedState(onToggleSplit)
+    val latestOnToggleFloating by rememberUpdatedState(onToggleFloating)
     val latestOnLightHaptic by rememberUpdatedState(onLightHaptic)
     val density = LocalDensity.current
     val swipeThresholdPx = with(density) { 24.dp.toPx() }
@@ -101,24 +107,27 @@ internal fun SpacebarKeyCap(
         Brush.verticalGradient(listOf(top, bot))
     }
 
+    val shadowOffsetPx = with(density) { 1.5.dp.toPx() }
+    val shadowScratchPath = remember { Path() }
     Box(modifier = modifier.height(height).graphicsLayer { scaleX = scale; scaleY = scale }) {
-        if (config.showKeyShadow && palette.keyShadow != Color.Transparent) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .offset(y = 0.5.dp)
-                    .background(palette.keyShadow, shape)
-            )
-        }
-
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(shape)
                 .drawBehind {
+                    val outline = shape.createOutline(size, layoutDirection, this)
+                    val bgColor = bgState.value
+                    if (config.showKeyShadow) {
+                        drawKeyShadowOutline(
+                            shadowColor = palette.keyShadow,
+                            keyBgAlpha = bgColor.alpha,
+                            outline = outline,
+                            offsetPx = shadowOffsetPx,
+                            scratchPath = shadowScratchPath,
+                        )
+                    }
                     drawOutline(
-                        outline = shape.createOutline(size, layoutDirection, this),
-                        color = bgState.value
+                        outline = outline,
+                        color = bgColor
                     )
                 }
                 .then(
@@ -135,14 +144,39 @@ internal fun SpacebarKeyCap(
                         var totalDy = 0f
                         var cursorAccumX = 0f
                         var swiped = false
+                        var longPressHandled = false
                         var movedBeforeHold = false
                         var prevPos = down.position
-                        val holdJob = if (latestCursorEnabled) {
+                        val holdAction = latestLongPressAction
+                        val holdJob = if (holdAction != SpacebarLongPressAction.NONE) {
                             scope.launch {
-                                delay(230L)
+                                delay(250L)
                                 if (!swiped && !movedBeforeHold) {
-                                    cursorMode = true
-                                    latestOnLightHaptic()
+                                    when (holdAction) {
+                                        SpacebarLongPressAction.CURSOR -> {
+                                            cursorMode = true
+                                            latestOnLightHaptic()
+                                        }
+                                        SpacebarLongPressAction.SPLIT_KEYBOARD -> {
+                                            longPressHandled = true
+                                            pressed = false
+                                            latestOnLightHaptic()
+                                            latestOnToggleSplit()
+                                        }
+                                        SpacebarLongPressAction.FLOATING_MODE -> {
+                                            longPressHandled = true
+                                            pressed = false
+                                            latestOnLightHaptic()
+                                            latestOnToggleFloating()
+                                        }
+                                        SpacebarLongPressAction.SWITCH_LANGUAGE -> {
+                                            longPressHandled = true
+                                            pressed = false
+                                            latestOnLightHaptic()
+                                            latestOnSwipeLanguage(1)
+                                        }
+                                        SpacebarLongPressAction.NONE -> Unit
+                                    }
                                 }
                             }
                         } else null
@@ -151,10 +185,14 @@ internal fun SpacebarKeyCap(
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                 if (!change.pressed) {
-                                    if (!swiped && !cursorMode && !change.isConsumed) {
+                                    if (!swiped && !cursorMode && !longPressHandled && !change.isConsumed) {
                                         latestOnSpace()
                                     }
                                     break
+                                }
+                                if (longPressHandled) {
+                                    change.consume()
+                                    continue
                                 }
                                 val delta = change.position - prevPos
                                 prevPos = change.position

@@ -214,7 +214,8 @@ internal fun KeyRowsGrid(
     }
 
     val cornerPx = remember(density, config.cornerRadiusDp) { with(density) { config.cornerRadiusDp.dp.toPx() } }
-    val shadowOffsetPx = remember(density) { with(density) { 0.5.dp.toPx() } }
+    val shadowOffsetPx = remember(density) { with(density) { 1.5.dp.toPx() } }
+    val shadowScratchPath = remember { Path() }
     val borderWidthPx = remember(density) { with(density) { 0.75.dp.toPx() } }
     val gridCornerRad = remember(cornerPx) { CornerRadius(cornerPx, cornerPx) }
     val gridBorderStroke = remember(borderWidthPx) { Stroke(width = borderWidthPx) }
@@ -270,11 +271,14 @@ internal fun KeyRowsGrid(
                             val isPressed = (pressedKeyCounts[keyId] ?: 0) > 0
                             val keyBg = if (isPressed) palette.keyPressedBackground else palette.keyBackground
                                 if (showShadow) {
-                                    drawRoundRect(
-                                        color = palette.keyShadow,
-                                        topLeft = Offset(left, top + shadowOffsetPx),
+                                    drawKeyShadowRoundRect(
+                                        shadowColor = palette.keyShadow,
+                                        keyBgAlpha = keyBg.alpha,
+                                        topLeft = Offset(left, top),
                                         size = sz,
-                                        cornerRadius = cr
+                                        cornerRadius = cr,
+                                        offsetPx = shadowOffsetPx,
+                                        scratchPath = shadowScratchPath,
                                     )
                                 }
                                 drawRoundRect(

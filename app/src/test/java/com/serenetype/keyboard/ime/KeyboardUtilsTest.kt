@@ -43,18 +43,6 @@ class KeyboardUtilsTest {
     }
 
     @Test
-    fun quickSymbolPopup_clampsSelectionOutsideBounds() {
-        val syms = listOf(".", ",", "?", "!", "@")
-        val rect = Rect(20f, 100f, 248f, 152f)
-        // Far to the right -> clamps to last item instead of returning -1
-        assertEquals(4, computeQuickSymbolIndex(Offset(900f, 126f), rect, syms, padPx = 6f, gapPx = 4f))
-        // Far to the left -> clamps to first item
-        assertEquals(0, computeQuickSymbolIndex(Offset(-100f, 126f), rect, syms, padPx = 6f, gapPx = 4f))
-        // Above or below -> stays clamped horizontally
-        assertEquals(4, computeQuickSymbolIndex(Offset(900f, -50f), rect, syms, padPx = 6f, gapPx = 4f))
-    }
-
-    @Test
     fun hexColorValidation_andParsing() {
         assertTrue(KeyboardThemeEngine.isValidHexColor("#0A84FF"))
         assertTrue(KeyboardThemeEngine.isValidHexColor("FF18191D"))

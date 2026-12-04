@@ -238,6 +238,45 @@ object KeyboardIcons {
         else -> ShiftOutline
     }
 
+    val FloatingWindow: ImageVector by lazy {
+        ImageVector.Builder("FloatingWindow", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = stroke, strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4f, 6.5f)
+                curveTo(4f, 5.12f, 5.12f, 4f, 6.5f, 4f)
+                horizontalLineTo(17.5f)
+                curveTo(18.88f, 4f, 20f, 5.12f, 20f, 6.5f)
+                verticalLineTo(15.5f)
+                curveTo(20f, 16.88f, 18.88f, 18f, 17.5f, 18f)
+                horizontalLineTo(6.5f)
+                curveTo(5.12f, 18f, 4f, 16.88f, 4f, 15.5f)
+                close()
+                moveTo(9f, 20.5f)
+                horizontalLineTo(15f)
+            }
+        }.build()
+    }
+
+    val SplitKeyboard: ImageVector by lazy {
+        ImageVector.Builder("SplitKeyboard", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = stroke, strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(3.5f, 7f)
+                curveTo(3.5f, 5.9f, 4.4f, 5f, 5.5f, 5f)
+                horizontalLineTo(9.5f)
+                verticalLineTo(19f)
+                horizontalLineTo(5.5f)
+                curveTo(4.4f, 19f, 3.5f, 18.1f, 3.5f, 17f)
+                close()
+                moveTo(14.5f, 5f)
+                horizontalLineTo(18.5f)
+                curveTo(19.6f, 5f, 20.5f, 5.9f, 20.5f, 7f)
+                verticalLineTo(17f)
+                curveTo(20.5f, 18.1f, 19.6f, 19f, 18.5f, 19f)
+                horizontalLineTo(14.5f)
+                close()
+            }
+        }.build()
+    }
+
     fun topBarIcon(id: String): ImageVector = when (id) {
         "EMOJI" -> Emoji
         "CLIPBOARD" -> Clipboard
@@ -246,6 +285,8 @@ object KeyboardIcons {
         "PASTE" -> Paste
         "CUT" -> Icons.Rounded.ContentCut
         "UNDO" -> Icons.AutoMirrored.Rounded.Undo
+        "FLOATING" -> FloatingWindow
+        "SPLIT" -> SplitKeyboard
         else -> Icons.Rounded.MoreHoriz
     }
 }

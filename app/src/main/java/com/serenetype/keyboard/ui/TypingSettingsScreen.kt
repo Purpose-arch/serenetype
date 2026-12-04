@@ -43,6 +43,8 @@ import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.labelFor
 import com.serenetype.keyboard.data.languageDisplayName
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.SpacebarLongPressAction
+import com.serenetype.keyboard.data.labelFor
 import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.theme.SereneMotion
@@ -383,32 +385,47 @@ internal fun TypingSettingsScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                ExpressiveSwitchRow(s.instantKeyCommit, config.instantKeyCommit, expressiveShape(0, 9)) {
+                ExpressiveSwitchRow(s.instantKeyCommit, config.instantKeyCommit, expressiveShape(0, 8)) {
                     scope.launch { repository.setBool("instantKeyCommit", it) }
                 }
-                ExpressiveSwitchRow(s.spacebarLabel, config.showSpacebarLabel, expressiveShape(1, 9)) {
+                ExpressiveSwitchRow(s.spacebarLabel, config.showSpacebarLabel, expressiveShape(1, 8)) {
                     scope.launch { repository.setBool("showSpaceLabel", it) }
                 }
-                ExpressiveSwitchRow(s.swipeSpaceLang, config.spacebarSwipeLang, expressiveShape(2, 9)) {
+                ExpressiveSwitchRow(s.swipeSpaceLang, config.spacebarSwipeLang, expressiveShape(2, 8)) {
                     scope.launch { repository.setBool("spaceSwipe", it) }
                 }
-                ExpressiveSwitchRow(s.holdSpaceCursor, config.spacebarCursorControl, expressiveShape(3, 9)) {
-                    scope.launch { repository.setBool("spacebarCursor", it) }
-                }
-                ExpressiveSwitchRow(s.swipeBackspaceDelete, config.backspaceSwipeDelete, expressiveShape(4, 9)) {
+                ExpressiveSwitchRow(s.swipeBackspaceDelete, config.backspaceSwipeDelete, expressiveShape(3, 8)) {
                     scope.launch { repository.setBool("backspaceSwipeDel", it) }
                 }
-                ExpressiveSwitchRow(s.swipeDownHide, config.swipeDownToHide, expressiveShape(5, 9)) {
+                ExpressiveSwitchRow(s.swipeDownHide, config.swipeDownToHide, expressiveShape(4, 8)) {
                     scope.launch { repository.setBool("swipeDownHide", it) }
                 }
-                ExpressiveSwitchRow(s.otpPasteChip, config.sensitiveOneTimePaste, expressiveShape(6, 9)) {
+                ExpressiveSwitchRow(s.otpPasteChip, config.sensitiveOneTimePaste, expressiveShape(5, 8)) {
                     scope.launch { repository.setBool("sensitiveOneTimePaste", it) }
                 }
-                ExpressiveSwitchRow(s.numberRow, config.showNumberRow, expressiveShape(7, 9)) {
+                ExpressiveSwitchRow(s.numberRow, config.showNumberRow, expressiveShape(6, 8)) {
                     scope.launch { repository.setBool("showNumRow", it) }
                 }
-                ExpressiveSwitchRow(s.hapticsTitle, config.hapticEnabled, expressiveShape(8, 9)) {
+                ExpressiveSwitchRow(s.hapticsTitle, config.hapticEnabled, expressiveShape(7, 8)) {
                     scope.launch { repository.setBool("hapticEnabled", it) }
+                }
+            }
+        }
+
+        item {
+            Surface(
+                shape = SereneTokens.OuterShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(s.spacebarLongPressTitle, fontWeight = FontWeight.Medium)
+                    LiquidGlassSegmentedRow(
+                        items = SpacebarLongPressAction.entries,
+                        selectedItem = config.spacebarLongPressAction,
+                        labelProvider = { s.labelFor(it) },
+                        onSelect = { action -> scope.launch { repository.setSpacebarLongPressAction(action) } },
+                    )
                 }
             }
         }

@@ -48,6 +48,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
@@ -67,6 +69,7 @@ internal fun TopUtilityBar(
     activeLayer: KeyboardLayer,
     config: KeyboardConfig,
     palette: KeyboardPalette,
+    isSplitActive: Boolean = false,
     concentricOuterDp: Float = config.topBarCornerRadiusDp,
     modifier: Modifier = Modifier,
     canTriggerAction: (Long) -> Boolean = { true },
@@ -105,7 +108,9 @@ internal fun TopUtilityBar(
             val isFirst = idx == 0
             val isLast = idx == buttons.lastIndex
             val selected = (id == "EMOJI" && activeLayer == KeyboardLayer.EMOJI) ||
-                (id == "CLIPBOARD" && activeLayer == KeyboardLayer.CLIPBOARD)
+                (id == "CLIPBOARD" && activeLayer == KeyboardLayer.CLIPBOARD) ||
+                (id == "FLOATING" && config.floatingModeEnabled) ||
+                (id == "SPLIT" && isSplitActive)
             val isConfirmed = confirmedId == id
             val isPulsing = pulseId == id
             val supportsConfirm = id == "COPY" || id == "PASTE" || id == "CUT"
@@ -168,30 +173,36 @@ internal fun TopUtilityBar(
                 label = "TopBtnIconTint"
             )
 
+            val shadowOffsetPx = with(LocalDensity.current) { 1.5.dp.toPx() }
+            val shadowScratchPath = remember { Path() }
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
                     .graphicsLayer { scaleX = scale; scaleY = scale }
             ) {
-                if (config.showKeyShadow && palette.keyShadow != Color.Transparent) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .offset(y = 0.5.dp)
-                            .background(palette.keyShadow, shape)
-                    )
-                }
-
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(bg, shape)
+                        .drawBehind {
+                            val outline = shape.createOutline(size, layoutDirection, this)
+                            if (config.showKeyShadow) {
+                                drawKeyShadowOutline(
+                                    shadowColor = palette.keyShadow,
+                                    keyBgAlpha = bg.alpha,
+                                    outline = outline,
+                                    offsetPx = shadowOffsetPx,
+                                    scratchPath = shadowScratchPath,
+                                )
+                            }
+                            drawOutline(outline = outline, color = bg)
+                        }
                         .then(
                             if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
                                 val topRim = if (config.glassSpecularRim && palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
                                 val botRim = if (config.glassSpecularRim && palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
-                                Modifier.border(0.85.dp, Brush.verticalGradient(listOf(topRim, botRim)), shape)
+                                val rimBrush = remember(topRim, botRim) { Brush.verticalGradient(listOf(topRim, botRim)) }
+                                Modifier.border(0.85.dp, rimBrush, shape)
                             } else Modifier
                         )
                         .pointerInput(id) {
@@ -390,17 +401,32 @@ internal fun CompactTopBarButton(
     )
     val latestOnClick by rememberUpdatedState(onClick)
     val latestCanTrigger by rememberUpdatedState(canTriggerAction)
+    val shadowOffsetPx = with(LocalDensity.current) { 1.5.dp.toPx() }
+    val shadowScratchPath = remember { Path() }
     Box(
         modifier = Modifier
             .size(34.dp)
             .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clip(shape)
-            .drawBehind { drawRect(bgState.value) }
+            .drawBehind {
+                val outline = shape.createOutline(size, layoutDirection, this)
+                val bgColor = bgState.value
+                if (config.showKeyShadow) {
+                    drawKeyShadowOutline(
+                        shadowColor = palette.keyShadow,
+                        keyBgAlpha = bgColor.alpha,
+                        outline = outline,
+                        offsetPx = shadowOffsetPx,
+                        scratchPath = shadowScratchPath,
+                    )
+                }
+                drawOutline(outline = outline, color = bgColor)
+            }
             .then(
                 if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
                     val topRim = if (config.glassSpecularRim && palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
                     val botRim = if (config.glassSpecularRim && palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
-                    Modifier.border(0.85.dp, Brush.verticalGradient(listOf(topRim, botRim)), shape)
+                    val rimBrush = remember(topRim, botRim) { Brush.verticalGradient(listOf(topRim, botRim)) }
+                    Modifier.border(0.85.dp, rimBrush, shape)
                 } else Modifier
             )
             .pointerInput(id) {

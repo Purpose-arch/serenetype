@@ -42,6 +42,7 @@ import com.serenetype.keyboard.data.EmojiFontManager
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.data.SplitKeyboardMode
+import kotlin.math.roundToInt
 import com.serenetype.keyboard.theme.KeyboardPalette
 import kotlinx.coroutines.launch
 
@@ -104,17 +105,6 @@ internal fun AppearanceSettingsScreen(
                 config = previewConfig,
                 palette = previewPalette,
             )
-        }
-
-        item {
-            ExpressiveSwitchRow(
-                title = s.frostedBlurExperimental,
-                subtitle = s.frostedBlurExperimentalDesc,
-                checked = config.experimentalFrostedBlur,
-                shape = SereneTokens.OuterShape,
-            ) {
-                scope.launch { repository.setBool("experimentalFrostedBlur", it) }
-            }
         }
 
         item {
@@ -249,6 +239,13 @@ internal fun AppearanceSettingsScreen(
         }
 
         item {
+            FrostedBlurSettingsSection(
+                config = config,
+                repository = repository,
+            )
+        }
+
+        item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 ExpressiveSwitchRow(s.glassSpecularRim, config.glassSpecularRim, expressiveShape(0, 5)) {
                     scope.launch { repository.setBool("glassSpecularRim", it) }
@@ -269,21 +266,62 @@ internal fun AppearanceSettingsScreen(
         }
 
         item {
-            Surface(
-                shape = SereneTokens.OuterShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+            var floatingWidthDraft by remember(config.floatingWidthFraction) {
+                mutableFloatStateOf(config.floatingWidthFraction)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    shape = SereneTokens.OuterShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) {
-                    Text(s.splitKeyboardTitle, fontWeight = FontWeight.Medium)
-                    LiquidGlassSegmentedRow(
-                        items = SplitKeyboardMode.entries,
-                        selectedItem = config.splitKeyboardMode,
-                        labelProvider = { when (it) { SplitKeyboardMode.AUTO -> s.splitAuto; SplitKeyboardMode.ON -> s.splitOn; SplitKeyboardMode.OFF -> s.splitOff } },
-                        onSelect = { mode -> scope.launch { repository.setSplitKeyboardMode(mode) } },
-                    )
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(s.splitKeyboardTitle, fontWeight = FontWeight.Medium)
+                        LiquidGlassSegmentedRow(
+                            items = SplitKeyboardMode.entries,
+                            selectedItem = config.splitKeyboardMode,
+                            labelProvider = { when (it) { SplitKeyboardMode.AUTO -> s.splitAuto; SplitKeyboardMode.ON -> s.splitOn; SplitKeyboardMode.OFF -> s.splitOff } },
+                            onSelect = { mode -> scope.launch { repository.setSplitKeyboardMode(mode) } },
+                        )
+                    }
+                }
+
+                Surface(
+                    shape = SereneTokens.OuterShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(s.floatingModeTitle, fontWeight = FontWeight.Medium)
+                            LiquidGlassSwitch(
+                                checked = config.floatingModeEnabled,
+                                onCheckedChange = { enabled ->
+                                    scope.launch { repository.setFloatingModeEnabled(enabled) }
+                                },
+                            )
+                        }
+                        if (config.floatingModeEnabled) {
+                            SliderItem(
+                                title = s.floatingWidthLabel,
+                                valueText = "${(floatingWidthDraft * 100).roundToInt()}%",
+                                value = floatingWidthDraft,
+                                range = 0.72f..0.96f,
+                                onChange = { floatingWidthDraft = it },
+                                onChangeFinished = {
+                                    scope.launch { repository.setFloat("floatingWidthFraction", floatingWidthDraft) }
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }

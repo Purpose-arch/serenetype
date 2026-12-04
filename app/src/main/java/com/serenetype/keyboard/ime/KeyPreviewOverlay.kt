@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -301,15 +302,9 @@ internal fun CandidateStrip(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val slotCandidates = listOf(
-            candidates.getOrNull(1),
-            candidates.getOrNull(0),
-            candidates.getOrNull(2)
-        )
         for (idx in 0 until 3) {
-            val cand = slotCandidates[idx]
-            val nextCand = slotCandidates.getOrNull(idx + 1)
-            val isCenter = idx == 1
+            val cand = candidates.getOrNull(idx)
+            val nextCand = candidates.getOrNull(idx + 1)
             val chipShape = remember(baseCornerDp, firstTopStartDp, lastTopEndDp, idx) {
                 RoundedCornerShape(
                     topStart = (if (idx == 0) firstTopStartDp else baseCornerDp).dp,
@@ -327,6 +322,7 @@ internal fun CandidateStrip(
             val latestCand by rememberUpdatedState(cand)
             val latestOnClick by rememberUpdatedState(onCandidateClick)
             val latestOnLongPress by rememberUpdatedState(onCandidateLongPress)
+            val isPrimary = idx == 0 && cand != null
 
             Box(
                 modifier = Modifier
@@ -334,6 +330,16 @@ internal fun CandidateStrip(
                     .fillMaxHeight()
                     .graphicsLayer { scaleX = chipScale; scaleY = chipScale }
                     .clip(chipShape)
+                    .background(if (isPrimary) palette.funcKeyBackground else Color.Transparent)
+                    .then(
+                        when {
+                            isPrimary && palette.accent != Color.Transparent ->
+                                Modifier.border(0.9.dp, palette.accent.copy(alpha = 0.35f), chipShape)
+                            isPrimary && showBorder && palette.keyBorder != Color.Transparent ->
+                                Modifier.border(0.75.dp, palette.keyBorder, chipShape)
+                            else -> Modifier
+                        }
+                    )
                     .pointerInput(idx) {
                         detectTapGestures(
                             onPress = {
@@ -370,9 +376,9 @@ internal fun CandidateStrip(
                     if (text != null) {
                         Text(
                             text = text,
-                            color = if (isCenter) palette.keyText else palette.secondaryText,
+                            color = if (idx == 0) palette.keyText else palette.secondaryText,
                             fontSize = 14.sp,
-                            fontWeight = if (isCenter) FontWeight.SemiBold else FontWeight.Normal,
+                            fontWeight = if (idx == 0) FontWeight.SemiBold else FontWeight.Normal,
                             fontFamily = fontFamily,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

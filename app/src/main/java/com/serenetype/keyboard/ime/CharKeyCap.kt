@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -89,7 +90,8 @@ internal fun CharKeyCap(
     var keyRootOrigin by remember { mutableStateOf(Offset.Zero) }
     var keySizePx by remember { mutableStateOf(IntSize.Zero) }
     val radiusPx = with(density) { radius.toPx() }
-    val shadowOffsetPx = with(density) { 0.5.dp.toPx() }
+    val shadowOffsetPx = with(density) { 1.5.dp.toPx() }
+    val shadowScratchPath = remember { Path() }
     val borderWidthPx = with(density) { 0.75.dp.toPx() }
     val altCellPx = with(density) { 40.dp.toPx() }
     val altGapPx = with(density) { 4.dp.toPx() }
@@ -180,9 +182,13 @@ internal fun CharKeyCap(
                             if (hasAsymmetricCorners && asym != null) {
                                 val outline = asym.createOutline(size, layoutDirection, this)
                                 if (config.showKeyShadow) {
-                                    translate(top = shadowOffsetPx) {
-                                        drawOutline(outline = outline, color = palette.keyShadow)
-                                    }
+                                    drawKeyShadowOutline(
+                                        shadowColor = palette.keyShadow,
+                                        keyBgAlpha = bg.alpha,
+                                        outline = outline,
+                                        offsetPx = shadowOffsetPx,
+                                        scratchPath = shadowScratchPath,
+                                    )
                                 }
                                 drawOutline(outline = outline, color = bg)
                                 if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
@@ -191,11 +197,14 @@ internal fun CharKeyCap(
                             } else {
                                 val cr = cornerRad
                                 if (config.showKeyShadow) {
-                                    drawRoundRect(
-                                        color = palette.keyShadow,
-                                        topLeft = Offset(0f, shadowOffsetPx),
+                                    drawKeyShadowRoundRect(
+                                        shadowColor = palette.keyShadow,
+                                        keyBgAlpha = bg.alpha,
+                                        topLeft = Offset.Zero,
                                         size = size,
-                                        cornerRadius = cr
+                                        cornerRadius = cr,
+                                        offsetPx = shadowOffsetPx,
+                                        scratchPath = shadowScratchPath,
                                     )
                                 }
                                 drawRoundRect(

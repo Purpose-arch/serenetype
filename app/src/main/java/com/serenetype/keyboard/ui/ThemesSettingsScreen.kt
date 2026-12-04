@@ -36,7 +36,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.CustomThemeSpec
 import com.serenetype.keyboard.data.LocalAppStrings
-import com.serenetype.keyboard.data.labelFor
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.data.ThemeMode
@@ -90,7 +89,7 @@ internal fun ThemesSettingsScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(s.labelFor(mode), fontWeight = FontWeight.Medium)
+                                Text(mode.label, fontWeight = FontWeight.Medium)
                                 Text(
                                     text = mode.subtitle,
                                     style = MaterialTheme.typography.bodySmall,
