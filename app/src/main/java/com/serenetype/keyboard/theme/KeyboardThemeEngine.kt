@@ -51,7 +51,6 @@ object KeyboardThemeEngine {
         context: Context,
         config: KeyboardConfig,
         isSystemDark: Boolean,
-        blurActive: Boolean = false
     ): KeyboardPalette {
         val effectiveDark = resolveIsDark(config, isSystemDark)
         val base = when (config.themeMode) {
@@ -106,33 +105,7 @@ object KeyboardThemeEngine {
             glassRimBottom = rimBottom,
             keyInnerHighlight = innerHighlight
         )
-        return if (blurActive) applyFrostedBlur(resolved, config, isDark) else resolved
-    }
-
-    private fun applyFrostedBlur(
-        base: KeyboardPalette,
-        config: KeyboardConfig,
-        isDark: Boolean
-    ): KeyboardPalette {
-        val trayAlpha = config.frostedBlurOpacity.coerceIn(0.25f, 0.85f)
-        val keyAlpha = (trayAlpha + 0.14f).coerceIn(0.40f, 0.88f)
-        val funcAlpha = (trayAlpha + 0.04f).coerceIn(0.32f, 0.80f)
-        val pressedAlpha = (keyAlpha + 0.14f).coerceIn(0.55f, 0.96f)
-        val tintBase = if (isDark) Color(0xFF14151A) else Color(0xFFF2F3F7)
-        val frostedTray = lerp(base.trayBackground, tintBase, 0.35f).copy(alpha = trayAlpha)
-        val frostedTopBar = base.topBarBackground.copy(alpha = trayAlpha)
-        val frostedKey = base.keyBackground.copy(alpha = keyAlpha)
-        val frostedKeyPressed = base.keyPressedBackground.copy(alpha = pressedAlpha)
-        val frostedFunc = base.funcKeyBackground.copy(alpha = funcAlpha)
-        val frostedFuncPressed = base.funcKeyPressedBackground.copy(alpha = pressedAlpha)
-        return base.copy(
-            trayBackground = frostedTray,
-            topBarBackground = frostedTopBar,
-            keyBackground = frostedKey,
-            keyPressedBackground = frostedKeyPressed,
-            funcKeyBackground = frostedFunc,
-            funcKeyPressedBackground = frostedFuncPressed
-        )
+        return resolved
     }
 
     fun contrastRatio(fg: Color, bg: Color): Float {

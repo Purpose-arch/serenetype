@@ -379,10 +379,6 @@ data class KeyboardConfig(
     val topBackdropPath: String = "",
     val appLanguage: String = AppLocaleManager.SYSTEM_CODE,
     val smoothVideoLoop: Boolean = true,
-    val frostedBlurEnabled: Boolean = false,
-    val frostedBlurRadiusDp: Float = 28f,
-    val frostedBlurOpacity: Float = 0.58f,
-    val frostedBlurAutoFallback: Boolean = true,
     val floatingModeEnabled: Boolean = false,
     val floatingOffsetX: Float = 0f,
     val floatingOffsetY: Float = 24f,
@@ -535,10 +531,6 @@ class SettingsRepository(private val context: Context) {
         val TOP_BACKDROP_PATH = stringPreferencesKey("top_backdrop_path")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val SMOOTH_VIDEO_LOOP = booleanPreferencesKey("smooth_video_loop")
-        val FROSTED_BLUR_ENABLED = booleanPreferencesKey("frosted_blur_enabled")
-        val FROSTED_BLUR_RADIUS = floatPreferencesKey("frosted_blur_radius")
-        val FROSTED_BLUR_OPACITY = floatPreferencesKey("frosted_blur_opacity")
-        val FROSTED_BLUR_AUTO_FALLBACK = booleanPreferencesKey("frosted_blur_auto_fallback")
         val FLOATING_MODE_ENABLED = booleanPreferencesKey("floating_mode_enabled")
         val FLOATING_OFFSET_X = floatPreferencesKey("floating_offset_x")
         val FLOATING_OFFSET_Y = floatPreferencesKey("floating_offset_y")
@@ -695,10 +687,6 @@ class SettingsRepository(private val context: Context) {
                 topBackdropPath = prefs[Keys.TOP_BACKDROP_PATH] ?: default.topBackdropPath,
                 appLanguage = prefs[Keys.APP_LANGUAGE] ?: default.appLanguage,
                 smoothVideoLoop = prefs[Keys.SMOOTH_VIDEO_LOOP] ?: default.smoothVideoLoop,
-                frostedBlurEnabled = prefs[Keys.FROSTED_BLUR_ENABLED] ?: default.frostedBlurEnabled,
-                frostedBlurRadiusDp = (prefs[Keys.FROSTED_BLUR_RADIUS] ?: default.frostedBlurRadiusDp).coerceIn(8f, 48f),
-                frostedBlurOpacity = (prefs[Keys.FROSTED_BLUR_OPACITY] ?: default.frostedBlurOpacity).coerceIn(0.25f, 0.85f),
-                frostedBlurAutoFallback = prefs[Keys.FROSTED_BLUR_AUTO_FALLBACK] ?: default.frostedBlurAutoFallback,
                 floatingModeEnabled = prefs[Keys.FLOATING_MODE_ENABLED] ?: default.floatingModeEnabled,
                 floatingOffsetX = (prefs[Keys.FLOATING_OFFSET_X] ?: default.floatingOffsetX).coerceIn(-300f, 300f),
                 floatingOffsetY = (prefs[Keys.FLOATING_OFFSET_Y] ?: default.floatingOffsetY).coerceIn(0f, 360f),
@@ -811,8 +799,6 @@ class SettingsRepository(private val context: Context) {
             "textSize" -> prefs[Keys.TEXT_SIZE] = value.coerceIn(16f, 30f)
             "topCornerRadius" -> prefs[Keys.TOP_CORNER_RADIUS] = value.coerceIn(0f, 32f)
             "cardBorderWidth" -> prefs[Keys.CARD_BORDER_WIDTH] = value.coerceIn(0.5f, 3.0f)
-            "frostedBlurRadius" -> prefs[Keys.FROSTED_BLUR_RADIUS] = value.coerceIn(8f, 48f)
-            "frostedBlurOpacity" -> prefs[Keys.FROSTED_BLUR_OPACITY] = value.coerceIn(0.25f, 0.85f)
             "floatingWidthFraction" -> prefs[Keys.FLOATING_WIDTH_FRACTION] = value.coerceIn(0.68f, 0.94f)
         }
     }
@@ -846,8 +832,6 @@ class SettingsRepository(private val context: Context) {
             "bilingualSuggestions" -> prefs[Keys.BILINGUAL_SUGGESTIONS] = value
             "inlineAutofill" -> prefs[Keys.INLINE_AUTOFILL] = value
             "showSoftOnHwKeyboard" -> prefs[Keys.SHOW_SOFT_ON_HW_KEYBOARD] = value
-            "frostedBlur" -> prefs[Keys.FROSTED_BLUR_ENABLED] = value
-            "frostedBlurFallback" -> prefs[Keys.FROSTED_BLUR_AUTO_FALLBACK] = value
             "floatingMode" -> prefs[Keys.FLOATING_MODE_ENABLED] = value
             "bottomStripEnabled" -> prefs[Keys.BOTTOM_STRIP_ENABLED] = value
         }

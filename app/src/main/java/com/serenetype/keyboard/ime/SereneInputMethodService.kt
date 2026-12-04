@@ -50,7 +50,6 @@ import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.input.TouchBiasStore
 import com.serenetype.keyboard.data.SplitKeyboardMode
-import com.serenetype.keyboard.theme.FrostedBlurHelper
 import com.serenetype.keyboard.theme.KeyboardThemeEngine
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -96,35 +95,6 @@ class SereneInputMethodService : InputMethodService(),
     private var inlineAutofillChips by mutableStateOf<List<InlineAutofillChip>>(emptyList())
     private var floatingCardBounds: android.graphics.Rect? = null
     private var isFloatingDragging: Boolean = false
-    private var lastBlurActive: Boolean = false
-    private var lastBlurRadiusDp: Float = 28f
-    private var lastTopCornerRadiusDp: Float = 24.8f
-    private var lastFloatingMode: Boolean = false
-
-    private fun applyWindowBlur(w: android.view.Window) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-            return
-        }
-        if (lastBlurActive) {
-            val density = resources.displayMetrics.density
-            val radiusPx = (lastBlurRadiusDp * density).roundToInt().coerceIn(8, 120)
-            val cornerPx = lastTopCornerRadiusDp.coerceAtLeast(0f) * density
-            w.setBackgroundBlurRadius(radiusPx)
-            w.setBackgroundDrawable(
-                FrostedBlurHelper.createBlurOutlineDrawable(
-                    cornerRadiusPx = cornerPx,
-                    cardBounds = if (lastFloatingMode) floatingCardBounds else null,
-                )
-            )
-            w.decorView.clipToOutline = cornerPx > 0.5f
-        } else {
-            w.setBackgroundBlurRadius(0)
-            w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-            w.decorView.clipToOutline = false
-        }
-    }
-
     private fun resolveIncognito(mode: IncognitoMode): Boolean = when (mode) {
         IncognitoMode.ALWAYS_ON -> true
         IncognitoMode.ALWAYS_OFF -> isPasswordField
@@ -269,35 +239,15 @@ class SereneInputMethodService : InputMethodService(),
                 }
 
                 val isDark = isSystemInDarkTheme()
-                var floatingRectState by remember { mutableStateOf<android.graphics.Rect?>(null) }
-                val isBlurActive = remember(config.frostedBlurEnabled) {
-                    FrostedBlurHelper.shouldUseBlur(config)
-                }
                 val palette = remember(
                     config.themeMode,
                     config.themeBrightnessMode,
                     config.activeCustomThemeId,
                     config.customThemes,
                     config.glassSpecularRim,
-                    config.frostedBlurOpacity,
-                    isBlurActive,
                     isDark
                 ) {
-                    KeyboardThemeEngine.resolve(applicationContext, config, isDark, blurActive = isBlurActive)
-                }
-
-                LaunchedEffect(
-                    isBlurActive,
-                    config.frostedBlurRadiusDp,
-                    config.topCornerRadiusDp,
-                    config.floatingModeEnabled,
-                    floatingRectState
-                ) {
-                    lastBlurActive = isBlurActive
-                    lastBlurRadiusDp = config.frostedBlurRadiusDp
-                    lastTopCornerRadiusDp = config.topCornerRadiusDp
-                    lastFloatingMode = config.floatingModeEnabled
-                    window?.window?.let { applyWindowBlur(it) }
+                    KeyboardThemeEngine.resolve(applicationContext, config, isDark)
                 }
 
                 LaunchedEffect(palette.trayBackground) {
@@ -502,7 +452,6 @@ class SereneInputMethodService : InputMethodService(),
                         if (!next) {
                             isFloatingDragging = false
                             floatingCardBounds = null
-                            floatingRectState = null
                             window?.window?.decorView?.requestLayout()
                         }
                         serviceScope.launch(Dispatchers.IO) { repository.setFloatingModeEnabled(next) }
@@ -527,7 +476,6 @@ class SereneInputMethodService : InputMethodService(),
                         }
                         if (floatingCardBounds != androidRect) {
                             floatingCardBounds = androidRect
-                            floatingRectState = androidRect
                             window?.window?.decorView?.requestLayout()
                         }
                     }
@@ -613,7 +561,6 @@ class SereneInputMethodService : InputMethodService(),
         window?.window?.let { w ->
             w.setFormat(PixelFormat.TRANSLUCENT)
             w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            applyWindowBlur(w)
         }
         if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED) {
             if (lifecycleRegistry.currentState == Lifecycle.State.CREATED) {

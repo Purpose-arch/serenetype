@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 
 /**
  * Draws a crisp 3D keycap shadow lip at [offsetPx] below the key.
- * When [isTranslucent] is true (e.g. Frosted Blur or alpha < 1f), clips out the key body
+ * When [isTranslucent] is true (e.g. alpha < 1f), clips out the key body
  * using [scratchPath] so the shadow never bleeds through or muddies translucent keycaps.
  */
 internal fun DrawScope.drawKeyShadowRoundRect(

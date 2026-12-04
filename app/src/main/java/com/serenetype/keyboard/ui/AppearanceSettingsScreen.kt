@@ -239,13 +239,6 @@ internal fun AppearanceSettingsScreen(
         }
 
         item {
-            FrostedBlurSettingsSection(
-                config = config,
-                repository = repository,
-            )
-        }
-
-        item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 ExpressiveSwitchRow(s.glassSpecularRim, config.glassSpecularRim, expressiveShape(0, 5)) {
                     scope.launch { repository.setBool("glassSpecularRim", it) }

@@ -266,7 +266,7 @@ fun KeyboardUI(
 
     val cardRadiusDp = config.topCornerRadiusDp.coerceAtLeast(0f)
     val showBottomStrip = !config.floatingModeEnabled && config.bottomStripEnabled
-    val cardShape = remember(cardRadiusDp, showBottomStrip) {
+    val cardShape = remember(cardRadiusDp, showBottomStrip, isFloating) {
         when {
             cardRadiusDp <= 0f -> RoundedCornerShape(0.dp)
             showBottomStrip || config.floatingModeEnabled -> RoundedCornerShape(cardRadiusDp.dp)
