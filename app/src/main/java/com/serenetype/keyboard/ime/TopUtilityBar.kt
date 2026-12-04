@@ -174,7 +174,14 @@ internal fun TopUtilityBar(
                     .fillMaxHeight()
                     .graphicsLayer { scaleX = scale; scaleY = scale }
             ) {
-
+                if (config.showKeyShadow && palette.keyShadow != Color.Transparent) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .offset(y = 0.5.dp)
+                            .background(palette.keyShadow, shape)
+                    )
+                }
 
                 Box(
                     modifier = Modifier

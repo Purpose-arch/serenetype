@@ -46,6 +46,7 @@ class ThemeContrastTest {
         assertEquals(Color.Transparent, frosted.trayBackground)
         assertEquals(Color.Transparent, frosted.keyBackground)
         assertEquals(Color.Transparent, frosted.funcKeyBackground)
+        assertEquals(Color.Transparent, frosted.enterBackground)
         assertEquals(Color.Transparent, frosted.keyShadow)
         assertTrue(frosted.keyBorder.alpha > 0f)
     }

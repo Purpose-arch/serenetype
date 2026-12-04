@@ -89,7 +89,7 @@ internal fun CharKeyCap(
     var keyRootOrigin by remember { mutableStateOf(Offset.Zero) }
     var keySizePx by remember { mutableStateOf(IntSize.Zero) }
     val radiusPx = with(density) { radius.toPx() }
-    val shadowOffsetPx = with(density) { 1.dp.toPx() }
+    val shadowOffsetPx = with(density) { 0.5.dp.toPx() }
     val borderWidthPx = with(density) { 0.75.dp.toPx() }
     val altCellPx = with(density) { 40.dp.toPx() }
     val altGapPx = with(density) { 4.dp.toPx() }

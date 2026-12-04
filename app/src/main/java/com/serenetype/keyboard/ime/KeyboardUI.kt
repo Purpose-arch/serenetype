@@ -302,7 +302,7 @@ fun KeyboardUI(
             .fillMaxWidth()
             .onSizeChanged { rootWidthPx = it.width.toFloat() }
     ) {
-        if (config.topStripEnabled) {
+        if (config.topStripEnabled && !config.experimentalFrostedBlur) {
             BackdropLayer(
                 backdropType = config.topBackdropType,
                 colorArgb = config.topBackdropColorArgb,
@@ -318,16 +318,18 @@ fun KeyboardUI(
             )
         }
 
-        BottomBackdropLayer(
-            config = config,
-            palette = palette,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(effectiveBottomDp + cardRadiusDp.dp)
-                .clip(backdropShape)
-                .clipToBounds()
-        )
+        if (!config.experimentalFrostedBlur) {
+            BottomBackdropLayer(
+                config = config,
+                palette = palette,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(effectiveBottomDp + cardRadiusDp.dp)
+                    .clip(backdropShape)
+                    .clipToBounds()
+            )
+        }
 
         Column(modifier = Modifier.fillMaxWidth()) {
             if (config.topStripEnabled) {

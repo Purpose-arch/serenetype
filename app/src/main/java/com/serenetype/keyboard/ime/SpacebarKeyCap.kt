@@ -102,11 +102,11 @@ internal fun SpacebarKeyCap(
     }
 
     Box(modifier = modifier.height(height).graphicsLayer { scaleX = scale; scaleY = scale }) {
-        if (config.showKeyShadow) {
+        if (config.showKeyShadow && palette.keyShadow != Color.Transparent) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .offset(y = 1.dp)
+                    .offset(y = 0.5.dp)
                     .background(palette.keyShadow, shape)
             )
         }

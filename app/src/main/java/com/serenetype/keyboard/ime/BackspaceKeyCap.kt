@@ -129,7 +129,14 @@ internal fun BackspaceKeyCap(
                 translationY = (1f - wp) * 18f
             }
     ) {
-
+        if (config.showKeyShadow && palette.keyShadow != Color.Transparent) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .offset(y = 0.5.dp)
+                    .background(palette.keyShadow, shape)
+            )
+        }
 
         Box(
             modifier = Modifier

@@ -214,7 +214,7 @@ internal fun KeyRowsGrid(
     }
 
     val cornerPx = remember(density, config.cornerRadiusDp) { with(density) { config.cornerRadiusDp.dp.toPx() } }
-    val shadowOffsetPx = remember(density) { with(density) { 1.dp.toPx() } }
+    val shadowOffsetPx = remember(density) { with(density) { 0.5.dp.toPx() } }
     val borderWidthPx = remember(density) { with(density) { 0.75.dp.toPx() } }
     val gridCornerRad = remember(cornerPx) { CornerRadius(cornerPx, cornerPx) }
     val gridBorderStroke = remember(borderWidthPx) { Stroke(width = borderWidthPx) }
