@@ -43,7 +43,10 @@ class ThemeContrastTest {
             isSystemDark = true,
             crossWindowBlurActive = true
         )
-        assertTrue(frosted.trayBackground.alpha < 0.6f)
+        assertEquals(Color.Transparent, frosted.trayBackground)
+        assertEquals(Color.Transparent, frosted.keyBackground)
+        assertEquals(Color.Transparent, frosted.funcKeyBackground)
+        assertEquals(Color.Transparent, frosted.keyShadow)
         assertTrue(frosted.keyBorder.alpha > 0f)
     }
 }

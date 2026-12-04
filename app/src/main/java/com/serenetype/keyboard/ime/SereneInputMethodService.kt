@@ -10,6 +10,7 @@ import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.inline.InlinePresentationSpec
 import androidx.annotation.RequiresApi
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.UserManager
 import android.text.InputType
@@ -99,27 +100,35 @@ class SereneInputMethodService : InputMethodService(),
         IncognitoMode.AUTO -> isPasswordField || isAppNoPersonalized
     }
 
-    private fun applyWindowFrostedBlur(enabled: Boolean) {
+    private fun applyWindowFrostedBlur(enabled: Boolean, topCornerDp: Float = latestConfig.topCornerRadiusDp) {
         val w = window?.window ?: return
         w.setFormat(PixelFormat.TRANSLUCENT)
         w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-        w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+        w.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
         w.decorView.let { decor ->
-            decor.background = null
             decor.elevation = 0f
             decor.findViewById<View>(android.R.id.inputArea)?.apply {
                 background = null
                 elevation = 0f
             }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val blurRadiusPx = if (enabled) {
-                (44f * resources.displayMetrics.density).toInt().coerceIn(24, 150)
-            } else {
-                0
+        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val radiusPx = (topCornerDp.coerceAtLeast(0f) * resources.displayMetrics.density)
+            val bg = GradientDrawable().apply {
+                setColor(android.graphics.Color.TRANSPARENT)
+                cornerRadius = radiusPx
             }
+            // Non-null Drawable with an outline is required by DecorView for setBackgroundBlurRadius()
+            w.setBackgroundDrawable(bg)
+            val blurRadiusPx = (44f * resources.displayMetrics.density).toInt().coerceIn(24, 150)
             runCatching { w.setBackgroundBlurRadius(blurRadiusPx) }
+        } else {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching { w.setBackgroundBlurRadius(0) }
+            }
+            w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+            w.decorView.background = null
         }
     }
 
@@ -280,8 +289,8 @@ class SereneInputMethodService : InputMethodService(),
                         }
                     }
                 }
-                LaunchedEffect(config.experimentalFrostedBlur) {
-                    applyWindowFrostedBlur(config.experimentalFrostedBlur)
+                LaunchedEffect(config.experimentalFrostedBlur, config.topCornerRadiusDp) {
+                    applyWindowFrostedBlur(config.experimentalFrostedBlur, config.topCornerRadiusDp)
                 }
                 val palette = remember(
                     config.themeMode,

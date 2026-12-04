@@ -115,14 +115,7 @@ internal fun FuncKeyCap(
                 translationY = (1f - wp) * 18f
             }
     ) {
-        if (config.showKeyShadow) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .offset(y = 1.dp)
-                    .background(palette.keyShadow, shape)
-            )
-        }
+
 
         Box(
             modifier = Modifier

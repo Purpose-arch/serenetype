@@ -113,29 +113,34 @@ object KeyboardThemeEngine {
         )
         if (!frosted) return resolved
 
-        val trayAlpha = if (crossWindowBlurActive) {
-            if (isDark) 0.42f else 0.48f
-        } else {
-            if (isDark) 0.86f else 0.88f
-        }
-        val keyAlpha = if (crossWindowBlurActive) {
-            if (isDark) 0.46f else 0.64f
-        } else {
-            if (isDark) 0.82f else 0.90f
-        }
-        val funcAlpha = if (crossWindowBlurActive) {
-            if (isDark) 0.34f else 0.46f
-        } else {
-            if (isDark) 0.72f else 0.78f
-        }
-        return resolved.copy(
-            trayBackground = resolved.trayBackground.copy(alpha = trayAlpha),
-            topBarBackground = resolved.topBarBackground.copy(alpha = trayAlpha),
-            keyBackground = resolved.keyBackground.copy(alpha = keyAlpha),
-            keyPressedBackground = resolved.keyPressedBackground.copy(alpha = (keyAlpha + 0.24f).coerceAtMost(0.92f)),
-            funcKeyBackground = resolved.funcKeyBackground.copy(alpha = funcAlpha),
-            funcKeyPressedBackground = resolved.funcKeyPressedBackground.copy(alpha = (funcAlpha + 0.24f).coerceAtMost(0.88f)),
-            keyShadow = if (resolved.keyShadow == Color.Transparent) Color.Transparent else resolved.keyShadow.copy(alpha = resolved.keyShadow.alpha * 0.40f)
+        // Frosted Glass overrides any selected theme: completely transparent background & keys,
+        // with crisp borders so every key and functional key remains clearly distinguishable.
+        val textColor = if (isSystemDark) Color.White else Color(0xFF111111)
+        val borderColor = if (isSystemDark) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.22f)
+        val rimTopColor = if (isSystemDark) Color.White.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.65f)
+        val rimBotColor = if (isSystemDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.18f)
+        val pressColor = if (isSystemDark) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.14f)
+
+        return KeyboardPalette(
+            trayBackground = Color.Transparent,
+            topBarBackground = Color.Transparent,
+            keyBackground = Color.Transparent,
+            keyPressedBackground = pressColor,
+            funcKeyBackground = Color.Transparent,
+            funcKeyPressedBackground = pressColor,
+            keyText = textColor,
+            secondaryText = textColor.copy(alpha = 0.68f),
+            keyShadow = Color.Transparent,
+            keyBorder = borderColor,
+            accent = Color(0xFF0A84FF),
+            accentText = Color.White,
+            popupBackground = if (isSystemDark) Color(0xD91C1C1E) else Color(0xD9F5F5F7),
+            popupText = textColor,
+            divider = borderColor,
+            topSpecularHighlight = rimTopColor,
+            glassRimTop = rimTopColor,
+            glassRimBottom = rimBotColor,
+            keyInnerHighlight = Color.Transparent
         )
     }
 
@@ -227,7 +232,7 @@ object KeyboardThemeEngine {
                 funcKeyPressedBackground = Color(0xFFFFFFFF),
                 keyText = Color(0xFF000000),
                 secondaryText = Color(0xFF3C3C43).copy(alpha = 0.68f),
-                keyShadow = Color(0xFF898A8D).copy(alpha = 0.30f),
+                keyShadow = Color.Transparent,
                 keyBorder = Color.White.copy(alpha = 0.65f),
                 accent = Color(0xFF007AFF),
                 accentText = Color.White,
@@ -249,7 +254,7 @@ object KeyboardThemeEngine {
             funcKeyPressedBackground = Color(0xFFD5D1C8),
             keyText = Color(0xFF1C1C1E),
             secondaryText = Color(0xFF636366),
-            keyShadow = Color(0xFFBEB9AE).copy(alpha = 0.52f),
+            keyShadow = Color.Transparent,
             keyBorder = Color(0xFFE4E1D8),
             accent = Color(0xFF007AFF),
             accentText = Color.White,
