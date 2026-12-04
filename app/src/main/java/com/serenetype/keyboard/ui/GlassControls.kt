@@ -692,13 +692,14 @@ fun <T> LiquidGlassSegmentedRow(
                     Text(
                         text = labelProvider(item),
                         color = textColor,
-                        fontSize = if (count >= 4) 11.sp else 12.sp,
+                        fontSize = if (count >= 4) 10.sp else 11.5.sp,
+                        lineHeight = 12.sp,
                         fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
                         textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        softWrap = false,
+                        maxLines = 2,
+                        softWrap = true,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = if (count >= 4) 3.dp else 8.dp)
+                        modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 }
             }
@@ -744,7 +745,7 @@ fun ExpandableGlassSection(
                         text = summary,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

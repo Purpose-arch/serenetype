@@ -46,7 +46,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.viewinterop.AndroidView
 import com.serenetype.keyboard.data.OneHandedMode
 import com.serenetype.keyboard.data.SplitKeyboardMode
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.foundation.shape.CircleShape
@@ -151,6 +156,7 @@ fun KeyboardUI(
     onToggleSplit: (Boolean) -> Unit = {},
     onToggleFloating: () -> Unit = {},
     onUpdateFloatingPosition: (Float, Float) -> Unit = { _, _ -> },
+    onFloatingDraggingChanged: (Boolean) -> Unit = {},
     onFloatingCardBoundsChanged: (Rect?) -> Unit = {}
 ) {
     var layer by remember { mutableStateOf(KeyboardLayer.LETTERS) }
@@ -373,10 +379,13 @@ fun KeyboardUI(
     val resolvedLang = remember(config.appLanguage) { AppLocaleManager.resolveCode(config.appLanguage) }
     val appStrings = remember(resolvedLang) { AppStrings.forCode(resolvedLang) }
     CompositionLocalProvider(LocalAppStrings provides appStrings) {
+    var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var handleCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (isFloating) Modifier.height(screenHeightDp.dp) else Modifier)
+            .onGloballyPositioned { rootCoords = it }
             .onSizeChanged { rootWidthPx = it.width.toFloat() }
     ) {
         if (!isFloating && config.topStripEnabled) {
@@ -464,7 +473,47 @@ fun KeyboardUI(
                     .background(palette.trayBackground, cardShape)
                     .then(
                         if (cardRimBrush != null) {
-                            Modifier.border(config.cardBorderWidthDp.coerceIn(0.5f, 3.0f).dp, cardRimBrush, cardShape)
+                            if (showBottomStrip || isFloating) {
+                                Modifier.border(config.cardBorderWidthDp.coerceIn(0.5f, 3.0f).dp, cardRimBrush, cardShape)
+                            } else {
+                                Modifier.drawWithContent {
+                                    drawContent()
+                                    val strokePx = config.cardBorderWidthDp.coerceIn(0.5f, 3.0f).dp.toPx()
+                                    val half = strokePx * 0.5f
+                                    val r = cardRadiusPx.coerceAtMost(minOf(size.width, size.height) * 0.5f)
+                                    val rimPath = Path().apply {
+                                        moveTo(half, size.height)
+                                        lineTo(half, r)
+                                        if (r > 0.5f) {
+                                            arcTo(
+                                                rect = Rect(half, half, r * 2f - half, r * 2f - half),
+                                                startAngleDegrees = 180f,
+                                                sweepAngleDegrees = 90f,
+                                                forceMoveTo = false,
+                                            )
+                                        } else {
+                                            lineTo(half, half)
+                                        }
+                                        lineTo(size.width - r, half)
+                                        if (r > 0.5f) {
+                                            arcTo(
+                                                rect = Rect(size.width - r * 2f + half, half, size.width - half, r * 2f - half),
+                                                startAngleDegrees = 270f,
+                                                sweepAngleDegrees = 90f,
+                                                forceMoveTo = false,
+                                            )
+                                        } else {
+                                            lineTo(size.width - half, half)
+                                        }
+                                        lineTo(size.width - half, size.height)
+                                    }
+                                    drawPath(
+                                        path = rimPath,
+                                        brush = cardRimBrush,
+                                        style = Stroke(width = strokePx, cap = StrokeCap.Butt),
+                                    )
+                                }
+                            }
                         } else Modifier
                     )
             ) {
@@ -476,7 +525,7 @@ fun KeyboardUI(
                             start = config.sidePaddingDp.dp,
                             end = config.sidePaddingDp.dp,
                             top = topPadDp.dp,
-                            bottom = if (!showBottomStrip && !isFloating) (navBottomDp + cardBottomPadDp.dp) else cardBottomPadDp.dp
+                            bottom = if (!showBottomStrip && !isFloating) effectiveBottomDp else cardBottomPadDp.dp
                         ),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1027,78 +1076,94 @@ fun KeyboardUI(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(28.dp)
+                            .onGloballyPositioned { handleCoords = it }
                             .pointerInput(isFloating) {
-                                detectDragGestures(
-                                    onDragStart = {
-                                        isDraggingFloating = true
-                                    },
-                                    onDragEnd = {
-                                        val shouldDock = dragOffsetYDp <= dockSnapThresholdDp
-                                        isDraggingFloating = false
-                                        if (shouldDock) {
-                                            dragOffsetXDp = 0f
-                                            dragOffsetYDp = 0f
-                                            onUpdateFloatingPosition(0f, 0f)
-                                            onToggleFloating()
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    val rCoords = rootCoords
+                                    val hCoords = handleCoords
+                                    fun toRoot(localPos: Offset): Offset =
+                                        if (rCoords != null && rCoords.isAttached && hCoords != null && hCoords.isAttached) {
+                                            rCoords.localPositionOf(hCoords, localPos)
                                         } else {
-                                            val targetY = dragOffsetYDp.coerceIn(0f, latestMaxFloatY)
-                                            if (dragOffsetYDp < 0f) {
-                                                val startY = dragOffsetYDp
-                                                uiScope.launch {
-                                                    animate(
-                                                        initialValue = startY,
-                                                        targetValue = 0f,
-                                                        animationSpec = SereneMotion.AppleSnappy,
-                                                    ) { value, _ ->
-                                                        dragOffsetYDp = value
-                                                    }
-                                                    floatingCardCoords?.takeIf { it.isAttached }?.let {
-                                                        onFloatingCardBoundsChanged(it.boundsInRoot())
-                                                    }
-                                                }
-                                            } else {
-                                                floatingCardCoords?.takeIf { it.isAttached }?.let {
-                                                    onFloatingCardBoundsChanged(it.boundsInRoot())
-                                                }
-                                            }
-                                            onUpdateFloatingPosition(dragOffsetXDp, targetY)
+                                            localPos
                                         }
-                                    },
-                                    onDragCancel = {
-                                        isDraggingFloating = false
-                                        val targetY = dragOffsetYDp.coerceIn(0f, latestMaxFloatY)
-                                        if (dragOffsetYDp < 0f) {
-                                            val startY = dragOffsetYDp
-                                            uiScope.launch {
-                                                animate(
-                                                    initialValue = startY,
-                                                    targetValue = 0f,
-                                                    animationSpec = SereneMotion.AppleSnappy,
-                                                ) { value, _ ->
-                                                    dragOffsetYDp = value
+
+                                    var prevRootPos = toRoot(down.position)
+                                    val touchSlop = viewConfiguration.touchSlop
+                                    var totalMovePx = 0f
+                                    var started = false
+
+                                    try {
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!change.pressed) {
+                                                if (started) {
+                                                    val shouldDock = dragOffsetYDp <= dockSnapThresholdDp
+                                                    isDraggingFloating = false
+                                                    onFloatingDraggingChanged(false)
+                                                    if (shouldDock) {
+                                                        dragOffsetXDp = 0f
+                                                        dragOffsetYDp = 0f
+                                                        onUpdateFloatingPosition(0f, 0f)
+                                                        onToggleFloating()
+                                                    } else {
+                                                        val targetY = dragOffsetYDp.coerceIn(0f, latestMaxFloatY)
+                                                        if (dragOffsetYDp < 0f) {
+                                                            val startY = dragOffsetYDp
+                                                            uiScope.launch {
+                                                                animate(
+                                                                    initialValue = startY,
+                                                                    targetValue = 0f,
+                                                                    animationSpec = SereneMotion.AppleSnappy,
+                                                                ) { value, _ ->
+                                                                    dragOffsetYDp = value
+                                                                }
+                                                                floatingCardCoords?.takeIf { it.isAttached }?.let {
+                                                                    onFloatingCardBoundsChanged(it.boundsInRoot())
+                                                                }
+                                                            }
+                                                        } else {
+                                                            floatingCardCoords?.takeIf { it.isAttached }?.let {
+                                                                onFloatingCardBoundsChanged(it.boundsInRoot())
+                                                            }
+                                                        }
+                                                        onUpdateFloatingPosition(dragOffsetXDp, targetY)
+                                                    }
                                                 }
-                                                floatingCardCoords?.takeIf { it.isAttached }?.let {
-                                                    onFloatingCardBoundsChanged(it.boundsInRoot())
+                                                break
+                                            }
+                                            val curRootPos = toRoot(change.position)
+                                            val delta = curRootPos - prevRootPos
+                                            prevRootPos = curRootPos
+                                            if (!started) {
+                                                totalMovePx += delta.getDistance()
+                                                if (totalMovePx > touchSlop) {
+                                                    started = true
+                                                    isDraggingFloating = true
+                                                    onFloatingDraggingChanged(true)
                                                 }
                                             }
-                                        } else {
-                                            floatingCardCoords?.takeIf { it.isAttached }?.let {
-                                                onFloatingCardBoundsChanged(it.boundsInRoot())
+                                            if (started) {
+                                                change.consume()
+                                                val dxDp = with(densityForFloat) { delta.x.toDp().value }
+                                                val dyDp = with(densityForFloat) { delta.y.toDp().value }
+                                                dragOffsetXDp = (dragOffsetXDp + dxDp).coerceIn(-latestMaxFloatX, latestMaxFloatX)
+                                                val curY = dragOffsetYDp
+                                                val nextRawY = curY - dyDp
+                                                dragOffsetYDp = when {
+                                                    nextRawY >= 0f -> nextRawY.coerceAtMost(latestMaxFloatY)
+                                                    dyDp > 0f -> (curY - dyDp * 0.72f).coerceIn(minRubberBandYDp, latestMaxFloatY)
+                                                    else -> (curY - dyDp * 0.85f).coerceIn(minRubberBandYDp, latestMaxFloatY)
+                                                }
                                             }
                                         }
-                                        onUpdateFloatingPosition(dragOffsetXDp, targetY)
-                                    }
-                                ) { change, dragAmount ->
-                                    change.consume()
-                                    val dxDp = with(densityForFloat) { dragAmount.x.toDp().value }
-                                    val dyDp = with(densityForFloat) { dragAmount.y.toDp().value }
-                                    dragOffsetXDp = (dragOffsetXDp + dxDp).coerceIn(-latestMaxFloatX, latestMaxFloatX)
-                                    val curY = dragOffsetYDp
-                                    val nextRawY = curY - dyDp
-                                    dragOffsetYDp = when {
-                                        nextRawY >= 0f -> nextRawY.coerceAtMost(latestMaxFloatY)
-                                        dyDp > 0f -> (curY - dyDp * 0.72f).coerceIn(minRubberBandYDp, latestMaxFloatY)
-                                        else -> (curY - dyDp * 0.85f).coerceIn(minRubberBandYDp, latestMaxFloatY)
+                                    } finally {
+                                        if (isDraggingFloating) {
+                                            isDraggingFloating = false
+                                            onFloatingDraggingChanged(false)
+                                        }
                                     }
                                 }
                             },

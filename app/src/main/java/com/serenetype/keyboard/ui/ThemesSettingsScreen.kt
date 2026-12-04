@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.CustomThemeSpec
 import com.serenetype.keyboard.data.LocalAppStrings
@@ -96,7 +97,7 @@ internal fun ThemesSettingsScreen(
                                     index = idx,
                                     count = brightnessModes.size,
                                 ),
-                                label = { Text(s.labelFor(bMode)) },
+                                label = { Text(s.labelFor(bMode), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
                             )
                         }
                     }

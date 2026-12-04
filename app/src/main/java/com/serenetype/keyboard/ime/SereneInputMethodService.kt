@@ -95,6 +95,7 @@ class SereneInputMethodService : InputMethodService(),
     private var isHardwareKeyboardConnected by mutableStateOf(false)
     private var inlineAutofillChips by mutableStateOf<List<InlineAutofillChip>>(emptyList())
     private var floatingCardBounds: android.graphics.Rect? = null
+    private var isFloatingDragging: Boolean = false
     private var lastBlurActive: Boolean = false
     private var lastBlurRadiusDp: Float = 28f
     private var lastTopCornerRadiusDp: Float = 24.8f
@@ -499,11 +500,18 @@ class SereneInputMethodService : InputMethodService(),
                     onToggleFloating = {
                         val next = !latestConfig.floatingModeEnabled
                         if (!next) {
+                            isFloatingDragging = false
                             floatingCardBounds = null
                             floatingRectState = null
                             window?.window?.decorView?.requestLayout()
                         }
                         serviceScope.launch(Dispatchers.IO) { repository.setFloatingModeEnabled(next) }
+                    },
+                    onFloatingDraggingChanged = { dragging ->
+                        if (isFloatingDragging != dragging) {
+                            isFloatingDragging = dragging
+                            window?.window?.decorView?.requestLayout()
+                        }
                     },
                     onUpdateFloatingPosition = { ox, oy ->
                         serviceScope.launch(Dispatchers.IO) { repository.setFloatingPosition(ox, oy) }
@@ -690,7 +698,7 @@ class SereneInputMethodService : InputMethodService(),
                 outInsets.visibleTopInsets = decorH
             }
             val bounds = floatingCardBounds
-            if (bounds != null && !bounds.isEmpty) {
+            if (!isFloatingDragging && bounds != null && !bounds.isEmpty) {
                 outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
                 outInsets.touchableRegion.set(bounds)
             } else {

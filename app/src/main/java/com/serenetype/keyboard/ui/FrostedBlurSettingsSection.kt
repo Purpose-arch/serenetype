@@ -113,7 +113,7 @@ internal fun FrostedBlurSettingsSection(
                         text = summaryText,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -165,8 +165,8 @@ internal fun FrostedBlurSettingsSection(
 
                         AnimatedVisibility(
                             visible = config.frostedBlurEnabled,
-                            enter = expandVertically(SereneMotion.AppleResize) + fadeIn(),
-                            exit = shrinkVertically(SereneMotion.AppleResize) + fadeOut(),
+                            enter = expandVertically(SereneMotion.AppleResize) + fadeIn(tween(160, easing = SereneMotion.AppleEase)),
+                            exit = shrinkVertically(SereneMotion.AppleResize) + fadeOut(tween(120, easing = SereneMotion.AppleEase)),
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 SliderItem(

@@ -99,27 +99,18 @@ internal fun Sym123KeyCap(
     val latestOnCommitSymbol by rememberUpdatedState(onCommitSymbol)
 
     val padPx = with(density) { 6.dp.toPx() }
-    val slackX = with(density) { 14.dp.toPx() }
-    val slackY = with(density) { 20.dp.toPx() }
     val tapSlopPx = with(density) { 18.dp.toPx() }
 
     fun computeSelection(rootPos: Offset, rect: Rect?, syms: List<String>): Int {
-        if (rect == null || syms.isEmpty()) return -1
+        if (syms.isEmpty()) return -1
+        if (rect == null) return 0
         val curCols = syms.size.coerceIn(1, 8)
         val curRows = ((syms.size + curCols - 1) / curCols).coerceAtLeast(1)
-        return if (
-            rootPos.x in (rect.left - slackX)..(rect.right + slackX) &&
-            rootPos.y in (rect.top - slackY)..(rect.bottom + slackY)
-        ) {
-            val innerW = (rect.width - padPx * 2).coerceAtLeast(1f)
-            val innerH = (rect.height - padPx * 2).coerceAtLeast(1f)
-            val c = ((rootPos.x - rect.left - padPx) / innerW * curCols).toInt().coerceIn(0, curCols - 1)
-            val r = ((rootPos.y - rect.top - padPx) / innerH * curRows).toInt().coerceIn(0, curRows - 1)
-            val idx = r * curCols + c
-            if (idx in syms.indices) idx else -1
-        } else {
-            -1
-        }
+        val innerW = (rect.width - padPx * 2).coerceAtLeast(1f)
+        val innerH = (rect.height - padPx * 2).coerceAtLeast(1f)
+        val c = ((rootPos.x - rect.left - padPx) / innerW * curCols).toInt().coerceIn(0, curCols - 1)
+        val r = ((rootPos.y - rect.top - padPx) / innerH * curRows).toInt().coerceIn(0, curRows - 1)
+        return (r * curCols + c).coerceIn(0, syms.lastIndex)
     }
 
     LaunchedEffect(showOverlay, overlayBounds) {
