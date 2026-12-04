@@ -67,6 +67,7 @@ internal fun KeyboardBottomRow(
     showLangMenu: Boolean,
     onShowQuickSymOverlayChange: (Boolean) -> Unit,
     onQuickSymSelectedIdxChange: (Int) -> Unit,
+    onQuickSymTouchRootXChange: (Float) -> Unit = {},
     onQuickSymAnchorXChange: (Float) -> Unit,
     onShowLangMenuChange: (Boolean) -> Unit,
     canTriggerUtilityTap: (Long) -> Boolean,
@@ -113,6 +114,7 @@ internal fun KeyboardBottomRow(
                             bottomStartOverrideDp = if (isFirst) concentricBottomStartDp else null,
                             onShowOverlayChange = onShowQuickSymOverlayChange,
                             onSelectedIdxChange = onQuickSymSelectedIdxChange,
+                            onTouchRootXChange = onQuickSymTouchRootXChange,
                             onAnchorXChange = onQuickSymAnchorXChange,
                             onHaptic = onHaptic,
                             onTapSwitch = {

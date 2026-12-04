@@ -53,6 +53,8 @@ internal data class AppStrings(
     val borderModeGlassRim: String,
     val borderModeBorderless: String,
     val smoothVideoLoop: String,
+    val frostedBlurExperimental: String,
+    val frostedBlurExperimentalDesc: String,
     val glassSpecularRim: String,
     val keyBorders: String,
     val keyShadows: String,
@@ -260,6 +262,8 @@ internal data class AppStrings(
             borderModeGlassRim = "glass rim",
             borderModeBorderless = "borderless",
             smoothVideoLoop = "smooth video loop (crossfade)",
+            frostedBlurExperimental = "frosted blur (experimental)",
+            frostedBlurExperimentalDesc = "blurs the screen behind keyboard (android 12+)",
             glassSpecularRim = "glass specular rim",
             keyBorders = "key border",
             keyShadows = "key shadow",
@@ -457,6 +461,8 @@ internal data class AppStrings(
             borderModeGlassRim = "glass rim",
             borderModeBorderless = "без рамки",
             smoothVideoLoop = "плавный переход видео",
+            frostedBlurExperimental = "размытие фона (эксперимент)",
+            frostedBlurExperimentalDesc = "блюрит экран под клавиатурой (android 12+)",
             glassSpecularRim = "стеклянный блик рамки",
             keyBorders = "рамка клавиш",
             keyShadows = "тень клавиш",
@@ -654,6 +660,8 @@ internal data class AppStrings(
             borderModeGlassRim = "glass rim",
             borderModeBorderless = "без рамки",
             smoothVideoLoop = "плавний перехід відео",
+            frostedBlurExperimental = "розмиття фону (експеримент)",
+            frostedBlurExperimentalDesc = "блюрить екран під клавіатурою (android 12+)",
             glassSpecularRim = "скляний відблиск рамки",
             keyBorders = "рамка клавіш",
             keyShadows = "тінь клавіш",
@@ -1076,8 +1084,13 @@ internal fun AppStrings.expandLabel(): String = when {
 }
 
 internal fun AppStrings.labelFor(mode: ThemeMode): String = when (mode) {
-    ThemeMode.IOS_CLASSIC -> when { this === AppStrings.RU -> "классическая ios"; this === AppStrings.UK -> "класична ios"; else -> "ios classic" }
-    ThemeMode.IOS_26_GLASS -> when { this === AppStrings.RU -> "ios 26 стекло"; this === AppStrings.UK -> "ios 26 скло"; else -> "ios 26" }
+    ThemeMode.IOS_CLASSIC -> when { this === AppStrings.RU -> "классическая ios (авто)"; this === AppStrings.UK -> "класична ios (авто)"; else -> "ios classic (auto)" }
+    ThemeMode.IOS_CLASSIC_LIGHT -> when { this === AppStrings.RU -> "классическая ios светлая"; this === AppStrings.UK -> "класична ios світла"; else -> "ios classic light" }
+    ThemeMode.IOS_CLASSIC_DARK -> when { this === AppStrings.RU -> "классическая ios тёмная"; this === AppStrings.UK -> "класична ios темна"; else -> "ios classic dark" }
+    ThemeMode.IOS_26_GLASS -> when { this === AppStrings.RU -> "ios 26 стекло (авто)"; this === AppStrings.UK -> "ios 26 скло (авто)"; else -> "ios 26 (auto)" }
+    ThemeMode.IOS_26_LIGHT -> when { this === AppStrings.RU -> "ios 26 светлая"; this === AppStrings.UK -> "ios 26 світла"; else -> "ios 26 light" }
+    ThemeMode.IOS_26_DARK -> when { this === AppStrings.RU -> "ios 26 тёмная"; this === AppStrings.UK -> "ios 26 темна"; else -> "ios 26 dark" }
+    ThemeMode.IVORY_SILK -> when { this === AppStrings.RU -> "слоновая кость"; this === AppStrings.UK -> "слонова кістка"; else -> "ivory" }
     ThemeMode.GRAPHITE_SCREENSHOT -> when { this === AppStrings.RU -> "графитовая"; this === AppStrings.UK -> "графітова"; else -> "graphite" }
     ThemeMode.MATERIAL_YOU -> "material you"
     ThemeMode.OLED_PURE -> when { this === AppStrings.RU -> "oled чёрная"; this === AppStrings.UK -> "oled чорна"; else -> "oled black" }

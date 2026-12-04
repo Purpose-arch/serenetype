@@ -51,6 +51,28 @@ import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+internal fun computeQuickSymbolIndex(
+    rootPos: Offset,
+    rect: Rect?,
+    syms: List<String>,
+    padPx: Float,
+    gapPx: Float
+): Int {
+    if (syms.isEmpty()) return -1
+    if (syms.size == 1 || rect == null) return 0
+    val curCols = syms.size.coerceIn(1, 8)
+    val curRows = ((syms.size + curCols - 1) / curCols).coerceAtLeast(1)
+    val innerW = (rect.width - padPx * 2f).coerceAtLeast(1f)
+    val innerH = (rect.height - padPx * 2f).coerceAtLeast(1f)
+    val cellW = (innerW - gapPx * (curCols - 1)) / curCols
+    val stepX = (cellW + gapPx).coerceAtLeast(1f)
+    val cellH = (innerH - gapPx * (curRows - 1)) / curRows
+    val stepY = (cellH + gapPx).coerceAtLeast(1f)
+    val c = ((rootPos.x - rect.left - padPx) / stepX).toInt().coerceIn(0, curCols - 1)
+    val r = ((rootPos.y - rect.top - padPx) / stepY).toInt().coerceIn(0, curRows - 1)
+    return (r * curCols + c).coerceIn(0, syms.lastIndex)
+}
+
 @Composable
 internal fun Sym123KeyCap(
     modifier: Modifier,
@@ -68,6 +90,7 @@ internal fun Sym123KeyCap(
     bottomStartOverrideDp: Float? = null,
     onShowOverlayChange: (Boolean) -> Unit,
     onSelectedIdxChange: (Int) -> Unit,
+    onTouchRootXChange: (Float) -> Unit = {},
     onAnchorXChange: (Float) -> Unit,
     onHaptic: () -> Unit,
     onTapSwitch: () -> Unit,
@@ -96,28 +119,11 @@ internal fun Sym123KeyCap(
     val latestOnCommitSymbol by rememberUpdatedState(onCommitSymbol)
 
     val padPx = with(density) { 6.dp.toPx() }
-    val slackX = with(density) { 14.dp.toPx() }
-    val slackY = with(density) { 20.dp.toPx() }
+    val gapPx = with(density) { 4.dp.toPx() }
     val tapSlopPx = with(density) { 18.dp.toPx() }
 
-    fun computeSelection(rootPos: Offset, rect: Rect?, syms: List<String>): Int {
-        if (rect == null || syms.isEmpty()) return -1
-        val curCols = syms.size.coerceIn(1, 8)
-        val curRows = ((syms.size + curCols - 1) / curCols).coerceAtLeast(1)
-        return if (
-            rootPos.x in (rect.left - slackX)..(rect.right + slackX) &&
-            rootPos.y in (rect.top - slackY)..(rect.bottom + slackY)
-        ) {
-            val innerW = (rect.width - padPx * 2).coerceAtLeast(1f)
-            val innerH = (rect.height - padPx * 2).coerceAtLeast(1f)
-            val c = ((rootPos.x - rect.left - padPx) / innerW * curCols).toInt().coerceIn(0, curCols - 1)
-            val r = ((rootPos.y - rect.top - padPx) / innerH * curRows).toInt().coerceIn(0, curRows - 1)
-            val idx = r * curCols + c
-            if (idx in syms.indices) idx else -1
-        } else {
-            -1
-        }
-    }
+    fun computeSelection(rootPos: Offset, rect: Rect?, syms: List<String>): Int =
+        computeQuickSymbolIndex(rootPos, rect, syms, padPx, gapPx)
 
     LaunchedEffect(showOverlay, overlayBounds) {
         if (showOverlay && overlayBounds != null) {
@@ -197,12 +203,12 @@ internal fun Sym123KeyCap(
 
                             val holdJob = scope.launch {
                                 delay(latestDelayMs.toLong())
-                                onHaptic()
-                                onShowOverlayChange(true)
+                                pressed = false
+                                onTouchRootXChange(lastTrackedRootPos.x)
                                 val newIdx = computeSelection(lastTrackedRootPos, latestOverlayBounds, syms)
-                                if (newIdx != latestSelectedIdx) {
-                                    onSelectedIdxChange(newIdx)
-                                }
+                                onSelectedIdxChange(newIdx)
+                                onShowOverlayChange(true)
+                                onHaptic()
                             }
 
                             try {
@@ -212,6 +218,7 @@ internal fun Sym123KeyCap(
                                     if (change == null || !change.pressed) break
                                     lastTrackedRootPos = keyRootOrigin + change.position
                                     if (latestShowOverlay) {
+                                        onTouchRootXChange(lastTrackedRootPos.x)
                                         val newIdx = computeSelection(lastTrackedRootPos, latestOverlayBounds, syms)
                                         if (newIdx != latestSelectedIdx) {
                                             onSelectedIdxChange(newIdx)
@@ -232,6 +239,7 @@ internal fun Sym123KeyCap(
                                 }
                             } finally {
                                 holdJob.cancel()
+                                onTouchRootXChange(Float.NaN)
                                 onShowOverlayChange(false)
                                 onSelectedIdxChange(-1)
                                 pressed = false

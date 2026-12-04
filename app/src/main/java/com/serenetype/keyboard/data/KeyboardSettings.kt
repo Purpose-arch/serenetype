@@ -43,8 +43,13 @@ val Context.keyboardDataStore: DataStore<Preferences>
     get() = DirectBootDataStoreHolder.get(this)
 
 enum class ThemeMode(val label: String, val subtitle: String) {
-    IOS_CLASSIC("ios classic", "iphone light/dark"),
-    IOS_26_GLASS("ios 26", "rounded top · dark #18191d · glass rim"),
+    IOS_CLASSIC("ios classic (auto)", "follows system · #d1d3d9 / #1c1c1e"),
+    IOS_CLASSIC_LIGHT("ios classic light", "always light · #d1d3d9 · #acb3bf"),
+    IOS_CLASSIC_DARK("ios classic dark", "always dark · #1c1c1e · #565659"),
+    IOS_26_GLASS("ios 26 (auto)", "follows system · glass rim"),
+    IOS_26_LIGHT("ios 26 light", "always light · #e4e6ec · glass rim"),
+    IOS_26_DARK("ios 26 dark", "always dark · #18191d · glass rim"),
+    IVORY_SILK("ivory", "warm alabaster #f1efea · #ffffff · #007aff"),
     GRAPHITE_SCREENSHOT("graphite", "dark #1c1c1e · #0a84ff"),
     MATERIAL_YOU("material you", "dynamic wallpaper colors"),
     OLED_PURE("oled black", "pure #000000"),
@@ -352,7 +357,8 @@ data class KeyboardConfig(
     val topBackdropColorArgb: Long = 0xFF10131AL,
     val topBackdropPath: String = "",
     val appLanguage: String = AppLocaleManager.SYSTEM_CODE,
-    val smoothVideoLoop: Boolean = true
+    val smoothVideoLoop: Boolean = true,
+    val experimentalFrostedBlur: Boolean = false
 ) {
     companion object {
         val DEFAULT_TOP_BAR_LONG_PRESS: Map<String, String> = mapOf(
@@ -498,6 +504,7 @@ class SettingsRepository(private val context: Context) {
         val TOP_BACKDROP_PATH = stringPreferencesKey("top_backdrop_path")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val SMOOTH_VIDEO_LOOP = booleanPreferencesKey("smooth_video_loop")
+        val EXPERIMENTAL_FROSTED_BLUR = booleanPreferencesKey("experimental_frosted_blur")
     }
 
     val recentEmojisFlow: Flow<List<String>> = context.keyboardDataStore.data
@@ -645,7 +652,8 @@ class SettingsRepository(private val context: Context) {
                 topBackdropColorArgb = prefs[Keys.TOP_BACKDROP_COLOR] ?: default.topBackdropColorArgb,
                 topBackdropPath = prefs[Keys.TOP_BACKDROP_PATH] ?: default.topBackdropPath,
                 appLanguage = prefs[Keys.APP_LANGUAGE] ?: default.appLanguage,
-                smoothVideoLoop = prefs[Keys.SMOOTH_VIDEO_LOOP] ?: default.smoothVideoLoop
+                smoothVideoLoop = prefs[Keys.SMOOTH_VIDEO_LOOP] ?: default.smoothVideoLoop,
+                experimentalFrostedBlur = prefs[Keys.EXPERIMENTAL_FROSTED_BLUR] ?: default.experimentalFrostedBlur
             )
         }
         .distinctUntilChanged()
@@ -777,6 +785,7 @@ class SettingsRepository(private val context: Context) {
             "smartPunctuation" -> prefs[Keys.SMART_PUNCTUATION] = value
             "keyFlicks" -> prefs[Keys.KEY_FLICKS] = value
             "showKeyHints" -> prefs[Keys.SHOW_KEY_HINTS] = value
+            "experimentalFrostedBlur" -> prefs[Keys.EXPERIMENTAL_FROSTED_BLUR] = value
             "bilingualSuggestions" -> prefs[Keys.BILINGUAL_SUGGESTIONS] = value
             "inlineAutofill" -> prefs[Keys.INLINE_AUTOFILL] = value
             "showSoftOnHwKeyboard" -> prefs[Keys.SHOW_SOFT_ON_HW_KEYBOARD] = value

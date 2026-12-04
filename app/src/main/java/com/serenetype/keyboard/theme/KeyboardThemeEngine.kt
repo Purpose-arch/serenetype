@@ -41,61 +41,101 @@ data class KeyboardPalette(
 object KeyboardThemeEngine {
 
     fun resolve(
-        context: Context,
+        context: Context?,
         config: KeyboardConfig,
-        isSystemDark: Boolean
+        isSystemDark: Boolean,
+        crossWindowBlurActive: Boolean = true
     ): KeyboardPalette {
         val base = when (config.themeMode) {
             ThemeMode.IOS_CLASSIC -> iosClassic(isSystemDark)
+            ThemeMode.IOS_CLASSIC_LIGHT -> iosClassic(dark = false)
+            ThemeMode.IOS_CLASSIC_DARK -> iosClassic(dark = true)
             ThemeMode.IOS_26_GLASS -> ios26Glass(isSystemDark)
+            ThemeMode.IOS_26_LIGHT -> ios26Glass(dark = false)
+            ThemeMode.IOS_26_DARK -> ios26Glass(dark = true)
+            ThemeMode.IVORY_SILK -> ivorySilk()
             ThemeMode.GRAPHITE_SCREENSHOT -> graphiteScreenshot()
             ThemeMode.MATERIAL_YOU -> materialYou(context, isSystemDark)
             ThemeMode.OLED_PURE -> oledPure()
             ThemeMode.CUSTOM -> customTheme(config, isSystemDark)
         }
 
-        val isDark = isSystemDark ||
-            config.themeMode == ThemeMode.GRAPHITE_SCREENSHOT ||
-            config.themeMode == ThemeMode.OLED_PURE ||
-            base.trayBackground.luminance() < 0.4f
+        val isDark = when (config.themeMode) {
+            ThemeMode.IOS_CLASSIC_LIGHT, ThemeMode.IOS_26_LIGHT, ThemeMode.IVORY_SILK -> false
+            ThemeMode.IOS_CLASSIC_DARK, ThemeMode.IOS_26_DARK, ThemeMode.GRAPHITE_SCREENSHOT, ThemeMode.OLED_PURE -> true
+            ThemeMode.IOS_CLASSIC, ThemeMode.IOS_26_GLASS, ThemeMode.MATERIAL_YOU -> isSystemDark
+            ThemeMode.CUSTOM -> base.trayBackground.luminance() < 0.4f
+        }
 
+        val frosted = config.experimentalFrostedBlur
+        val useGlassRim = config.glassSpecularRim || frosted
         val defaultSpecular = if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.65f)
-        val appliedSpecular = if (config.glassSpecularRim) {
+        val appliedSpecular = if (useGlassRim) {
             if (base.topSpecularHighlight != Color.Transparent) base.topSpecularHighlight else defaultSpecular
         } else {
             Color.Transparent
         }
-        val appliedKeyBorder = if (config.glassSpecularRim && base.keyBorder == Color.Transparent) {
-            if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.62f)
-        } else {
-            base.keyBorder
+        val appliedKeyBorder = when {
+            frosted && isDark -> Color.White.copy(alpha = 0.18f)
+            frosted && !isDark -> Color.Black.copy(alpha = 0.10f)
+            config.glassSpecularRim && base.keyBorder == Color.Transparent ->
+                if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.62f)
+            else -> base.keyBorder
         }
-        val rimTop = if (config.glassSpecularRim) {
-            if (isDark) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.78f)
+        val rimTop = if (useGlassRim) {
+            if (isDark) Color.White.copy(alpha = if (frosted) 0.24f else 0.22f)
+            else Color.White.copy(alpha = if (frosted) 0.82f else 0.78f)
         } else if (appliedKeyBorder != Color.Transparent) {
             appliedKeyBorder
         } else {
             Color.Transparent
         }
-        val rimBottom = if (config.glassSpecularRim) {
-            if (isDark) Color.White.copy(alpha = 0.04f) else Color.Black.copy(alpha = 0.08f)
+        val rimBottom = if (useGlassRim) {
+            if (isDark) Color.White.copy(alpha = if (frosted) 0.08f else 0.04f)
+            else Color.Black.copy(alpha = if (frosted) 0.12f else 0.08f)
         } else if (appliedKeyBorder != Color.Transparent) {
             appliedKeyBorder
         } else {
             Color.Transparent
         }
-        val innerHighlight = if (config.glassSpecularRim) {
+        val innerHighlight = if (useGlassRim) {
             if (isDark) Color.White.copy(alpha = 0.045f) else Color.White.copy(alpha = 0.28f)
         } else {
             Color.Transparent
         }
 
-        return base.copy(
+        val resolved = base.copy(
             keyBorder = appliedKeyBorder,
             topSpecularHighlight = appliedSpecular,
             glassRimTop = rimTop,
             glassRimBottom = rimBottom,
             keyInnerHighlight = innerHighlight
+        )
+        if (!frosted) return resolved
+
+        val trayAlpha = if (crossWindowBlurActive) {
+            if (isDark) 0.42f else 0.48f
+        } else {
+            if (isDark) 0.86f else 0.88f
+        }
+        val keyAlpha = if (crossWindowBlurActive) {
+            if (isDark) 0.46f else 0.64f
+        } else {
+            if (isDark) 0.82f else 0.90f
+        }
+        val funcAlpha = if (crossWindowBlurActive) {
+            if (isDark) 0.34f else 0.46f
+        } else {
+            if (isDark) 0.72f else 0.78f
+        }
+        return resolved.copy(
+            trayBackground = resolved.trayBackground.copy(alpha = trayAlpha),
+            topBarBackground = resolved.topBarBackground.copy(alpha = trayAlpha),
+            keyBackground = resolved.keyBackground.copy(alpha = keyAlpha),
+            keyPressedBackground = resolved.keyPressedBackground.copy(alpha = (keyAlpha + 0.24f).coerceAtMost(0.92f)),
+            funcKeyBackground = resolved.funcKeyBackground.copy(alpha = funcAlpha),
+            funcKeyPressedBackground = resolved.funcKeyPressedBackground.copy(alpha = (funcAlpha + 0.24f).coerceAtMost(0.88f)),
+            keyShadow = if (resolved.keyShadow == Color.Transparent) Color.Transparent else resolved.keyShadow.copy(alpha = resolved.keyShadow.alpha * 0.40f)
         )
     }
 
@@ -199,6 +239,27 @@ object KeyboardThemeEngine {
         }
     }
 
+    private fun ivorySilk(): KeyboardPalette {
+        return KeyboardPalette(
+            trayBackground = Color(0xFFF1EFEA),
+            topBarBackground = Color(0xFFF1EFEA),
+            keyBackground = Color(0xFFFFFFFF),
+            keyPressedBackground = Color(0xFFE6E3DC),
+            funcKeyBackground = Color(0xFFE3E0D9),
+            funcKeyPressedBackground = Color(0xFFD5D1C8),
+            keyText = Color(0xFF1C1C1E),
+            secondaryText = Color(0xFF636366),
+            keyShadow = Color(0xFFBEB9AE).copy(alpha = 0.52f),
+            keyBorder = Color(0xFFE4E1D8),
+            accent = Color(0xFF007AFF),
+            accentText = Color.White,
+            popupBackground = Color(0xFFFFFFFF),
+            popupText = Color(0xFF1C1C1E),
+            divider = Color(0xFF1C1C1E).copy(alpha = 0.08f),
+            topSpecularHighlight = Color.White.copy(alpha = 0.85f)
+        )
+    }
+
     private fun graphiteScreenshot(): KeyboardPalette {
         return KeyboardPalette(
             trayBackground = Color(0xFF1C1C1E),
@@ -219,8 +280,8 @@ object KeyboardThemeEngine {
         )
     }
 
-    private fun materialYou(context: Context, dark: Boolean): KeyboardPalette {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    private fun materialYou(context: Context?, dark: Boolean): KeyboardPalette {
+        return if (context != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val scheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             val keyBg = scheme.surfaceContainerHigh
             val safeKeyText = ensureReadableContrast(scheme.onSurface, keyBg, minRatio = 4.5f)

@@ -17,6 +17,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
@@ -98,6 +99,30 @@ class SereneInputMethodService : InputMethodService(),
         IncognitoMode.AUTO -> isPasswordField || isAppNoPersonalized
     }
 
+    private fun applyWindowFrostedBlur(enabled: Boolean) {
+        val w = window?.window ?: return
+        w.setFormat(PixelFormat.TRANSLUCENT)
+        w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+        w.decorView.let { decor ->
+            decor.background = null
+            decor.elevation = 0f
+            decor.findViewById<View>(android.R.id.inputArea)?.apply {
+                background = null
+                elevation = 0f
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val blurRadiusPx = if (enabled) {
+                (44f * resources.displayMetrics.density).toInt().coerceIn(24, 150)
+            } else {
+                0
+            }
+            runCatching { w.setBackgroundBlurRadius(blurRadiusPx) }
+        }
+    }
+
     override val lifecycle: Lifecycle get() = lifecycleRegistry
     override val viewModelStore: ViewModelStore get() = store
     override val savedStateRegistry: SavedStateRegistry get() = savedStateRegistryController.savedStateRegistry
@@ -170,16 +195,8 @@ class SereneInputMethodService : InputMethodService(),
     override fun onCreateInputView(): View {
         window?.window?.let { w ->
             WindowCompat.setDecorFitsSystemWindows(w, false)
-            w.setFormat(PixelFormat.TRANSLUCENT)
-            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+            applyWindowFrostedBlur(latestConfig.experimentalFrostedBlur)
             w.decorView.let { decor ->
-                decor.background = null
-                decor.elevation = 0f
-                decor.findViewById<View>(android.R.id.inputArea)?.apply {
-                    background = null
-                    elevation = 0f
-                }
                 decor.setViewTreeLifecycleOwner(this@SereneInputMethodService)
                 decor.setViewTreeViewModelStoreOwner(this@SereneInputMethodService)
                 decor.setViewTreeSavedStateRegistryOwner(this@SereneInputMethodService)
@@ -236,14 +253,51 @@ class SereneInputMethodService : InputMethodService(),
                 }
 
                 val isDark = isSystemInDarkTheme()
+                var crossWindowBlurEnabled by remember {
+                    mutableStateOf(
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            runCatching {
+                                getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled != false
+                            }.getOrDefault(true)
+                        } else {
+                            false
+                        }
+                    )
+                }
+                DisposableEffect(Unit) {
+                    val wm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        getSystemService(WindowManager::class.java)
+                    } else null
+                    val listener = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        java.util.function.Consumer<Boolean> { enabled -> crossWindowBlurEnabled = enabled }
+                    } else null
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && wm != null && listener != null) {
+                        runCatching { wm.addCrossWindowBlurEnabledListener(listener) }
+                    }
+                    onDispose {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && wm != null && listener != null) {
+                            runCatching { wm.removeCrossWindowBlurEnabledListener(listener) }
+                        }
+                    }
+                }
+                LaunchedEffect(config.experimentalFrostedBlur) {
+                    applyWindowFrostedBlur(config.experimentalFrostedBlur)
+                }
                 val palette = remember(
                     config.themeMode,
                     config.activeCustomThemeId,
                     config.customThemes,
                     config.glassSpecularRim,
+                    config.experimentalFrostedBlur,
+                    crossWindowBlurEnabled,
                     isDark
                 ) {
-                    KeyboardThemeEngine.resolve(applicationContext, config, isDark)
+                    KeyboardThemeEngine.resolve(
+                        context = applicationContext,
+                        config = config,
+                        isSystemDark = isDark,
+                        crossWindowBlurActive = crossWindowBlurEnabled
+                    )
                 }
 
                 LaunchedEffect(palette.trayBackground) {
@@ -518,11 +572,7 @@ class SereneInputMethodService : InputMethodService(),
 
     override fun onWindowShown() {
         super.onWindowShown()
-        window?.window?.let { w ->
-            w.setFormat(PixelFormat.TRANSLUCENT)
-            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-        }
+        applyWindowFrostedBlur(latestConfig.experimentalFrostedBlur)
         if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED) {
             if (lifecycleRegistry.currentState == Lifecycle.State.CREATED) {
                 lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)

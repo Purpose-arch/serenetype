@@ -107,6 +107,17 @@ internal fun AppearanceSettingsScreen(
         }
 
         item {
+            ExpressiveSwitchRow(
+                title = s.frostedBlurExperimental,
+                subtitle = s.frostedBlurExperimentalDesc,
+                checked = config.experimentalFrostedBlur,
+                shape = SereneTokens.OuterShape,
+            ) {
+                scope.launch { repository.setBool("experimentalFrostedBlur", it) }
+            }
+        }
+
+        item {
             val resolvedLang = AppLocaleManager.resolveCode(config.appLanguage)
             val currentLabel = if (config.appLanguage == AppLocaleManager.SYSTEM_CODE) {
                 "${s.langSystem} (${AppLocaleManager.displayNameFor(resolvedLang, s)})"

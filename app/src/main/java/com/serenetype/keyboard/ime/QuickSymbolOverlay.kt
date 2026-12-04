@@ -58,12 +58,14 @@ import com.serenetype.keyboard.theme.KeyboardPalette
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.tanh
 
 @Composable
 internal fun QuickSymbolOverlay(
     visible: Boolean,
     quickSymbols: List<String>,
     selectedIdx: Int,
+    touchRootX: Float = Float.NaN,
     overlayBounds: Rect?,
     anchorX: Float,
     rootWidthPx: Float,
@@ -124,9 +126,24 @@ internal fun QuickSymbolOverlay(
 
         val cellPx = with(density) { cellSizeDp.toPx() }
         val gapPx = with(density) { gapDp.toPx() }
+        val padPx = with(density) { padDp.toPx() }
         val stepPx = cellPx + gapPx
-        val pillRadiusPx = with(density) { 10.dp.toPx() }
+        val pillRadiusPx = with(density) { 11.dp.toPx() }
         val pillStrokePx = with(density) { 0.85.dp.toPx() }
+        val sidePadPx = with(density) { config.sidePaddingDp.dp.toPx() }
+        val overlayW = overlayBounds?.width ?: (cols * cellPx + (cols - 1).coerceAtLeast(0) * gapPx + padPx * 2f)
+        val maxStartPx = if (rootWidthPx > 0f && overlayW > 0f) {
+            (rootWidthPx - overlayW - sidePadPx).coerceAtLeast(sidePadPx)
+        } else {
+            Float.MAX_VALUE
+        }
+        val clampedLeft = anchorX.coerceIn(sidePadPx, maxStartPx)
+        val isDragging = !touchRootX.isNaN()
+        val pressScale by animateFloatAsState(
+            targetValue = if (isDragging) 1.04f else 1f,
+            animationSpec = spring(dampingRatio = 0.85f, stiffness = 450f),
+            label = "QuickLiquidPressScale"
+        )
 
         val pillColAnim = remember(quickSymbols) { Animatable(0f) }
         val pillRowAnim = remember(quickSymbols) { Animatable(0f) }
@@ -188,15 +205,25 @@ internal fun QuickSymbolOverlay(
                 .padding(padDp)
                 .drawBehind {
                     if (pillAlpha > 0.01f) {
-                        val left = (pillColAnim.value * stepPx).coerceIn(0f, (size.width - cellPx).coerceAtLeast(0f))
+                        val baseLeft = pillColAnim.value * stepPx
+                        val stickyPullPx = if (!touchRootX.isNaN() && cols > 1) {
+                            val contentStartX = (overlayBounds?.left ?: clampedLeft) + padPx
+                            val pillCenterInRoot = contentStartX + baseLeft + cellPx / 2f
+                            val deltaPx = touchRootX - pillCenterInRoot
+                            val maxPullPx = cellPx * 0.16f
+                            maxPullPx * tanh((deltaPx / (cellPx * 0.75f)).toDouble()).toFloat()
+                        } else {
+                            0f
+                        }
+                        val left = (baseLeft + stickyPullPx).coerceIn(0f, (size.width - cellPx).coerceAtLeast(0f))
                         val top = (pillRowAnim.value * stepPx).coerceIn(0f, (size.height - cellPx).coerceAtLeast(0f))
                         val cr = CornerRadius(pillRadiusPx, pillRadiusPx)
                         val pillCenter = Offset(left + cellPx / 2f, top + cellPx / 2f)
 
                         val velX = (abs(pillColAnim.velocity) / 14f).coerceIn(0f, 0.20f)
                         val velY = (abs(pillRowAnim.velocity) / 14f).coerceIn(0f, 0.20f)
-                        val scaleX = (1f / (1f - velX * 0.75f)) * (1f - velY * 0.25f)
-                        val scaleY = (1f / (1f - velY * 0.75f)) * (1f - velX * 0.25f)
+                        val scaleX = (1f / (1f - velX * 0.75f)) * (1f - velY * 0.25f) * pressScale
+                        val scaleY = (1f / (1f - velY * 0.75f)) * (1f - velX * 0.25f) * pressScale
 
                         scale(scaleX = scaleX, scaleY = scaleY, pivot = pillCenter) {
                             drawRoundRect(
@@ -235,7 +262,7 @@ internal fun QuickSymbolOverlay(
                                 modifier = Modifier
                                     .size(cellSizeDp)
                                     .graphicsLayer { scaleX = qScale; scaleY = qScale }
-                                    .clip(RoundedCornerShape(10.dp)),
+                                    .clip(RoundedCornerShape(11.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 val qSym = quickSymbols[idx]

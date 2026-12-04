@@ -163,6 +163,7 @@ fun KeyboardUI(
     val previewController = remember(uiScope) { KeyPreviewController(uiScope) }
     var showQuickSymOverlay by remember { mutableStateOf(false) }
     var quickSymSelectedIdx by remember { mutableIntStateOf(-1) }
+    var quickSymTouchRootX by remember { mutableFloatStateOf(Float.NaN) }
 
     LaunchedEffect(inputSessionId, forceNumpad) {
         val initialLayer = if (forceNumpad) KeyboardLayer.NUMPAD else KeyboardLayer.LETTERS
@@ -171,6 +172,7 @@ fun KeyboardUI(
         showLangMenu = false
         showQuickSymOverlay = false
         quickSymSelectedIdx = -1
+        quickSymTouchRootX = Float.NaN
         isEmojiSearchActive = false
         emojiSearchQuery = ""
         previewController.clear()
@@ -837,6 +839,7 @@ fun KeyboardUI(
                                 showLangMenu = showLangMenu,
                                 onShowQuickSymOverlayChange = { showQuickSymOverlay = it },
                                 onQuickSymSelectedIdxChange = { quickSymSelectedIdx = it },
+                                onQuickSymTouchRootXChange = { quickSymTouchRootX = it },
                                 onQuickSymAnchorXChange = { quickSymAnchorX = it },
                                 onShowLangMenuChange = { showLangMenu = it },
                                 canTriggerUtilityTap = canTriggerUtilityTap,
@@ -918,6 +921,7 @@ fun KeyboardUI(
             visible = showQuickSymOverlay,
             quickSymbols = quickSymbols,
             selectedIdx = quickSymSelectedIdx,
+            touchRootX = quickSymTouchRootX,
             overlayBounds = quickSymOverlayBounds,
             anchorX = quickSymAnchorX,
             rootWidthPx = rootWidthPx,
