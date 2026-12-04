@@ -1182,6 +1182,18 @@ internal fun AppStrings.labelFor(mode: ThemeMode): String = when (mode) {
     ThemeMode.CUSTOM -> when { this === AppStrings.RU -> "своя тема"; this === AppStrings.UK -> "власна тема"; else -> "custom" }
 }
 
+internal fun AppStrings.themeBrightnessTitle(): String = when {
+    this === AppStrings.RU -> "режим темы"
+    this === AppStrings.UK -> "режим теми"
+    else -> "appearance mode"
+}
+
+internal fun AppStrings.labelFor(mode: ThemeBrightnessMode): String = when (mode) {
+    ThemeBrightnessMode.AUTO -> when { this === AppStrings.RU -> "авто"; this === AppStrings.UK -> "авто"; else -> "auto" }
+    ThemeBrightnessMode.LIGHT -> when { this === AppStrings.RU -> "светлая"; this === AppStrings.UK -> "світла"; else -> "light" }
+    ThemeBrightnessMode.DARK -> when { this === AppStrings.RU -> "тёмная"; this === AppStrings.UK -> "темна"; else -> "dark" }
+}
+
 internal fun AppStrings.imeFullWidthLabel(): String = when {
     this === AppStrings.RU -> "на всю ширину"
     this === AppStrings.UK -> "на всю ширину"

@@ -158,6 +158,7 @@ private fun SereneSettingsApp(
     val isDark = isSystemInDarkTheme()
     val previewPalette = remember(
         config.themeMode,
+        config.themeBrightnessMode,
         config.activeCustomThemeId,
         config.customThemes,
         config.glassSpecularRim,

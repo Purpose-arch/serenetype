@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.ThemeBrightnessMode
 import com.serenetype.keyboard.data.ThemeMode
 import kotlin.math.max
 import kotlin.math.min
@@ -40,22 +41,29 @@ data class KeyboardPalette(
 
 object KeyboardThemeEngine {
 
+    fun resolveIsDark(config: KeyboardConfig, isSystemDark: Boolean): Boolean = when (config.themeBrightnessMode) {
+        ThemeBrightnessMode.AUTO -> isSystemDark
+        ThemeBrightnessMode.LIGHT -> false
+        ThemeBrightnessMode.DARK -> true
+    }
+
     fun resolve(
         context: Context,
         config: KeyboardConfig,
         isSystemDark: Boolean,
         blurActive: Boolean = false
     ): KeyboardPalette {
+        val effectiveDark = resolveIsDark(config, isSystemDark)
         val base = when (config.themeMode) {
-            ThemeMode.IOS_CLASSIC -> iosClassic(isSystemDark)
-            ThemeMode.IOS_26_GLASS -> ios26Glass(isSystemDark)
+            ThemeMode.IOS_CLASSIC -> iosClassic(effectiveDark)
+            ThemeMode.IOS_26_GLASS -> ios26Glass(effectiveDark)
             ThemeMode.GRAPHITE_SCREENSHOT -> graphiteScreenshot()
-            ThemeMode.MATERIAL_YOU -> materialYou(context, isSystemDark)
+            ThemeMode.MATERIAL_YOU -> materialYou(context, effectiveDark)
             ThemeMode.OLED_PURE -> oledPure()
-            ThemeMode.CUSTOM -> customTheme(config, isSystemDark)
+            ThemeMode.CUSTOM -> customTheme(config, effectiveDark)
         }
 
-        val isDark = isSystemDark ||
+        val isDark = effectiveDark ||
             config.themeMode == ThemeMode.GRAPHITE_SCREENSHOT ||
             config.themeMode == ThemeMode.OLED_PURE ||
             base.trayBackground.luminance() < 0.4f

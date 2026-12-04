@@ -51,6 +51,16 @@ enum class ThemeMode(val label: String, val subtitle: String) {
     CUSTOM("custom", "custom palette")
 }
 
+enum class ThemeBrightnessMode(val id: String) {
+    AUTO("auto"),
+    LIGHT("light"),
+    DARK("dark");
+
+    companion object {
+        fun fromId(id: String?): ThemeBrightnessMode = entries.find { it.id == id } ?: AUTO
+    }
+}
+
 enum class SmartTapMode(val label: String, val alphaWeight: Float) {
     OFF("off", 0f),
     BALANCED("balanced", 1.35f),
@@ -252,6 +262,7 @@ enum class BottomBackdropType(val id: String, val label: String) {
 @Immutable
 data class KeyboardConfig(
     val themeMode: ThemeMode = ThemeMode.IOS_26_GLASS,
+    val themeBrightnessMode: ThemeBrightnessMode = ThemeBrightnessMode.AUTO,
     val activeCustomThemeId: String = "custom_default",
     val customThemes: List<CustomThemeSpec> = listOf(
         CustomThemeSpec(
@@ -417,6 +428,7 @@ class SettingsRepository(private val context: Context) {
 
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val THEME_BRIGHTNESS_MODE = stringPreferencesKey("theme_brightness_mode")
         val ACTIVE_CUSTOM_ID = stringPreferencesKey("active_custom_id")
         val CUSTOM_THEMES_JSON = stringPreferencesKey("custom_themes_json")
 
@@ -550,6 +562,7 @@ class SettingsRepository(private val context: Context) {
             val themeMode = runCatching {
                 ThemeMode.valueOf(prefs[Keys.THEME_MODE] ?: default.themeMode.name)
             }.getOrDefault(default.themeMode)
+            val themeBrightnessMode = ThemeBrightnessMode.fromId(prefs[Keys.THEME_BRIGHTNESS_MODE])
 
             val langs = prefs[Keys.ENABLED_LANGS]
                 ?.split(",")
@@ -582,6 +595,7 @@ class SettingsRepository(private val context: Context) {
 
             KeyboardConfig(
                 themeMode = themeMode,
+                themeBrightnessMode = themeBrightnessMode,
                 activeCustomThemeId = prefs[Keys.ACTIVE_CUSTOM_ID] ?: default.activeCustomThemeId,
                 customThemes = customThemes,
                 cornerRadiusDp = (prefs[Keys.CORNER_RADIUS] ?: default.cornerRadiusDp).coerceIn(0f, 20f),
@@ -706,6 +720,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) = context.keyboardDataStore.edit { prefs ->
         prefs[Keys.THEME_MODE] = mode.name
+    }
+
+    suspend fun setThemeBrightnessMode(mode: ThemeBrightnessMode) = context.keyboardDataStore.edit { prefs ->
+        prefs[Keys.THEME_BRIGHTNESS_MODE] = mode.id
     }
 
     suspend fun saveCustomTheme(spec: CustomThemeSpec) = context.keyboardDataStore.edit { prefs ->

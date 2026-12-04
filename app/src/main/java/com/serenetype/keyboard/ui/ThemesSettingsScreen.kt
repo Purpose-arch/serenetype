@@ -24,6 +24,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,11 +42,15 @@ import com.serenetype.keyboard.data.CustomThemeSpec
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SettingsRepository
+import com.serenetype.keyboard.data.ThemeBrightnessMode
 import com.serenetype.keyboard.data.ThemeMode
+import com.serenetype.keyboard.data.labelFor
+import com.serenetype.keyboard.data.themeBrightnessTitle
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.KeyboardThemeEngine
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ThemesSettingsScreen(
     config: KeyboardConfig,
@@ -65,6 +73,35 @@ internal fun ThemesSettingsScreen(
                 config = config,
                 palette = previewPalette,
             )
+        }
+
+        item {
+            Surface(
+                shape = SereneTokens.OuterShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(s.themeBrightnessTitle(), fontWeight = FontWeight.Medium)
+                    val brightnessModes = ThemeBrightnessMode.entries
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        brightnessModes.forEachIndexed { idx, bMode ->
+                            SegmentedButton(
+                                selected = config.themeBrightnessMode == bMode,
+                                onClick = { scope.launch { repository.setThemeBrightnessMode(bMode) } },
+                                shape = SegmentedButtonDefaults.itemShape(
+                                    index = idx,
+                                    count = brightnessModes.size,
+                                ),
+                                label = { Text(s.labelFor(bMode)) },
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         item {
