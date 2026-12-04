@@ -314,7 +314,7 @@ internal fun AppearanceSettingsScreen(
                                 title = s.floatingWidthLabel,
                                 valueText = "${(floatingWidthDraft * 100).roundToInt()}%",
                                 value = floatingWidthDraft,
-                                range = 0.72f..0.96f,
+                                range = 0.68f..0.94f,
                                 onChange = { floatingWidthDraft = it },
                                 onChangeFinished = {
                                     scope.launch { repository.setFloat("floatingWidthFraction", floatingWidthDraft) }

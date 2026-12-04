@@ -52,7 +52,6 @@ import com.serenetype.keyboard.input.TouchBiasStore
 import com.serenetype.keyboard.data.SplitKeyboardMode
 import com.serenetype.keyboard.theme.FrostedBlurHelper
 import com.serenetype.keyboard.theme.KeyboardThemeEngine
-import java.util.function.Consumer
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -95,27 +94,11 @@ class SereneInputMethodService : InputMethodService(),
     private var forceNumpad by mutableStateOf(false)
     private var isHardwareKeyboardConnected by mutableStateOf(false)
     private var inlineAutofillChips by mutableStateOf<List<InlineAutofillChip>>(emptyList())
-    private var currentEditorPackage by mutableStateOf<String?>(null)
-    private var systemBlurEnabled by mutableStateOf(true)
     private var floatingCardBounds: android.graphics.Rect? = null
-    private var blurEnabledListener: Consumer<Boolean>? = null
-    private var blurWindowManager: WindowManager? = null
     private var lastBlurActive: Boolean = false
     private var lastBlurRadiusDp: Float = 28f
     private var lastTopCornerRadiusDp: Float = 24.8f
     private var lastFloatingMode: Boolean = false
-
-    private fun syncWindowBlurListener(w: android.view.Window) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val wm = w.windowManager ?: return
-        runCatching { systemBlurEnabled = wm.isCrossWindowBlurEnabled }
-        if (blurEnabledListener == null) {
-            val listener = Consumer<Boolean> { enabled -> systemBlurEnabled = enabled }
-            blurEnabledListener = listener
-            blurWindowManager = wm
-            runCatching { wm.addCrossWindowBlurEnabledListener(mainExecutor, listener) }
-        }
-    }
 
     private fun applyWindowBlur(w: android.view.Window) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
@@ -222,7 +205,6 @@ class SereneInputMethodService : InputMethodService(),
             WindowCompat.setDecorFitsSystemWindows(w, false)
             w.setFormat(PixelFormat.TRANSLUCENT)
             w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            syncWindowBlurListener(w)
             w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
             w.decorView.let { decor ->
                 decor.elevation = 0f
@@ -287,22 +269,8 @@ class SereneInputMethodService : InputMethodService(),
 
                 val isDark = isSystemInDarkTheme()
                 var floatingRectState by remember { mutableStateOf<android.graphics.Rect?>(null) }
-                val isBlurActive = remember(
-                    config.frostedBlurEnabled,
-                    config.frostedBlurAutoFallback,
-                    systemBlurEnabled,
-                    currentEditorPackage,
-                    isFullscreenMode,
-                    isPasswordField
-                ) {
-                    FrostedBlurHelper.shouldUseBlur(
-                        context = applicationContext,
-                        config = config,
-                        systemCrossWindowBlurEnabled = systemBlurEnabled,
-                        editorPackageName = currentEditorPackage,
-                        isFullscreenMode = isFullscreenMode,
-                        isPasswordField = isPasswordField,
-                    )
+                val isBlurActive = remember(config.frostedBlurEnabled) {
+                    FrostedBlurHelper.shouldUseBlur(config)
                 }
                 val palette = remember(
                     config.themeMode,
@@ -533,6 +501,7 @@ class SereneInputMethodService : InputMethodService(),
                         if (!next) {
                             floatingCardBounds = null
                             floatingRectState = null
+                            window?.window?.decorView?.requestLayout()
                         }
                         serviceScope.launch(Dispatchers.IO) { repository.setFloatingModeEnabled(next) }
                     },
@@ -570,7 +539,6 @@ class SereneInputMethodService : InputMethodService(),
             }
         }
 
-        currentEditorPackage = info?.packageName
         val inputType = info?.inputType ?: InputType.TYPE_NULL
         val inputClass = inputType and InputType.TYPE_MASK_CLASS
         val variation = inputType and InputType.TYPE_MASK_VARIATION
@@ -637,7 +605,6 @@ class SereneInputMethodService : InputMethodService(),
         window?.window?.let { w ->
             w.setFormat(PixelFormat.TRANSLUCENT)
             w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            syncWindowBlurListener(w)
             applyWindowBlur(w)
         }
         if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED) {
@@ -733,15 +700,6 @@ class SereneInputMethodService : InputMethodService(),
     }
 
     override fun onDestroy() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            blurEnabledListener?.let { listener ->
-                runCatching {
-                    blurWindowManager?.removeCrossWindowBlurEnabledListener(listener)
-                }
-            }
-            blurEnabledListener = null
-            blurWindowManager = null
-        }
         clipboardHistoryManager.destroy()
         if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED)) {
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)

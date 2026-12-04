@@ -1,6 +1,5 @@
 package com.serenetype.keyboard.theme
 
-import android.content.Context
 import android.graphics.Canvas
 import android.graphics.ColorFilter
 import android.graphics.Outline
@@ -10,48 +9,14 @@ import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
-import android.os.PowerManager
 import com.serenetype.keyboard.data.KeyboardConfig
 
 object FrostedBlurHelper {
 
-    /**
-     * Packages that either resize/cover the IME region with an opaque surface or use secure/terminal
-     * rendering where cross-window blur behind the IME has no visual content to sample.
-     */
-    private val KNOWN_OPAQUE_IME_PACKAGES = setOf(
-        "com.android.settings",
-        "com.google.android.dialer",
-        "com.android.dialer",
-        "com.google.android.calculator",
-        "com.android.calculator2",
-        "com.termux",
-        "com.android.vending",
-        "com.android.systemui",
-    )
-
     fun isSupportedOnDevice(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    fun shouldUseBlur(
-        context: Context,
-        config: KeyboardConfig,
-        systemCrossWindowBlurEnabled: Boolean,
-        editorPackageName: String?,
-        isFullscreenMode: Boolean,
-        isPasswordField: Boolean,
-    ): Boolean {
-        if (!config.frostedBlurEnabled) return false
-        if (!isSupportedOnDevice()) return false
-        if (config.frostedBlurAutoFallback) {
-            if (!systemCrossWindowBlurEnabled) return false
-            if (isFullscreenMode || isPasswordField) return false
-            if (editorPackageName == context.packageName) return false
-            if (editorPackageName != null && editorPackageName in KNOWN_OPAQUE_IME_PACKAGES) return false
-            val powerManager = context.getSystemService(PowerManager::class.java)
-            if (powerManager?.isPowerSaveMode == true) return false
-        }
-        return true
-    }
+    fun shouldUseBlur(config: KeyboardConfig): Boolean =
+        config.frostedBlurEnabled && isSupportedOnDevice()
 
     /**
      * Creates a window background Drawable compatible with Android 12+ [android.view.Window.setBackgroundBlurRadius].

@@ -189,38 +189,6 @@ internal fun FrostedBlurSettingsSection(
                                         scope.launch { repository.setFloat("frostedBlurOpacity", blurOpacityDraft) }
                                     },
                                 )
-                                Surface(
-                                    onClick = {
-                                        scope.launch {
-                                            repository.setBool("frostedBlurFallback", !config.frostedBlurAutoFallback)
-                                        }
-                                    },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                            Text(s.frostedBlurAutoFallback, fontWeight = FontWeight.Medium)
-                                            Text(
-                                                text = s.frostedBlurAutoFallbackSub,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        LiquidGlassSwitch(
-                                            checked = config.frostedBlurAutoFallback,
-                                            onCheckedChange = { enabled ->
-                                                scope.launch { repository.setBool("frostedBlurFallback", enabled) }
-                                            },
-                                        )
-                                    }
-                                }
                             }
                         }
                     }

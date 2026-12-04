@@ -2,7 +2,7 @@ package com.serenetype.keyboard.ime
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -47,7 +47,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.serenetype.keyboard.data.OneHandedMode
 import com.serenetype.keyboard.data.SplitKeyboardMode
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.foundation.shape.CircleShape
@@ -62,6 +61,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -177,16 +177,17 @@ fun KeyboardUI(
         SplitKeyboardMode.OFF -> false
     }
     var dragOffsetXDp by remember(config.floatingOffsetX, isFloating) { mutableFloatStateOf(config.floatingOffsetX) }
-    val floatingAnimY = remember(isFloating) { Animatable(config.floatingOffsetY) }
+    var dragOffsetYDp by remember(config.floatingOffsetY, isFloating) { mutableFloatStateOf(config.floatingOffsetY) }
+    var floatingCardHeightPx by remember { mutableFloatStateOf(0f) }
     var isDraggingFloating by remember { mutableStateOf(false) }
     var floatingCardCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val dockSnapThresholdDp = -26f
-    val minRubberBandYDp = -58f
-    val isInDockZone = isFloating && isDraggingFloating && floatingAnimY.value <= dockSnapThresholdDp
+    val dockSnapThresholdDp = -8f
+    val minRubberBandYDp = -28f
+    val isInDockZone = isFloating && isDraggingFloating && dragOffsetYDp <= dockSnapThresholdDp
     val floatingDragScale by animateFloatAsState(
         targetValue = when {
             isInDockZone -> 0.972f
-            isFloating && isDraggingFloating -> 1.018f
+            isFloating && isDraggingFloating -> 1.016f
             else -> 1f
         },
         animationSpec = SereneMotion.AppleSnappy,
@@ -194,14 +195,9 @@ fun KeyboardUI(
     )
     val dockBorderAlpha by animateFloatAsState(
         targetValue = if (isInDockZone) 1f else 0f,
-        animationSpec = tween(150, easing = SereneMotion.AppleEase),
+        animationSpec = tween(130, easing = SereneMotion.AppleEase),
         label = "FloatingDockBorderAlpha",
     )
-    LaunchedEffect(config.floatingOffsetY, isFloating) {
-        if (isFloating && !isDraggingFloating) {
-            floatingAnimY.snapTo(config.floatingOffsetY)
-        }
-    }
     LaunchedEffect(isInDockZone) {
         if (isInDockZone) {
             onHaptic()
@@ -216,7 +212,7 @@ fun KeyboardUI(
             onFloatingCardBoundsChanged(null)
         }
     }
-    LaunchedEffect(isDraggingFloating, isFloating) {
+    LaunchedEffect(isDraggingFloating, isFloating, floatingCardHeightPx, screenWidthDp, screenHeightDp) {
         if (isFloating && !isDraggingFloating) {
             kotlinx.coroutines.yield()
             floatingCardCoords?.takeIf { it.isAttached }?.let {
@@ -377,11 +373,10 @@ fun KeyboardUI(
     val resolvedLang = remember(config.appLanguage) { AppLocaleManager.resolveCode(config.appLanguage) }
     val appStrings = remember(resolvedLang) { AppStrings.forCode(resolvedLang) }
     CompositionLocalProvider(LocalAppStrings provides appStrings) {
-    val floatingContainerHeightDp = (screenHeightDp * 0.68f).coerceAtLeast(360f)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (isFloating) Modifier.height(floatingContainerHeightDp.dp) else Modifier)
+            .then(if (isFloating) Modifier.height(screenHeightDp.dp) else Modifier)
             .onSizeChanged { rootWidthPx = it.width.toFloat() }
     ) {
         if (!isFloating && config.topStripEnabled) {
@@ -414,8 +409,20 @@ fun KeyboardUI(
         }
 
         val densityForFloat = LocalDensity.current
+        val floatingBottomRestDp = (navBottomDp.value + 16f).coerceAtLeast(28f)
+        val cardHeightDp = with(densityForFloat) { floatingCardHeightPx.toDp().value }.coerceAtLeast(220f)
         val maxFloatX = ((screenWidthDp * (1f - config.floatingWidthFraction)) * 0.5f).coerceAtLeast(0f)
-        val maxFloatY = (screenHeightDp * 0.45f).coerceAtLeast(48f)
+        val maxFloatY = (screenHeightDp - cardHeightDp - floatingBottomRestDp - 24f).coerceAtLeast(48f)
+        val latestMaxFloatX by rememberUpdatedState(maxFloatX)
+        val latestMaxFloatY by rememberUpdatedState(maxFloatY)
+        LaunchedEffect(maxFloatX, maxFloatY, isFloating) {
+            if (isFloating && !isDraggingFloating) {
+                val clampedX = dragOffsetXDp.coerceIn(-maxFloatX, maxFloatX)
+                val clampedY = dragOffsetYDp.coerceIn(0f, maxFloatY)
+                if (clampedX != dragOffsetXDp) dragOffsetXDp = clampedX
+                if (clampedY != dragOffsetYDp) dragOffsetYDp = clampedY
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -436,13 +443,14 @@ fun KeyboardUI(
                         .graphicsLayer {
                             val maxXPx = maxFloatX * density
                             translationX = (dragOffsetXDp * density).coerceIn(-maxXPx, maxXPx)
-                            translationY = -(floatingAnimY.value.coerceIn(minRubberBandYDp, maxFloatY) * density)
+                            translationY = -(dragOffsetYDp.coerceIn(minRubberBandYDp, maxFloatY) * density)
                             scaleX = floatingDragScale
                             scaleY = floatingDragScale
                             shadowElevation = (if (isDraggingFloating) 20f else 12f) * density
                             shape = cardShape
                             clip = cardRadiusDp > 0f
                         }
+                        .onSizeChanged { floatingCardHeightPx = it.height.toFloat() }
                         .onGloballyPositioned { coords ->
                             floatingCardCoords = coords
                             if (!isDraggingFloating) {
@@ -1018,25 +1026,32 @@ fun KeyboardUI(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(18.dp)
-                            .pointerInput(maxFloatX, maxFloatY) {
+                            .height(28.dp)
+                            .pointerInput(isFloating) {
                                 detectDragGestures(
                                     onDragStart = {
                                         isDraggingFloating = true
                                     },
                                     onDragEnd = {
-                                        val shouldDock = floatingAnimY.value <= dockSnapThresholdDp
+                                        val shouldDock = dragOffsetYDp <= dockSnapThresholdDp
                                         isDraggingFloating = false
                                         if (shouldDock) {
                                             dragOffsetXDp = 0f
-                                            uiScope.launch { floatingAnimY.snapTo(0f) }
+                                            dragOffsetYDp = 0f
                                             onUpdateFloatingPosition(0f, 0f)
                                             onToggleFloating()
                                         } else {
-                                            val targetY = floatingAnimY.value.coerceIn(0f, maxFloatY)
-                                            if (floatingAnimY.value < 0f) {
+                                            val targetY = dragOffsetYDp.coerceIn(0f, latestMaxFloatY)
+                                            if (dragOffsetYDp < 0f) {
+                                                val startY = dragOffsetYDp
                                                 uiScope.launch {
-                                                    floatingAnimY.animateTo(0f, SereneMotion.AppleSnappy)
+                                                    animate(
+                                                        initialValue = startY,
+                                                        targetValue = 0f,
+                                                        animationSpec = SereneMotion.AppleSnappy,
+                                                    ) { value, _ ->
+                                                        dragOffsetYDp = value
+                                                    }
                                                     floatingCardCoords?.takeIf { it.isAttached }?.let {
                                                         onFloatingCardBoundsChanged(it.boundsInRoot())
                                                     }
@@ -1051,10 +1066,17 @@ fun KeyboardUI(
                                     },
                                     onDragCancel = {
                                         isDraggingFloating = false
-                                        val targetY = floatingAnimY.value.coerceIn(0f, maxFloatY)
-                                        if (floatingAnimY.value < 0f) {
+                                        val targetY = dragOffsetYDp.coerceIn(0f, latestMaxFloatY)
+                                        if (dragOffsetYDp < 0f) {
+                                            val startY = dragOffsetYDp
                                             uiScope.launch {
-                                                floatingAnimY.animateTo(0f, SereneMotion.AppleSnappy)
+                                                animate(
+                                                    initialValue = startY,
+                                                    targetValue = 0f,
+                                                    animationSpec = SereneMotion.AppleSnappy,
+                                                ) { value, _ ->
+                                                    dragOffsetYDp = value
+                                                }
                                                 floatingCardCoords?.takeIf { it.isAttached }?.let {
                                                     onFloatingCardBoundsChanged(it.boundsInRoot())
                                                 }
@@ -1070,31 +1092,25 @@ fun KeyboardUI(
                                     change.consume()
                                     val dxDp = with(densityForFloat) { dragAmount.x.toDp().value }
                                     val dyDp = with(densityForFloat) { dragAmount.y.toDp().value }
-                                    dragOffsetXDp = (dragOffsetXDp + dxDp).coerceIn(-maxFloatX, maxFloatX)
-                                    val curY = floatingAnimY.value
+                                    dragOffsetXDp = (dragOffsetXDp + dxDp).coerceIn(-latestMaxFloatX, latestMaxFloatX)
+                                    val curY = dragOffsetYDp
                                     val nextRawY = curY - dyDp
-                                    val dampedY = when {
-                                        nextRawY >= 0f -> nextRawY.coerceAtMost(maxFloatY)
-                                        dyDp > 0f -> (curY - dyDp * 0.48f).coerceIn(minRubberBandYDp, maxFloatY)
-                                        else -> (curY - dyDp * 0.65f).coerceIn(minRubberBandYDp, maxFloatY)
+                                    dragOffsetYDp = when {
+                                        nextRawY >= 0f -> nextRawY.coerceAtMost(latestMaxFloatY)
+                                        dyDp > 0f -> (curY - dyDp * 0.72f).coerceIn(minRubberBandYDp, latestMaxFloatY)
+                                        else -> (curY - dyDp * 0.85f).coerceIn(minRubberBandYDp, latestMaxFloatY)
                                     }
-                                    uiScope.launch { floatingAnimY.snapTo(dampedY) }
                                 }
-                            }
-                            .pointerInput(Unit) {
-                                detectTapGestures(
-                                    onDoubleTap = { onHaptic(); onToggleFloating() }
-                                )
                             },
                         contentAlignment = Alignment.Center
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(38.dp)
-                                .height(4.dp)
+                                .width(44.dp)
+                                .height(4.5.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (isInDockZone) palette.keyText.copy(alpha = 0.85f)
+                                    if (isInDockZone) palette.keyText.copy(alpha = 0.9f)
                                     else palette.secondaryText.copy(alpha = 0.45f)
                                 )
                         )
@@ -1106,7 +1122,7 @@ fun KeyboardUI(
                         modifier = Modifier
                             .matchParentSize()
                             .graphicsLayer { alpha = dockBorderAlpha }
-                            .border(2.dp, palette.keyText, cardShape)
+                            .border(2.5.dp, palette.keyText, cardShape)
                     )
                 }
             }
@@ -1121,7 +1137,7 @@ fun KeyboardUI(
                 Spacer(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(18.dp)
+                        .height(floatingBottomRestDp.dp)
                 )
             }
         }
@@ -1151,6 +1167,7 @@ fun KeyboardUI(
             palette = palette,
             fontFamily = fontFamily,
             onBoundsChange = { quickSymOverlayBounds = it },
+            extraBottomOffsetDp = if (isFloating) (floatingBottomRestDp + dragOffsetYDp.coerceAtLeast(0f) + 28f - config.bottomPaddingDp).coerceAtLeast(0f) else 0f,
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .zIndex(50f)

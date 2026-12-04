@@ -71,6 +71,7 @@ internal fun QuickSymbolOverlay(
     palette: KeyboardPalette,
     fontFamily: FontFamily,
     onBoundsChange: (Rect) -> Unit,
+    extraBottomOffsetDp: Float = 0f,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -103,7 +104,7 @@ internal fun QuickSymbolOverlay(
             QuickPopupAnim.SLIDE_UP -> fadeOut(tween(80)) + slideOutVertically(tween(90)) { it / 4 }
         },
         modifier = modifier
-            .padding(bottom = (config.bottomPaddingDp + config.keyHeightDp + config.verticalGapDp + 8f).dp)
+            .padding(bottom = (config.bottomPaddingDp + config.keyHeightDp + config.verticalGapDp + 8f + extraBottomOffsetDp).dp)
             .offset {
                 val sidePadPx = with(density) { config.sidePaddingDp.dp.toPx() }
                 val overlayW = overlayBounds?.width ?: 0f

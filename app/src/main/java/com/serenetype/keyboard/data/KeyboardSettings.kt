@@ -386,7 +386,7 @@ data class KeyboardConfig(
     val floatingModeEnabled: Boolean = false,
     val floatingOffsetX: Float = 0f,
     val floatingOffsetY: Float = 24f,
-    val floatingWidthFraction: Float = 0.86f,
+    val floatingWidthFraction: Float = 0.80f,
     val spacebarLongPressAction: SpacebarLongPressAction = SpacebarLongPressAction.CURSOR
 ) {
     companion object {
@@ -702,7 +702,7 @@ class SettingsRepository(private val context: Context) {
                 floatingModeEnabled = prefs[Keys.FLOATING_MODE_ENABLED] ?: default.floatingModeEnabled,
                 floatingOffsetX = (prefs[Keys.FLOATING_OFFSET_X] ?: default.floatingOffsetX).coerceIn(-300f, 300f),
                 floatingOffsetY = (prefs[Keys.FLOATING_OFFSET_Y] ?: default.floatingOffsetY).coerceIn(0f, 360f),
-                floatingWidthFraction = (prefs[Keys.FLOATING_WIDTH_FRACTION] ?: default.floatingWidthFraction).coerceIn(0.72f, 0.96f),
+                floatingWidthFraction = (prefs[Keys.FLOATING_WIDTH_FRACTION] ?: default.floatingWidthFraction).coerceIn(0.68f, 0.94f),
                 spacebarLongPressAction = prefs[Keys.SPACEBAR_LONG_PRESS]?.let { SpacebarLongPressAction.fromId(it) }
                     ?: if (prefs[Keys.SPACEBAR_CURSOR] == false) SpacebarLongPressAction.NONE else default.spacebarLongPressAction
             )
@@ -813,7 +813,7 @@ class SettingsRepository(private val context: Context) {
             "cardBorderWidth" -> prefs[Keys.CARD_BORDER_WIDTH] = value.coerceIn(0.5f, 3.0f)
             "frostedBlurRadius" -> prefs[Keys.FROSTED_BLUR_RADIUS] = value.coerceIn(8f, 48f)
             "frostedBlurOpacity" -> prefs[Keys.FROSTED_BLUR_OPACITY] = value.coerceIn(0.25f, 0.85f)
-            "floatingWidthFraction" -> prefs[Keys.FLOATING_WIDTH_FRACTION] = value.coerceIn(0.72f, 0.96f)
+            "floatingWidthFraction" -> prefs[Keys.FLOATING_WIDTH_FRACTION] = value.coerceIn(0.68f, 0.94f)
         }
     }
 
