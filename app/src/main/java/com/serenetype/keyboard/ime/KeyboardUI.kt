@@ -435,9 +435,8 @@ fun KeyboardUI(
                         .width((screenWidthDp * config.floatingWidthFraction).dp)
                         .graphicsLayer {
                             val maxXPx = maxFloatX * density
-                            val maxYPx = maxFloatY * density
                             translationX = (dragOffsetXDp * density).coerceIn(-maxXPx, maxXPx)
-                            translationY = -(dragOffsetYPx * density).coerceIn(0f, maxYPx)
+                            translationY = -(floatingAnimY.value.coerceIn(minRubberBandYDp, maxFloatY) * density)
                             scaleX = floatingDragScale
                             scaleY = floatingDragScale
                             shadowElevation = (if (isDraggingFloating) 20f else 12f) * density
