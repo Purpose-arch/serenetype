@@ -168,6 +168,7 @@ class SettingsRepository(private val context: Context) {
         val FLOATING_OFFSET_Y = floatPreferencesKey("floating_offset_y")
         val FLOATING_WIDTH_FRACTION = floatPreferencesKey("floating_width_fraction")
         val SPACEBAR_LONG_PRESS = stringPreferencesKey("spacebar_long_press")
+        val HAS_SEEN_INTRO = booleanPreferencesKey("has_seen_intro")
     }
 
     val recentEmojisFlow: Flow<List<String>> = context.keyboardDataStore.data
@@ -324,7 +325,8 @@ class SettingsRepository(private val context: Context) {
                 floatingOffsetY = (prefs[Keys.FLOATING_OFFSET_Y] ?: default.floatingOffsetY).coerceIn(0f, 360f),
                 floatingWidthFraction = (prefs[Keys.FLOATING_WIDTH_FRACTION] ?: default.floatingWidthFraction).coerceIn(0.68f, 0.94f),
                 spacebarLongPressAction = prefs[Keys.SPACEBAR_LONG_PRESS]?.let { SpacebarLongPressAction.fromId(it) }
-                    ?: if (prefs[Keys.SPACEBAR_CURSOR] == false) SpacebarLongPressAction.NONE else default.spacebarLongPressAction
+                    ?: if (prefs[Keys.SPACEBAR_CURSOR] == false) SpacebarLongPressAction.NONE else default.spacebarLongPressAction,
+                hasSeenIntro = prefs[Keys.HAS_SEEN_INTRO] ?: default.hasSeenIntro
             )
         }
         .distinctUntilChanged()
@@ -597,6 +599,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setSmoothVideoLoop(enabled: Boolean) {
         context.keyboardDataStore.edit { it[Keys.SMOOTH_VIDEO_LOOP] = enabled }
+    }
+
+    suspend fun setHasSeenIntro(seen: Boolean) {
+        context.keyboardDataStore.edit { it[Keys.HAS_SEEN_INTRO] = seen }
     }
 
     suspend fun setAppLanguage(code: String) {

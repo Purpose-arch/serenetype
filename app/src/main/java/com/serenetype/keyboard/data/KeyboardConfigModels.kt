@@ -207,8 +207,8 @@ data class CustomThemeSpec(
 )
 
 enum class CardBorderMode(val id: String, val label: String) {
-    GLASS_RIM("glass_rim", "Glass Rim"),
-    BORDERLESS("borderless", "Borderless");
+    GLASS_RIM("glass_rim", "glass rim"),
+    BORDERLESS("borderless", "borderless");
 
     companion object {
         fun fromId(id: String?): CardBorderMode = entries.firstOrNull { it.id == id } ?: GLASS_RIM
@@ -216,10 +216,10 @@ enum class CardBorderMode(val id: String, val label: String) {
 }
 
 enum class BottomBackdropType(val id: String, val label: String) {
-    NONE("none", "Default"),
-    COLOR("color", "Color"),
-    IMAGE("image", "Photo"),
-    VIDEO("video", "Video / GIF");
+    NONE("none", "default"),
+    COLOR("color", "color"),
+    IMAGE("image", "photo"),
+    VIDEO("video", "video / gif");
 
     companion object {
         fun fromId(id: String?): BottomBackdropType = entries.firstOrNull { it.id == id } ?: NONE
@@ -350,7 +350,8 @@ data class KeyboardConfig(
     val floatingOffsetX: Float = 0f,
     val floatingOffsetY: Float = 24f,
     val floatingWidthFraction: Float = 0.80f,
-    val spacebarLongPressAction: SpacebarLongPressAction = SpacebarLongPressAction.CURSOR
+    val spacebarLongPressAction: SpacebarLongPressAction = SpacebarLongPressAction.CURSOR,
+    val hasSeenIntro: Boolean = false
 ) {
     companion object {
         val DEFAULT_TOP_BAR_LONG_PRESS: Map<String, String> = mapOf(

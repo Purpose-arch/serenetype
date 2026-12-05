@@ -95,6 +95,15 @@ class SereneInputMethodService : InputMethodService(),
     private var inlineAutofillChips by mutableStateOf<List<InlineAutofillChip>>(emptyList())
     private var floatingCardBounds: android.graphics.Rect? = null
     private var isFloatingDragging: Boolean = false
+    private val refreshInsetsRunnable = Runnable {
+        window?.window?.decorView?.requestLayout()
+    }
+
+    private fun scheduleInsetsRefresh() {
+        val decor = window?.window?.decorView ?: return
+        decor.removeCallbacks(refreshInsetsRunnable)
+        decor.post(refreshInsetsRunnable)
+    }
     private fun resolveIncognito(mode: IncognitoMode): Boolean = when (mode) {
         IncognitoMode.ALWAYS_ON -> true
         IncognitoMode.ALWAYS_OFF -> isPasswordField
@@ -113,6 +122,9 @@ class SereneInputMethodService : InputMethodService(),
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         isHardwareKeyboardConnected = isHardwareKeyboardActive(newConfig)
+        if (latestConfig.floatingModeEnabled) {
+            scheduleInsetsRefresh()
+        }
     }
 
     override fun onEvaluateInputViewShown(): Boolean {
@@ -449,17 +461,18 @@ class SereneInputMethodService : InputMethodService(),
                     },
                     onToggleFloating = {
                         val next = !latestConfig.floatingModeEnabled
+                        latestConfig = latestConfig.copy(floatingModeEnabled = next)
                         if (!next) {
                             isFloatingDragging = false
                             floatingCardBounds = null
-                            window?.window?.decorView?.requestLayout()
                         }
+                        scheduleInsetsRefresh()
                         serviceScope.launch(Dispatchers.IO) { repository.setFloatingModeEnabled(next) }
                     },
                     onFloatingDraggingChanged = { dragging ->
                         if (isFloatingDragging != dragging) {
                             isFloatingDragging = dragging
-                            window?.window?.decorView?.requestLayout()
+                            scheduleInsetsRefresh()
                         }
                     },
                     onUpdateFloatingPosition = { ox, oy ->
@@ -476,7 +489,7 @@ class SereneInputMethodService : InputMethodService(),
                         }
                         if (floatingCardBounds != androidRect) {
                             floatingCardBounds = androidRect
-                            window?.window?.decorView?.requestLayout()
+                            scheduleInsetsRefresh()
                         }
                     }
                 )
@@ -562,6 +575,9 @@ class SereneInputMethodService : InputMethodService(),
             w.setFormat(PixelFormat.TRANSLUCENT)
             w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         }
+        if (latestConfig.floatingModeEnabled) {
+            scheduleInsetsRefresh()
+        }
         if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED) {
             if (lifecycleRegistry.currentState == Lifecycle.State.CREATED) {
                 lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
@@ -574,6 +590,7 @@ class SereneInputMethodService : InputMethodService(),
 
     override fun onWindowHidden() {
         super.onWindowHidden()
+        isFloatingDragging = false
         inputProcessor.cancelCandidateJob()
         if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
@@ -655,6 +672,7 @@ class SereneInputMethodService : InputMethodService(),
     }
 
     override fun onDestroy() {
+        window?.window?.decorView?.removeCallbacks(refreshInsetsRunnable)
         clipboardHistoryManager.destroy()
         if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED)) {
             lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)

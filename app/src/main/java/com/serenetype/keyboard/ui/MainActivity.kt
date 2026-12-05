@@ -74,6 +74,12 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.serenetype.keyboard.R
 import com.serenetype.keyboard.data.AppLocaleManager
 import com.serenetype.keyboard.data.AppStrings
+import com.serenetype.keyboard.data.backupExportedMsg
+import com.serenetype.keyboard.data.backupExportFailedMsg
+import com.serenetype.keyboard.data.backupInvalidMsg
+import com.serenetype.keyboard.data.backupRestoredMsg
+import com.serenetype.keyboard.data.dictDownloadFailedMsg
+import com.serenetype.keyboard.data.emojiFontDownloadFailedMsg
 import com.serenetype.keyboard.data.CustomThemeSpec
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.LocalLocalizedContext
@@ -174,6 +180,7 @@ private fun SereneSettingsApp(
     var showEditor by remember { mutableStateOf(false) }
     var showTextExpander by remember { mutableStateOf(false) }
     var showBlacklist by remember { mutableStateOf(false) }
+    var showIntro by remember { mutableStateOf(false) }
 
     var hasEnExt by remember { mutableStateOf(dictionary.hasExtendedDict("en")) }
     var hasRuExt by remember { mutableStateOf(dictionary.hasExtendedDict("ru")) }
@@ -195,6 +202,9 @@ private fun SereneSettingsApp(
 
     LaunchedEffect(Unit) {
         val initialCfg = repository.configFlow.first()
+        if (!initialCfg.hasSeenIntro) {
+            showIntro = true
+        }
         dictionary.syncDisabledExtendedLangs(initialCfg.disabledExtendedDicts)
         dictionary.ensureLoaded()
         userWordCount = dictionary.getUserWordCount()
@@ -214,7 +224,7 @@ private fun SereneSettingsApp(
                         } ?: error("Cannot open output stream")
                     }
                 }.isSuccess
-                snackbarHostState.showSnackbar(if (ok) "backup exported" else "export failed")
+                snackbarHostState.showSnackbar(if (ok) appStrings.backupExportedMsg() else appStrings.backupExportFailedMsg())
             }
         }
     }
@@ -233,11 +243,7 @@ private fun SereneSettingsApp(
                 if (res != null) {
                     dictionary.reloadUserData()
                     userWordCount = dictionary.getUserWordCount()
-                    val msg = if (res.skippedPreferences > 0) {
-                        "restored ${res.appliedPreferences} settings · ${res.skippedPreferences} skipped"
-                    } else {
-                        "restored ${res.appliedPreferences} settings"
-                    }
+                    val msg = appStrings.backupRestoredMsg(res.appliedPreferences, res.skippedPreferences)
                     snackbarHostState.showSnackbar(msg)
                     if (res.shouldDownloadEmojiFont) {
                         downloadingEmojiFont = true
@@ -259,7 +265,7 @@ private fun SereneSettingsApp(
                         dictProgress = null
                     }
                 } else {
-                    snackbarHostState.showSnackbar("invalid backup file")
+                    snackbarHostState.showSnackbar(appStrings.backupInvalidMsg())
                 }
             }
         }
@@ -408,7 +414,7 @@ private fun SereneSettingsApp(
                             downloadingEmojiFont = false
                             emojiFontProgress = null
                             if (!ok) {
-                                snackbarHostState.showSnackbar("failed to download apple emoji font")
+                                snackbarHostState.showSnackbar(appStrings.emojiFontDownloadFailedMsg())
                             }
                             }
                         }
@@ -466,7 +472,7 @@ private fun SereneSettingsApp(
                                 downloadingLang = null
                                 dictProgress = null
                                 if (!ok) {
-                                    snackbarHostState.showSnackbar("failed to download $title dictionary")
+                                    snackbarHostState.showSnackbar(appStrings.dictDownloadFailedMsg(title))
                                 }
                             }
                         }
@@ -488,6 +494,7 @@ private fun SereneSettingsApp(
                     onImportClick = {
                         importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
                     },
+                    onReplayIntroClick = { showIntro = true },
                 )
             }
         }
@@ -523,6 +530,17 @@ private fun SereneSettingsApp(
             },
         )
     }
+
+    IntroductionOverlay(
+        visible = showIntro,
+        palette = previewPalette,
+        onDismiss = {
+            showIntro = false
+            if (!config.hasSeenIntro) {
+                scope.launch { repository.setHasSeenIntro(true) }
+            }
+        },
+    )
     }
 }
 

@@ -131,12 +131,13 @@ fun KeyboardUI(
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val isFloating = config.floatingModeEnabled
-    val isSplitActive = config.oneHandedMode == OneHandedMode.OFF && when (config.splitKeyboardMode) {
+    val effectiveOneHandedMode = if (isFloating) OneHandedMode.OFF else config.oneHandedMode
+    val isSplitActive = effectiveOneHandedMode == OneHandedMode.OFF && when (config.splitKeyboardMode) {
         SplitKeyboardMode.ON -> true
         SplitKeyboardMode.AUTO -> screenWidthDp >= 600
         SplitKeyboardMode.OFF -> false
     }
-    var dragOffsetYDp by remember(config.floatingOffsetY, isFloating) { mutableFloatStateOf(config.floatingOffsetY) }
+    var dragOffsetYDp by remember(isFloating) { mutableFloatStateOf(config.floatingOffsetY) }
 
     val langLayout = KeyboardLayouts.languages[config.activeLanguage]
         ?: KeyboardLayouts.languages.getValue("en")
@@ -163,6 +164,7 @@ fun KeyboardUI(
     var quickSymOverlayBounds by remember { mutableStateOf<Rect?>(null) }
     var quickSymAnchorX by remember { mutableFloatStateOf(0f) }
     var rootWidthPx by remember { mutableFloatStateOf(0f) }
+    var rootHeightPx by remember { mutableFloatStateOf(0f) }
     val typingRecorder = remember { TypingTimeRecorder() }
     val gridTouchState = remember {
         object {
@@ -279,14 +281,14 @@ fun KeyboardUI(
     }
     val effectiveBottomDp = maxOf(config.bottomPaddingDp.dp, navBottomDp + 6.dp)
     val effectiveTopDp = config.topPaddingDp.coerceAtLeast(2f).dp
-    val floatingBottomRestDp = (navBottomDp.value + 16f).coerceAtLeast(28f)
+    val floatingBottomRestDp = (navBottomDp.value + 24f).coerceAtLeast(36f)
     val concentricBottomOuterDp = if (cardRadiusDp > 0f && (showBottomStrip || isFloating)) {
         (cardRadiusDp - maxOf(config.sidePaddingDp, cardBottomPadDp)).coerceAtLeast(config.funcCornerRadiusDp)
     } else {
         config.funcCornerRadiusDp
     }
-    val concentricBottomStartDp = if (config.oneHandedMode != OneHandedMode.RIGHT) concentricBottomOuterDp else config.funcCornerRadiusDp
-    val concentricBottomEndDp = if (config.oneHandedMode != OneHandedMode.LEFT) concentricBottomOuterDp else config.funcCornerRadiusDp
+    val concentricBottomStartDp = if (effectiveOneHandedMode != OneHandedMode.RIGHT) concentricBottomOuterDp else config.funcCornerRadiusDp
+    val concentricBottomEndDp = if (effectiveOneHandedMode != OneHandedMode.LEFT) concentricBottomOuterDp else config.funcCornerRadiusDp
     val concentricTopOuterDp = if (config.topCornerRadiusDp > 0f) {
         (config.topCornerRadiusDp - topPadDp).coerceAtLeast(config.topBarCornerRadiusDp)
     } else {
@@ -303,7 +305,7 @@ fun KeyboardUI(
                 .fillMaxWidth()
                 .then(if (isFloating) Modifier.height(screenHeightDp.dp) else Modifier)
                 .onGloballyPositioned { rootCoords = it }
-                .onSizeChanged { rootWidthPx = it.width.toFloat() }
+                .onSizeChanged { rootWidthPx = it.width.toFloat(); rootHeightPx = it.height.toFloat() }
         ) {
             if (!isFloating && config.topStripEnabled) {
                 BackdropLayer(
@@ -353,6 +355,7 @@ fun KeyboardUI(
                     showBottomStrip = showBottomStrip,
                     screenWidthDp = screenWidthDp,
                     screenHeightDp = screenHeightDp,
+                    rootHeightPx = rootHeightPx,
                     floatingBottomRestDp = floatingBottomRestDp,
                     cardRadiusDp = cardRadiusDp,
                     cardRadiusPx = cardRadiusPx,
@@ -382,7 +385,7 @@ fun KeyboardUI(
                             ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (config.oneHandedMode == OneHandedMode.RIGHT) {
+                        if (effectiveOneHandedMode == OneHandedMode.RIGHT) {
                             OneHandedSideHandle(
                                 palette = palette,
                                 onExpand = { onHaptic(); onSetOneHandedMode(OneHandedMode.OFF) },
@@ -391,7 +394,7 @@ fun KeyboardUI(
                         }
 
                         Column(
-                            modifier = if (config.oneHandedMode == OneHandedMode.OFF) Modifier.fillMaxWidth() else Modifier.weight(0.86f)
+                            modifier = if (effectiveOneHandedMode == OneHandedMode.OFF) Modifier.fillMaxWidth() else Modifier.weight(0.86f)
                         ) {
                             val dispatchTopAction: (String) -> Unit = { actId ->
                                 when (actId) {
@@ -530,7 +533,7 @@ fun KeyboardUI(
                             )
                         }
 
-                        if (config.oneHandedMode == OneHandedMode.LEFT) {
+                        if (effectiveOneHandedMode == OneHandedMode.LEFT) {
                             OneHandedSideHandle(
                                 palette = palette,
                                 onExpand = { onHaptic(); onSetOneHandedMode(OneHandedMode.OFF) },
@@ -580,7 +583,7 @@ fun KeyboardUI(
                 palette = palette,
                 fontFamily = fontFamily,
                 onBoundsChange = { quickSymOverlayBounds = it },
-                extraBottomOffsetDp = if (isFloating) (floatingBottomRestDp + dragOffsetYDp.coerceAtLeast(0f) + 28f - config.bottomPaddingDp).coerceAtLeast(0f) else 0f,
+                bottomClearanceDp = (if (isFloating) cardBottomPadDp + FLOATING_HANDLE_HEIGHT_DP + floatingBottomRestDp + dragOffsetYDp.coerceAtLeast(0f) else effectiveBottomDp.value) + config.keyHeightDp + config.verticalGapDp + 8f,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .zIndex(50f)

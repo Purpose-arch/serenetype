@@ -13,6 +13,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,7 +49,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -57,10 +61,11 @@ import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.yield
+import kotlin.math.abs
 
-internal const val FLOATING_DOCK_SNAP_THRESHOLD_DP = -8f
-private const val FLOATING_MIN_RUBBER_BAND_Y_DP = -28f
+internal const val FLOATING_HANDLE_HEIGHT_DP = 32f
+internal const val FLOATING_DOCK_SNAP_THRESHOLD_DP = -20f
+private const val FLOATING_MIN_RUBBER_BAND_Y_DP = -34f
 
 @Composable
 internal fun FloatingKeyboardContainer(
@@ -68,6 +73,7 @@ internal fun FloatingKeyboardContainer(
     showBottomStrip: Boolean,
     screenWidthDp: Int,
     screenHeightDp: Int,
+    rootHeightPx: Float,
     floatingBottomRestDp: Float,
     cardRadiusDp: Float,
     cardRadiusPx: Float,
@@ -88,15 +94,17 @@ internal fun FloatingKeyboardContainer(
     content: @Composable BoxScope.() -> Unit
 ) {
     val densityForFloat = LocalDensity.current
-    var dragOffsetXDp by remember(config.floatingOffsetX, isFloating) { mutableFloatStateOf(config.floatingOffsetX) }
+    var dragOffsetXDp by remember(isFloating) { mutableFloatStateOf(config.floatingOffsetX) }
     var floatingCardHeightPx by remember { mutableFloatStateOf(0f) }
     var isDraggingFloating by remember { mutableStateOf(false) }
     var floatingCardCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var handleCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
+    val statusTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value
+    val effectiveHeightDp = if (rootHeightPx > 0f) with(densityForFloat) { rootHeightPx.toDp().value } else screenHeightDp.toFloat()
     val cardHeightDp = with(densityForFloat) { floatingCardHeightPx.toDp().value }.coerceAtLeast(220f)
     val maxFloatX = ((screenWidthDp * (1f - config.floatingWidthFraction)) * 0.5f).coerceAtLeast(0f)
-    val maxFloatY = (screenHeightDp - cardHeightDp - floatingBottomRestDp - 24f).coerceAtLeast(48f)
+    val maxFloatY = (effectiveHeightDp - cardHeightDp - floatingBottomRestDp - statusTopDp - 12f).coerceAtLeast(48f)
 
     val latestMaxFloatX by rememberUpdatedState(maxFloatX)
     val latestMaxFloatY by rememberUpdatedState(maxFloatY)
@@ -143,11 +151,27 @@ internal fun FloatingKeyboardContainer(
             latestOnFloatingCardBoundsChanged(null)
         }
     }
-    LaunchedEffect(isDraggingFloating, isFloating, floatingCardHeightPx, screenWidthDp, screenHeightDp) {
+    LaunchedEffect(config.floatingOffsetX, config.floatingOffsetY, isFloating) {
         if (isFloating && !isDraggingFloating) {
-            yield()
+            dragOffsetXDp = config.floatingOffsetX.coerceIn(-maxFloatX, maxFloatX)
+            onDragOffsetYDpChange(config.floatingOffsetY.coerceIn(0f, maxFloatY))
+        }
+    }
+    LaunchedEffect(
+        isDraggingFloating,
+        isFloating,
+        dragOffsetXDp,
+        dragOffsetYDp,
+        floatingDragScale,
+        floatingCardHeightPx,
+        screenWidthDp,
+        screenHeightDp,
+        rootHeightPx,
+    ) {
+        if (isFloating && !isDraggingFloating && dragOffsetYDp >= 0f && abs(floatingDragScale - 1f) < 0.002f) {
+            withFrameNanos { }
             floatingCardCoords?.takeIf { it.isAttached }?.let {
-                latestOnFloatingCardBoundsChanged(it.boundsInRoot())
+                latestOnFloatingCardBoundsChanged(it.boundsInWindow())
             }
         }
     }
@@ -176,8 +200,8 @@ internal fun FloatingKeyboardContainer(
             .onSizeChanged { floatingCardHeightPx = it.height.toFloat() }
             .onGloballyPositioned { coords ->
                 floatingCardCoords = coords
-                if (!isDraggingFloating) {
-                    latestOnFloatingCardBoundsChanged(coords.boundsInRoot())
+                if (!isDraggingFloating && abs(floatingDragScale - 1f) < 0.002f) {
+                    latestOnFloatingCardBoundsChanged(coords.boundsInWindow())
                 }
             }
     } else {
@@ -240,19 +264,20 @@ internal fun FloatingKeyboardContainer(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(28.dp)
+                        .height(FLOATING_HANDLE_HEIGHT_DP.dp)
                         .onGloballyPositioned { handleCoords = it }
                         .pointerInput(isFloating) {
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
-                                val rCoords = latestRootCoords
-                                val hCoords = handleCoords
-                                fun toRoot(localPos: Offset): Offset =
-                                    if (rCoords != null && rCoords.isAttached && hCoords != null && hCoords.isAttached) {
+                                fun toRoot(localPos: Offset): Offset {
+                                    val rCoords = latestRootCoords
+                                    val hCoords = handleCoords
+                                    return if (rCoords != null && rCoords.isAttached && hCoords != null && hCoords.isAttached) {
                                         rCoords.localPositionOf(hCoords, localPos)
                                     } else {
                                         localPos
                                     }
+                                }
 
                                 var prevRootPos = toRoot(down.position)
                                 val touchSlop = viewConfiguration.touchSlop
@@ -287,12 +312,12 @@ internal fun FloatingKeyboardContainer(
                                                                 onDragOffsetYDpChange(value)
                                                             }
                                                             floatingCardCoords?.takeIf { it.isAttached }?.let {
-                                                                latestOnFloatingCardBoundsChanged(it.boundsInRoot())
+                                                                latestOnFloatingCardBoundsChanged(it.boundsInWindow())
                                                             }
                                                         }
                                                     } else {
                                                         floatingCardCoords?.takeIf { it.isAttached }?.let {
-                                                            latestOnFloatingCardBoundsChanged(it.boundsInRoot())
+                                                            latestOnFloatingCardBoundsChanged(it.boundsInWindow())
                                                         }
                                                     }
                                                     latestOnUpdateFloatingPosition(dragOffsetXDp, targetY)
@@ -338,7 +363,7 @@ internal fun FloatingKeyboardContainer(
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(44.dp)
+                            .width(48.dp)
                             .height(4.5.dp)
                             .graphicsLayer { scaleX = handleScaleX }
                             .clip(CircleShape)

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
@@ -30,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.appStringRes
+import com.serenetype.keyboard.data.introReplaySubtitle
+import com.serenetype.keyboard.data.introReplayTitle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.R
@@ -39,6 +42,7 @@ internal fun AboutSettingsScreen(
     context: Context,
     onExportClick: () -> Unit,
     onImportClick: () -> Unit,
+    onReplayIntroClick: () -> Unit,
 ) {
     val s = LocalAppStrings.current
     val versionName = remember(context) {
@@ -130,6 +134,37 @@ internal fun AboutSettingsScreen(
                             Text(appStringRes(R.string.backup_import))
                         }
                     }
+                }
+            }
+        }
+
+        item {
+            Surface(
+                onClick = onReplayIntroClick,
+                shape = SereneTokens.OuterShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(s.introReplayTitle(), fontWeight = FontWeight.Medium)
+                        Text(
+                            text = s.introReplaySubtitle(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = s.introReplayTitle(),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(19.dp),
+                    )
                 }
             }
         }

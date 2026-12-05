@@ -1282,3 +1282,159 @@ internal fun AppStrings.syncConcentricLabel(): String = when {
     this === AppStrings.UK -> "синхронізувати концентричність"
     else -> "sync concentric radii"
 }
+
+internal fun AppStrings.introSkip(): String = when {
+    this === AppStrings.RU -> "пропустить"
+    this === AppStrings.UK -> "пропустити"
+    else -> "skip"
+}
+
+internal fun AppStrings.introNext(): String = when {
+    this === AppStrings.RU -> "далее"
+    this === AppStrings.UK -> "далі"
+    else -> "next"
+}
+
+internal fun AppStrings.introDone(): String = when {
+    this === AppStrings.RU -> "начать"
+    this === AppStrings.UK -> "почати"
+    else -> "get started"
+}
+
+internal fun AppStrings.introReplayTitle(): String = when {
+    this === AppStrings.RU -> "гид по жестам и фишкам"
+    this === AppStrings.UK -> "гід по жестах і фішках"
+    else -> "interactive gesture tour"
+}
+
+internal fun AppStrings.introReplaySubtitle(): String = when {
+    this === AppStrings.RU -> "короткий обзор неочевидных возможностей"
+    this === AppStrings.UK -> "короткий огляд неочевидних можливостей"
+    else -> "quick visual walkthrough of hidden gestures"
+}
+
+internal fun AppStrings.introSlide1Title(): String = when {
+    this === AppStrings.RU -> "свайп по backspace"
+    this === AppStrings.UK -> "свайп по backspace"
+    else -> "swipe on backspace"
+}
+
+internal fun AppStrings.introSlide1Desc(): String = when {
+    this === AppStrings.RU -> "тяните влево для удаления по словам, а вправо не отрывая палец — чтобы мгновенно вернуть удалённое."
+    this === AppStrings.UK -> "тягніть ліворуч для видалення по словах, а праворуч не відриваючи палець — щоб миттєво повернути видалене."
+    else -> "slide left to delete word by word, then slide right without lifting to restore what you just removed."
+}
+
+internal fun AppStrings.introSlide2Title(): String = when {
+    this === AppStrings.RU -> "быстрые символы на 123"
+    this === AppStrings.UK -> "швидкі символи на 123"
+    else -> "quick symbols on 123"
+}
+
+internal fun AppStrings.introSlide2Desc(): String = when {
+    this === AppStrings.RU -> "удерживайте 123 для мгновенной вставки * \" ` без переключения раскладки — как альт-символы на буквах."
+    this === AppStrings.UK -> "утримуйте 123 для миттєвої вставки * \" ` без перемикання розкладки — як альт-символи на літерах."
+    else -> "hold 123 to pop up quick symbols without leaving letters — just like alternate characters on letter keys."
+}
+
+internal fun AppStrings.introSlide3Title(): String = when {
+    this === AppStrings.RU -> "пробел: язык и курсор"
+    this === AppStrings.UK -> "пробіл: мова і курсор"
+    else -> "spacebar trackpad & language"
+}
+
+internal fun AppStrings.introSlide3Desc(): String = when {
+    this === AppStrings.RU -> "свайпайте пробел влево/вправо для смены языка или удерживайте, чтобы двигать курсор и менять режим."
+    this === AppStrings.UK -> "свайпайте пробіл ліворуч/праворуч для зміни мови або утримуйте, щоб рухати курсор і змінювати режим."
+    else -> "swipe across the spacebar to switch languages, or hold it to scrub the cursor and toggle modes."
+}
+
+internal fun AppStrings.introSlide4Title(): String = when {
+    this === AppStrings.RU -> "топ-бар и буфер обмена"
+    this === AppStrings.UK -> "топ-бар і буфер обміну"
+    else -> "top bar & smart clipboard"
+}
+
+internal fun AppStrings.introSlide4Desc(): String = when {
+    this === AppStrings.RU -> "зажмите любую кнопку топ-бара для второго действия. в буфере свайп вправо удаляет запись, а удержание закрепляет."
+    this === AppStrings.UK -> "затисніть будь-яку кнопку топ-бару для другої дії. у буфері свайп праворуч видаляє запис, а утримання закріплює."
+    else -> "long-press top-bar buttons for custom secondary actions. swipe right in clipboard to delete or hold to pin."
+}
+
+internal fun AppStrings.introSlide5Title(): String = when {
+    this === AppStrings.RU -> "плавающий режим и стыковка"
+    this === AppStrings.UK -> "плаваючий режим і стикування"
+    else -> "floating card & snap dock"
+}
+
+internal fun AppStrings.introSlide5Desc(): String = when {
+    this === AppStrings.RU -> "перетаскивайте клавиатуру за нижнюю ручку в любое место экрана или потяните вниз до щелчка для возврата."
+    this === AppStrings.UK -> "перетягуйте клавіатуру за нижню ручку в будь-яке місце екрана або потягніть донизу до клацання для повернення."
+    else -> "drag the bottom pill to float anywhere on screen, or pull down until it snaps back into place."
+}
+
+internal fun AppStrings.backupExportedMsg(): String = when {
+    this === AppStrings.RU -> "бэкап сохранён"
+    this === AppStrings.UK -> "бекап збережено"
+    else -> "backup exported"
+}
+
+internal fun AppStrings.backupExportFailedMsg(): String = when {
+    this === AppStrings.RU -> "ошибка экспорта"
+    this === AppStrings.UK -> "помилка експорту"
+    else -> "export failed"
+}
+
+internal fun AppStrings.backupRestoredMsg(applied: Int, skipped: Int): String = when {
+    this === AppStrings.RU -> if (skipped > 0) "восстановлено $applied настроек · пропущено $skipped" else "восстановлено $applied настроек"
+    this === AppStrings.UK -> if (skipped > 0) "відновлено $applied налаштувань · пропущено $skipped" else "відновлено $applied налаштувань"
+    else -> if (skipped > 0) "restored $applied settings · $skipped skipped" else "restored $applied settings"
+}
+
+internal fun AppStrings.backupInvalidMsg(): String = when {
+    this === AppStrings.RU -> "неверный файл бэкапа"
+    this === AppStrings.UK -> "невірний файл бекапу"
+    else -> "invalid backup file"
+}
+
+internal fun AppStrings.emojiFontDownloadFailedMsg(): String = when {
+    this === AppStrings.RU -> "не удалось скачать шрифт apple emoji"
+    this === AppStrings.UK -> "не вдалося завантажити шрифт apple emoji"
+    else -> "failed to download apple emoji font"
+}
+
+internal fun AppStrings.dictDownloadFailedMsg(title: String): String = when {
+    this === AppStrings.RU -> "не удалось скачать словарь: $title"
+    this === AppStrings.UK -> "не вдалося завантажити словник: $title"
+    else -> "failed to download $title dictionary"
+}
+
+internal fun AppStrings.introDemoWord1(): String = when {
+    this === AppStrings.RU -> "привет"
+    this === AppStrings.UK -> "привіт"
+    else -> "hello"
+}
+
+internal fun AppStrings.introDemoWord2(): String = when {
+    this === AppStrings.RU -> "мир"
+    this === AppStrings.UK -> "світ"
+    else -> "world"
+}
+
+internal fun AppStrings.introDemoLangSwitch(): String = when {
+    this === AppStrings.RU -> "ru  ⇄  en"
+    this === AppStrings.UK -> "uk  ⇄  en"
+    else -> "en  ⇄  ru"
+}
+
+internal fun AppStrings.introDemoCursor(): String = when {
+    this === AppStrings.RU -> "←  курсор  →"
+    this === AppStrings.UK -> "←  курсор  →"
+    else -> "←  cursor  →"
+}
+
+internal fun AppStrings.introDemoSpaceLabel(): String = when {
+    this === AppStrings.RU -> "пробел"
+    this === AppStrings.UK -> "пробіл"
+    else -> "space"
+}

@@ -21,15 +21,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.CustomThemeSpec
 import com.serenetype.keyboard.data.KeyboardConfig
@@ -55,7 +50,6 @@ import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.KeyboardThemeEngine
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ThemesSettingsScreen(
     config: KeyboardConfig,
@@ -93,20 +87,12 @@ internal fun ThemesSettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(s.themeBrightnessTitle(), fontWeight = FontWeight.Medium)
-                    val brightnessModes = ThemeBrightnessMode.entries
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        brightnessModes.forEachIndexed { idx, bMode ->
-                            SegmentedButton(
-                                selected = config.themeBrightnessMode == bMode,
-                                onClick = { scope.launch { repository.setThemeBrightnessMode(bMode) } },
-                                shape = SegmentedButtonDefaults.itemShape(
-                                    index = idx,
-                                    count = brightnessModes.size,
-                                ),
-                                label = { Text(s.labelFor(bMode), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
-                            )
-                        }
-                    }
+                    LiquidGlassSegmentedRow(
+                        items = ThemeBrightnessMode.entries,
+                        selectedItem = config.themeBrightnessMode,
+                        labelProvider = { s.labelFor(it) },
+                        onSelect = { bMode -> scope.launch { repository.setThemeBrightnessMode(bMode) } },
+                    )
                 }
             }
         }

@@ -9,8 +9,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,8 +22,6 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -75,7 +71,6 @@ private fun detectActiveStylePreset(config: KeyboardConfig): StylePreset? {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AppearanceSettingsScreen(
     context: Context,
@@ -400,29 +395,12 @@ internal fun AppearanceSettingsScreen(
                 onToggle = { langExpanded = !langExpanded },
             ) {
                 val options = remember { listOf(AppLocaleManager.SYSTEM_CODE) + AppLocaleManager.supportedCodes() }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    options.forEach { code ->
-                        val selected = config.appLanguage == code
-                        FilterChip(
-                            selected = selected,
-                            onClick = { scope.launch { repository.setAppLanguage(code) } },
-                            label = {
-                                Text(
-                                    text = AppLocaleManager.displayNameFor(code, s),
-                                    maxLines = 1,
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
-                        )
-                    }
-                }
+                LiquidGlassSegmentedRow(
+                    items = options,
+                    selectedItem = config.appLanguage,
+                    labelProvider = { AppLocaleManager.displayNameFor(it, s) },
+                    onSelect = { code -> scope.launch { repository.setAppLanguage(code) } },
+                )
             }
         }
 
