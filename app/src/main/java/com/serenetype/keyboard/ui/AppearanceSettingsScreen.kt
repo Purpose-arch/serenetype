@@ -1,12 +1,16 @@
 package com.serenetype.keyboard.ui
 
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,13 +19,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,14 +44,36 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.BuildConfig
 import com.serenetype.keyboard.data.AppLocaleManager
-import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.EmojiFontManager
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.OneHandedMode
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.data.SplitKeyboardMode
-import kotlin.math.roundToInt
+import com.serenetype.keyboard.data.StylePreset
+import com.serenetype.keyboard.data.formFactorTitle
+import com.serenetype.keyboard.data.labelFor
+import com.serenetype.keyboard.data.oneHandedModeTitle
+import com.serenetype.keyboard.data.statusOffLabel
+import com.serenetype.keyboard.data.stylePresetsTitle
+import com.serenetype.keyboard.data.syncConcentricLabel
+import com.serenetype.keyboard.data.visualDetailsTitle
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private fun detectActiveStylePreset(config: KeyboardConfig): StylePreset? {
+    fun approx(a: Float, b: Float) = abs(a - b) < 0.35f
+    return when {
+        approx(config.topCornerRadiusDp, 24.0f) && approx(config.cornerRadiusDp, 8.0f) && !config.showKeyShadow && config.glassSpecularRim -> StylePreset.MINIMAL
+        approx(config.topCornerRadiusDp, 24.8f) && approx(config.cornerRadiusDp, 7.5f) && config.showKeyShadow && config.glassSpecularRim -> StylePreset.IOS_26_GLASS
+        approx(config.topCornerRadiusDp, 0.0f) && approx(config.keyHeightDp, 47.0f) && !config.glassSpecularRim -> StylePreset.CLASSIC
+        approx(config.topCornerRadiusDp, 20.0f) && approx(config.horizontalGapDp, 4.0f) && approx(config.keyTextSizeSp, 22.0f) -> StylePreset.COMPACT
+        else -> null
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -62,6 +91,9 @@ internal fun AppearanceSettingsScreen(
     val scope = rememberCoroutineScope()
     val s = LocalAppStrings.current
     var langExpanded by remember { mutableStateOf(false) }
+    var formFactorExpanded by remember { mutableStateOf(false) }
+    var slidersExpanded by remember { mutableStateOf(false) }
+    var detailsExpanded by remember { mutableStateOf(false) }
 
     var cornerRadiusDraft by remember(config.cornerRadiusDp) { mutableFloatStateOf(config.cornerRadiusDp) }
     var funcCornerRadiusDraft by remember(config.funcCornerRadiusDp) { mutableFloatStateOf(config.funcCornerRadiusDp) }
@@ -70,7 +102,7 @@ internal fun AppearanceSettingsScreen(
     var vGapDraft by remember(config.verticalGapDp) { mutableFloatStateOf(config.verticalGapDp) }
     var textSizeDraft by remember(config.keyTextSizeSp) { mutableFloatStateOf(config.keyTextSizeSp) }
     var topCornerDraft by remember(config.topCornerRadiusDp) { mutableFloatStateOf(config.topCornerRadiusDp) }
-    var slidersExpanded by remember { mutableStateOf(false) }
+    var floatingWidthDraft by remember(config.floatingWidthFraction) { mutableFloatStateOf(config.floatingWidthFraction) }
 
     val previewConfig = remember(
         config,
@@ -81,6 +113,7 @@ internal fun AppearanceSettingsScreen(
         vGapDraft,
         textSizeDraft,
         topCornerDraft,
+        floatingWidthDraft,
     ) {
         config.copy(
             cornerRadiusDp = cornerRadiusDraft,
@@ -90,6 +123,7 @@ internal fun AppearanceSettingsScreen(
             verticalGapDp = vGapDraft,
             keyTextSizeSp = textSizeDraft,
             topCornerRadiusDp = topCornerDraft,
+            floatingWidthFraction = floatingWidthDraft,
         )
     }
 
@@ -108,41 +142,94 @@ internal fun AppearanceSettingsScreen(
         }
 
         item {
-            val resolvedLang = AppLocaleManager.resolveCode(config.appLanguage)
-            val currentLabel = if (config.appLanguage == AppLocaleManager.SYSTEM_CODE) {
-                "${s.langSystem} (${AppLocaleManager.displayNameFor(resolvedLang, s)})"
-            } else {
-                AppLocaleManager.displayNameFor(config.appLanguage, s)
-            }
-            ExpandableGlassSection(
-                title = s.appLanguageTitle,
-                summary = "${s.appLanguageSummaryPrefix}: $currentLabel",
-                expanded = langExpanded,
-                onToggle = { langExpanded = !langExpanded },
+            val activePreset = remember(config) { detectActiveStylePreset(config) }
+            Surface(
+                shape = SereneTokens.OuterShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
-                val options = remember { listOf(AppLocaleManager.SYSTEM_CODE) + AppLocaleManager.supportedCodes() }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    options.forEach { code ->
-                        val selected = config.appLanguage == code
-                        FilterChip(
-                            selected = selected,
-                            onClick = { scope.launch { repository.setAppLanguage(code) } },
-                            label = {
-                                Text(
-                                    text = AppLocaleManager.displayNameFor(code, s),
-                                    maxLines = 1,
-                                )
-                            },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            ),
-                        )
-                    }
+                    Text(s.stylePresetsTitle(), fontWeight = FontWeight.Medium)
+                    LiquidGlassSegmentedRow(
+                        items = StylePreset.entries,
+                        selectedItem = activePreset,
+                        labelProvider = { s.labelFor(it) },
+                        onSelect = { preset -> scope.launch { repository.applyStylePreset(preset) } },
+                    )
+                }
+            }
+        }
+
+        item {
+            val formSummary = buildList {
+                if (config.floatingModeEnabled) add("${s.floatingModeTitle} ${(floatingWidthDraft * 100).roundToInt()}%")
+                if (config.oneHandedMode != OneHandedMode.OFF) add(s.labelFor(config.oneHandedMode))
+                val splitTxt = when (config.splitKeyboardMode) {
+                    SplitKeyboardMode.AUTO -> s.splitAuto
+                    SplitKeyboardMode.ON -> s.splitOn
+                    SplitKeyboardMode.OFF -> s.splitOff
+                }
+                add("${s.splitKeyboardTitle}: $splitTxt")
+            }.joinToString(" · ")
+
+            ExpandableGlassSection(
+                title = s.formFactorTitle(),
+                summary = formSummary,
+                expanded = formFactorExpanded,
+                onToggle = { formFactorExpanded = !formFactorExpanded },
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(s.oneHandedModeTitle(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    LiquidGlassSegmentedRow(
+                        items = OneHandedMode.entries,
+                        selectedItem = config.oneHandedMode,
+                        labelProvider = { s.labelFor(it) },
+                        onSelect = { mode -> scope.launch { repository.setOneHandedMode(mode) } },
+                    )
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(s.splitKeyboardTitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    LiquidGlassSegmentedRow(
+                        items = SplitKeyboardMode.entries,
+                        selectedItem = config.splitKeyboardMode,
+                        labelProvider = {
+                            when (it) {
+                                SplitKeyboardMode.AUTO -> s.splitAuto
+                                SplitKeyboardMode.ON -> s.splitOn
+                                SplitKeyboardMode.OFF -> s.splitOff
+                            }
+                        },
+                        onSelect = { mode -> scope.launch { repository.setSplitKeyboardMode(mode) } },
+                    )
+                }
+
+                ExpressiveSwitchRow(
+                    title = s.floatingModeTitle,
+                    checked = config.floatingModeEnabled,
+                    shape = SereneTokens.InnerShape,
+                    onCheckedChange = { enabled ->
+                        scope.launch { repository.setFloatingModeEnabled(enabled) }
+                    },
+                )
+
+                AnimatedVisibility(
+                    visible = config.floatingModeEnabled,
+                    enter = expandVertically(SereneMotion.AppleResize) + fadeIn(tween(160, easing = SereneMotion.AppleEase)),
+                    exit = shrinkVertically(SereneMotion.AppleResize) + fadeOut(tween(120, easing = SereneMotion.AppleEase)),
+                ) {
+                    SliderItem(
+                        title = s.floatingWidthLabel,
+                        valueText = "${(floatingWidthDraft * 100).roundToInt()}%",
+                        value = floatingWidthDraft,
+                        range = 0.68f..0.94f,
+                        onChange = { floatingWidthDraft = it },
+                        onChangeFinished = {
+                            scope.launch { repository.setFloat("floatingWidthFraction", floatingWidthDraft) }
+                        },
+                    )
                 }
             }
         }
@@ -150,10 +237,37 @@ internal fun AppearanceSettingsScreen(
         item {
             ExpandableGlassSection(
                 title = s.sizeAndSpacing,
-                summary = "${cornerRadiusDraft.toInt()} dp key · ${topBarCornerRadiusDraft.toInt()} dp bar · ${formatCleanFloat(textSizeDraft)} sp",
+                summary = "${cornerRadiusDraft.toInt()} dp · ${topCornerDraft.toInt()} dp · ${formatCleanFloat(textSizeDraft)} sp",
                 expanded = slidersExpanded,
                 onToggle = { slidersExpanded = !slidersExpanded },
             ) {
+                FilledTonalButton(
+                    onClick = {
+                        val baseCard = topCornerDraft.coerceAtLeast(16f)
+                        val pad = maxOf(config.sidePaddingDp, 10f)
+                        val syncedOuter = (baseCard - pad).coerceIn(6f, 20f)
+                        val syncedKey = (syncedOuter * 0.68f).coerceIn(4f, 16f)
+                        topCornerDraft = baseCard
+                        funcCornerRadiusDraft = syncedOuter
+                        topBarCornerRadiusDraft = syncedOuter
+                        cornerRadiusDraft = syncedKey
+                        scope.launch {
+                            repository.setFloat("topCornerRadius", baseCard)
+                            repository.setFloat("funcCornerRadius", syncedOuter)
+                            repository.setFloat("topBarCornerRadius", syncedOuter)
+                            repository.setFloat("cornerRadius", syncedKey)
+                        }
+                    },
+                    shape = SereneTokens.InnerShape,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoFixHigh,
+                        contentDescription = null,
+                        modifier = Modifier.padding(end = 8.dp).size(18.dp),
+                    )
+                    Text(s.syncConcentricLabel())
+                }
                 SliderItem(
                     title = s.keyRadius,
                     valueText = "${formatCleanFloat(cornerRadiusDraft)} dp",
@@ -239,81 +353,74 @@ internal fun AppearanceSettingsScreen(
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                ExpressiveSwitchRow(s.glassSpecularRim, config.glassSpecularRim, expressiveShape(0, 5)) {
-                    scope.launch { repository.setBool("glassSpecularRim", it) }
-                }
-                ExpressiveSwitchRow(s.keyShadows, config.showKeyShadow, expressiveShape(1, 5)) {
-                    scope.launch { repository.setBool("showShadow", it) }
-                }
-                ExpressiveSwitchRow(s.keyBorders, config.showKeyBorder, expressiveShape(2, 5)) {
-                    scope.launch { repository.setBool("showBorder", it) }
-                }
-                ExpressiveSwitchRow(s.keyPopup, config.showKeyPopup, expressiveShape(3, 5)) {
-                    scope.launch { repository.setBool("showPopup", it) }
-                }
-                ExpressiveSwitchRow(s.showOnHardwareKeyboard, config.showSoftOnHardwareKeyboard, expressiveShape(4, 5)) {
-                    scope.launch { repository.setBool("showSoftOnHwKeyboard", it) }
+            val detailsSummary = buildList {
+                if (config.glassSpecularRim) add(s.glassSpecularRim)
+                if (config.showKeyShadow) add(s.keyShadows)
+                if (config.showKeyBorder) add(s.keyBorders)
+                if (config.showKeyPopup) add(s.keyPopup)
+            }.ifEmpty { listOf(s.statusOffLabel()) }.joinToString(" · ")
+
+            ExpandableGlassSection(
+                title = s.visualDetailsTitle(),
+                summary = detailsSummary,
+                expanded = detailsExpanded,
+                onToggle = { detailsExpanded = !detailsExpanded },
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    ExpressiveSwitchRow(s.glassSpecularRim, config.glassSpecularRim, expressiveShape(0, 5)) {
+                        scope.launch { repository.setBool("glassSpecularRim", it) }
+                    }
+                    ExpressiveSwitchRow(s.keyShadows, config.showKeyShadow, expressiveShape(1, 5)) {
+                        scope.launch { repository.setBool("showShadow", it) }
+                    }
+                    ExpressiveSwitchRow(s.keyBorders, config.showKeyBorder, expressiveShape(2, 5)) {
+                        scope.launch { repository.setBool("showBorder", it) }
+                    }
+                    ExpressiveSwitchRow(s.keyPopup, config.showKeyPopup, expressiveShape(3, 5)) {
+                        scope.launch { repository.setBool("showPopup", it) }
+                    }
+                    ExpressiveSwitchRow(s.showOnHardwareKeyboard, config.showSoftOnHardwareKeyboard, expressiveShape(4, 5)) {
+                        scope.launch { repository.setBool("showSoftOnHwKeyboard", it) }
+                    }
                 }
             }
         }
 
         item {
-            var floatingWidthDraft by remember(config.floatingWidthFraction) {
-                mutableFloatStateOf(config.floatingWidthFraction)
+            val resolvedLang = AppLocaleManager.resolveCode(config.appLanguage)
+            val currentLabel = if (config.appLanguage == AppLocaleManager.SYSTEM_CODE) {
+                "${s.langSystem} (${AppLocaleManager.displayNameFor(resolvedLang, s)})"
+            } else {
+                AppLocaleManager.displayNameFor(config.appLanguage, s)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(
-                    shape = SereneTokens.OuterShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+            ExpandableGlassSection(
+                title = s.appLanguageTitle,
+                summary = "${s.appLanguageSummaryPrefix}: $currentLabel",
+                expanded = langExpanded,
+                onToggle = { langExpanded = !langExpanded },
+            ) {
+                val options = remember { listOf(AppLocaleManager.SYSTEM_CODE) + AppLocaleManager.supportedCodes() }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(s.splitKeyboardTitle, fontWeight = FontWeight.Medium)
-                        LiquidGlassSegmentedRow(
-                            items = SplitKeyboardMode.entries,
-                            selectedItem = config.splitKeyboardMode,
-                            labelProvider = { when (it) { SplitKeyboardMode.AUTO -> s.splitAuto; SplitKeyboardMode.ON -> s.splitOn; SplitKeyboardMode.OFF -> s.splitOff } },
-                            onSelect = { mode -> scope.launch { repository.setSplitKeyboardMode(mode) } },
+                    options.forEach { code ->
+                        val selected = config.appLanguage == code
+                        FilterChip(
+                            selected = selected,
+                            onClick = { scope.launch { repository.setAppLanguage(code) } },
+                            label = {
+                                Text(
+                                    text = AppLocaleManager.displayNameFor(code, s),
+                                    maxLines = 1,
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
                         )
-                    }
-                }
-
-                Surface(
-                    shape = SereneTokens.OuterShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(s.floatingModeTitle, fontWeight = FontWeight.Medium)
-                            LiquidGlassSwitch(
-                                checked = config.floatingModeEnabled,
-                                onCheckedChange = { enabled ->
-                                    scope.launch { repository.setFloatingModeEnabled(enabled) }
-                                },
-                            )
-                        }
-                        if (config.floatingModeEnabled) {
-                            SliderItem(
-                                title = s.floatingWidthLabel,
-                                valueText = "${(floatingWidthDraft * 100).roundToInt()}%",
-                                value = floatingWidthDraft,
-                                range = 0.68f..0.94f,
-                                onChange = { floatingWidthDraft = it },
-                                onChangeFinished = {
-                                    scope.launch { repository.setFloat("floatingWidthFraction", floatingWidthDraft) }
-                                },
-                            )
-                        }
                     }
                 }
             }

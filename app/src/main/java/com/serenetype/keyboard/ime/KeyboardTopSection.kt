@@ -1,0 +1,311 @@
+package com.serenetype.keyboard.ime
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.serenetype.keyboard.data.AnimationPreset
+import com.serenetype.keyboard.data.CandidateBarMode
+import com.serenetype.keyboard.data.EmojiSearchIndex
+import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.SereneMotion
+
+@Composable
+internal fun KeyboardTopSection(
+    layer: KeyboardLayer,
+    isFloating: Boolean,
+    isSplitActive: Boolean,
+    isEmojiSearchActive: Boolean,
+    emojiSearchQuery: String,
+    oneTimeSensitiveClip: String?,
+    inlineAutofillChips: List<InlineAutofillChip>,
+    candidates: List<String>,
+    recentEmojis: List<String>,
+    emojiFontFamily: FontFamily,
+    fontFamily: FontFamily,
+    config: KeyboardConfig,
+    palette: KeyboardPalette,
+    topBarExtraSideDp: Float,
+    concentricTopOuterDp: Float,
+    canTriggerUtilityTap: (Long) -> Boolean,
+    onPasteSensitiveClip: (String) -> Unit,
+    onDismissSensitiveClip: () -> Unit,
+    onSelectSearchEmoji: (String) -> Unit,
+    onCloseEmojiSearch: () -> Unit,
+    onCandidateClick: (String) -> Unit,
+    onCandidateLongPress: (String) -> Unit,
+    onDispatchTopAction: (String) -> Unit,
+    onHideKeyboard: () -> Unit,
+    onHaptic: () -> Unit
+) {
+    val showCandsInLetters = layer == KeyboardLayer.LETTERS && candidates.isNotEmpty()
+    val showTopUtility = config.showTopBar && config.topBarButtons.isNotEmpty()
+    val showTopBorder = config.showKeyBorder || config.glassSpecularRim
+    val density = LocalDensity.current
+    val hideThresholdPx = with(density) { 28.dp.toPx() }
+    val latestHideThresholdPx by rememberUpdatedState(hideThresholdPx)
+    val latestOnHaptic by rememberUpdatedState(onHaptic)
+    val latestOnHideKeyboard by rememberUpdatedState(onHideKeyboard)
+
+    AnimatedVisibility(
+        visible = oneTimeSensitiveClip != null && config.sensitiveOneTimePaste,
+        enter = if (config.animPreset == AnimationPreset.OFF) EnterTransition.None else expandVertically(tween(160, easing = SereneMotion.SmoothEase)) + fadeIn(tween(140)),
+        exit = if (config.animPreset == AnimationPreset.OFF) ExitTransition.None else shrinkVertically(tween(120)) + fadeOut(tween(90))
+    ) {
+        if (oneTimeSensitiveClip != null) {
+            Column {
+                OneTimeSensitivePasteChip(
+                    palette = palette,
+                    showBorder = showTopBorder,
+                    onPaste = {
+                        onHaptic()
+                        onPasteSensitiveClip(oneTimeSensitiveClip)
+                    },
+                    onDismiss = {
+                        onHaptic()
+                        onDismissSensitiveClip()
+                    },
+                    modifier = Modifier.padding(horizontal = topBarExtraSideDp.dp)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+        }
+    }
+
+    AnimatedVisibility(
+        visible = config.inlineAutofillEnabled && inlineAutofillChips.isNotEmpty() && layer == KeyboardLayer.LETTERS,
+        enter = if (config.animPreset == AnimationPreset.OFF) EnterTransition.None else expandVertically(tween(150, easing = SereneMotion.SmoothEase)) + fadeIn(tween(130)),
+        exit = if (config.animPreset == AnimationPreset.OFF) ExitTransition.None else shrinkVertically(tween(115)) + fadeOut(tween(90))
+    ) {
+        Column {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = topBarExtraSideDp.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items(inlineAutofillChips, key = { it.id }) { chip ->
+                    AndroidView(
+                        factory = { chip.view },
+                        modifier = Modifier.height(34.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+    }
+
+    val topSectionState = when {
+        isEmojiSearchActive && layer == KeyboardLayer.LETTERS -> 1
+        showTopUtility -> 2
+        else -> 0
+    }
+    AnimatedContent(
+        targetState = topSectionState,
+        transitionSpec = {
+            if (config.animPreset == AnimationPreset.OFF) {
+                EnterTransition.None togetherWith ExitTransition.None
+            } else {
+                (fadeIn(tween(170, easing = SereneMotion.AppleEase)) +
+                    scaleIn(SereneMotion.AppleSmooth, initialScale = 0.965f))
+                    .togetherWith(
+                        fadeOut(tween(120, easing = SereneMotion.AppleEase)) +
+                            scaleOut(SereneMotion.AppleSmooth, targetScale = 0.965f)
+                    )
+                    .using(SizeTransform(clip = false) { _, _ -> SereneMotion.AppleResize })
+            }
+        },
+        label = "TopSectionTransition"
+    ) { section ->
+        when (section) {
+            1 -> Column {
+                val emojiMatches = remember(emojiSearchQuery, recentEmojis) {
+                    EmojiSearchIndex.search(emojiSearchQuery, recentEmojis)
+                }
+                EmojiSearchBarStrip(
+                    query = emojiSearchQuery,
+                    results = emojiMatches,
+                    emojiFontFamily = emojiFontFamily,
+                    palette = palette,
+                    showBorder = showTopBorder,
+                    onSelectEmoji = onSelectSearchEmoji,
+                    onClose = {
+                        onHaptic()
+                        onCloseEmojiSearch()
+                    },
+                    modifier = Modifier.padding(horizontal = topBarExtraSideDp.dp)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+            2 -> Column {
+                val topMode = when {
+                    config.candidateBarMode == CandidateBarMode.DYNAMIC && showCandsInLetters -> 1
+                    config.candidateBarMode == CandidateBarMode.INLINE && layer == KeyboardLayer.LETTERS -> 2
+                    else -> 0
+                }
+                val swipeHideMod = if (config.swipeDownToHide) {
+                    Modifier.pointerInput(Unit) {
+                        var totalDy = 0f
+                        detectVerticalDragGestures(
+                            onDragStart = { totalDy = 0f },
+                            onVerticalDrag = { _, dragAmount ->
+                                totalDy += dragAmount
+                                if (totalDy > latestHideThresholdPx) {
+                                    totalDy = -9999f
+                                    latestOnHaptic()
+                                    latestOnHideKeyboard()
+                                }
+                            }
+                        )
+                    }
+                } else Modifier
+                Box(modifier = Modifier.fillMaxWidth().then(swipeHideMod)) {
+                    AnimatedContent(
+                        targetState = topMode,
+                        transitionSpec = {
+                            if (config.animPreset == AnimationPreset.OFF) {
+                                EnterTransition.None togetherWith ExitTransition.None
+                            } else {
+                                (fadeIn(tween(150, easing = SereneMotion.SmoothEase)) +
+                                    scaleIn(tween(160, easing = SereneMotion.SmoothEase), initialScale = 0.96f))
+                                    .togetherWith(
+                                        fadeOut(tween(105)) +
+                                            scaleOut(tween(110), targetScale = 0.96f)
+                                    )
+                            }
+                        },
+                        label = "TopBarMode"
+                    ) { mode ->
+                        when (mode) {
+                            1 -> CandidateStrip(
+                                candidates = candidates,
+                                palette = palette,
+                                fontFamily = fontFamily,
+                                baseCornerDp = config.topBarCornerRadiusDp,
+                                firstTopStartDp = concentricTopOuterDp,
+                                lastTopEndDp = concentricTopOuterDp,
+                                showBorder = showTopBorder,
+                                animEnabled = config.animPreset != AnimationPreset.OFF,
+                                onCandidateClick = onCandidateClick,
+                                onCandidateLongPress = onCandidateLongPress,
+                                modifier = Modifier.padding(horizontal = topBarExtraSideDp.dp)
+                            )
+                            2 -> Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = topBarExtraSideDp.dp)
+                                    .height(34.dp),
+                                horizontalArrangement = Arrangement.spacedBy(config.horizontalGapDp.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    config.topBarButtons.take(3).forEachIndexed { idx, id ->
+                                        key(id) {
+                                            CompactTopBarButton(
+                                                id = id,
+                                                selected = (id == "EMOJI" && layer == KeyboardLayer.EMOJI) ||
+                                                    (id == "CLIPBOARD" && layer == KeyboardLayer.CLIPBOARD) ||
+                                                    (id == "FLOATING" && isFloating) ||
+                                                    (id == "SPLIT" && isSplitActive),
+                                                config = config,
+                                                palette = palette,
+                                                topStartOverrideDp = if (idx == 0) concentricTopOuterDp else null,
+                                                canTriggerAction = canTriggerUtilityTap,
+                                                onClick = { onDispatchTopAction(id) }
+                                            )
+                                        }
+                                    }
+                                }
+                                CandidateStrip(
+                                    candidates = candidates,
+                                    palette = palette,
+                                    fontFamily = fontFamily,
+                                    baseCornerDp = config.topBarCornerRadiusDp,
+                                    lastTopEndDp = concentricTopOuterDp,
+                                    showBorder = showTopBorder,
+                                    animEnabled = config.animPreset != AnimationPreset.OFF,
+                                    onCandidateClick = onCandidateClick,
+                                    onCandidateLongPress = onCandidateLongPress,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            else -> TopUtilityBar(
+                                buttons = config.topBarButtons,
+                                activeLayer = layer,
+                                config = config,
+                                palette = palette,
+                                isSplitActive = isSplitActive,
+                                concentricOuterDp = concentricTopOuterDp,
+                                modifier = Modifier.padding(horizontal = topBarExtraSideDp.dp),
+                                canTriggerAction = canTriggerUtilityTap,
+                                onButtonClick = onDispatchTopAction
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+            else -> Unit
+        }
+    }
+
+    AnimatedVisibility(
+        visible = config.candidateBarMode == CandidateBarMode.SEPARATE && layer == KeyboardLayer.LETTERS,
+        enter = if (config.animPreset == AnimationPreset.OFF) EnterTransition.None else expandVertically(SereneMotion.AppleResize) + fadeIn(tween(160, easing = SereneMotion.AppleEase)),
+        exit = if (config.animPreset == AnimationPreset.OFF) ExitTransition.None else shrinkVertically(SereneMotion.AppleResize) + fadeOut(tween(115, easing = SereneMotion.AppleEase))
+    ) {
+        Column {
+            CandidateStrip(
+                candidates = candidates,
+                palette = palette,
+                fontFamily = fontFamily,
+                baseCornerDp = config.topBarCornerRadiusDp,
+                firstTopStartDp = if (!showTopUtility) concentricTopOuterDp else config.topBarCornerRadiusDp,
+                lastTopEndDp = if (!showTopUtility) concentricTopOuterDp else config.topBarCornerRadiusDp,
+                showBorder = showTopBorder,
+                animEnabled = config.animPreset != AnimationPreset.OFF,
+                onCandidateClick = onCandidateClick,
+                onCandidateLongPress = onCandidateLongPress,
+                modifier = Modifier.padding(horizontal = if (!showTopUtility) topBarExtraSideDp.dp else 0.dp)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+        }
+    }
+}

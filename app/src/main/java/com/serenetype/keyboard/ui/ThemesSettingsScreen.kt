@@ -3,7 +3,9 @@ package com.serenetype.keyboard.ui
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,29 +21,31 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.CustomThemeSpec
-import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.data.ThemeBrightnessMode
 import com.serenetype.keyboard.data.ThemeMode
@@ -59,6 +63,8 @@ internal fun ThemesSettingsScreen(
     repository: SettingsRepository,
     onEditTheme: (CustomThemeSpec?) -> Unit,
 ) {
+    val context = LocalContext.current
+    val isSystemDark = isSystemInDarkTheme()
     val scope = rememberCoroutineScope()
     val s = LocalAppStrings.current
 
@@ -110,6 +116,9 @@ internal fun ThemesSettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 modes.forEachIndexed { idx, mode ->
                     val active = config.themeMode == mode
+                    val modePalette = remember(mode, config.themeBrightnessMode, isSystemDark) {
+                        KeyboardThemeEngine.resolve(context, config.copy(themeMode = mode), isSystemDark)
+                    }
                     Surface(
                         onClick = { scope.launch { repository.setThemeMode(mode) } },
                         shape = expressiveShape(idx, modes.size),
@@ -123,9 +132,24 @@ internal fun ThemesSettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
+                                listOf(
+                                    modePalette.trayBackground,
+                                    modePalette.keyBackground,
+                                    modePalette.accent,
+                                ).forEach { swatch ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .background(swatch)
+                                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), CircleShape),
+                                    )
+                                }
+                            }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(mode.label, fontWeight = FontWeight.Medium)
                                 Text(

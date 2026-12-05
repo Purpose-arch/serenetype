@@ -29,8 +29,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.serenetype.keyboard.data.CardBorderMode
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.OneHandedMode
+import com.serenetype.keyboard.data.SplitKeyboardMode
 import com.serenetype.keyboard.data.dictDisabledLabel
 import com.serenetype.keyboard.ime.KeyboardIcons
 import com.serenetype.keyboard.theme.KeyboardPalette
@@ -48,18 +51,30 @@ internal fun KeyboardMiniPreview(
     val vGap = (config.verticalGapDp * 0.85f).dp
     val fontSize = (config.keyTextSizeSp * 0.62f).sp
     val topRadius = if (config.topCornerRadiusDp > 0f) (config.topCornerRadiusDp * 0.85f).dp else SereneTokens.RadiusOuter
+    val bottomPreviewRadius = if (config.floatingModeEnabled) topRadius else SereneTokens.RadiusOuter
     val previewShape = RoundedCornerShape(
         topStart = topRadius,
         topEnd = topRadius,
-        bottomStart = SereneTokens.RadiusOuter,
-        bottomEnd = SereneTokens.RadiusOuter
+        bottomStart = bottomPreviewRadius,
+        bottomEnd = bottomPreviewRadius
     )
     val showBorder = (config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent
     val trayBg by animateColorAsState(palette.trayBackground, SereneMotion.ColorTween, label = "MiniTrayBg")
     val keyBg by animateColorAsState(palette.keyBackground, SereneMotion.ColorTween, label = "MiniKeyBg")
     val funcBg by animateColorAsState(palette.funcKeyBackground, SereneMotion.ColorTween, label = "MiniFuncBg")
     val accentBg by animateColorAsState(palette.enterBackground, SereneMotion.ColorTween, label = "MiniAccentBg")
-    val borderCol = if (config.glassSpecularRim && palette.topSpecularHighlight != Color.Transparent) {
+    val cardWidthFraction by animateFloatAsState(
+        targetValue = when {
+            config.floatingModeEnabled -> config.floatingWidthFraction
+            config.oneHandedMode != OneHandedMode.OFF -> 0.86f
+            else -> 1f
+        },
+        animationSpec = SereneMotion.AppleSnappy,
+        label = "MiniPreviewWidth"
+    )
+    val borderCol = if (config.cardBorderMode == CardBorderMode.BORDERLESS) {
+        Color.Transparent
+    } else if (config.glassSpecularRim && palette.topSpecularHighlight != Color.Transparent) {
         palette.topSpecularHighlight
     } else {
         MaterialTheme.colorScheme.outlineVariant
@@ -72,68 +87,145 @@ internal fun KeyboardMiniPreview(
     } else {
         miniTopBase
     }
+    val previewAlignment = when {
+        config.floatingModeEnabled -> Alignment.CenterHorizontally
+        config.oneHandedMode == OneHandedMode.LEFT -> Alignment.Start
+        config.oneHandedMode == OneHandedMode.RIGHT -> Alignment.End
+        else -> Alignment.CenterHorizontally
+    }
+    val isSplitPreview = config.oneHandedMode == OneHandedMode.OFF && config.splitKeyboardMode == SplitKeyboardMode.ON
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(previewShape)
-            .background(trayBg)
-            .border(1.dp, borderCol, previewShape)
-            .padding(horizontal = miniPad.dp, vertical = miniPad.dp),
-        verticalArrangement = Arrangement.spacedBy(vGap)
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = previewAlignment
     ) {
-        if (config.showTopBar && config.topBarButtons.isNotEmpty()) {
-            val previewBtns = config.topBarButtons.take(5)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(cardWidthFraction)
+                .clip(previewShape)
+                .background(trayBg)
+                .then(
+                    if (borderCol != Color.Transparent) {
+                        Modifier.border(config.cardBorderWidthDp.coerceIn(0.5f, 2.5f).dp, borderCol, previewShape)
+                    } else Modifier
+                )
+                .padding(horizontal = miniPad.dp, vertical = miniPad.dp),
+            verticalArrangement = Arrangement.spacedBy(vGap),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (config.showTopBar && config.topBarButtons.isNotEmpty()) {
+                val previewBtns = config.topBarButtons.take(5)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(hGap)
+                ) {
+                    previewBtns.forEachIndexed { idx, btnId ->
+                        val btnShape = RoundedCornerShape(
+                            topStart = (if (idx == 0) miniConcentric else miniTopBase).dp,
+                            topEnd = (if (idx == previewBtns.lastIndex) miniConcentric else miniTopBase).dp,
+                            bottomStart = miniTopBase.dp,
+                            bottomEnd = miniTopBase.dp
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(22.dp)
+                                .clip(btnShape)
+                                .background(funcBg)
+                                .then(
+                                    if (showBorder) Modifier.border(0.75.dp, palette.keyBorder, btnShape)
+                                    else Modifier
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = KeyboardIcons.topBarIcon(btnId),
+                                contentDescription = null,
+                                tint = palette.keyText,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                    }
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(hGap)
             ) {
-                previewBtns.forEachIndexed { idx, btnId ->
-                    val btnShape = RoundedCornerShape(
-                        topStart = (if (idx == 0) miniConcentric else miniTopBase).dp,
-                        topEnd = (if (idx == previewBtns.lastIndex) miniConcentric else miniTopBase).dp,
-                        bottomStart = miniTopBase.dp,
-                        bottomEnd = miniTopBase.dp
-                    )
+                val leftKeys = listOf("q", "w", "e", "r", "t")
+                val rightKeys = listOf("y", "u", "i", "o", "p")
+                leftKeys.forEach { k ->
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(22.dp)
-                            .clip(btnShape)
-                            .background(funcBg)
+                            .height(30.dp)
                             .then(
-                                if (showBorder) Modifier.border(0.75.dp, palette.keyBorder, btnShape)
-                                else Modifier
+                                if (config.showKeyShadow) {
+                                    Modifier
+                                        .offset(y = 1.5.dp)
+                                        .background(palette.keyShadow, RoundedCornerShape(keyRadius))
+                                        .offset(y = (-1.5).dp)
+                                } else Modifier
+                            )
+                            .clip(RoundedCornerShape(keyRadius))
+                            .background(keyBg)
+                            .then(
+                                if (showBorder) {
+                                    Modifier.border(0.75.dp, palette.keyBorder, RoundedCornerShape(keyRadius))
+                                } else Modifier
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = KeyboardIcons.topBarIcon(btnId),
-                            contentDescription = null,
-                            tint = palette.keyText,
-                            modifier = Modifier.size(12.dp)
-                        )
+                        Text(k, color = palette.keyText, fontSize = fontSize, fontFamily = fontFamily, maxLines = 1)
+                    }
+                }
+                if (isSplitPreview) {
+                    Spacer(modifier = Modifier.width(14.dp))
+                }
+                rightKeys.forEach { k ->
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(30.dp)
+                            .then(
+                                if (config.showKeyShadow) {
+                                    Modifier
+                                        .offset(y = 1.5.dp)
+                                        .background(palette.keyShadow, RoundedCornerShape(keyRadius))
+                                        .offset(y = (-1.5).dp)
+                                } else Modifier
+                            )
+                            .clip(RoundedCornerShape(keyRadius))
+                            .background(keyBg)
+                            .then(
+                                if (showBorder) {
+                                    Modifier.border(0.75.dp, palette.keyBorder, RoundedCornerShape(keyRadius))
+                                } else Modifier
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(k, color = palette.keyText, fontSize = fontSize, fontFamily = fontFamily, maxLines = 1)
                     }
                 }
             }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(hGap)
-        ) {
-            listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p").forEach { k ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(hGap)
+            ) {
                 Box(
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(1.4f)
                         .height(30.dp)
-                        .then(
-                            if (config.showKeyShadow) {
-                                Modifier
-                                    .offset(y = 1.5.dp)
-                                    .background(palette.keyShadow, RoundedCornerShape(keyRadius))
-                                    .offset(y = (-1.5).dp)
-                            } else Modifier
-                        )
+                        .clip(RoundedCornerShape(funcRadius))
+                        .background(funcBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("123", color = palette.keyText, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(4.3f)
+                        .height(30.dp)
                         .clip(RoundedCornerShape(keyRadius))
                         .background(keyBg)
                         .then(
@@ -143,54 +235,34 @@ internal fun KeyboardMiniPreview(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(k, color = palette.keyText, fontSize = fontSize, fontFamily = fontFamily, maxLines = 1)
+                    if (config.showSpacebarLabel) {
+                        Text("space", color = palette.secondaryText, fontSize = 11.sp, fontFamily = fontFamily)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1.65f)
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(funcRadius))
+                        .background(accentBg),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = KeyboardIcons.returnIcon(),
+                        contentDescription = "return",
+                        tint = palette.enterText,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(hGap)
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1.4f)
-                    .height(30.dp)
-                    .clip(RoundedCornerShape(funcRadius))
-                    .background(funcBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("123", color = palette.keyText, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-            }
-            Box(
-                modifier = Modifier
-                    .weight(4.3f)
-                    .height(30.dp)
-                    .clip(RoundedCornerShape(keyRadius))
-                    .background(keyBg)
-                    .then(
-                        if (showBorder) {
-                            Modifier.border(0.75.dp, palette.keyBorder, RoundedCornerShape(keyRadius))
-                        } else Modifier
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (config.showSpacebarLabel) {
-                    Text("space", color = palette.secondaryText, fontSize = 11.sp, fontFamily = fontFamily)
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1.65f)
-                    .height(30.dp)
-                    .clip(RoundedCornerShape(funcRadius))
-                    .background(accentBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = KeyboardIcons.returnIcon(),
-                    contentDescription = "return",
-                    tint = palette.enterText,
-                    modifier = Modifier.size(18.dp)
+            if (config.floatingModeEnabled) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .width(28.dp)
+                        .height(3.dp)
+                        .clip(CircleShape)
+                        .background(palette.secondaryText.copy(alpha = 0.5f))
                 )
             }
         }

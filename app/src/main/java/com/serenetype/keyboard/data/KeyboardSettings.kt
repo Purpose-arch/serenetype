@@ -2,14 +2,12 @@ package com.serenetype.keyboard.data
 
 import android.content.Context
 import android.os.UserManager
-import androidx.compose.runtime.Immutable
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
-import org.json.JSONObject
 import java.io.File
 
 private object DirectBootDataStoreHolder {
@@ -42,375 +40,9 @@ private object DirectBootDataStoreHolder {
 val Context.keyboardDataStore: DataStore<Preferences>
     get() = DirectBootDataStoreHolder.get(this)
 
-enum class ThemeMode(val label: String, val subtitle: String) {
-    IOS_CLASSIC("ios classic", "iphone light/dark"),
-    IOS_26_GLASS("ios 26", "rounded top · dark #18191d · glass rim"),
-    GRAPHITE_SCREENSHOT("graphite", "dark #1c1c1e · #0a84ff"),
-    MATERIAL_YOU("material you", "dynamic wallpaper colors"),
-    OLED_PURE("oled black", "pure #000000"),
-    CUSTOM("custom", "custom palette")
-}
-
-enum class ThemeBrightnessMode(val id: String) {
-    AUTO("auto"),
-    LIGHT("light"),
-    DARK("dark");
-
-    companion object {
-        fun fromId(id: String?): ThemeBrightnessMode = entries.find { it.id == id } ?: AUTO
-    }
-}
-
-enum class SmartTapMode(val label: String, val alphaWeight: Float) {
-    OFF("off", 0f),
-    BALANCED("balanced", 1.35f),
-    STRONG("strong", 2.35f)
-}
-
-enum class AutocorrectMode(
-    val id: String,
-    val label: String,
-    val marginDelta: Int,
-    val minUnknownScore: Int
-) {
-    LIGHT("light", "light", 1100, 3400),
-    BALANCED("balanced", "balanced", 550, 2600),
-    AGGRESSIVE("aggressive", "aggressive", 150, 2100);
-
-    companion object {
-        fun fromId(id: String?): AutocorrectMode = entries.find { it.id == id } ?: BALANCED
-    }
-}
-
-enum class CandidateBarMode(val label: String) {
-    OFF("off"),
-    SEPARATE("separate"),
-    INLINE("inline"),
-    DYNAMIC("dynamic")
-}
-
-enum class OneHandedMode(val id: String, val label: String) {
-    OFF("off", "off"),
-    LEFT("left", "left"),
-    RIGHT("right", "right");
-
-    companion object {
-        fun fromId(id: String?): OneHandedMode = entries.find { it.id == id } ?: OFF
-    }
-}
-
-enum class SplitKeyboardMode(val id: String, val label: String) {
-    OFF("off", "off"),
-    AUTO("auto", "auto (wide)"),
-    ON("on", "always");
-
-    companion object {
-        fun fromId(id: String?): SplitKeyboardMode = entries.find { it.id == id } ?: AUTO
-    }
-}
-
-enum class SpacebarLongPressAction(val id: String, val label: String) {
-    CURSOR("cursor", "cursor"),
-    SPLIT_KEYBOARD("split", "split"),
-    FLOATING_MODE("floating", "floating"),
-    SWITCH_LANGUAGE("language", "language"),
-    NONE("none", "off");
-
-    companion object {
-        fun fromId(id: String?): SpacebarLongPressAction = entries.find { it.id == id } ?: CURSOR
-    }
-}
-
-enum class IncognitoMode(val label: String) {
-    AUTO("auto"),
-    ALWAYS_ON("always on"),
-    ALWAYS_OFF("always off")
-}
-
-enum class AnimationPreset(val label: String) {
-    OFF("off"),
-    BALANCED("balanced"),
-    FLUID("fluid"),
-    CUSTOM("custom")
-}
-
-enum class SymEnterAnim(val label: String) {
-    NONE("off"),
-    WAVE("wave"),
-    SLIDE_UP("slide"),
-    SCALE("scale"),
-    FADE("fade")
-}
-
-enum class SymReturnAnim(val label: String) {
-    NONE("off"),
-    WAVE("wave"),
-    SLIDE_DOWN("slide"),
-    SCALE("scale"),
-    FADE("fade")
-}
-
-enum class SymSwitchAnim(val label: String) {
-    NONE("off"),
-    WAVE("wave"),
-    SLIDE("slide"),
-    SCALE("scale"),
-    FADE("fade")
-}
-
-enum class PanelAnim(val label: String) {
-    NONE("off"),
-    WAVE("wave"),
-    SLIDE_UP("slide"),
-    SCALE("scale"),
-    FADE("fade")
-}
-
-enum class ClipDeleteAnim(val label: String) {
-    NONE("off"),
-    FLY_RIGHT("fly right"),
-    SHRINK_FADE("shrink"),
-    SLIDE_LEFT("slide left")
-}
-
-enum class KeyPreviewAnim(val label: String) {
-    NONE("off"),
-    POP("pop"),
-    FADE("fade")
-}
-
-enum class QuickPopupAnim(val label: String) {
-    NONE("off"),
-    POP("pop"),
-    FADE("fade"),
-    SLIDE_UP("slide")
-}
-
-enum class ScrollAnim(val label: String) {
-    NONE("off"),
-    FADE("fade"),
-    SCALE("scale"),
-    SLIDE("slide"),
-    WAVE("wave")
-}
-
-enum class TopBarButton(val id: String, val label: String) {
-    EMOJI("EMOJI", "emoji"),
-    CLIPBOARD("CLIPBOARD", "clipboard"),
-    SELECT_ALL("SELECT_ALL", "select all"),
-    COPY("COPY", "copy"),
-    PASTE("PASTE", "paste"),
-    CUT("CUT", "cut"),
-    UNDO("UNDO", "undo"),
-    FLOATING("FLOATING", "floating"),
-    SPLIT("SPLIT", "split")
-}
-
-enum class TopBarSecondaryAction(val id: String, val label: String) {
-    NONE("NONE", "off"),
-    CUT("CUT", "cut"),
-    COPY("COPY", "copy"),
-    PASTE("PASTE", "paste"),
-    UNDO("UNDO", "undo"),
-    REDO("REDO", "redo"),
-    SELECT_ALL("SELECT_ALL", "select all"),
-    SELECT_WORD("SELECT_WORD", "select word"),
-    EMOJI("EMOJI", "emoji"),
-    CLIPBOARD("CLIPBOARD", "clipboard"),
-    HIDE_KEYBOARD("HIDE_KEYBOARD", "hide")
-}
-
-@Immutable
-data class TextSnippet(
-    val id: String,
-    val trigger: String,
-    val expansion: String,
-    val requireSpace: Boolean = false
-)
-
-@Immutable
-data class CustomThemeSpec(
-    val id: String,
-    val name: String,
-    val trayColorHex: String,
-    val keyColorHex: String,
-    val funcKeyColorHex: String,
-    val textColorHex: String,
-    val accentColorHex: String
-)
-
-enum class CardBorderMode(val id: String, val label: String) {
-    GLASS_RIM("glass_rim", "Glass Rim"),
-    BORDERLESS("borderless", "Borderless");
-
-    companion object {
-        fun fromId(id: String?): CardBorderMode = entries.firstOrNull { it.id == id } ?: GLASS_RIM
-    }
-}
-
-enum class BottomBackdropType(val id: String, val label: String) {
-    NONE("none", "Default"),
-    COLOR("color", "Color"),
-    IMAGE("image", "Photo"),
-    VIDEO("video", "Video / GIF");
-
-    companion object {
-        fun fromId(id: String?): BottomBackdropType = entries.firstOrNull { it.id == id } ?: NONE
-    }
-}
-
-@Immutable
-data class KeyboardConfig(
-    val themeMode: ThemeMode = ThemeMode.IOS_26_GLASS,
-    val themeBrightnessMode: ThemeBrightnessMode = ThemeBrightnessMode.AUTO,
-    val activeCustomThemeId: String = "custom_default",
-    val customThemes: List<CustomThemeSpec> = listOf(
-        CustomThemeSpec(
-            id = "custom_default",
-            name = "graphite",
-            trayColorHex = "#1C1C1E",
-            keyColorHex = "#3A3A3A",
-            funcKeyColorHex = "#2C2C2E",
-            textColorHex = "#FFFFFF",
-            accentColorHex = "#0A84FF"
-        )
-    ),
-
-    val cornerRadiusDp: Float = 7.5f,
-    val funcCornerRadiusDp: Float = 11.0f,
-    val topBarCornerRadiusDp: Float = 12.0f,
-    val horizontalGapDp: Float = 5.5f,
-    val verticalGapDp: Float = 6.0f,
-    val keyHeightDp: Float = 36.0f,
-    val sidePaddingDp: Float = 2.5f,
-    val bottomPaddingDp: Float = 46.2f,
-    val topPaddingDp: Float = 46.2f,
-    val showKeyShadow: Boolean = true,
-    val showKeyBorder: Boolean = false,
-
-    val topCornerRadiusDp: Float = 24.8f,
-    val glassSpecularRim: Boolean = true,
-
-    val showTopBar: Boolean = true,
-    val topBarButtons: List<String> = listOf("EMOJI", "CLIPBOARD", "SELECT_ALL", "COPY", "PASTE"),
-
-    val bottomRowOrder: List<String> = listOf("123", "COMMA", "SPACE", "PERIOD", "ENTER"),
-    val symKeyWeight: Float = 1.4f,
-    val spaceWeight: Float = 4.3f,
-    val enterWeight: Float = 1.65f,
-    val punctWeight: Float = 0.9f,
-
-    val keyTextSizeSp: Float = 24.5f,
-    val showKeyPopup: Boolean = false,
-
-    val enabledLanguages: List<String> = listOf("en", "ru"),
-    val activeLanguage: String = "en",
-    val spacebarSwipeLang: Boolean = true,
-    val showSpacebarLabel: Boolean = true,
-    val showGlobeKey: Boolean = false,
-    val showEmojiKey: Boolean = false,
-    val showNumberRow: Boolean = false,
-    val autoCap: Boolean = false,
-    val doubleSpacePeriod: Boolean = false,
-    val autocorrectEnabled: Boolean = true,
-    val autocorrectMode: AutocorrectMode = AutocorrectMode.BALANCED,
-    val smartTapMode: SmartTapMode = SmartTapMode.BALANCED,
-    val candidateBarMode: CandidateBarMode = CandidateBarMode.OFF,
-
-    val recentEmojis: List<String> = listOf("😂", "❤️", "🔥", "👍", "😭", "🙏", "✨", "🥰"),
-
-    val instantKeyCommit: Boolean = false,
-    val hapticEnabled: Boolean = true,
-    val hapticStrength: Int = 3,
-
-    val sym1Row1: String = "1 2 3 4 5 6 7 8 9 0",
-    val sym1Row2: String = "- / : ; ( ) @ & $",
-    val sym1Row3: String = "* \" ' . , ! ?",
-    val sym2Row1: String = "[ ] { } # % ^ * + =",
-    val sym2Row2: String = "_ \\ | ~ < > € £ ₽ •",
-    val sym2Row3: String = "` √ π ÷ × ¶ ∆ °",
-
-    val quickSymbolPopupEnabled: Boolean = true,
-    val quickSymbolPopupChars: String = "* \" ` **",
-    val quickSymbolPopupDelayMs: Int = 80,
-    val altCharPopupDelayMs: Int = 250,
-
-    val textExpanderEnabled: Boolean = true,
-    val textSnippets: List<TextSnippet> = emptyList(),
-
-    val appleEmojiFontEnabled: Boolean = true,
-    val disabledExtendedDicts: Set<String> = emptySet(),
-
-    val animPreset: AnimationPreset = AnimationPreset.CUSTOM,
-    val symEnterAnim: SymEnterAnim = SymEnterAnim.NONE,
-    val symReturnAnim: SymReturnAnim = SymReturnAnim.NONE,
-    val symSwitchAnim: SymSwitchAnim = SymSwitchAnim.NONE,
-    val emojiPanelAnim: PanelAnim = PanelAnim.WAVE,
-    val clipboardPanelAnim: PanelAnim = PanelAnim.WAVE,
-    val clipboardDeleteAnim: ClipDeleteAnim = ClipDeleteAnim.FLY_RIGHT,
-    val keyPreviewAnim: KeyPreviewAnim = KeyPreviewAnim.NONE,
-    val quickSymbolPopupAnim: QuickPopupAnim = QuickPopupAnim.POP,
-    val emojiScrollAnim: ScrollAnim = ScrollAnim.NONE,
-    val clipboardScrollAnim: ScrollAnim = ScrollAnim.NONE,
-    val incognitoMode: IncognitoMode = IncognitoMode.AUTO,
-    val wordBlacklist: Set<String> = emptySet(),
-    val spacebarCursorControl: Boolean = true,
-    val sensitiveOneTimePaste: Boolean = true,
-    val swipeDownToHide: Boolean = true,
-    val backspaceSwipeDelete: Boolean = true,
-    val smartPunctuation: Boolean = false,
-    val topBarLongPressActions: Map<String, String> = DEFAULT_TOP_BAR_LONG_PRESS,
-    val keyFlicksEnabled: Boolean = false,
-    val showKeyHints: Boolean = false,
-    val oneHandedMode: OneHandedMode = OneHandedMode.OFF,
-    val splitKeyboardMode: SplitKeyboardMode = SplitKeyboardMode.AUTO,
-    val showSoftOnHardwareKeyboard: Boolean = false,
-    val bilingualSuggestionsEnabled: Boolean = true,
-    val inlineAutofillEnabled: Boolean = true,
-    val cardBorderMode: CardBorderMode = CardBorderMode.GLASS_RIM,
-    val cardBorderWidthDp: Float = 1.0f,
-    val bottomStripEnabled: Boolean = true,
-    val bottomBackdropType: BottomBackdropType = BottomBackdropType.NONE,
-    val bottomBackdropColorArgb: Long = 0xFF10131AL,
-    val bottomBackdropPath: String = "",
-    val topStripEnabled: Boolean = false,
-    val topBackdropType: BottomBackdropType = BottomBackdropType.NONE,
-    val topBackdropColorArgb: Long = 0xFF10131AL,
-    val topBackdropPath: String = "",
-    val appLanguage: String = AppLocaleManager.SYSTEM_CODE,
-    val smoothVideoLoop: Boolean = true,
-    val floatingModeEnabled: Boolean = false,
-    val floatingOffsetX: Float = 0f,
-    val floatingOffsetY: Float = 24f,
-    val floatingWidthFraction: Float = 0.80f,
-    val spacebarLongPressAction: SpacebarLongPressAction = SpacebarLongPressAction.CURSOR
-) {
-    companion object {
-        val DEFAULT_TOP_BAR_LONG_PRESS: Map<String, String> = mapOf(
-            "EMOJI" to TopBarSecondaryAction.NONE.id,
-            "CLIPBOARD" to TopBarSecondaryAction.PASTE.id,
-            "SELECT_ALL" to TopBarSecondaryAction.SELECT_WORD.id,
-            "COPY" to TopBarSecondaryAction.CUT.id,
-            "PASTE" to TopBarSecondaryAction.CLIPBOARD.id,
-            "CUT" to TopBarSecondaryAction.COPY.id,
-            "UNDO" to TopBarSecondaryAction.REDO.id
-        )
-    }
-}
-
 class SettingsRepository(private val context: Context) {
 
-    @Volatile
-    private var cachedSnippets: Pair<String, List<TextSnippet>>? = null
-
-    @Volatile
-    private var cachedCustomThemes: Pair<String, List<CustomThemeSpec>>? = null
-
-    @Volatile
-    private var cachedBlacklist: Pair<String, Set<String>>? = null
-
-    @Volatile
-    private var cachedLongPressActions: Pair<String, Map<String, String>>? = null
+    private val serializers = SettingsSerializers()
 
     private companion object {
         val DEFAULT_CONFIG = KeyboardConfig()
@@ -581,7 +213,7 @@ class SettingsRepository(private val context: Context) {
                 ?: default.bottomRowOrder
 
             val customThemes = prefs[Keys.CUSTOM_THEMES_JSON]
-                ?.let(::parseCustomThemes)
+                ?.let(serializers::parseCustomThemes)
                 ?.takeIf { it.isNotEmpty() }
                 ?: default.customThemes
 
@@ -644,7 +276,7 @@ class SettingsRepository(private val context: Context) {
                 quickSymbolPopupDelayMs = (prefs[Keys.QUICK_SYM_DELAY] ?: default.quickSymbolPopupDelayMs).coerceIn(80, 500),
                 altCharPopupDelayMs = (prefs[Keys.ALT_CHAR_DELAY] ?: default.altCharPopupDelayMs).coerceIn(80, 600),
                 textExpanderEnabled = prefs[Keys.TEXT_EXPANDER_ENABLED] ?: default.textExpanderEnabled,
-                textSnippets = prefs[Keys.TEXT_SNIPPETS_JSON]?.let(::parseSnippets) ?: default.textSnippets,
+                textSnippets = prefs[Keys.TEXT_SNIPPETS_JSON]?.let(serializers::parseSnippets) ?: default.textSnippets,
                 appleEmojiFontEnabled = prefs[Keys.APPLE_EMOJI_ENABLED] ?: default.appleEmojiFontEnabled,
                 disabledExtendedDicts = prefs[Keys.DISABLED_EXT_DICTS]
                     ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
@@ -661,13 +293,13 @@ class SettingsRepository(private val context: Context) {
                 emojiScrollAnim = runCatching { ScrollAnim.valueOf(prefs[Keys.EMOJI_SCROLL_ANIM] ?: default.emojiScrollAnim.name) }.getOrDefault(default.emojiScrollAnim),
                 clipboardScrollAnim = runCatching { ScrollAnim.valueOf(prefs[Keys.CLIPBOARD_SCROLL_ANIM] ?: default.clipboardScrollAnim.name) }.getOrDefault(default.clipboardScrollAnim),
                 incognitoMode = runCatching { IncognitoMode.valueOf(prefs[Keys.INCOGNITO_MODE] ?: default.incognitoMode.name) }.getOrDefault(default.incognitoMode),
-                wordBlacklist = prefs[Keys.WORD_BLACKLIST_JSON]?.let(::parseBlacklist) ?: default.wordBlacklist,
+                wordBlacklist = prefs[Keys.WORD_BLACKLIST_JSON]?.let(serializers::parseBlacklist) ?: default.wordBlacklist,
                 spacebarCursorControl = prefs[Keys.SPACEBAR_CURSOR] ?: default.spacebarCursorControl,
                 sensitiveOneTimePaste = prefs[Keys.SENSITIVE_ONE_TIME_PASTE] ?: default.sensitiveOneTimePaste,
                 swipeDownToHide = prefs[Keys.SWIPE_DOWN_HIDE] ?: default.swipeDownToHide,
                 backspaceSwipeDelete = prefs[Keys.BACKSPACE_SWIPE_DEL] ?: default.backspaceSwipeDelete,
                 smartPunctuation = prefs[Keys.SMART_PUNCTUATION] ?: default.smartPunctuation,
-                topBarLongPressActions = prefs[Keys.TOP_BAR_LONG_PRESS_JSON]?.let(::parseLongPressActions) ?: default.topBarLongPressActions,
+                topBarLongPressActions = prefs[Keys.TOP_BAR_LONG_PRESS_JSON]?.let(serializers::parseLongPressActions) ?: default.topBarLongPressActions,
                 keyFlicksEnabled = prefs[Keys.KEY_FLICKS] ?: default.keyFlicksEnabled,
                 showKeyHints = prefs[Keys.SHOW_KEY_HINTS] ?: default.showKeyHints,
                 oneHandedMode = OneHandedMode.fromId(prefs[Keys.ONE_HANDED_MODE] ?: default.oneHandedMode.id),
@@ -697,6 +329,78 @@ class SettingsRepository(private val context: Context) {
         }
         .distinctUntilChanged()
 
+    suspend fun applyStylePreset(preset: StylePreset) = context.keyboardDataStore.edit { prefs ->
+        when (preset) {
+            StylePreset.MINIMAL -> {
+                prefs[Keys.TOP_CORNER_RADIUS] = 24.0f
+                prefs[Keys.CORNER_RADIUS] = 8.0f
+                prefs[Keys.FUNC_CORNER_RADIUS] = 10.0f
+                prefs[Keys.TOP_BAR_CORNER_RADIUS] = 12.0f
+                prefs[Keys.H_GAP] = 5.5f
+                prefs[Keys.V_GAP] = 6.0f
+                prefs[Keys.KEY_HEIGHT] = 36.0f
+                prefs[Keys.SIDE_PAD] = 3.0f
+                prefs[Keys.TEXT_SIZE] = 24.0f
+                prefs[Keys.SHOW_SHADOW] = false
+                prefs[Keys.SHOW_BORDER] = false
+                prefs[Keys.GLASS_SPECULAR_RIM] = true
+                prefs[Keys.CARD_BORDER_MODE] = CardBorderMode.GLASS_RIM.id
+                prefs[Keys.CARD_BORDER_WIDTH] = 1.0f
+                prefs[Keys.SHOW_POPUP] = false
+            }
+            StylePreset.IOS_26_GLASS -> {
+                prefs[Keys.TOP_CORNER_RADIUS] = 24.8f
+                prefs[Keys.CORNER_RADIUS] = 7.5f
+                prefs[Keys.FUNC_CORNER_RADIUS] = 11.0f
+                prefs[Keys.TOP_BAR_CORNER_RADIUS] = 12.0f
+                prefs[Keys.H_GAP] = 5.5f
+                prefs[Keys.V_GAP] = 6.0f
+                prefs[Keys.KEY_HEIGHT] = 36.0f
+                prefs[Keys.SIDE_PAD] = 2.5f
+                prefs[Keys.TEXT_SIZE] = 24.5f
+                prefs[Keys.SHOW_SHADOW] = true
+                prefs[Keys.SHOW_BORDER] = false
+                prefs[Keys.GLASS_SPECULAR_RIM] = true
+                prefs[Keys.CARD_BORDER_MODE] = CardBorderMode.GLASS_RIM.id
+                prefs[Keys.CARD_BORDER_WIDTH] = 1.0f
+                prefs[Keys.SHOW_POPUP] = false
+            }
+            StylePreset.CLASSIC -> {
+                prefs[Keys.TOP_CORNER_RADIUS] = 0.0f
+                prefs[Keys.CORNER_RADIUS] = 6.0f
+                prefs[Keys.FUNC_CORNER_RADIUS] = 6.0f
+                prefs[Keys.TOP_BAR_CORNER_RADIUS] = 6.0f
+                prefs[Keys.H_GAP] = 3.5f
+                prefs[Keys.V_GAP] = 6.0f
+                prefs[Keys.KEY_HEIGHT] = 47.0f
+                prefs[Keys.SIDE_PAD] = 2.5f
+                prefs[Keys.TEXT_SIZE] = 24.5f
+                prefs[Keys.SHOW_SHADOW] = true
+                prefs[Keys.SHOW_BORDER] = false
+                prefs[Keys.GLASS_SPECULAR_RIM] = false
+                prefs[Keys.CARD_BORDER_MODE] = CardBorderMode.BORDERLESS.id
+                prefs[Keys.SHOW_POPUP] = true
+            }
+            StylePreset.COMPACT -> {
+                prefs[Keys.TOP_CORNER_RADIUS] = 20.0f
+                prefs[Keys.CORNER_RADIUS] = 9.0f
+                prefs[Keys.FUNC_CORNER_RADIUS] = 11.0f
+                prefs[Keys.TOP_BAR_CORNER_RADIUS] = 11.0f
+                prefs[Keys.H_GAP] = 4.0f
+                prefs[Keys.V_GAP] = 4.5f
+                prefs[Keys.KEY_HEIGHT] = 36.0f
+                prefs[Keys.SIDE_PAD] = 2.0f
+                prefs[Keys.TEXT_SIZE] = 22.0f
+                prefs[Keys.SHOW_SHADOW] = false
+                prefs[Keys.SHOW_BORDER] = false
+                prefs[Keys.GLASS_SPECULAR_RIM] = true
+                prefs[Keys.CARD_BORDER_MODE] = CardBorderMode.GLASS_RIM.id
+                prefs[Keys.CARD_BORDER_WIDTH] = 0.8f
+                prefs[Keys.SHOW_POPUP] = false
+            }
+        }
+    }
+
     suspend fun recordRecentEmoji(emoji: String) = context.keyboardDataStore.edit { prefs ->
         val current = (prefs[Keys.RECENT_EMOJIS] ?: DEFAULT_RECENT_EMOJIS_STR)
             .split("|").filter { it.isNotEmpty() }.toMutableList()
@@ -715,11 +419,11 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun saveCustomTheme(spec: CustomThemeSpec) = context.keyboardDataStore.edit { prefs ->
-        val existing = prefs[Keys.CUSTOM_THEMES_JSON]?.let(::parseCustomThemes)?.toMutableList()
+        val existing = prefs[Keys.CUSTOM_THEMES_JSON]?.let(serializers::parseCustomThemes)?.toMutableList()
             ?: KeyboardConfig().customThemes.toMutableList()
         val idx = existing.indexOfFirst { it.id == spec.id }
         if (idx >= 0) existing[idx] = spec else existing.add(spec)
-        prefs[Keys.CUSTOM_THEMES_JSON] = serializeCustomThemes(existing)
+        prefs[Keys.CUSTOM_THEMES_JSON] = serializers.serializeCustomThemes(existing)
         prefs[Keys.ACTIVE_CUSTOM_ID] = spec.id
         prefs[Keys.THEME_MODE] = ThemeMode.CUSTOM.name
     }
@@ -730,10 +434,10 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun deleteCustomTheme(id: String) = context.keyboardDataStore.edit { prefs ->
-        val existing = prefs[Keys.CUSTOM_THEMES_JSON]?.let(::parseCustomThemes)?.toMutableList() ?: return@edit
+        val existing = prefs[Keys.CUSTOM_THEMES_JSON]?.let(serializers::parseCustomThemes)?.toMutableList() ?: return@edit
         if (existing.size <= 1) return@edit
         existing.removeAll { it.id == id }
-        prefs[Keys.CUSTOM_THEMES_JSON] = serializeCustomThemes(existing)
+        prefs[Keys.CUSTOM_THEMES_JSON] = serializers.serializeCustomThemes(existing)
         if (prefs[Keys.ACTIVE_CUSTOM_ID] == id) {
             prefs[Keys.ACTIVE_CUSTOM_ID] = existing.first().id
         }
@@ -918,17 +622,17 @@ class SettingsRepository(private val context: Context) {
     suspend fun addBlacklistedWord(word: String) = context.keyboardDataStore.edit { prefs ->
         val cleaned = word.trim().lowercase()
         if (cleaned.isEmpty()) return@edit
-        val cur = prefs[Keys.WORD_BLACKLIST_JSON]?.let(::parseBlacklist)?.toMutableSet() ?: mutableSetOf()
+        val cur = prefs[Keys.WORD_BLACKLIST_JSON]?.let(serializers::parseBlacklist)?.toMutableSet() ?: mutableSetOf()
         if (cur.add(cleaned)) {
-            prefs[Keys.WORD_BLACKLIST_JSON] = serializeBlacklist(cur)
+            prefs[Keys.WORD_BLACKLIST_JSON] = serializers.serializeBlacklist(cur)
         }
     }
 
     suspend fun removeBlacklistedWord(word: String) = context.keyboardDataStore.edit { prefs ->
         val cleaned = word.trim().lowercase()
-        val cur = prefs[Keys.WORD_BLACKLIST_JSON]?.let(::parseBlacklist)?.toMutableSet() ?: return@edit
+        val cur = prefs[Keys.WORD_BLACKLIST_JSON]?.let(serializers::parseBlacklist)?.toMutableSet() ?: return@edit
         if (cur.remove(cleaned)) {
-            prefs[Keys.WORD_BLACKLIST_JSON] = serializeBlacklist(cur)
+            prefs[Keys.WORD_BLACKLIST_JSON] = serializers.serializeBlacklist(cur)
         }
     }
 
@@ -937,10 +641,10 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setTopBarLongPressAction(buttonId: String, actionId: String) = context.keyboardDataStore.edit { prefs ->
-        val cur = (prefs[Keys.TOP_BAR_LONG_PRESS_JSON]?.let(::parseLongPressActions)
+        val cur = (prefs[Keys.TOP_BAR_LONG_PRESS_JSON]?.let(serializers::parseLongPressActions)
             ?: KeyboardConfig.DEFAULT_TOP_BAR_LONG_PRESS).toMutableMap()
         cur[buttonId] = actionId
-        prefs[Keys.TOP_BAR_LONG_PRESS_JSON] = serializeLongPressActions(cur)
+        prefs[Keys.TOP_BAR_LONG_PRESS_JSON] = serializers.serializeLongPressActions(cur)
     }
 
     suspend fun resetTopBarLongPressActions() = context.keyboardDataStore.edit { prefs ->
@@ -1040,47 +744,36 @@ class SettingsRepository(private val context: Context) {
         prefs[Keys.ENABLED_LANGS] = current.joinToString(",")
     }
 
-    suspend fun resetIosDefaults() = context.keyboardDataStore.edit { prefs ->
-        prefs[Keys.THEME_MODE] = ThemeMode.IOS_CLASSIC.name
-        prefs[Keys.CORNER_RADIUS] = 6.0f
-        prefs[Keys.FUNC_CORNER_RADIUS] = 6.0f
-        prefs[Keys.TOP_BAR_CORNER_RADIUS] = 6.0f
-        prefs[Keys.H_GAP] = 3.5f
-        prefs[Keys.V_GAP] = 6.0f
-        prefs[Keys.KEY_HEIGHT] = 47.0f
-        prefs[Keys.SIDE_PAD] = 2.5f
-        prefs[Keys.BOTTOM_PAD] = 36.0f
-        prefs[Keys.TOP_PAD] = 36.0f
-        prefs[Keys.BOTTOM_ORDER] = "123,COMMA,SPACE,PERIOD,ENTER"
-        prefs[Keys.SYM_WEIGHT] = 1.4f
-        prefs[Keys.SPACE_WEIGHT] = 4.3f
-        prefs[Keys.ENTER_WEIGHT] = 1.65f
-        prefs[Keys.PUNCT_WEIGHT] = 0.9f
-        prefs[Keys.SHOW_SHADOW] = true
-        prefs[Keys.SHOW_BORDER] = false
-        prefs[Keys.TOP_CORNER_RADIUS] = 0.0f
-        prefs[Keys.GLASS_SPECULAR_RIM] = false
-        prefs[Keys.TEXT_SIZE] = 24.5f
-        prefs[Keys.SHOW_POPUP] = true
-        prefs[Keys.SHOW_NUM_ROW] = false
-        prefs[Keys.SHOW_SPACE_LABEL] = true
-        prefs[Keys.SHOW_GLOBE] = false
-        prefs[Keys.SHOW_EMOJI] = false
-        prefs[Keys.SHOW_TOP_BAR] = true
-        prefs[Keys.TOP_BAR_BUTTONS] = "EMOJI,CLIPBOARD,SELECT_ALL,COPY,PASTE"
+    suspend fun resetIosDefaults() = applyStylePreset(StylePreset.CLASSIC).also {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = ThemeMode.IOS_CLASSIC.name
+            prefs[Keys.BOTTOM_PAD] = 36.0f
+            prefs[Keys.TOP_PAD] = 36.0f
+            prefs[Keys.BOTTOM_ORDER] = "123,COMMA,SPACE,PERIOD,ENTER"
+            prefs[Keys.SYM_WEIGHT] = 1.4f
+            prefs[Keys.SPACE_WEIGHT] = 4.3f
+            prefs[Keys.ENTER_WEIGHT] = 1.65f
+            prefs[Keys.PUNCT_WEIGHT] = 0.9f
+            prefs[Keys.SHOW_NUM_ROW] = false
+            prefs[Keys.SHOW_SPACE_LABEL] = true
+            prefs[Keys.SHOW_GLOBE] = false
+            prefs[Keys.SHOW_EMOJI] = false
+            prefs[Keys.SHOW_TOP_BAR] = true
+            prefs[Keys.TOP_BAR_BUTTONS] = "EMOJI,CLIPBOARD,SELECT_ALL,COPY,PASTE"
+        }
     }
 
     suspend fun saveTextSnippet(snippet: TextSnippet) = context.keyboardDataStore.edit { prefs ->
-        val list = prefs[Keys.TEXT_SNIPPETS_JSON]?.let(::parseSnippets)?.toMutableList() ?: mutableListOf()
+        val list = prefs[Keys.TEXT_SNIPPETS_JSON]?.let(serializers::parseSnippets)?.toMutableList() ?: mutableListOf()
         val idx = list.indexOfFirst { it.id == snippet.id }
         if (idx >= 0) list[idx] = snippet else list.add(snippet)
-        prefs[Keys.TEXT_SNIPPETS_JSON] = serializeSnippets(list)
+        prefs[Keys.TEXT_SNIPPETS_JSON] = serializers.serializeSnippets(list)
     }
 
     suspend fun deleteTextSnippet(id: String) = context.keyboardDataStore.edit { prefs ->
-        val list = prefs[Keys.TEXT_SNIPPETS_JSON]?.let(::parseSnippets)?.toMutableList() ?: return@edit
+        val list = prefs[Keys.TEXT_SNIPPETS_JSON]?.let(serializers::parseSnippets)?.toMutableList() ?: return@edit
         list.removeAll { it.id == id }
-        prefs[Keys.TEXT_SNIPPETS_JSON] = serializeSnippets(list)
+        prefs[Keys.TEXT_SNIPPETS_JSON] = serializers.serializeSnippets(list)
     }
 
     suspend fun setAppleEmojiFontEnabled(enabled: Boolean) = context.keyboardDataStore.edit {
@@ -1160,132 +853,5 @@ class SettingsRepository(private val context: Context) {
         quickPopup?.let { prefs[Keys.QUICK_POPUP_ANIM] = it.name }
         emojiScroll?.let { prefs[Keys.EMOJI_SCROLL_ANIM] = it.name }
         clipboardScroll?.let { prefs[Keys.CLIPBOARD_SCROLL_ANIM] = it.name }
-    }
-
-    private fun parseSnippets(raw: String): List<TextSnippet> {
-        cachedSnippets?.let { (cachedRaw, cachedList) ->
-            if (cachedRaw == raw) return cachedList
-        }
-        val parsed = runCatching {
-        val arr = JSONArray(raw)
-        buildList(arr.length()) {
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val id = o.optString("id", "")
-                val trigger = o.optString("trigger", "")
-                val expansion = o.optString("expansion", "")
-                if (id.isNotEmpty() && trigger.isNotEmpty()) {
-                    add(TextSnippet(id = id, trigger = trigger, expansion = expansion, requireSpace = o.optBoolean("requireSpace", false)))
-                }
-            }
-        }
-        }.getOrDefault(emptyList())
-        cachedSnippets = raw to parsed
-        return parsed
-    }
-
-    private fun serializeSnippets(list: List<TextSnippet>): String {
-        val arr = JSONArray()
-        list.forEach { s ->
-            arr.put(JSONObject().apply {
-                put("id", s.id)
-                put("trigger", s.trigger)
-                put("expansion", s.expansion)
-                put("requireSpace", s.requireSpace)
-            })
-        }
-        return arr.toString()
-    }
-
-    private fun parseCustomThemes(raw: String): List<CustomThemeSpec> {
-        cachedCustomThemes?.let { (cachedRaw, cachedList) ->
-            if (cachedRaw == raw) return cachedList
-        }
-        val parsed = runCatching {
-        val arr = JSONArray(raw)
-        buildList(arr.length()) {
-            for (i in 0 until arr.length()) {
-                val o = arr.optJSONObject(i) ?: continue
-                val id = o.optString("id", "")
-                val name = o.optString("name", "")
-                val tray = o.optString("tray", "")
-                val key = o.optString("key", "")
-                val func = o.optString("func", "")
-                val text = o.optString("text", "")
-                val accent = o.optString("accent", "")
-                if (id.isNotEmpty() && tray.isNotEmpty() && key.isNotEmpty()) {
-                    add(CustomThemeSpec(id = id, name = name, trayColorHex = tray, keyColorHex = key, funcKeyColorHex = func, textColorHex = text, accentColorHex = accent))
-                }
-            }
-        }
-        }.getOrDefault(emptyList())
-        cachedCustomThemes = raw to parsed
-        return parsed
-    }
-
-    private fun parseBlacklist(raw: String): Set<String> {
-        cachedBlacklist?.let { (cachedRaw, cachedSet) ->
-            if (cachedRaw == raw) return cachedSet
-        }
-        val parsed = runCatching {
-            val arr = JSONArray(raw)
-            buildSet(arr.length()) {
-                for (i in 0 until arr.length()) {
-                    val w = arr.optString(i, "").trim().lowercase()
-                    if (w.isNotEmpty()) add(w)
-                }
-            }
-        }.getOrDefault(emptySet())
-        cachedBlacklist = raw to parsed
-        return parsed
-    }
-
-    private fun serializeBlacklist(words: Set<String>): String {
-        val arr = JSONArray()
-        words.forEach { arr.put(it) }
-        return arr.toString()
-    }
-
-    private fun parseLongPressActions(raw: String): Map<String, String> {
-        cachedLongPressActions?.let { (cachedRaw, cachedMap) ->
-            if (cachedRaw == raw) return cachedMap
-        }
-        val validActions = TopBarSecondaryAction.entries.map { it.id }.toSet()
-        val parsed = runCatching {
-            val obj = JSONObject(raw)
-            buildMap {
-                putAll(KeyboardConfig.DEFAULT_TOP_BAR_LONG_PRESS)
-                obj.keys().forEach { btnId ->
-                    val actId = obj.optString(btnId, "")
-                    if (actId in validActions) {
-                        put(btnId, actId)
-                    }
-                }
-            }
-        }.getOrDefault(KeyboardConfig.DEFAULT_TOP_BAR_LONG_PRESS)
-        cachedLongPressActions = raw to parsed
-        return parsed
-    }
-
-    private fun serializeLongPressActions(map: Map<String, String>): String {
-        val obj = JSONObject()
-        map.forEach { (k, v) -> obj.put(k, v) }
-        return obj.toString()
-    }
-
-    private fun serializeCustomThemes(list: List<CustomThemeSpec>): String {
-        val arr = JSONArray()
-        list.forEach { t ->
-            arr.put(JSONObject().apply {
-                put("id", t.id)
-                put("name", t.name)
-                put("tray", t.trayColorHex)
-                put("key", t.keyColorHex)
-                put("func", t.funcKeyColorHex)
-                put("text", t.textColorHex)
-                put("accent", t.accentColorHex)
-            })
-        }
-        return arr.toString()
     }
 }

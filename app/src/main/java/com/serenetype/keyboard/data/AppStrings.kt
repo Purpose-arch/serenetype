@@ -1239,3 +1239,46 @@ internal fun AppStrings.topBarSensitiveDesc(): String = when {
     this === AppStrings.UK -> "приватне поле"
     else -> "sensitive"
 }
+
+internal fun AppStrings.stylePresetsTitle(): String = when {
+    this === AppStrings.RU -> "пресеты стиля"
+    this === AppStrings.UK -> "пресети стилю"
+    else -> "style presets"
+}
+
+internal fun AppStrings.labelFor(preset: StylePreset): String = when (preset) {
+    StylePreset.MINIMAL -> when { this === AppStrings.RU -> "минимал"; this === AppStrings.UK -> "мінімал"; else -> "minimal" }
+    StylePreset.IOS_26_GLASS -> when { this === AppStrings.RU -> "стекло"; this === AppStrings.UK -> "скло"; else -> "glass" }
+    StylePreset.CLASSIC -> when { this === AppStrings.RU -> "классика"; this === AppStrings.UK -> "класика"; else -> "classic" }
+    StylePreset.COMPACT -> when { this === AppStrings.RU -> "компакт"; this === AppStrings.UK -> "компакт"; else -> "compact" }
+}
+
+internal fun AppStrings.formFactorTitle(): String = when {
+    this === AppStrings.RU -> "форм-фактор и режимы"
+    this === AppStrings.UK -> "форм-фактор і режими"
+    else -> "form factor & modes"
+}
+
+internal fun AppStrings.oneHandedModeTitle(): String = when {
+    this === AppStrings.RU -> "управление одной рукой"
+    this === AppStrings.UK -> "керування однією рукою"
+    else -> "one-handed mode"
+}
+
+internal fun AppStrings.labelFor(mode: OneHandedMode): String = when (mode) {
+    OneHandedMode.OFF -> when { this === AppStrings.RU -> "выкл"; this === AppStrings.UK -> "вимк"; else -> "off" }
+    OneHandedMode.LEFT -> when { this === AppStrings.RU -> "слева"; this === AppStrings.UK -> "ліворуч"; else -> "left" }
+    OneHandedMode.RIGHT -> when { this === AppStrings.RU -> "справа"; this === AppStrings.UK -> "праворуч"; else -> "right" }
+}
+
+internal fun AppStrings.visualDetailsTitle(): String = when {
+    this === AppStrings.RU -> "детали и эффекты"
+    this === AppStrings.UK -> "деталі та ефекти"
+    else -> "visual details"
+}
+
+internal fun AppStrings.syncConcentricLabel(): String = when {
+    this === AppStrings.RU -> "синхронизировать концентричность"
+    this === AppStrings.UK -> "синхронізувати концентричність"
+    else -> "sync concentric radii"
+}
