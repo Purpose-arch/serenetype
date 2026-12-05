@@ -43,6 +43,8 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.tanh
@@ -185,16 +187,16 @@ internal fun AltCharsPopup(
         if (morphedFromPreview) {
             morphScaleAnim.snapTo(0f)
             contentAlphaAnim.snapTo(0.25f)
-            kotlinx.coroutines.coroutineScope {
-                kotlinx.coroutines.launch { morphScaleAnim.animateTo(1f, SereneMotion.AppleSnappy) }
-                kotlinx.coroutines.launch { contentAlphaAnim.animateTo(1f, tween(110, easing = SereneMotion.AppleEase)) }
+            coroutineScope {
+                launch { morphScaleAnim.animateTo(1f, SereneMotion.AppleSnappy) }
+                launch { contentAlphaAnim.animateTo(1f, tween(110, easing = SereneMotion.AppleEase)) }
             }
         } else {
             morphScaleAnim.snapTo(0f)
             contentAlphaAnim.snapTo(0f)
-            kotlinx.coroutines.coroutineScope {
-                kotlinx.coroutines.launch { morphScaleAnim.animateTo(1f, tween(120, easing = SereneMotion.AppleEase)) }
-                kotlinx.coroutines.launch { contentAlphaAnim.animateTo(1f, tween(120, easing = SereneMotion.AppleEase)) }
+            coroutineScope {
+                launch { morphScaleAnim.animateTo(1f, tween(120, easing = SereneMotion.AppleEase)) }
+                launch { contentAlphaAnim.animateTo(1f, tween(120, easing = SereneMotion.AppleEase)) }
             }
         }
     }
