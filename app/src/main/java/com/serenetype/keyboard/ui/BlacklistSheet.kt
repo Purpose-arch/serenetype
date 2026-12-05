@@ -44,7 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.LocalAppStrings
-import com.serenetype.keyboard.data.blacklistSubtitle
 import com.serenetype.keyboard.theme.SereneMotion
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -84,7 +83,7 @@ internal fun BlacklistSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(s.wordBlacklistCount.replace(" (%d)", "").trim(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     Text(
-                        s.blacklistSubtitle(),
+                        s.blacklistSubtitle,
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

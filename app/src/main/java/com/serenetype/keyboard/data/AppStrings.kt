@@ -1450,3 +1450,9 @@ internal fun AppStrings.introDemoHoldPastePin(): String = when {
     this === AppStrings.UK -> "утримання → вставити / закріпити"
     else -> "hold → paste / pin"
 }
+
+internal fun AppStrings.animTapPreviewHint(): String = when {
+    this === AppStrings.RU -> "нажмите клавишу для превью"
+    this === AppStrings.UK -> "натисніть клавішу для прев'ю"
+    else -> "tap key to preview"
+}
