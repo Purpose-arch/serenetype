@@ -1438,3 +1438,15 @@ internal fun AppStrings.introDemoSpaceLabel(): String = when {
     this === AppStrings.UK -> "пробіл"
     else -> "space"
 }
+
+internal fun AppStrings.introDemoTapOpen(): String = when {
+    this === AppStrings.RU -> "нажатие → открыть"
+    this === AppStrings.UK -> "натиск → відкрити"
+    else -> "tap → open"
+}
+
+internal fun AppStrings.introDemoHoldPastePin(): String = when {
+    this === AppStrings.RU -> "удержание → вставить / закрепить"
+    this === AppStrings.UK -> "утримання → вставити / закріпити"
+    else -> "hold → paste / pin"
+}

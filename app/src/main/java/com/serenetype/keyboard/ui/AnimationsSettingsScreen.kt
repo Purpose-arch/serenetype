@@ -9,6 +9,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.sp
+import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.launch
 
 @Composable
@@ -51,6 +68,10 @@ fun AnimationsSettingsScreen(
                         onSelect = { preset ->
                             scope.launch { repository.applyAnimationPreset(preset) }
                         }
+                    )
+                    AnimLiveKeyPreview(
+                        animPreset = config.animPreset,
+                        hint = s.animTapPreviewHint(),
                     )
                 }
             }
@@ -189,6 +210,71 @@ private fun <T> AnimOptionCard(
                 selectedItem = selected,
                 labelProvider = labelProvider,
                 onSelect = onSelect
+            )
+        }
+    }
+}
+
+@Composable
+private fun AnimLiveKeyPreview(
+    animPreset: AnimationPreset,
+    hint: String,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val animEnabled = animPreset != AnimationPreset.OFF
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) 0.90f else 1f,
+        animationSpec = when (animPreset) {
+            AnimationPreset.OFF -> tween(0)
+            AnimationPreset.BALANCED -> tween(70)
+            else -> SereneMotion.PressSpring
+        },
+        label = "AnimLiveKeyScale",
+    )
+    val bg by animateColorAsState(
+        targetValue = if (isPressed) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        animationSpec = if (animEnabled) tween(90) else tween(0),
+        label = "AnimLiveKeyBg",
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = hint,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Box(
+            modifier = Modifier
+                .size(width = 58.dp, height = 40.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .clip(RoundedCornerShape(10.dp))
+                .background(bg)
+                .border(
+                    0.8.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    RoundedCornerShape(10.dp),
+                )
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    onClick = {},
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "a",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
     }

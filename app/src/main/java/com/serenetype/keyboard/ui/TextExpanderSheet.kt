@@ -46,6 +46,7 @@ fun TextExpanderSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        dragHandle = { GlassSheetDragHandle() },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = SereneTokens.RadiusOuter, topEnd = SereneTokens.RadiusOuter)
     ) {
@@ -182,28 +183,25 @@ fun TextExpanderSheet(
         var expansion by remember(editing) { mutableStateOf(editing?.expansion ?: "") }
         var requireSpace by remember(editing) { mutableStateOf(editing?.requireSpace ?: false) }
 
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showForm = false },
-            shape = SereneTokens.OuterShape,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             title = { Text(if (editing == null) s.expanderNewSnippet else s.expanderEditSnippet, fontWeight = FontWeight.SemiBold) },
-            text = {
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
+                    GlassTextField(
                         value = trigger,
                         onValueChange = { trigger = it.filter { ch -> !ch.isWhitespace() } },
-                        label = { Text(s.expanderTriggerLabel) },
+                        label = s.expanderTriggerLabel,
                         singleLine = true,
-                        shape = SereneTokens.SmallShape,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    OutlinedTextField(
+                    GlassTextField(
                         value = expansion,
                         onValueChange = { expansion = it },
-                        label = { Text(s.expanderExpansionLabel) },
+                        label = s.expanderExpansionLabel,
+                        singleLine = false,
                         minLines = 2,
                         maxLines = 6,
-                        shape = SereneTokens.SmallShape,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Row(
@@ -227,7 +225,10 @@ fun TextExpanderSheet(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showForm = false }) { Text(s.actionCancel) }
+                LiquidGlassPillButton(
+                    text = s.actionCancel,
+                    onClick = { showForm = false },
+                )
             },
             confirmButton = {
                 Button(

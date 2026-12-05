@@ -123,9 +123,11 @@ internal fun TypingSettingsScreen(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                TextButton(onClick = { scope.launch { repository.disableAllHelpers() } }) {
-                    Text(s.disableAll)
-                }
+                LiquidGlassPillButton(
+                    text = s.disableAll,
+                    onClick = { scope.launch { repository.disableAllHelpers() } },
+                    contentColor = MaterialTheme.colorScheme.primary,
+                )
             }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 ExpressiveSwitchRow(s.t9Autocorrect, config.autocorrectEnabled, expressiveShape(0, 4)) {

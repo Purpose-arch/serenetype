@@ -454,24 +454,25 @@ private fun StripBackdropEditor(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
+                GlassTextField(
                     value = hexInput,
                     onValueChange = { hexInput = it.take(7) },
+                    placeholder = strings.hexColorLabel,
                     singleLine = true,
-                    label = { Text(strings.hexColorLabel) },
                     modifier = Modifier.weight(1f)
                 )
-                TextButton(
+                LiquidGlassPillButton(
+                    text = strings.applyHex,
                     onClick = {
                         val clean = hexInput.trim().removePrefix("#")
                         val parsed = clean.toLongOrNull(16)
                         if (clean.length == 6 && parsed != null) {
                             onColorChange(0xFF000000L or parsed)
                         }
-                    }
-                ) {
-                    Text(strings.applyHex)
-                }
+                    },
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
             }
         }
         BottomBackdropType.IMAGE -> {
@@ -489,9 +490,10 @@ private fun StripBackdropEditor(
                     Text(strings.choosePhoto)
                 }
                 if (mediaPath.isNotBlank()) {
-                    TextButton(onClick = onClearMedia) {
-                        Text(strings.clearMedia)
-                    }
+                    LiquidGlassPillButton(
+                        text = strings.clearMedia,
+                        onClick = onClearMedia,
+                    )
                 }
             }
         }
@@ -510,9 +512,10 @@ private fun StripBackdropEditor(
                     Text(strings.chooseVideoOrGif)
                 }
                 if (mediaPath.isNotBlank()) {
-                    TextButton(onClick = onClearMedia) {
-                        Text(strings.clearMedia)
-                    }
+                    LiquidGlassPillButton(
+                        text = strings.clearMedia,
+                        onClick = onClearMedia,
+                    )
                 }
             }
         }

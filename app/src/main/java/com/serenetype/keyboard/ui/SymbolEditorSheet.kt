@@ -357,7 +357,7 @@ fun InteractiveSymbolEditor(
             editTarget = null
         }
 
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { editTarget = null },
             title = {
                 Row(
@@ -386,17 +386,16 @@ fun InteractiveSymbolEditor(
                     )
                 }
             },
-            text = {
+            content = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
+                    GlassTextField(
                         value = dialogInput,
                         onValueChange = { input ->
                             val clean = input.filter { !it.isWhitespace() }
                             dialogInput = if (allowMultiChar) clean else lastGrapheme(clean)
                         },
-                        label = { Text(if (allowMultiChar) when { str === AppStrings.RU -> "символ или короткий текст"; str === AppStrings.UK -> "символ або короткий текст"; else -> "symbol or short text" } else when { str === AppStrings.RU -> "один символ"; str === AppStrings.UK -> "один символ"; else -> "single symbol" }) },
+                        label = if (allowMultiChar) when { str === AppStrings.RU -> "символ или короткий текст"; str === AppStrings.UK -> "символ або короткий текст"; else -> "symbol or short text" } else when { str === AppStrings.RU -> "один символ"; str === AppStrings.UK -> "один символ"; else -> "single symbol" },
                         singleLine = true,
-                        shape = SereneTokens.SmallShape,
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(str.presetsLabel, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -427,16 +426,19 @@ fun InteractiveSymbolEditor(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { editTarget = null }) { Text(str.actionCancel) }
+                LiquidGlassPillButton(
+                    text = str.actionCancel,
+                    onClick = { editTarget = null },
+                )
             },
             confirmButton = {
-                Button(
+                LiquidGlassPillButton(
+                    text = if (isAddingQuick) str.actionAdd else str.actionSave,
                     enabled = dialogInput.isNotBlank(),
                     onClick = { commitSingleChar(dialogInput) },
-                    shape = SereneTokens.SmallShape
-                ) {
-                    Text(if (isAddingQuick) str.actionAdd else str.actionSave)
-                }
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                )
             }
         )
     }

@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.blacklistSubtitle
 import com.serenetype.keyboard.theme.SereneMotion
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -63,6 +64,7 @@ internal fun BlacklistSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        dragHandle = { GlassSheetDragHandle() },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = SereneTokens.RadiusOuter, topEnd = SereneTokens.RadiusOuter)
     ) {
@@ -82,15 +84,18 @@ internal fun BlacklistSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(s.wordBlacklistCount.replace(" (%d)", "").trim(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "blocked words are never suggested or learned",
+                        s.blacklistSubtitle(),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 if (sortedWords.isNotEmpty()) {
-                    TextButton(onClick = onClearAll) {
-                        Text(s.actionClearAll)
-                    }
+                    LiquidGlassPillButton(
+                        text = s.actionClearAll,
+                        onClick = onClearAll,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                    )
                 }
             }
 
@@ -99,12 +104,11 @@ internal fun BlacklistSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
+                GlassTextField(
                     value = input,
                     onValueChange = { raw -> input = raw.filter { !it.isWhitespace() } },
-                    label = { Text(s.blacklistWordLabel) },
+                    placeholder = s.blacklistWordLabel,
                     singleLine = true,
-                    shape = SereneTokens.InnerShape,
                     modifier = Modifier.weight(1f)
                 )
                 Button(

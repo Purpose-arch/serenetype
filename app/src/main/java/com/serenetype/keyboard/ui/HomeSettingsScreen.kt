@@ -103,16 +103,17 @@ internal fun HomeSettingsScreen(
                             ) {
                                 Text(appStringRes(if (isEnabled) R.string.setup_enabled else R.string.setup_enable))
                             }
-                            FilledTonalButton(
+                            LiquidGlassPillButton(
+                                text = appStringRes(if (isSelected) R.string.setup_selected else R.string.setup_select),
                                 onClick = {
                                     imm?.showInputMethodPicker()
                                     onRefreshImeStatus()
                                 },
-                                modifier = Modifier.weight(1f),
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                                 shape = SereneTokens.InnerShape,
-                            ) {
-                                Text(appStringRes(if (isSelected) R.string.setup_selected else R.string.setup_select))
-                            }
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                 }
@@ -131,12 +132,12 @@ internal fun HomeSettingsScreen(
                 enter = expandVertically(SereneMotion.AppleResize) + fadeIn(tween(170, easing = SereneMotion.AppleEase)),
                 exit = shrinkVertically(SereneMotion.AppleResize) + fadeOut(tween(120, easing = SereneMotion.AppleEase)),
             ) {
-                OutlinedTextField(
+                GlassTextField(
                     value = testText,
                     onValueChange = onTestTextChange,
-                    placeholder = { Text(appStringRes(R.string.test_placeholder)) },
+                    placeholder = appStringRes(R.string.test_placeholder),
+                    singleLine = false,
                     maxLines = 3,
-                    shape = SereneTokens.InnerShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(testFocusRequester)

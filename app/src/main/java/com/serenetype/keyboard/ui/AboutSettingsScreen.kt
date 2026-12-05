@@ -119,13 +119,14 @@ internal fun AboutSettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FilledTonalButton(
+                        LiquidGlassPillButton(
+                            text = appStringRes(R.string.backup_export),
                             onClick = onExportClick,
-                            modifier = Modifier.weight(1f),
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             shape = SereneTokens.InnerShape,
-                        ) {
-                            Text(appStringRes(R.string.backup_export))
-                        }
+                            modifier = Modifier.weight(1f),
+                        )
                         Button(
                             onClick = onImportClick,
                             modifier = Modifier.weight(1f),

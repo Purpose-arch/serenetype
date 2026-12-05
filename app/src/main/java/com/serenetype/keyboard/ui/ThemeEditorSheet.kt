@@ -98,6 +98,7 @@ fun ThemeEditorDialog(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        dragHandle = { GlassSheetDragHandle() },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = RoundedCornerShape(topStart = SereneTokens.RadiusOuter, topEnd = SereneTokens.RadiusOuter),
     ) {
@@ -120,12 +121,11 @@ fun ThemeEditorDialog(
                 palette = previewPalette
             )
 
-            OutlinedTextField(
+            GlassTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text(s.themeNameLabel) },
+                label = s.themeNameLabel,
                 singleLine = true,
-                shape = SereneTokens.InnerShape,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -225,12 +225,11 @@ private fun ColorFieldRow(
                     modifier = Modifier.size(16.dp)
                 )
             }
-            OutlinedTextField(
+            GlassTextField(
                 value = hex,
                 onValueChange = onChange,
                 isError = !isValid,
                 singleLine = true,
-                shape = SereneTokens.SmallShape,
                 modifier = Modifier.width(126.dp),
                 textStyle = MaterialTheme.typography.bodySmall
             )
@@ -273,7 +272,7 @@ private fun ColorWheelPickerDialog(
         )
     }
 
-    AlertDialog(
+    GlassDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(
@@ -290,7 +289,7 @@ private fun ColorWheelPickerDialog(
                 Text(title, fontWeight = FontWeight.SemiBold)
             }
         },
-        text = {
+        content = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -443,7 +442,7 @@ private fun ColorWheelPickerDialog(
                     }
                 }
 
-                OutlinedTextField(
+                GlassTextField(
                     value = hexText,
                     onValueChange = { raw ->
                         hexText = raw
@@ -456,10 +455,9 @@ private fun ColorWheelPickerDialog(
                             value = hsv[2]
                         }
                     },
-                    label = { Text("hex") },
+                    label = "hex",
                     isError = !hexValid,
                     singleLine = true,
-                    shape = SereneTokens.SmallShape,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -481,7 +479,10 @@ private fun ColorWheelPickerDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(str.actionCancel) }
+            LiquidGlassPillButton(
+                text = str.actionCancel,
+                onClick = onDismiss,
+            )
         }
     )
 }

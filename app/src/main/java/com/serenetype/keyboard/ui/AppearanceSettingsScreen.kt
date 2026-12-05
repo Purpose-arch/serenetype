@@ -253,7 +253,7 @@ internal fun AppearanceSettingsScreen(
                             repository.setFloat("cornerRadius", syncedKey)
                         }
                     },
-                    shape = SereneTokens.InnerShape,
+                    shape = androidx.compose.foundation.shape.CircleShape,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(
