@@ -79,7 +79,7 @@ internal class KeyPreviewController(private val scope: CoroutineScope) {
         val cur = active ?: return
         if (cur.pointerId != pointerId) return
         val elapsed = SystemClock.uptimeMillis() - cur.shownAtMs
-        val lingerMs = (120L - elapsed).coerceAtLeast(40L)
+        val lingerMs = (95L - elapsed).coerceAtLeast(30L)
         hideJob?.cancel()
         hideJob = scope.launch {
             delay(lingerMs)
@@ -141,7 +141,9 @@ internal fun KeyPreviewOverlay(
     val minYPx = with(density) { 2.dp.toPx() }
     val gapYPx = with(density) { 8.dp.toPx() }
     val liftStartPx = with(density) { 10.dp.toPx() }
-    val settleDropPx = with(density) { 5.dp.toPx() }
+    val settleDropPx = with(density) { 3.dp.toPx() }
+    val slideMaxDistXPx = with(density) { 130.dp.toPx() }
+    val slideMaxDistYPx = with(density) { 90.dp.toPx() }
     val shape = remember { RoundedCornerShape(16.dp) }
     val isDark = palette.keyBackground.luminance() < 0.5f
     val glassSheenBrush = remember(palette.keyBackground, isDark) {
@@ -167,21 +169,26 @@ internal fun KeyPreviewOverlay(
     val isVisible = preview != null
     var wasVisible by remember { mutableStateOf(false) }
     val animAlpha = remember { Animatable(0f) }
-    val popScale = remember { Animatable(0.84f) }
+    val popScale = remember { Animatable(0.82f) }
     val liftOffsetPx = remember { Animatable(0f) }
+    val animCenterX = remember { Animatable(0f) }
+    val animTopY = remember { Animatable(0f) }
 
     LaunchedEffect(isVisible, preview?.pointerId, preview?.label) {
-        if (isVisible) {
+        val currentPreview = preview
+        if (currentPreview != null) {
             val freshOpen = !wasVisible
             wasVisible = true
             if (freshOpen) {
+                animCenterX.snapTo(currentPreview.centerX)
+                animTopY.snapTo(currentPreview.topY)
                 coroutineScope {
                     launch {
-                        animAlpha.snapTo(0.60f)
-                        animAlpha.animateTo(1f, tween(45, easing = SereneMotion.SmoothEase))
+                        animAlpha.snapTo(0.35f)
+                        animAlpha.animateTo(1f, tween(65, easing = SereneMotion.SmoothEase))
                     }
                     launch {
-                        popScale.snapTo(0.82f)
+                        popScale.snapTo(0.80f)
                         popScale.animateTo(1f, SereneMotion.AppleSnappy)
                     }
                     launch {
@@ -190,21 +197,36 @@ internal fun KeyPreviewOverlay(
                     }
                 }
             } else {
+                val dx = kotlin.math.abs(currentPreview.centerX - animCenterX.value)
+                val dy = kotlin.math.abs(currentPreview.topY - animTopY.value)
+                val closeMove = dx <= slideMaxDistXPx && dy <= slideMaxDistYPx
                 coroutineScope {
                     launch { animAlpha.snapTo(1f) }
                     launch { liftOffsetPx.snapTo(0f) }
-                    launch {
-                        popScale.snapTo(0.93f)
-                        popScale.animateTo(1f, SereneMotion.AppleInteractive)
+                    if (closeMove) {
+                        val posSpec = spring<Float>(dampingRatio = 0.92f, stiffness = 1400f)
+                        launch { animCenterX.animateTo(currentPreview.centerX, posSpec) }
+                        launch { animTopY.animateTo(currentPreview.topY, posSpec) }
+                        launch {
+                            popScale.snapTo(0.95f)
+                            popScale.animateTo(1f, SereneMotion.AppleInteractive)
+                        }
+                    } else {
+                        animCenterX.snapTo(currentPreview.centerX)
+                        animTopY.snapTo(currentPreview.topY)
+                        launch {
+                            popScale.snapTo(0.88f)
+                            popScale.animateTo(1f, SereneMotion.AppleInteractive)
+                        }
                     }
                 }
             }
         } else {
             wasVisible = false
             coroutineScope {
-                launch { animAlpha.animateTo(0f, tween(110, easing = SereneMotion.SmoothEase)) }
-                launch { popScale.animateTo(0.88f, tween(110, easing = SereneMotion.SmoothEase)) }
-                launch { liftOffsetPx.animateTo(settleDropPx, tween(110, easing = SereneMotion.SmoothEase)) }
+                launch { animAlpha.animateTo(0f, tween(85, easing = SereneMotion.AppleEase)) }
+                launch { popScale.animateTo(0.88f, tween(85, easing = SereneMotion.AppleEase)) }
+                launch { liftOffsetPx.animateTo(settleDropPx, tween(85, easing = SereneMotion.AppleEase)) }
             }
         }
     }
@@ -229,8 +251,10 @@ internal fun KeyPreviewOverlay(
                     val maxXPx = if (containerWidthPx > boxWPx + minXPx * 2f) {
                         containerWidthPx - boxWPx - minXPx
                     } else minXPx
-                    translationX = (lastPos.centerX - boxWPx / 2f).coerceIn(minXPx, maxXPx)
-                    translationY = (lastPos.topY - boxHPx - gapYPx).coerceAtLeast(minYPx) + liftOffsetPx.value
+                    val cx = if (animCenterX.value > 0f) animCenterX.value else lastPos.centerX
+                    val ty = if (animTopY.value > 0f) animTopY.value else lastPos.topY
+                    translationX = (cx - boxWPx / 2f).coerceIn(minXPx, maxXPx)
+                    translationY = (ty - boxHPx - gapYPx).coerceAtLeast(minYPx) + liftOffsetPx.value
                 }
             }
             .width(boxW)

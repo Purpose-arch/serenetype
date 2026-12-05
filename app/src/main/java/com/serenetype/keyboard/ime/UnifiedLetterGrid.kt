@@ -770,6 +770,7 @@ internal fun KeyRowsGrid(
                                             palette = palette,
                                             glassRimEnabled = config.glassSpecularRim,
                                             showKeyBorder = config.showKeyBorder,
+                                            morphedFromPreview = config.showKeyPopup,
                                             containerWidthPx = rootWidthPx,
                                             showAlts = gridAltsKey == key,
                                             altsSelectedIdx = if (gridAltsKey == key) gridAltsSelectedIdx else -1,

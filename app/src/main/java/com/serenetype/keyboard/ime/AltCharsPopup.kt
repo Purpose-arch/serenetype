@@ -22,7 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -103,6 +104,7 @@ internal fun AltCharsPopup(
     palette: KeyboardPalette,
     glassRimEnabled: Boolean = false,
     showKeyBorder: Boolean = false,
+    morphedFromPreview: Boolean = false,
     onDismiss: () -> Unit,
     onSelectAlt: (String) -> Unit
 ) {
@@ -112,7 +114,11 @@ internal fun AltCharsPopup(
     val altGapPx = with(density) { 4.dp.toPx() }
     val altPadPx = with(density) { 6.dp.toPx() }
     val altMarginPx = with(density) { 4.dp.toPx() }
-    val altOffsetY = with(density) { (-58).dp.roundToPx() }
+    val altOffsetY = with(density) { (-62).dp.roundToPx() }
+    val previewWidthPx = with(density) { 50.dp.toPx() }
+    val cornerRadPx = with(density) { 16.dp.toPx() }
+    val rimWidthPx = with(density) { 0.9.dp.toPx() }
+    val shadowDropPx = with(density) { 2.5.dp.toPx() }
     val pillRadiusPx = with(density) { 11.dp.toPx() }
     val pillStrokePx = with(density) { 0.85.dp.toPx() }
 
@@ -162,13 +168,41 @@ internal fun AltCharsPopup(
         val bot = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
         Brush.verticalGradient(listOf(top, bot))
     }
-    val popupShape = remember { RoundedCornerShape(16.dp) }
-
-    val enterAnim = remember(alts) { Animatable(0f) }
-    LaunchedEffect(alts) {
-        enterAnim.snapTo(0f)
-        enterAnim.animateTo(1f, tween(110, easing = SereneMotion.AppleEase))
+    val isDark = palette.keyBackground.luminance() < 0.5f
+    val glassSheenBrush = remember(palette.keyBackground, isDark) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (isDark) 0.10f else 0.35f),
+                Color.Transparent,
+                Color.Black.copy(alpha = if (isDark) 0.08f else 0.03f)
+            )
+        )
     }
+
+    val morphScaleAnim = remember(alts) { Animatable(0f) }
+    val contentAlphaAnim = remember(alts) { Animatable(if (morphedFromPreview) 0.25f else 0f) }
+    LaunchedEffect(alts, morphedFromPreview) {
+        if (morphedFromPreview) {
+            morphScaleAnim.snapTo(0f)
+            contentAlphaAnim.snapTo(0.25f)
+            kotlinx.coroutines.coroutineScope {
+                kotlinx.coroutines.launch { morphScaleAnim.animateTo(1f, SereneMotion.AppleSnappy) }
+                kotlinx.coroutines.launch { contentAlphaAnim.animateTo(1f, tween(110, easing = SereneMotion.AppleEase)) }
+            }
+        } else {
+            morphScaleAnim.snapTo(0f)
+            contentAlphaAnim.snapTo(0f)
+            kotlinx.coroutines.coroutineScope {
+                kotlinx.coroutines.launch { morphScaleAnim.animateTo(1f, tween(120, easing = SereneMotion.AppleEase)) }
+                kotlinx.coroutines.launch { contentAlphaAnim.animateTo(1f, tween(120, easing = SereneMotion.AppleEase)) }
+            }
+        }
+    }
+
+    val startRatioX = (previewWidthPx / popupW.coerceAtLeast(1f)).coerceIn(0.28f, 0.92f)
+    val pivotFractionX = if (hasValidAnchor && popupW > 0f) {
+        ((anchorCenterX - clampedLeft) / popupW).coerceIn(0.12f, 0.88f)
+    } else 0.5f
 
     Popup(
         alignment = Alignment.TopCenter,
@@ -179,28 +213,57 @@ internal fun AltCharsPopup(
         Box(
             modifier = Modifier
                 .graphicsLayer {
-                    val p = enterAnim.value
-                    val s = 0.92f + 0.08f * p
-                    scaleX = s
-                    scaleY = s
-                    alpha = p.coerceIn(0f, 1f)
+                    val p = morphScaleAnim.value.coerceIn(0f, 1.08f)
+                    if (morphedFromPreview) {
+                        transformOrigin = TransformOrigin(pivotFractionX, 0.5f)
+                        scaleX = startRatioX + (1f - startRatioX) * p
+                        scaleY = 0.96f + 0.04f * p.coerceIn(0f, 1f)
+                        alpha = 1f
+                    } else {
+                        val s = 0.92f + 0.08f * p
+                        scaleX = s
+                        scaleY = s
+                        alpha = p.coerceIn(0f, 1f)
+                    }
                 }
-                .shadow(
-                    elevation = 10.dp,
-                    shape = popupShape,
-                    ambientColor = Color.Black.copy(alpha = 0.24f),
-                    spotColor = Color.Black.copy(alpha = 0.28f)
-                )
-                .clip(popupShape)
-                .background(palette.keyBackground)
-                .then(
-                    if (showOuterRim) Modifier.border(0.85.dp, outerRimBrush, popupShape)
-                    else Modifier
-                )
-                .padding(6.dp)
+                .drawBehind {
+                    val cr = CornerRadius(cornerRadPx, cornerRadPx)
+                    drawRoundRect(
+                        color = Color.Black.copy(alpha = 0.16f),
+                        topLeft = Offset(0f, shadowDropPx),
+                        size = Size(size.width, size.height),
+                        cornerRadius = cr
+                    )
+                    drawRoundRect(
+                        color = palette.keyBackground,
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = cr
+                    )
+                    if (glassRimEnabled) {
+                        drawRoundRect(
+                            brush = glassSheenBrush,
+                            topLeft = Offset.Zero,
+                            size = size,
+                            cornerRadius = cr
+                        )
+                    }
+                    if (showOuterRim) {
+                        drawRoundRect(
+                            brush = outerRimBrush,
+                            topLeft = Offset.Zero,
+                            size = size,
+                            cornerRadius = cr,
+                            style = Stroke(width = rimWidthPx)
+                        )
+                    }
+                }
+                .padding(horizontal = 6.dp, vertical = 8.dp)
         ) {
             Row(
-                modifier = Modifier.drawBehind {
+                modifier = Modifier
+                    .graphicsLayer { alpha = contentAlphaAnim.value }
+                    .drawBehind {
                     if (selectedIdx in alts.indices) {
                         val baseLeft = pillIndexAnim.value * stepPx
                         // Tanh sticky pull toward finger (asymptotically bounded, zero boundary jumps)

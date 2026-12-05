@@ -34,7 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.QuickPopupAnim
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -88,20 +89,32 @@ internal fun QuickSymbolOverlay(
         val bot = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
         Brush.verticalGradient(listOf(top, bot))
     }
-    val popupShape = remember { RoundedCornerShape(16.dp) }
+    val isDark = palette.keyBackground.luminance() < 0.5f
+    val glassSheenBrush = remember(palette.keyBackground, isDark) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (isDark) 0.10f else 0.35f),
+                Color.Transparent,
+                Color.Black.copy(alpha = if (isDark) 0.08f else 0.03f)
+            )
+        )
+    }
+    val cornerRadPx = with(density) { 16.dp.toPx() }
+    val rimWidthPx = with(density) { 0.9.dp.toPx() }
+    val shadowDropPx = with(density) { 2.5.dp.toPx() }
 
     AnimatedVisibility(
         visible = visible && quickSymbols.isNotEmpty(),
         enter = when (config.quickSymbolPopupAnim) {
             QuickPopupAnim.NONE -> EnterTransition.None
-            QuickPopupAnim.POP -> fadeIn(tween(80)) + scaleIn(tween(110), initialScale = 0.90f)
-            QuickPopupAnim.FADE -> fadeIn(tween(110))
-            QuickPopupAnim.SLIDE_UP -> fadeIn(tween(100)) + slideInVertically(tween(130)) { it / 3 }
+            QuickPopupAnim.POP -> fadeIn(tween(85, easing = SereneMotion.SmoothEase)) + scaleIn(SereneMotion.AppleSnappy, initialScale = 0.88f)
+            QuickPopupAnim.FADE -> fadeIn(tween(110, easing = SereneMotion.AppleEase))
+            QuickPopupAnim.SLIDE_UP -> fadeIn(tween(100, easing = SereneMotion.AppleEase)) + slideInVertically(SereneMotion.AppleSnappyOffset) { it / 3 }
         },
         exit = when (config.quickSymbolPopupAnim) {
             QuickPopupAnim.NONE -> ExitTransition.None
-            QuickPopupAnim.POP, QuickPopupAnim.FADE -> fadeOut(tween(70))
-            QuickPopupAnim.SLIDE_UP -> fadeOut(tween(80)) + slideOutVertically(tween(90)) { it / 4 }
+            QuickPopupAnim.POP, QuickPopupAnim.FADE -> fadeOut(tween(80, easing = SereneMotion.AppleEase))
+            QuickPopupAnim.SLIDE_UP -> fadeOut(tween(80, easing = SereneMotion.AppleEase)) + slideOutVertically(tween(90, easing = SereneMotion.AppleEase)) { it / 4 }
         },
         modifier = modifier
             .padding(bottom = (bottomClearanceDp ?: (config.bottomPaddingDp + config.keyHeightDp + config.verticalGapDp + 8f)).dp)
@@ -174,18 +187,38 @@ internal fun QuickSymbolOverlay(
         Column(
             modifier = Modifier
                 .onGloballyPositioned { coords -> onBoundsChange(coords.boundsInRoot()) }
-                .shadow(
-                    elevation = 10.dp,
-                    shape = popupShape,
-                    ambientColor = Color.Black.copy(alpha = 0.24f),
-                    spotColor = Color.Black.copy(alpha = 0.28f)
-                )
-                .clip(popupShape)
-                .background(palette.keyBackground)
-                .then(
-                    if (showOuterRim) Modifier.border(0.85.dp, outerRimBrush, popupShape)
-                    else Modifier
-                )
+                .drawBehind {
+                    val cr = CornerRadius(cornerRadPx, cornerRadPx)
+                    drawRoundRect(
+                        color = Color.Black.copy(alpha = 0.16f),
+                        topLeft = Offset(0f, shadowDropPx),
+                        size = Size(size.width, size.height),
+                        cornerRadius = cr
+                    )
+                    drawRoundRect(
+                        color = palette.keyBackground,
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = cr
+                    )
+                    if (config.glassSpecularRim) {
+                        drawRoundRect(
+                            brush = glassSheenBrush,
+                            topLeft = Offset.Zero,
+                            size = size,
+                            cornerRadius = cr
+                        )
+                    }
+                    if (showOuterRim) {
+                        drawRoundRect(
+                            brush = outerRimBrush,
+                            topLeft = Offset.Zero,
+                            size = size,
+                            cornerRadius = cr,
+                            style = Stroke(width = rimWidthPx)
+                        )
+                    }
+                }
                 .padding(padDp)
                 .drawBehind {
                     if (pillAlpha > 0.01f) {
