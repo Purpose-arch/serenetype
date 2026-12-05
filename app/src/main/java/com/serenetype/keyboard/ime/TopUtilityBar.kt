@@ -71,6 +71,7 @@ internal fun TopUtilityBar(
     config: KeyboardConfig,
     palette: KeyboardPalette,
     isSplitActive: Boolean = false,
+    isOneHandedActive: Boolean = false,
     concentricOuterDp: Float = config.topBarCornerRadiusDp,
     modifier: Modifier = Modifier,
     canTriggerAction: (Long) -> Boolean = { true },
@@ -111,7 +112,8 @@ internal fun TopUtilityBar(
             val selected = (id == "EMOJI" && activeLayer == KeyboardLayer.EMOJI) ||
                 (id == "CLIPBOARD" && activeLayer == KeyboardLayer.CLIPBOARD) ||
                 (id == "FLOATING" && config.floatingModeEnabled) ||
-                (id == "SPLIT" && isSplitActive)
+                (id == "SPLIT" && isSplitActive) ||
+                (id == "ONE_HANDED" && isOneHandedActive)
             val isConfirmed = confirmedId == id
             val isPulsing = pulseId == id
             val supportsConfirm = id == "COPY" || id == "PASTE" || id == "CUT"

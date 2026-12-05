@@ -37,7 +37,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -180,7 +179,6 @@ private fun SereneSettingsApp(
     }
 
     var route by remember { mutableStateOf(SettingsRoute.HOME) }
-    var showTestBox by remember { mutableStateOf(false) }
     var testText by remember { mutableStateOf("") }
     var editingTheme by remember { mutableStateOf<CustomThemeSpec?>(null) }
     var showEditor by remember { mutableStateOf(false) }
@@ -368,17 +366,7 @@ private fun SereneSettingsApp(
                         }
                     }
                 },
-                actions = {
-                    AnimatedVisibility(
-                        visible = route == SettingsRoute.HOME,
-                        enter = fadeIn(tween(170, easing = SereneMotion.AppleEase)) + scaleIn(SereneMotion.AppleSnappy, initialScale = 0.84f),
-                        exit = fadeOut(tween(120, easing = SereneMotion.AppleEase)) + scaleOut(SereneMotion.AppleSnappy, targetScale = 0.84f),
-                    ) {
-                        IconButton(onClick = { showTestBox = !showTestBox }) {
-                            Icon(Icons.Rounded.Keyboard, contentDescription = appStringRes(R.string.action_test))
-                        }
-                    }
-                },
+
             )
         },
     ) { padding ->
@@ -405,7 +393,6 @@ private fun SereneSettingsApp(
                     imm = imm,
                     isEnabled = isEnabled,
                     isSelected = isSelected,
-                    showTestBox = showTestBox,
                     testText = testText,
                     onTestTextChange = { testText = it },
                     onRefreshImeStatus = ::refreshImeStatus,

@@ -984,6 +984,11 @@ internal fun AppStrings.labelFor(btn: TopBarButton): String = when (btn) {
         this === AppStrings.UK -> "розділення"
         else -> "split"
     }
+    TopBarButton.ONE_HANDED -> when {
+        this === AppStrings.RU -> "одной рукой"
+        this === AppStrings.UK -> "однією рукою"
+        else -> "one-handed"
+    }
 }
 
 internal fun AppStrings.labelFor(action: SpacebarLongPressAction): String = when (action) {
@@ -1001,6 +1006,11 @@ internal fun AppStrings.labelFor(action: SpacebarLongPressAction): String = when
         this === AppStrings.RU -> "плавающая"
         this === AppStrings.UK -> "плаваюча"
         else -> "floating"
+    }
+    SpacebarLongPressAction.ONE_HANDED -> when {
+        this === AppStrings.RU -> "одной рукой"
+        this === AppStrings.UK -> "однією рукою"
+        else -> "one-handed"
     }
     SpacebarLongPressAction.SWITCH_LANGUAGE -> when {
         this === AppStrings.RU -> "язык"
@@ -1158,6 +1168,24 @@ internal fun AppStrings.imeFullWidthLabel(): String = when {
     this === AppStrings.RU -> "на всю ширину"
     this === AppStrings.UK -> "на всю ширину"
     else -> "full width"
+}
+
+internal fun AppStrings.oneHandedFlipLabel(): String = when {
+    this === AppStrings.RU -> "сменить сторону"
+    this === AppStrings.UK -> "змінити сторону"
+    else -> "switch side"
+}
+
+internal fun AppStrings.floatingDockLabel(): String = when {
+    this === AppStrings.RU -> "прикрепить"
+    this === AppStrings.UK -> "закріпити"
+    else -> "dock"
+}
+
+internal fun AppStrings.floatingCenterLabel(): String = when {
+    this === AppStrings.RU -> "по центру"
+    this === AppStrings.UK -> "по центру"
+    else -> "center"
 }
 
 internal fun AppStrings.clipClearLabel(): String = when {
@@ -1499,8 +1527,38 @@ internal fun AppStrings.introDemoHoldPastePin(): String = when {
     else -> "hold → paste / pin"
 }
 
-internal fun AppStrings.animTapPreviewHint(): String = when {
-    this === AppStrings.RU -> "нажмите клавишу для превью"
-    this === AppStrings.UK -> "натисніть клавішу для прев'ю"
-    else -> "tap key to preview"
+internal fun AppStrings.searchSettingsPlaceholder(): String = when {
+    this === AppStrings.RU -> "поиск по настройкам или тест ввода..."
+    this === AppStrings.UK -> "пошук по налаштуваннях або тест вводу..."
+    else -> "search settings or test typing..."
+}
+
+internal fun AppStrings.searchClearDesc(): String = when {
+    this === AppStrings.RU -> "очистить поиск"
+    this === AppStrings.UK -> "очистити пошук"
+    else -> "clear search"
+}
+
+internal fun AppStrings.searchNoResults(query: String): String = when {
+    this === AppStrings.RU -> "по запросу «$query» настройки не найдены"
+    this === AppStrings.UK -> "за запитом «$query» налаштування не знайдено"
+    else -> "no settings found for "$query""
+}
+
+internal fun AppStrings.searchTryKeywordsHint(): String = when {
+    this === AppStrings.RU -> "попробуйте: стекло, курсор, otp, вибро, фон, бекап"
+    this === AppStrings.UK -> "спробуйте: скло, курсор, otp, вібро, фон, бекап"
+    else -> "try: glass, cursor, otp, haptic, backdrop, backup"
+}
+
+internal fun AppStrings.searchBlacklistTitle(): String = when {
+    this === AppStrings.RU -> "чёрный список слов"
+    this === AppStrings.UK -> "чорний список слів"
+    else -> "word blacklist"
+}
+
+internal fun AppStrings.searchDictionariesTitle(): String = when {
+    this === AppStrings.RU -> "словари и обучение"
+    this === AppStrings.UK -> "словники та навчання"
+    else -> "dictionaries & learning"
 }

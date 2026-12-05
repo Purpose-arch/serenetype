@@ -220,6 +220,13 @@ class SereneInputMethodService : InputMethodService(),
                 SideEffect {
                     latestConfig = config
                 }
+                LaunchedEffect(config.floatingModeEnabled) {
+                    if (!config.floatingModeEnabled) {
+                        isFloatingDragging = false
+                        floatingCardBounds = null
+                    }
+                    scheduleInsetsRefresh()
+                }
                 LaunchedEffect(pinnedClips) {
                     clipboardHistoryManager.updatePinnedClips(pinnedClips)
                 }
@@ -458,7 +465,19 @@ class SereneInputMethodService : InputMethodService(),
                     inlineAutofillChips = inlineAutofillChips,
                     forceNumpad = forceNumpad,
                     onSetOneHandedMode = { mode ->
-                        serviceScope.launch(Dispatchers.IO) { repository.setOneHandedMode(mode) }
+                        if (mode != OneHandedMode.OFF && latestConfig.floatingModeEnabled) {
+                            latestConfig = latestConfig.copy(floatingModeEnabled = false, oneHandedMode = mode)
+                            isFloatingDragging = false
+                            floatingCardBounds = null
+                            scheduleInsetsRefresh()
+                            serviceScope.launch(Dispatchers.IO) {
+                                repository.setFloatingModeEnabled(false)
+                                repository.setOneHandedMode(mode)
+                            }
+                        } else {
+                            latestConfig = latestConfig.copy(oneHandedMode = mode)
+                            serviceScope.launch(Dispatchers.IO) { repository.setOneHandedMode(mode) }
+                        }
                     },
                     onToggleSplit = { enable ->
                         val nextMode = if (enable) SplitKeyboardMode.ON else SplitKeyboardMode.OFF

@@ -80,6 +80,7 @@ enum class SpacebarLongPressAction(val id: String, val label: String) {
     CURSOR("cursor", "cursor"),
     SPLIT_KEYBOARD("split", "split"),
     FLOATING_MODE("floating", "floating"),
+    ONE_HANDED("one_handed", "one-handed"),
     SWITCH_LANGUAGE("language", "language"),
     NONE("none", "off");
 
@@ -170,7 +171,8 @@ enum class TopBarButton(val id: String, val label: String) {
     CUT("CUT", "cut"),
     UNDO("UNDO", "undo"),
     FLOATING("FLOATING", "floating"),
-    SPLIT("SPLIT", "split")
+    SPLIT("SPLIT", "split"),
+    ONE_HANDED("ONE_HANDED", "one-handed")
 }
 
 enum class TopBarSecondaryAction(val id: String, val label: String) {

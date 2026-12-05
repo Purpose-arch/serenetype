@@ -48,6 +48,7 @@ internal fun KeyboardTopSection(
     layer: KeyboardLayer,
     isFloating: Boolean,
     isSplitActive: Boolean,
+    isOneHandedActive: Boolean = false,
     isEmojiSearchActive: Boolean,
     emojiSearchQuery: String,
     oneTimeSensitiveClip: String?,
@@ -243,7 +244,8 @@ internal fun KeyboardTopSection(
                                                 selected = (id == "EMOJI" && layer == KeyboardLayer.EMOJI) ||
                                                     (id == "CLIPBOARD" && layer == KeyboardLayer.CLIPBOARD) ||
                                                     (id == "FLOATING" && isFloating) ||
-                                                    (id == "SPLIT" && isSplitActive),
+                                                    (id == "SPLIT" && isSplitActive) ||
+                                                    (id == "ONE_HANDED" && isOneHandedActive),
                                                 config = config,
                                                 palette = palette,
                                                 topStartOverrideDp = if (idx == 0) concentricTopOuterDp else null,
@@ -272,6 +274,7 @@ internal fun KeyboardTopSection(
                                 config = config,
                                 palette = palette,
                                 isSplitActive = isSplitActive,
+                                isOneHandedActive = isOneHandedActive,
                                 concentricOuterDp = concentricTopOuterDp,
                                 modifier = Modifier.padding(horizontal = topBarExtraSideDp.dp),
                                 canTriggerAction = canTriggerUtilityTap,

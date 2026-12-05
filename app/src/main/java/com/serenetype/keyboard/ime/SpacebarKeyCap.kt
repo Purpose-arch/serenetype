@@ -71,6 +71,7 @@ internal fun SpacebarKeyCap(
     onMoveCursor: (Int) -> Unit = {},
     onToggleSplit: () -> Unit = {},
     onToggleFloating: () -> Unit = {},
+    onToggleOneHanded: () -> Unit = {},
     onLightHaptic: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
@@ -88,6 +89,7 @@ internal fun SpacebarKeyCap(
     val latestOnMoveCursor by rememberUpdatedState(onMoveCursor)
     val latestOnToggleSplit by rememberUpdatedState(onToggleSplit)
     val latestOnToggleFloating by rememberUpdatedState(onToggleFloating)
+    val latestOnToggleOneHanded by rememberUpdatedState(onToggleOneHanded)
     val latestOnLightHaptic by rememberUpdatedState(onLightHaptic)
     val density = LocalDensity.current
     val swipeThresholdPx = with(density) { 24.dp.toPx() }
@@ -170,6 +172,12 @@ internal fun SpacebarKeyCap(
                                             pressed = false
                                             latestOnLightHaptic()
                                             latestOnToggleFloating()
+                                        }
+                                        SpacebarLongPressAction.ONE_HANDED -> {
+                                            longPressHandled = true
+                                            pressed = false
+                                            latestOnLightHaptic()
+                                            latestOnToggleOneHanded()
                                         }
                                         SpacebarLongPressAction.SWITCH_LANGUAGE -> {
                                             longPressHandled = true

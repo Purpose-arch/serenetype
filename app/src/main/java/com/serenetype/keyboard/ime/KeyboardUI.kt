@@ -1,5 +1,8 @@
 package com.serenetype.keyboard.ime
 
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -40,6 +46,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.serenetype.keyboard.data.AppLocaleManager
 import com.serenetype.keyboard.data.AppStrings
@@ -50,7 +57,9 @@ import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.OneHandedMode
 import com.serenetype.keyboard.data.SplitKeyboardMode
 import com.serenetype.keyboard.input.TypingTimeRecorder
+import com.serenetype.keyboard.data.floatingDockLabel
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.SereneMotion
 
 private val WHITESPACE_REGEX = Regex("\\s+")
 
@@ -131,13 +140,24 @@ fun KeyboardUI(
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val isFloating = config.floatingModeEnabled
+    var lastOneHandedSide by remember { mutableStateOf(OneHandedMode.RIGHT) }
+    LaunchedEffect(config.oneHandedMode) {
+        if (config.oneHandedMode != OneHandedMode.OFF) lastOneHandedSide = config.oneHandedMode
+    }
     val effectiveOneHandedMode = if (isFloating) OneHandedMode.OFF else config.oneHandedMode
+    val toggleOneHanded: () -> Unit = {
+        if (effectiveOneHandedMode == OneHandedMode.OFF) {
+            onSetOneHandedMode(lastOneHandedSide)
+        } else {
+            onSetOneHandedMode(OneHandedMode.OFF)
+        }
+    }
     val isSplitActive = !isFloating && effectiveOneHandedMode == OneHandedMode.OFF && when (config.splitKeyboardMode) {
         SplitKeyboardMode.ON -> true
         SplitKeyboardMode.AUTO -> screenWidthDp >= 600
         SplitKeyboardMode.OFF -> false
     }
-    val minFloatingWidthDp = minOf(300f, screenWidthDp * 0.92f)
+    val minFloatingWidthDp = minOf(240f, screenWidthDp * 0.68f)
     val floatingCardWidthDp = (screenWidthDp * config.floatingWidthFraction).coerceIn(minFloatingWidthDp, screenWidthDp * 0.96f)
     val effectiveConfig = remember(config, isFloating, floatingCardWidthDp) {
         if (!isFloating) config
@@ -172,6 +192,13 @@ fun KeyboardUI(
         isEmojiSearchActive = false
         emojiSearchQuery = ""
         previewController.clear()
+    }
+    var isFloatingDraggingLocal by remember { mutableStateOf(false) }
+    val floatingNeedsFullFrame = isFloatingDraggingLocal || showQuickSymOverlay || showLangMenu
+    LaunchedEffect(isFloating, floatingNeedsFullFrame) {
+        if (isFloating) {
+            onFloatingDraggingChanged(floatingNeedsFullFrame)
+        }
     }
     var quickSymOverlayBounds by remember { mutableStateOf<Rect?>(null) }
     var quickSymAnchorX by remember { mutableFloatStateOf(0f) }
@@ -298,7 +325,7 @@ fun KeyboardUI(
     val effectiveBottomDp = maxOf(config.bottomPaddingDp.dp, navBottomDp + 6.dp)
     val effectiveTopDp = config.topPaddingDp.coerceAtLeast(2f).dp
     val floatingBottomRestDp = (navBottomDp.value + 24f).coerceAtLeast(36f)
-    val concentricBottomOuterDp = if (cardRadiusDp > 0f && (showBottomStrip || isFloating)) {
+    val concentricBottomOuterDp = if (cardRadiusDp > 0f && showBottomStrip && !isFloating) {
         (cardRadiusDp - maxOf(config.sidePaddingDp, cardBottomPadDp)).coerceAtLeast(config.funcCornerRadiusDp)
     } else {
         config.funcCornerRadiusDp
@@ -387,7 +414,10 @@ fun KeyboardUI(
                     onLightHaptic = onLightHaptic,
                     onToggleFloating = onToggleFloating,
                     onUpdateFloatingPosition = onUpdateFloatingPosition,
-                    onFloatingDraggingChanged = onFloatingDraggingChanged,
+                    onFloatingDraggingChanged = { dragging ->
+                        isFloatingDraggingLocal = dragging
+                        onFloatingDraggingChanged(dragging || showQuickSymOverlay || showLangMenu)
+                    },
                     onFloatingCardBoundsChanged = onFloatingCardBoundsChanged
                 ) {
                     Row(
@@ -403,8 +433,10 @@ fun KeyboardUI(
                     ) {
                         if (effectiveOneHandedMode == OneHandedMode.RIGHT) {
                             OneHandedSideHandle(
+                                mode = effectiveOneHandedMode,
                                 palette = palette,
                                 onExpand = { onHaptic(); onSetOneHandedMode(OneHandedMode.OFF) },
+                                onFlipSide = { onHaptic(); onSetOneHandedMode(OneHandedMode.LEFT) },
                                 modifier = Modifier.weight(0.14f)
                             )
                         }
@@ -436,6 +468,10 @@ fun KeyboardUI(
                                         onHaptic()
                                         onToggleSplit(!isSplitActive)
                                     }
+                                    "ONE_HANDED" -> {
+                                        onHaptic()
+                                        toggleOneHanded()
+                                    }
                                     else -> onTopAction(actId)
                                 }
                             }
@@ -444,6 +480,7 @@ fun KeyboardUI(
                                 layer = layer,
                                 isFloating = isFloating,
                                 isSplitActive = isSplitActive,
+                                isOneHandedActive = effectiveOneHandedMode != OneHandedMode.OFF,
                                 isEmojiSearchActive = isEmojiSearchActive,
                                 emojiSearchQuery = emojiSearchQuery,
                                 oneTimeSensitiveClip = oneTimeSensitiveClip,
@@ -538,6 +575,7 @@ fun KeyboardUI(
                                 onMoveCursor = onMoveCursor,
                                 onToggleSplit = { onToggleSplit(!isSplitActive) },
                                 onToggleFloating = onToggleFloating,
+                                onToggleOneHanded = toggleOneHanded,
                                 onPasteClip = onPasteClip,
                                 onRemoveClip = onRemoveClip,
                                 onClearClips = onClearClips,
@@ -551,8 +589,10 @@ fun KeyboardUI(
 
                         if (effectiveOneHandedMode == OneHandedMode.LEFT) {
                             OneHandedSideHandle(
+                                mode = effectiveOneHandedMode,
                                 palette = palette,
                                 onExpand = { onHaptic(); onSetOneHandedMode(OneHandedMode.OFF) },
+                                onFlipSide = { onHaptic(); onSetOneHandedMode(OneHandedMode.RIGHT) },
                                 modifier = Modifier.weight(0.14f)
                             )
                         }
@@ -566,11 +606,41 @@ fun KeyboardUI(
                             .height(effectiveBottomDp)
                     )
                 } else if (isFloating) {
-                    Spacer(
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(floatingBottomRestDp.dp)
-                    )
+                            .height(floatingBottomRestDp.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val inDock = dragOffsetYDp <= FLOATING_DOCK_SNAP_THRESHOLD_DP
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = isFloatingDraggingLocal,
+                            enter = androidx.compose.animation.fadeIn(tween(140)) + androidx.compose.animation.scaleIn(SereneMotion.AppleSnappy, initialScale = 0.88f),
+                            exit = androidx.compose.animation.fadeOut(tween(110)) + androidx.compose.animation.scaleOut(SereneMotion.AppleSnappy, targetScale = 0.88f),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(if (inDock) palette.accent else palette.funcKeyBackground.copy(alpha = 0.86f))
+                                    .padding(horizontal = 14.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                androidx.compose.material3.Icon(
+                                    imageVector = androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = if (inDock) palette.accentText else palette.secondaryText,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                androidx.compose.material3.Text(
+                                    text = appStrings.floatingDockLabel(),
+                                    color = if (inDock) palette.accentText else palette.secondaryText,
+                                    fontSize = 12.sp,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

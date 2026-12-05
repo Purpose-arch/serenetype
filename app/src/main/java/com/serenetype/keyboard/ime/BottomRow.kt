@@ -80,6 +80,7 @@ internal fun KeyboardBottomRow(
     onMoveCursor: (Int) -> Unit = {},
     onToggleSplit: () -> Unit = {},
     onToggleFloating: () -> Unit = {},
+    onToggleOneHanded: () -> Unit = {},
     onLightHaptic: () -> Unit = {},
     onMarkTypingActivity: () -> Unit
 ) {
@@ -299,6 +300,7 @@ internal fun KeyboardBottomRow(
                                 onMoveCursor = onMoveCursor,
                                 onToggleSplit = onToggleSplit,
                                 onToggleFloating = onToggleFloating,
+                                onToggleOneHanded = onToggleOneHanded,
                                 onLightHaptic = onLightHaptic
                             )
                             Spacer(modifier = Modifier.width((splitGapDp - config.horizontalGapDp.dp * 2).coerceAtLeast(16.dp)))
@@ -325,6 +327,7 @@ internal fun KeyboardBottomRow(
                             onMoveCursor = onMoveCursor,
                             onToggleSplit = onToggleSplit,
                             onToggleFloating = onToggleFloating,
+                            onToggleOneHanded = onToggleOneHanded,
                             onLightHaptic = onLightHaptic
                         )
                     }

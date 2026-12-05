@@ -1,7 +1,13 @@
 package com.serenetype.keyboard.ime
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -12,7 +18,10 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
@@ -20,12 +29,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FilterCenterFocus
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,17 +67,24 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.OneHandedMode
 import com.serenetype.keyboard.data.imeFullWidthLabel
+import com.serenetype.keyboard.data.floatingCenterLabel
+import com.serenetype.keyboard.data.floatingDockLabel
+import com.serenetype.keyboard.data.oneHandedFlipLabel
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-internal const val FLOATING_HANDLE_HEIGHT_DP = 32f
+internal const val FLOATING_HANDLE_HEIGHT_DP = 34f
 internal const val FLOATING_DOCK_SNAP_THRESHOLD_DP = -20f
 private const val FLOATING_MIN_RUBBER_BAND_Y_DP = -34f
 
@@ -102,7 +123,8 @@ internal fun FloatingKeyboardContainer(
 
     val statusTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value
     val effectiveHeightDp = if (rootHeightPx > 0f) with(densityForFloat) { rootHeightPx.toDp().value } else screenHeightDp.toFloat()
-    val minFloatingWidthDp = minOf(300f, screenWidthDp * 0.92f)
+    val animEnabled = config.animPreset != AnimationPreset.OFF
+    val minFloatingWidthDp = minOf(240f, screenWidthDp * 0.68f)
     val floatingCardWidthDp = (screenWidthDp * config.floatingWidthFraction).coerceIn(minFloatingWidthDp, screenWidthDp * 0.96f)
     val cardHeightDp = with(densityForFloat) { floatingCardHeightPx.toDp().value }.coerceAtLeast(220f)
     val maxFloatX = ((screenWidthDp - floatingCardWidthDp) * 0.5f).coerceAtLeast(0f)
@@ -113,20 +135,45 @@ internal fun FloatingKeyboardContainer(
     val latestRootCoords by rememberUpdatedState(rootCoords)
     val latestDragOffsetYDp by rememberUpdatedState(dragOffsetYDp)
     val latestOnHaptic by rememberUpdatedState(onHaptic)
+    val latestOnLightHaptic by rememberUpdatedState(onLightHaptic)
     val latestOnToggleFloating by rememberUpdatedState(onToggleFloating)
     val latestOnUpdateFloatingPosition by rememberUpdatedState(onUpdateFloatingPosition)
     val latestOnFloatingDraggingChanged by rememberUpdatedState(onFloatingDraggingChanged)
     val latestOnFloatingCardBoundsChanged by rememberUpdatedState(onFloatingCardBoundsChanged)
 
+    val enterScale = remember { Animatable(1f) }
+    val enterAlpha = remember { Animatable(1f) }
+    LaunchedEffect(isFloating) {
+        if (isFloating && animEnabled) {
+            enterScale.snapTo(0.94f)
+            enterAlpha.snapTo(0.65f)
+            launch { enterScale.animateTo(1f, SereneMotion.AppleSnappy) }
+            launch { enterAlpha.animateTo(1f, tween(150, easing = SereneMotion.AppleEase)) }
+        } else {
+            enterScale.snapTo(1f)
+            enterAlpha.snapTo(1f)
+            if (!isFloating) {
+                isDraggingFloating = false
+                floatingCardCoords = null
+                latestOnFloatingCardBoundsChanged(null)
+            }
+        }
+    }
+
     val isInDockZone = isFloating && isDraggingFloating && dragOffsetYDp <= FLOATING_DOCK_SNAP_THRESHOLD_DP
     val floatingDragScale by animateFloatAsState(
         targetValue = when {
-            isInDockZone -> 0.972f
-            isFloating && isDraggingFloating -> 1.016f
+            isInDockZone -> 0.965f
+            isFloating && isDraggingFloating -> 1.018f
             else -> 1f
         },
-        animationSpec = SereneMotion.AppleSnappy,
+        animationSpec = if (animEnabled) SereneMotion.AppleSnappy else tween(0),
         label = "FloatingDragScale",
+    )
+    val floatingShadowDp by animateFloatAsState(
+        targetValue = if (isFloating && isDraggingFloating) 22f else 12f,
+        animationSpec = if (animEnabled) SereneMotion.AppleSnappy else tween(0),
+        label = "FloatingShadowDp",
     )
     val dockBorderAlpha by animateFloatAsState(
         targetValue = if (isInDockZone) 1f else 0f,
@@ -134,8 +181,8 @@ internal fun FloatingKeyboardContainer(
         label = "FloatingDockBorderAlpha",
     )
     val handleScaleX by animateFloatAsState(
-        targetValue = if (isInDockZone) 1.25f else 1f,
-        animationSpec = SereneMotion.AppleSnappy,
+        targetValue = if (isInDockZone) 1.28f else 1f,
+        animationSpec = if (animEnabled) SereneMotion.AppleSnappy else tween(0),
         label = "FloatingHandleScale",
     )
 
@@ -143,14 +190,7 @@ internal fun FloatingKeyboardContainer(
         if (isInDockZone) {
             latestOnHaptic()
         } else if (isFloating && isDraggingFloating) {
-            onLightHaptic()
-        }
-    }
-    LaunchedEffect(isFloating) {
-        if (!isFloating) {
-            isDraggingFloating = false
-            floatingCardCoords = null
-            latestOnFloatingCardBoundsChanged(null)
+            latestOnLightHaptic()
         }
     }
     LaunchedEffect(config.floatingOffsetX, config.floatingOffsetY, isFloating) {
@@ -166,6 +206,7 @@ internal fun FloatingKeyboardContainer(
         dragOffsetYDp,
         floatingDragScale,
         floatingCardHeightPx,
+        floatingCardWidthDp,
         screenWidthDp,
         screenHeightDp,
         rootHeightPx,
@@ -193,9 +234,10 @@ internal fun FloatingKeyboardContainer(
                 val maxXPx = maxFloatX * density
                 translationX = (dragOffsetXDp * density).coerceIn(-maxXPx, maxXPx)
                 translationY = -(dragOffsetYDp.coerceIn(FLOATING_MIN_RUBBER_BAND_Y_DP, maxFloatY) * density)
-                scaleX = floatingDragScale
-                scaleY = floatingDragScale
-                shadowElevation = (if (isDraggingFloating) 20f else 12f) * density
+                scaleX = floatingDragScale * enterScale.value
+                scaleY = floatingDragScale * enterScale.value
+                alpha = enterAlpha.value
+                shadowElevation = floatingShadowDp * density
                 shape = cardShape
                 clip = cardRadiusDp > 0f
             }
@@ -297,9 +339,6 @@ internal fun FloatingKeyboardContainer(
                                                 isDraggingFloating = false
                                                 latestOnFloatingDraggingChanged(false)
                                                 if (shouldDock) {
-                                                    dragOffsetXDp = 0f
-                                                    onDragOffsetYDpChange(0f)
-                                                    latestOnUpdateFloatingPosition(0f, 0f)
                                                     latestOnToggleFloating()
                                                 } else {
                                                     val targetY = currentY.coerceIn(0f, latestMaxFloatY)
@@ -363,17 +402,80 @@ internal fun FloatingKeyboardContainer(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Box(
+                    val s = LocalAppStrings.current
+                    Row(
                         modifier = Modifier
-                            .width(48.dp)
-                            .height(4.5.dp)
-                            .graphicsLayer { scaleX = handleScaleX }
-                            .clip(CircleShape)
-                            .background(
-                                if (isInDockZone) palette.keyText.copy(alpha = 0.9f)
-                                else palette.secondaryText.copy(alpha = 0.45f)
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = abs(dragOffsetXDp) > 8f && !isDraggingFloating,
+                                enter = fadeIn(tween(120)) + scaleIn(SereneMotion.AppleSnappy, initialScale = 0.8f),
+                                exit = fadeOut(tween(100)) + scaleOut(SereneMotion.AppleSnappy, targetScale = 0.8f),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(palette.funcKeyBackground.copy(alpha = 0.7f))
+                                        .clickable {
+                                            latestOnLightHaptic()
+                                            val startX = dragOffsetXDp
+                                            uiScope.launch {
+                                                animate(
+                                                    initialValue = startX,
+                                                    targetValue = 0f,
+                                                    animationSpec = SereneMotion.AppleSnappy,
+                                                ) { v, _ -> dragOffsetXDp = v }
+                                                latestOnUpdateFloatingPosition(0f, latestDragOffsetYDp.coerceIn(0f, latestMaxFloatY))
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.FilterCenterFocus,
+                                        contentDescription = s.floatingCenterLabel(),
+                                        tint = palette.secondaryText,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .width(50.dp)
+                                .height(4.5.dp)
+                                .graphicsLayer { scaleX = handleScaleX }
+                                .clip(CircleShape)
+                                .background(
+                                    if (isInDockZone) palette.accent
+                                    else palette.secondaryText.copy(alpha = 0.45f)
+                                )
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(palette.funcKeyBackground.copy(alpha = 0.7f))
+                                .clickable {
+                                    latestOnHaptic()
+                                    latestOnToggleFloating()
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.OpenInFull,
+                                contentDescription = s.floatingDockLabel(),
+                                tint = palette.secondaryText,
+                                modifier = Modifier.size(14.dp)
                             )
-                    )
+                        }
+                    }
                 }
             }
         }
@@ -383,7 +485,7 @@ internal fun FloatingKeyboardContainer(
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = dockBorderAlpha }
-                    .border(2.5.dp, palette.keyText, cardShape)
+                    .border(2.dp, palette.accent, cardShape)
             )
         }
     }
@@ -391,9 +493,41 @@ internal fun FloatingKeyboardContainer(
 
 @Composable
 internal fun OneHandedSideHandle(
+    mode: OneHandedMode,
     palette: KeyboardPalette,
     onExpand: () -> Unit,
+    onFlipSide: () -> Unit,
     modifier: Modifier = Modifier
+) {
+    val s = LocalAppStrings.current
+    Column(
+        modifier = modifier.padding(horizontal = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        OneHandedHandleButton(
+            icon = Icons.Rounded.OpenInFull,
+            contentDescription = s.imeFullWidthLabel(),
+            palette = palette,
+            onClick = onExpand
+        )
+        if (mode != OneHandedMode.OFF) {
+            OneHandedHandleButton(
+                icon = Icons.Rounded.SwapHoriz,
+                contentDescription = s.oneHandedFlipLabel(),
+                palette = palette,
+                onClick = onFlipSide
+            )
+        }
+    }
+}
+
+@Composable
+private fun OneHandedHandleButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    palette: KeyboardPalette,
+    onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -403,25 +537,25 @@ internal fun OneHandedSideHandle(
         label = "OneHandedHandleScale"
     )
     Box(
-        modifier = modifier
-            .padding(horizontal = 4.dp)
+        modifier = Modifier
+            .fillMaxWidth()
             .graphicsLayer {
                 scaleX = pressScale
                 scaleY = pressScale
             }
             .clip(RoundedCornerShape(16.dp))
-            .background(palette.funcKeyBackground.copy(alpha = 0.7f))
+            .background(palette.funcKeyBackground.copy(alpha = 0.72f))
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
-                onClick = onExpand
+                onClick = onClick
             )
             .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = Icons.Rounded.OpenInFull,
-            contentDescription = LocalAppStrings.current.imeFullWidthLabel(),
+            imageVector = icon,
+            contentDescription = contentDescription,
             tint = palette.secondaryText
         )
     }

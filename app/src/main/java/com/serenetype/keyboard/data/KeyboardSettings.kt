@@ -321,8 +321,8 @@ class SettingsRepository(private val context: Context) {
                 appLanguage = prefs[Keys.APP_LANGUAGE] ?: default.appLanguage,
                 smoothVideoLoop = prefs[Keys.SMOOTH_VIDEO_LOOP] ?: default.smoothVideoLoop,
                 floatingModeEnabled = prefs[Keys.FLOATING_MODE_ENABLED] ?: default.floatingModeEnabled,
-                floatingOffsetX = (prefs[Keys.FLOATING_OFFSET_X] ?: default.floatingOffsetX).coerceIn(-300f, 300f),
-                floatingOffsetY = (prefs[Keys.FLOATING_OFFSET_Y] ?: default.floatingOffsetY).coerceIn(0f, 360f),
+                floatingOffsetX = (prefs[Keys.FLOATING_OFFSET_X] ?: default.floatingOffsetX).coerceIn(-500f, 500f),
+                floatingOffsetY = (prefs[Keys.FLOATING_OFFSET_Y] ?: default.floatingOffsetY).coerceIn(0f, 700f),
                 floatingWidthFraction = (prefs[Keys.FLOATING_WIDTH_FRACTION] ?: default.floatingWidthFraction).coerceIn(0.68f, 0.94f),
                 spacebarLongPressAction = prefs[Keys.SPACEBAR_LONG_PRESS]?.let { SpacebarLongPressAction.fromId(it) }
                     ?: if (prefs[Keys.SPACEBAR_CURSOR] == false) SpacebarLongPressAction.NONE else default.spacebarLongPressAction,
@@ -557,8 +557,8 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setFloatingPosition(offsetX: Float, offsetY: Float) {
         context.keyboardDataStore.edit { prefs ->
-            prefs[Keys.FLOATING_OFFSET_X] = offsetX.coerceIn(-300f, 300f)
-            prefs[Keys.FLOATING_OFFSET_Y] = offsetY.coerceIn(0f, 360f)
+            prefs[Keys.FLOATING_OFFSET_X] = offsetX.coerceIn(-500f, 500f)
+            prefs[Keys.FLOATING_OFFSET_Y] = offsetY.coerceIn(0f, 700f)
         }
     }
 
