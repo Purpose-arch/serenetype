@@ -515,7 +515,7 @@ fun LiquidGlassRadioButton(
 @Composable
 fun <T> LiquidGlassSegmentedRow(
     items: List<T>,
-    selectedItem: T,
+    selectedItem: T?,
     labelProvider: (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier

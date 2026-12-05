@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -206,7 +207,7 @@ internal fun IntroductionOverlay(
                         val active = pagerState.currentPage == idx
                         val dotWidth by animateDpAsState(
                             targetValue = if (active) 24.dp else 8.dp,
-                            animationSpec = SereneMotion.AppleSnappy,
+                            animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f),
                             label = "IntroDotWidth",
                         )
                         Box(
@@ -392,6 +393,7 @@ private fun IntroQuick123Demo(palette: KeyboardPalette) {
 
 @Composable
 private fun IntroSpacebarDemo(palette: KeyboardPalette) {
+    val s = LocalAppStrings.current
     val inf = rememberInfiniteTransition(label = "IntroSpace")
     val phase by inf.animateFloat(
         initialValue = 0f,
