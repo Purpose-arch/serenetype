@@ -47,6 +47,7 @@ import com.serenetype.keyboard.data.DictionaryEngine
 import com.serenetype.keyboard.data.EmojiFontManager
 import com.serenetype.keyboard.data.IncognitoMode
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.OneHandedMode
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.input.TouchBiasStore
 import com.serenetype.keyboard.data.SplitKeyboardMode

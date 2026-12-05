@@ -1542,7 +1542,7 @@ internal fun AppStrings.searchClearDesc(): String = when {
 internal fun AppStrings.searchNoResults(query: String): String = when {
     this === AppStrings.RU -> "по запросу «$query» настройки не найдены"
     this === AppStrings.UK -> "за запитом «$query» налаштування не знайдено"
-    else -> "no settings found for "$query""
+    else -> "no settings found for \"$query\""
 }
 
 internal fun AppStrings.searchTryKeywordsHint(): String = when {
