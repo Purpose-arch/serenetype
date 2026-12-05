@@ -301,7 +301,7 @@ internal fun IntroductionOverlay(
                         .fillMaxWidth()
                         .weight(1f),
                 ) { page ->
-                    val pageOffset = abs(pagerState.getOffsetFractionForPage(page)).coerceIn(0f, 1f)
+                    val pageOffset = abs((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
                     val isPageActive = pagerState.currentPage == page && pageOffset < 0.35f
                     Column(
                         modifier = Modifier
