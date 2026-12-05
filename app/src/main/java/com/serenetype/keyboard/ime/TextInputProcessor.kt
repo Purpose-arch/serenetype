@@ -64,9 +64,7 @@ internal class TextInputProcessor(
     private var avgKeyWidthPx: Float = 0f
 
     @Volatile
-    private var cachedCandKey: String = ""
-    @Volatile
-    private var cachedCands: List<String> = emptyList()
+    private var lastAutoSuggestLang: String = ""
 
     fun markSelfEdit() {
         lastSelfEditUptimeMs = SystemClock.uptimeMillis()
@@ -114,8 +112,7 @@ internal class TextInputProcessor(
         session.resetAll()
         pendingSmartSpace = false
         autoInsertedSpaceAfterPunct = false
-        cachedCandKey = ""
-        cachedCands = emptyList()
+        lastAutoSuggestLang = ""
         if (clearUndo) {
             editorCache.invalidate()
             undoStack.clear()
@@ -200,6 +197,7 @@ internal class TextInputProcessor(
         icProvider()?.let { ic ->
             markSelfEdit()
             ic.commitText(text, 1)
+            editorCache.invalidate()
             if (!isSensitive) pushUndo("", text)
         }
     }
@@ -272,7 +270,6 @@ internal class TextInputProcessor(
         val touches = if (session.touchPoints.isNotEmpty()) session.touchPoints.toList() else emptyList()
         val centers = keyCentersMap
         val avgW = avgKeyWidthPx
-        val cacheKey = "$lang|$p2|$p1|$word"
         candidateJob = scope.launch {
             val res = withContext(Dispatchers.Default) {
                 val secLang = if (cfg.bilingualSuggestionsEnabled && cfg.enabledLanguages.size >= 2) {
@@ -291,8 +288,7 @@ internal class TextInputProcessor(
                 )
             }
             if (gen == candidateGen) {
-                cachedCandKey = cacheKey
-                cachedCands = res
+                lastAutoSuggestLang = lang
                 hasCandidates = res.isNotEmpty()
                 onCandidatesChanged(res)
             }
@@ -316,6 +312,8 @@ internal class TextInputProcessor(
         }
         ic.commitText("$cand ", 1)
         ic.endBatchEdit()
+        if (deletedCur.isNotEmpty()) editorCache.onDeleteSurrounding(deletedCur.length)
+        editorCache.onCommitText("$cand ")
         pushUndo(deletedCur, "$cand ")
         if (!isPasswordProvider() && !isIncognitoProvider()) {
             dictionary.learnWord(cand, cfg.activeLanguage, prevWord1 = session.prevWord1, prevWord2 = session.prevWord2)
@@ -563,6 +561,7 @@ internal class TextInputProcessor(
         val deletedSlice = before.substring((before.length - deleteLen).coerceAtLeast(0))
         markSelfEdit()
         ic.deleteSurroundingText(deleteLen, 0)
+        editorCache.onDeleteSurrounding(deleteLen)
         pushUndo(deletedSlice, "")
         if (!isPasswordProvider() && config.autoCap && shouldAutoCap() && shiftStateProvider() == 0) {
             onShiftStateChange(1)
@@ -678,11 +677,17 @@ internal class TextInputProcessor(
                     if (!clip.isNullOrEmpty()) {
                         markSelfEdit()
                         ic.commitText(clip, 1)
+                        editorCache.onCommitText(clip)
                         pushUndo("", clip)
                     }
+                } else {
+                    editorCache.invalidate()
                 }
             }
-            "CUT" -> ic.performContextMenuAction(android.R.id.cut)
+            "CUT" -> {
+                ic.performContextMenuAction(android.R.id.cut)
+                editorCache.invalidate()
+            }
             "SELECT_WORD" -> {
                 val extracted = runCatching { ic.getExtractedText(ExtractedTextRequest(), 0) }.getOrNull()
                 val text = extracted?.text?.toString()
@@ -715,9 +720,11 @@ internal class TextInputProcessor(
                         ic.beginBatchEdit()
                         if (op.committed.isNotEmpty()) {
                             ic.deleteSurroundingText(op.committed.length, 0)
+                            editorCache.onDeleteSurrounding(op.committed.length)
                         }
                         if (op.deletedBefore.isNotEmpty()) {
                             ic.commitText(op.deletedBefore, 1)
+                            editorCache.onCommitText(op.deletedBefore)
                         }
                         ic.endBatchEdit()
                         markSelfEdit()
@@ -757,9 +764,11 @@ internal class TextInputProcessor(
                         ic.beginBatchEdit()
                         if (op.deletedBefore.isNotEmpty()) {
                             ic.deleteSurroundingText(op.deletedBefore.length, 0)
+                            editorCache.onDeleteSurrounding(op.deletedBefore.length)
                         }
                         if (op.committed.isNotEmpty()) {
                             ic.commitText(op.committed, 1)
+                            editorCache.onCommitText(op.committed)
                         }
                         ic.endBatchEdit()
                         markSelfEdit()
@@ -794,8 +803,9 @@ internal class TextInputProcessor(
         val now = SystemClock.uptimeMillis()
         val flags = KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
         for (i in 0 until steps) {
-            ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, 0, -1, 0, flags))
-            ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0, 0, -1, 0, flags))
+            val evTime = now + i
+            ic.sendKeyEvent(KeyEvent(evTime, evTime, KeyEvent.ACTION_DOWN, keyCode, 0, 0, -1, 0, flags))
+            ic.sendKeyEvent(KeyEvent(evTime, evTime, KeyEvent.ACTION_UP, keyCode, 0, 0, -1, 0, flags))
         }
         editorCache.invalidate()
     }
@@ -817,6 +827,7 @@ internal class TextInputProcessor(
         val deletedSlice = before.substring((before.length - deleteLen).coerceAtLeast(0))
         markSelfEdit()
         ic.deleteSurroundingText(deleteLen, 0)
+        editorCache.onDeleteSurrounding(deleteLen)
         swipeDeletedWords.addLast(deletedSlice)
         pushUndo(deletedSlice, "")
     }
@@ -826,6 +837,7 @@ internal class TextInputProcessor(
         val ic = icProvider() ?: return
         markSelfEdit()
         ic.commitText(last, 1)
+        editorCache.onCommitText(last)
         if (undoStack.lastOrNull()?.deletedBefore == last && undoStack.lastOrNull()?.committed.isNullOrEmpty()) {
             undoStack.removeLast()
         }
@@ -870,6 +882,8 @@ internal class TextInputProcessor(
                     ic.deleteSurroundingText(trig.length, 0)
                     ic.commitText(snippet.expansion, 1)
                     ic.endBatchEdit()
+                    editorCache.onDeleteSurrounding(trig.length)
+                    editorCache.onCommitText(snippet.expansion)
                     pushUndo(before.takeLast(trig.length), snippet.expansion)
                     session.finishWord(null)
                     session.lastCorrection = null
@@ -916,6 +930,8 @@ internal class TextInputProcessor(
                         ic.deleteSurroundingText(trig.length, 0)
                         ic.commitText(snippet.expansion + separator, 1)
                         ic.endBatchEdit()
+                        editorCache.onDeleteSurrounding(trig.length)
+                        editorCache.onCommitText(snippet.expansion + separator)
                         pushUndo(actualTrig, snippet.expansion + separator)
                         session.finishWord(null)
                         session.lastCorrection = null
@@ -932,28 +948,24 @@ internal class TextInputProcessor(
         val p2 = session.prevWord2
 
         if (!isNoSugg && word.isNotEmpty() && config.autocorrectEnabled) {
-            val cacheKey = "${config.activeLanguage}|$p2|$p1|$word"
-            val cachedTop = if (cachedCandKey == cacheKey) cachedCands.firstOrNull() else null
-            val suggestion = if (cachedTop != null && !cachedTop.equals(word, ignoreCase = true) && !dictionary.isKnown(word, config.activeLanguage)) {
-                cachedTop
-            } else {
-                dictionary.suggestCorrection(
-                    word = word,
-                    lang = config.activeLanguage,
-                    prevWord1 = p1,
-                    prevWord2 = p2,
-                    touchPoints = touches,
-                    keyCenters = keyCentersMap,
-                    avgKeyWidthPx = avgKeyWidthPx,
-                    autocorrectMode = config.autocorrectMode
-                )
-            }
+            val suggestion = dictionary.suggestCorrection(
+                word = word,
+                lang = config.activeLanguage,
+                prevWord1 = p1,
+                prevWord2 = p2,
+                touchPoints = touches,
+                keyCenters = keyCentersMap,
+                avgKeyWidthPx = avgKeyWidthPx,
+                autocorrectMode = config.autocorrectMode
+            )
             if (suggestion != null && suggestion != word) {
                 markSelfEdit()
                 ic.beginBatchEdit()
                 ic.deleteSurroundingText(word.length, 0)
                 ic.commitText(suggestion + separator, 1)
                 ic.endBatchEdit()
+                editorCache.onDeleteSurrounding(word.length)
+                editorCache.onCommitText(suggestion + separator)
                 pushUndo(word, suggestion + separator)
                 session.finishWord(suggestion, separator)
                 clearCandidates()
@@ -970,6 +982,7 @@ internal class TextInputProcessor(
         clearCandidates()
         markSelfEdit()
         ic.commitText(separator, 1)
+        editorCache.onCommitText(separator)
         pushUndo("", separator)
     }
 

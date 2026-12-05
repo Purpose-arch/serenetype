@@ -189,6 +189,7 @@ internal fun Sym123KeyCap(
                                 pressed = false
                             }
                         } else {
+                            var overlayOpenedInGesture = false
                             onShowOverlayChange(false)
                             onSelectedIdxChange(-1)
                             val downRootPos = keyRootOrigin + down.position
@@ -196,6 +197,7 @@ internal fun Sym123KeyCap(
 
                             val holdJob = scope.launch {
                                 delay(latestDelayMs.toLong())
+                                overlayOpenedInGesture = true
                                 onHaptic()
                                 onShowOverlayChange(true)
                                 val newIdx = computeSelection(lastTrackedRootPos, latestOverlayBounds, syms)
@@ -218,7 +220,7 @@ internal fun Sym123KeyCap(
                                         }
                                     }
                                 }
-                                val wasOverlay = latestShowOverlay
+                                val wasOverlay = overlayOpenedInGesture || latestShowOverlay
                                 val chosenIdx = latestSelectedIdx
                                 val chosen = if (wasOverlay && chosenIdx in syms.indices) syms[chosenIdx] else null
                                 if (!wasOverlay) {

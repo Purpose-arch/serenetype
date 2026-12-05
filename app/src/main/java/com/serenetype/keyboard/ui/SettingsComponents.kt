@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.CardBorderMode
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.OneHandedMode
 import com.serenetype.keyboard.data.SplitKeyboardMode
@@ -152,8 +153,10 @@ internal fun KeyboardMiniPreview(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(hGap)
             ) {
-                val leftKeys = listOf("q", "w", "e", "r", "t")
-                val rightKeys = listOf("y", "u", "i", "o", "p")
+                val (leftKeys, rightKeys) = when (config.activeLanguage) {
+                    "ru", "uk" -> listOf("й", "ц", "у", "к", "е") to listOf("н", "г", "ш", "щ", "з")
+                    else -> listOf("q", "w", "e", "r", "t") to listOf("y", "u", "i", "o", "p")
+                }
                 leftKeys.forEach { k ->
                     Box(
                         modifier = Modifier
@@ -236,7 +239,8 @@ internal fun KeyboardMiniPreview(
                     contentAlignment = Alignment.Center
                 ) {
                     if (config.showSpacebarLabel) {
-                        Text("space", color = palette.secondaryText, fontSize = 11.sp, fontFamily = fontFamily)
+                        val spaceText = KeyboardLayouts.languages[config.activeLanguage]?.spaceLabel ?: "space"
+                        Text(spaceText, color = palette.secondaryText, fontSize = 11.sp, fontFamily = fontFamily)
                     }
                 }
                 Box(

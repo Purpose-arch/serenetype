@@ -89,6 +89,7 @@ class KeyDetector {
                 )
             )
         }
+        arr.sortWith(compareBy<KeyDrawEntry>({ it.rect.top }, { it.rect.left }, { it.key }))
         entries = arr.toTypedArray()
         entriesDirty = false
         return entries
@@ -134,14 +135,14 @@ class KeyDetector {
 
         for (i in list.indices) {
             val e = list[i]
-            val cx = if (e.hasChar) e.cx + biasXProvider(e.lowerChar) else e.cx
-            val cy = if (e.hasChar) e.cy + biasYProvider(e.lowerChar) else e.cy
-
-            val rawDx = abs(rx - cx)
-            val rawDy = abs(ry - cy)
-            if (rawDx <= e.coreHalfW && rawDy <= e.coreHalfH) {
+            if (abs(rx - e.cx) <= e.coreHalfW && abs(ry - e.cy) <= e.coreHalfH) {
                 return e.key to e.rect
             }
+
+            val cx = if (e.hasChar) e.cx + biasXProvider(e.lowerChar) else e.cx
+            val cy = if (e.hasChar) e.cy + biasYProvider(e.lowerChar) else e.cy
+            val rawDx = abs(rx - cx)
+            val rawDy = abs(ry - cy)
             if (rawDx > e.maxDx || rawDy > e.maxDy) continue
 
             val nx = rawDx * e.invHalfW

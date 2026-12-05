@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/Purpose-arch/serenetype)](https://github.com/Purpose-arch/serenetype/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Multilingual Android keyboard written in Kotlin and Jetpack Compose. Supports Android 8.0+ (API 26–35).
+Lightweight multilingual Android keyboard written in Kotlin and Jetpack Compose, engineered to stay **under 2 MB** for the online release APK. Supports Android 8.0+ (API 26–35) with full **EN / RU / UK** UI and typing support.
 
 ## Download
 
@@ -23,43 +23,57 @@ Both flavors use separate application IDs so you can keep them installed side by
 | `INTERNET` permission | Yes (downloads optional assets) | Removed from manifest |
 | Extended dictionaries | Downloaded on demand | Bundled in APK |
 | Apple Color Emoji font | Downloaded on demand | Bundled in APK |
-| APK size | Smaller | Larger |
+| Release APK footprint | **< 2 MB** (~1.6 MB) | Larger (includes bundled assets) |
 
 ## Features
 
 ### Typing and text correction
-- Multi-touch FIFO pointer queue (`PointerTrackerQueue`) and per-key touch bias adaptation (`TouchBiasStore`).
-- Memory-mapped binary Trie dictionary (`.sdict v2`) with Damerau-Levenshtein search, spatial key scoring, phonetic pairs, and double-letter tolerance.
-- Part-of-speech morphology and context agreement (`MorphologyEngine`, `GrammarContextScorer`) across supported languages (currently English, Russian, and Ukrainian): handles subject-verb conjugation, preposition-case agreement, consonant alternations, and `-ова-`/`-ева-` stems without overriding valid inflections.
+- Multi-touch FIFO pointer queue (`PointerTrackerQueue`) and dimension-normalized per-key touch bias adaptation (`TouchBiasStore`).
+- 60% **Sacred Core** spatial hit-testing (`KeyDetector`): dead-center key taps are immune to language-prior overrides, while outer borders blend Gaussian distance with bounded priors.
+- Memory-mapped binary Trie dictionary (`.sdict v2`) with Damerau-Levenshtein search, continuous spatial scoring, phonetic pairs, and double-letter tolerance.
+- Part-of-speech morphology and context agreement (`MorphologyEngine`, `GrammarContextScorer`) across **English, Russian, and Ukrainian**: handles subject-verb conjugation, preposition-case agreement, consonant alternations, and `-ова-`/`-ева-` stems without overriding valid inflections.
 - Autocorrect strength presets (`Light`, `Balanced`, `Aggressive`), instant Backspace undo with pair memory, and long-press word blacklisting.
 - Smart punctuation, Auto-Caps, and Double-space period across standard inputs, messengers, and browsers.
 
 ### Layout and appearance
-- Canvas-rendered letter grid (`TextMeasurer`).
-- Separated rounded keyboard card with concentric bottom corners and either a configurable Glass Rim or a borderless edge.
-- Custom bottom area backdrop: solid color (HEX or presets), center-cropped gallery image, looping GIF, or muted looping video, with a live pixel resolution hint in settings.
+- Canvas-rendered unified letter grid (`TextMeasurer` + separated static/pressed `drawBehind` layers) for smooth typing without per-key View overhead.
+- **Liquid Glass** design system (`SereneTokens`): `24.dp` outer cards, `16.dp` inner containers, `10.dp` key tiles, `CircleShape` capsules, concentric bottom corners, and specular rims without expensive `RenderEffect` blur.
+- Custom bottom and top strip backdrops: solid color (HEX or presets), center-cropped gallery image, looping GIF, or dual-`TextureView` cross-dissolved muted video, with a live pixel resolution hint in settings.
 - Built-in themes (`iOS Classic`, `iOS 26`, `Graphite`, `Material You`, `OLED`) and a custom palette editor.
-- Split layout (`Auto >= 600dp` / `On` / `Off`), One-Handed mode, automatic Numpad, and hardware keyboard detection.
-- Gestures: spacebar cursor control, spacebar language switch, Backspace swipe-to-delete words, and swipe-down to dismiss.
-- Clipboard history with pinned items and one-time OTP paste chips, emoji picker with `en`/`ru`/`uk` search, text expander snippets, custom symbol layers, JSON settings backup, and English/Russian UI.
+- Split layout (`Auto >= 600dp` / `On` / `Off`), One-Handed mode, Floating mode with dock snap, automatic Numpad, and hardware keyboard detection.
+- Clipboard history with pinned items and fresh one-time OTP paste chips (`EXTRA_IS_SENSITIVE`), emoji picker with `en`/`ru`/`uk` search, text expander snippets, custom symbol layers, JSON settings backup, and **EN / RU / UK** lowercase UI.
+
+## Gestures
+
+| Gesture | Action |
+| --- | --- |
+| **Swipe left/right on spacebar** | Switch active language |
+| **Hold + slide on spacebar** | Velocity-accelerated cursor scrubbing (or toggle mode per settings) |
+| **Quick flick up on letter key** | Immediately insert primary alt character |
+| **Hold letter key / `123` key** | Open alt-character or quick-symbol popup and slide to select |
+| **Swipe left on Backspace** | Delete whole words step-by-step; slide right before release to restore |
+| **Swipe down on keyboard** | Dismiss keyboard |
+| **Swipe right on clipboard card** | Armed frosted-red delete (with haptic detent) |
+| **Hold clipboard card** | Pin / unpin snippet |
+| **Drag floating handle** | Reposition floating keyboard or snap down to dock |
 
 ## Privacy
 
-- No analytics, telemetry, or ads.
-- The `offline` flavor removes the `INTERNET` permission from `AndroidManifest.xml`.
+- Zero analytics, telemetry, or ads.
+- The `offline` flavor strips the `INTERNET` permission from `AndroidManifest.xml`.
 - Incognito mode disables dictionary learning, touch bias updates, and clipboard history in password fields, private browser tabs, and `IME_FLAG_NO_PERSONALIZED_LEARNING` inputs.
-- New words go through a quarantine buffer before entering the personal dictionary.
+- New words pass through a quarantine buffer before entering the personal dictionary.
 
 ## Project structure
 
 ```text
 app/src/main/java/com/serenetype/keyboard/
-├── data/   # DataStore preferences, layouts, dictionary engine, backup
-├── ime/    # InputMethodService, keyboard UI, bottom backdrop, text input processor
-├── input/  # Pointer queue, key hit-testing, composing state, touch bias
-├── nlp/    # BinaryDict (.sdict), MorphologyEngine, GrammarContextScorer
+├── data/   # DirectBoot-safe DataStore preferences, layouts, dictionary engine, backup, EN/RU/UK strings
+├── ime/    # InputMethodService, unified letter grid, panels, bottom backdrop, text input processor
+├── input/  # Pointer queue, Sacred Core key hit-testing, composing state, normalized touch bias
+├── nlp/    # BinaryDict (.sdict v2), MorphologyEngine, GrammarContextScorer
 ├── theme/  # Theme tokens, Liquid Glass styling, motion specs
-└── ui/     # Compose settings screens and editors
+└── ui/     # Compose settings screens, interactive previews, and editors
 ```
 
 ## Building from source
@@ -101,6 +115,17 @@ GitHub Actions (`.github/workflows/ci.yml`) runs unit tests, builds both APKs, g
 ./ship.sh beta "Fix autocorrect edge case" # Replace old beta pre-release with vX.Y-beta-N
 ./ship.sh release "Release v1.1"           # Publish stable release (+0.1 from latest tag)
 ```
+
+## FAQ & Troubleshooting
+
+- **Why is the online APK under 2 MB?**
+  SereneType uses R8 full-mode shrinking, zero heavy native/ML libraries, Canvas-drawn key grids, and on-demand downloads for extended `.sdict` dictionaries and the Apple Color Emoji font.
+- **Does it work before unlocking the phone (DirectBoot)?**
+  Yes. Preferences (`DirectBootDataStoreHolder`), clipboard dismissed state, and touch-bias calibration all use `deviceProtectedStorage` so the keyboard works on lock-screen inputs.
+- **System back gesture triggers when swiping clipboard cards or emoji pages**
+  `ClipboardPanel` and `EmojiPickerPanel` apply `systemGestureExclusion()` so Android's edge-back gesture yields to horizontal card swipes and category paging.
+- **Hardware keyboard hides the soft keyboard**
+  Enable **Show soft keyboard with hardware keyboard** in Settings -> Typing / Layout to keep on-screen keys visible when a physical keyboard is attached.
 
 ## License
 

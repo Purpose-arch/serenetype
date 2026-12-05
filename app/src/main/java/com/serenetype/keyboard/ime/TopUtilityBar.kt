@@ -57,6 +57,7 @@ import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.topBarCloseSearchDesc
 import com.serenetype.keyboard.data.topBarDismissDesc
 import com.serenetype.keyboard.data.topBarSearchLabel
+import com.serenetype.keyboard.data.topBarPastePasswordLabel
 import com.serenetype.keyboard.data.topBarSensitiveDesc
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
@@ -508,7 +509,7 @@ internal fun OneTimeSensitivePasteChip(
             modifier = Modifier.size(15.dp)
         )
         Text(
-            text = "paste password ••••••••",
+            text = LocalAppStrings.current.topBarPastePasswordLabel(),
             color = palette.keyText,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium,

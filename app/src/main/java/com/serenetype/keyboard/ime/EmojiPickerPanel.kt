@@ -12,8 +12,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -32,9 +35,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.zIndex
 import android.graphics.Paint
 import androidx.core.graphics.PaintCompat
 import androidx.compose.ui.text.font.FontFamily
@@ -118,7 +127,8 @@ internal fun IosEmojiPickerPanel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(panelHeight),
+            .height(panelHeight)
+            .systemGestureExclusion(),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         val showBorder = (config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent
@@ -201,6 +211,14 @@ internal fun IosEmojiPickerPanel(
                     )
                 }
             } else {
+                val pageWave = remember(page) { Animatable(if (shouldPlayWave) 0f else 1f) }
+                LaunchedEffect(page, shouldPlayWave) {
+                    if (shouldPlayWave) {
+                        pageWave.animateTo(1f, tween(240, easing = SereneMotion.AppleEase))
+                    } else if (pageWave.value < 1f) {
+                        pageWave.snapTo(1f)
+                    }
+                }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(8),
                     modifier = Modifier.fillMaxSize(),
@@ -214,58 +232,21 @@ internal fun IosEmojiPickerPanel(
                             animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
                             label = "EmojiPressScale",
                         )
-                        val scrollAnimStyle = if (animEnabled) config.emojiScrollAnim else ScrollAnim.NONE
-                        val animateWaveCell = remember(page, idx) {
-                            shouldPlayWave && idx < 32
-                        }
-                        val animateScrollCell = scrollAnimStyle != ScrollAnim.NONE && !animateWaveCell
-                        val cellWave = remember(page, idx) {
-                            Animatable(if (animateWaveCell) 0f else 1f)
-                        }
-                        val scrollProgress = remember(page, idx, scrollAnimStyle) {
-                            Animatable(if (animateScrollCell) 0f else 1f)
-                        }
-                        if (animateWaveCell) {
-                            LaunchedEffect(page, idx) {
-                                val r = idx / 8
-                                val c = idx % 8
-                                delay(((r + c) * 9L).coerceAtMost(85L))
-                                cellWave.animateTo(1f, SereneMotion.WaveSpring)
-                            }
-                        } else if (animateScrollCell) {
-                            LaunchedEffect(page, idx, scrollAnimStyle) {
-                                if (scrollAnimStyle == ScrollAnim.WAVE) {
-                                    delay(((idx % 8) * 10L).coerceAtMost(70L))
-                                    scrollProgress.animateTo(1f, SereneMotion.WaveSpring)
-                                } else {
-                                    scrollProgress.animateTo(1f, tween(170, easing = SereneMotion.SmoothEase))
-                                }
-                            }
-                        }
                         Box(
                             modifier = Modifier
                                 .height(40.dp)
                                 .graphicsLayer {
-                                    val cw = cellWave.value
-                                    val sp = scrollProgress.value
+                                    val cw = if (shouldPlayWave && idx < 32) {
+                                        val stagger = (((idx / 8) + (idx % 8)) * 0.045f).coerceAtMost(0.36f)
+                                        ((pageWave.value - stagger) / (1f - stagger)).coerceIn(0f, 1f)
+                                    } else 1f
                                     val ws = 0.78f + 0.22f * cw
-                                    val ss = when {
-                                        !animateScrollCell -> 1f
-                                        scrollAnimStyle == ScrollAnim.SCALE -> 0.76f + 0.24f * sp
-                                        scrollAnimStyle == ScrollAnim.WAVE -> 0.78f + 0.22f * sp
-                                        else -> 1f
-                                    }
-                                    scaleX = pressScale * ws * ss
-                                    scaleY = pressScale * ws * ss
-                                    alpha = (cw * sp).coerceIn(0f, 1f)
-                                    translationY = (1f - cw) * 14f + when {
-                                        !animateScrollCell -> 0f
-                                        scrollAnimStyle == ScrollAnim.SLIDE -> (1f - sp) * 18f
-                                        scrollAnimStyle == ScrollAnim.WAVE -> (1f - sp) * 14f
-                                        else -> 0f
-                                    }
+                                    scaleX = pressScale * ws
+                                    scaleY = pressScale * ws
+                                    alpha = cw
+                                    translationY = (1f - cw) * 14f
                                 }
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .pointerInput(emoji) {
                                     detectTapGestures(
                                         onPress = {
@@ -297,85 +278,48 @@ internal fun IosEmojiPickerPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FuncKeyCap(
-                modifier = Modifier.width(46.dp),
+                modifier = Modifier.defaultMinSize(minWidth = 48.dp),
                 height = 34.dp,
-                radius = config.funcCornerRadiusDp.dp,
+                radius = 17.dp,
                 config = config,
                 palette = palette,
-                bottomStartOverrideDp = concentricBottomStartDp,
                 onClick = onBackToLetters,
             ) {
-                Text("abc", color = palette.keyText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    text = "abc",
+                    color = palette.keyText,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 10.dp)
+                )
             }
 
-            Row(
+            EmojiFrostedCategoryBar(
+                icons = EMOJI_CATEGORY_ICONS,
+                selectedIndex = activePage,
+                animEnabled = animEnabled,
+                palette = palette,
+                contentDescriptions = EMOJI_CATEGORY_ICONS.indices.map { idx ->
+                    if (idx == 0) s.emojiRecentLabel() else s.emojiCategoryLabel(categories.getOrNull(idx - 1)?.title ?: "")
+                },
+                onSelect = { idx ->
+                    scope.launch {
+                        if (animEnabled) {
+                            pagerState.animateScrollToPage(
+                                page = idx,
+                                animationSpec = tween(220, easing = SereneMotion.AppleEase),
+                            )
+                        } else {
+                            pagerState.scrollToPage(idx)
+                        }
+                    }
+                },
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 6.dp)
-                    .clip(CircleShape)
-                    .background(palette.funcKeyBackground.copy(alpha = 0.45f))
-                    .then(
-                        if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
-                            Modifier.border(0.6.dp, palette.keyBorder, CircleShape)
-                        } else Modifier
-                    )
-                    .padding(horizontal = 3.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                EMOJI_CATEGORY_ICONS.forEachIndexed { idx, vec ->
-                    val active = idx == activePage
-                    val bg by animateColorAsState(
-                        targetValue = if (active) palette.keyBackground else Color.Transparent,
-                        animationSpec = tween(140),
-                        label = "EmojiTabBg",
-                    )
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (active) 1.08f else 0.94f,
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
-                        label = "EmojiTabScale",
-                    )
-                    val iconTint by animateColorAsState(
-                        targetValue = if (active) palette.keyText else palette.secondaryText,
-                        animationSpec = tween(140),
-                        label = "EmojiTabTint",
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(28.dp)
-                            .clip(CircleShape)
-                            .background(bg)
-                            .pointerInput(idx) {
-                                detectTapGestures(onTap = {
-                                    scope.launch {
-                                        if (animEnabled) {
-                                            pagerState.animateScrollToPage(
-                                                page = idx,
-                                                animationSpec = tween(220, easing = SereneMotion.AppleEase),
-                                            )
-                                        } else {
-                                            pagerState.scrollToPage(idx)
-                                        }
-                                    }
-                                })
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = vec,
-                            contentDescription = if (idx == 0) s.emojiRecentLabel() else s.emojiCategoryLabel(categories.getOrNull(idx - 1)?.title ?: ""),
-                            tint = iconTint,
-                            modifier = Modifier
-                                .size(17.dp)
-                                .graphicsLayer {
-                                    scaleX = iconScale
-                                    scaleY = iconScale
-                                },
-                        )
-                    }
-                }
-            }
+                    .padding(horizontal = 6.dp),
+            )
 
             BackspaceKeyCap(
                 modifier = Modifier.width(46.dp),
@@ -387,6 +331,148 @@ internal fun IosEmojiPickerPanel(
                 onBackspace = onBackspace,
                 onDeleteWord = onDeleteWord,
             )
+        }
+    }
+}
+
+
+@Composable
+private fun EmojiFrostedCategoryBar(
+    icons: List<androidx.compose.ui.graphics.vector.ImageVector>,
+    selectedIndex: Int,
+    animEnabled: Boolean,
+    palette: KeyboardPalette,
+    contentDescriptions: List<String>,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val count = icons.size.coerceAtLeast(1)
+    val latestOnSelect by rememberUpdatedState(onSelect)
+    var trackWidthPx by remember { mutableIntStateOf(0) }
+    var isDragging by remember { mutableStateOf(false) }
+    var dragFraction by remember(selectedIndex) { mutableFloatStateOf(selectedIndex.toFloat()) }
+
+    val padPx = with(density) { 2.5.dp.toPx() }
+    val innerW = (trackWidthPx - padPx * 2f).coerceAtLeast(1f)
+    val segW = innerW / count.toFloat()
+
+    val animIdx by animateFloatAsState(
+        targetValue = if (isDragging) dragFraction else selectedIndex.toFloat(),
+        animationSpec = when {
+            !animEnabled -> tween(0)
+            isDragging -> spring(dampingRatio = 0.95f, stiffness = Spring.StiffnessHigh)
+            else -> spring(dampingRatio = 0.86f, stiffness = 480f)
+        },
+        label = "EmojiCatPos",
+    )
+    val pillScale by animateFloatAsState(
+        targetValue = if (isDragging) 1.05f else 1f,
+        animationSpec = if (animEnabled) spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium) else tween(0),
+        label = "EmojiCatScale",
+    )
+    val pillBrush = remember(palette.keyBackground, palette.funcKeyBackground) {
+        Brush.verticalGradient(
+            listOf(
+                palette.keyBackground.copy(alpha = 0.95f),
+                palette.funcKeyBackground.copy(alpha = 0.90f),
+            )
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .height(32.dp)
+            .clip(CircleShape)
+            .background(palette.funcKeyBackground.copy(alpha = 0.55f))
+            .border(0.6.dp, palette.divider, CircleShape)
+            .onSizeChanged { trackWidthPx = it.width }
+            .pointerInput(count) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    val curInner = (size.width - padPx * 2f).coerceAtLeast(1f)
+                    val curSegW = curInner / count.toFloat()
+                    val downX = down.position.x
+                    val touchSlop = viewConfiguration.touchSlop
+                    var startedDrag = false
+                    var lastHapticIdx = ((downX - padPx) / curSegW).toInt().coerceIn(0, count - 1)
+
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                val chosen = ((change.position.x - padPx) / curSegW).toInt().coerceIn(0, count - 1)
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                latestOnSelect(chosen)
+                                break
+                            }
+                            if (!startedDrag && kotlin.math.abs(change.position.x - downX) > touchSlop) {
+                                startedDrag = true
+                                isDragging = true
+                            }
+                            if (startedDrag) {
+                                change.consume()
+                                val frac = ((change.position.x - padPx - curSegW * 0.5f) / curSegW)
+                                    .coerceIn(0f, (count - 1).toFloat())
+                                dragFraction = frac
+                                val curIdx = kotlin.math.round(frac).toInt().coerceIn(0, count - 1)
+                                if (curIdx != lastHapticIdx) {
+                                    lastHapticIdx = curIdx
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                            }
+                        }
+                    } finally {
+                        isDragging = false
+                    }
+                }
+            }
+            .padding(2.5.dp),
+    ) {
+        if (trackWidthPx > 0) {
+            val pillW = with(density) { segW.toDp() }
+            Box(
+                modifier = Modifier
+                    .width(pillW)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        translationX = animIdx * segW
+                        scaleX = pillScale
+                        scaleY = pillScale
+                    }
+                    .clip(CircleShape)
+                    .background(pillBrush)
+                    .border(0.7.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+            )
+        }
+
+        val activeIdx = if (isDragging) kotlin.math.round(dragFraction).toInt().coerceIn(0, count - 1) else selectedIndex
+        Row(
+            modifier = Modifier.fillMaxSize().zIndex(1f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            icons.forEachIndexed { idx, vec ->
+                val active = idx == activeIdx
+                val iconTint by animateColorAsState(
+                    targetValue = if (active) palette.keyText else palette.secondaryText,
+                    animationSpec = if (animEnabled) tween(140) else tween(0),
+                    label = "EmojiTabTint",
+                )
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = vec,
+                        contentDescription = contentDescriptions.getOrNull(idx),
+                        tint = iconTint,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
         }
     }
 }

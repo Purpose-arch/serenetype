@@ -256,23 +256,23 @@ internal fun KeyRowsGrid(
             .onPlaced { coords -> gridRootOrigin = coords.positionInRoot() }
             .then(
                 if (useUnifiedGrid) {
-                    Modifier.drawBehind {
-                        keyDetector.boundsVersion
-                        val entries = keyDetector.getDrawEntries()
-                        val cr = gridCornerRad
-                        val showShadow = config.showKeyShadow
-                        val showBorder = (config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent
-                        val originX = gridRootOrigin.x
-                        val originY = gridRootOrigin.y
-                        for (i in entries.indices) {
-                            val e = entries[i]
-                            val keyId = e.key
-                            val rect = e.rect
-                            val left = rect.left - originX
-                            val top = rect.top - originY
-                            val sz = Size(rect.width, rect.height)
-                            val isPressed = (pressedKeyCounts[keyId] ?: 0) > 0
-                            val keyBg = if (isPressed) palette.keyPressedBackground else palette.keyBackground
+                    Modifier
+                        .drawBehind {
+                            keyDetector.boundsVersion
+                            val entries = keyDetector.getDrawEntries()
+                            val cr = gridCornerRad
+                            val showShadow = config.showKeyShadow
+                            val showBorder = (config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent
+                            val originX = gridRootOrigin.x
+                            val originY = gridRootOrigin.y
+                            val keyBg = palette.keyBackground
+                            for (i in entries.indices) {
+                                val e = entries[i]
+                                val keyId = e.key
+                                val rect = e.rect
+                                val left = rect.left - originX
+                                val top = rect.top - originY
+                                val sz = Size(rect.width, rect.height)
                                 if (showShadow) {
                                     drawKeyShadowRoundRect(
                                         shadowColor = palette.keyShadow,
@@ -320,8 +320,57 @@ internal fun KeyRowsGrid(
                                         drawText(hintLayout, topLeft = Offset(hx, hy))
                                     }
                                 }
+                            }
                         }
-                    }
+                        .drawBehind {
+                            if (pressedKeyCounts.isEmpty()) return@drawBehind
+                            val entries = keyDetector.getDrawEntries()
+                            val cr = gridCornerRad
+                            val showBorder = (config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent
+                            val originX = gridRootOrigin.x
+                            val originY = gridRootOrigin.y
+                            val pressedBg = palette.keyPressedBackground
+                            for (i in entries.indices) {
+                                val e = entries[i]
+                                if ((pressedKeyCounts[e.key] ?: 0) <= 0) continue
+                                val rect = e.rect
+                                val left = rect.left - originX
+                                val top = rect.top - originY
+                                val sz = Size(rect.width, rect.height)
+                                drawRoundRect(
+                                    color = pressedBg,
+                                    topLeft = Offset(left, top),
+                                    size = sz,
+                                    cornerRadius = cr
+                                )
+                                if (showBorder) {
+                                    val cacheKey = (top.toBits().toLong() shl 32) or (sz.height.toBits().toLong() and 0xFFFFFFFFL)
+                                    val keyRimBrush = rowRimBrushes[cacheKey]
+                                    if (keyRimBrush != null) {
+                                        drawRoundRect(
+                                            brush = keyRimBrush,
+                                            topLeft = Offset(left, top),
+                                            size = sz,
+                                            cornerRadius = cr,
+                                            style = gridBorderStroke
+                                        )
+                                    }
+                                }
+                                val layouts = labelLayouts[e.key]
+                                if (layouts != null) {
+                                    val mainLayout = layouts.first
+                                    val tx = left + (sz.width - mainLayout.size.width) * 0.5f
+                                    val ty = top + (sz.height - mainLayout.size.height) * 0.5f
+                                    drawText(mainLayout, topLeft = Offset(tx, ty))
+                                    val hintLayout = layouts.second
+                                    if (hintLayout != null) {
+                                        val hx = left + sz.width - hintLayout.size.width - 4.5f
+                                        val hy = top + 2.5f
+                                        drawText(hintLayout, topLeft = Offset(hx, hy))
+                                    }
+                                }
+                            }
+                        }
                 } else Modifier
             )
             .then(
@@ -589,7 +638,7 @@ internal fun KeyRowsGrid(
                         val isSymLayer = currentLayer == KeyboardLayer.SYM1 || currentLayer == KeyboardLayer.SYM2
                         val wasSymLayer = prevLayer == KeyboardLayer.SYM1 || prevLayer == KeyboardLayer.SYM2
                         val isReturnWave = currentLayer == KeyboardLayer.LETTERS && wasSymLayer && config.symReturnAnim == SymReturnAnim.WAVE
-                        val isSymWave = false
+                        val isSymWave = (isSymLayer && prevLayer == KeyboardLayer.LETTERS && config.symSwitchAnim == SymSwitchAnim.WAVE) || isReturnWave
                         rowKeys.forEachIndexed { colIdx, meta ->
                             if (isSplit && colIdx == splitIdx) {
                                 Spacer(modifier = Modifier.width((splitGapDp - gapDp * 2).coerceAtLeast(16.dp)))

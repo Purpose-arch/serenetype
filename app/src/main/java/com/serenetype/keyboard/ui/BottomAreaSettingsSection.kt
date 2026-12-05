@@ -167,7 +167,7 @@ internal fun BottomStripSettingsSection(
         ExpressiveSwitchRow(
             title = s.bottomStripToggle,
             checked = config.bottomStripEnabled,
-            shape = RoundedCornerShape(14.dp),
+            shape = SereneTokens.InnerShape,
             onCheckedChange = { enabled ->
                 scope.launch { repository.setBottomStripEnabled(enabled) }
             }
@@ -211,7 +211,7 @@ internal fun BottomStripSettingsSection(
             ExpressiveSwitchRow(
                 title = s.smoothVideoLoop,
                 checked = config.smoothVideoLoop,
-                shape = RoundedCornerShape(14.dp),
+                shape = SereneTokens.InnerShape,
                 onCheckedChange = { enabled ->
                     scope.launch { repository.setSmoothVideoLoop(enabled) }
                 }
@@ -272,7 +272,7 @@ internal fun TopStripSettingsSection(
         ExpressiveSwitchRow(
             title = s.topStripToggle,
             checked = config.topStripEnabled,
-            shape = RoundedCornerShape(14.dp),
+            shape = SereneTokens.InnerShape,
             onCheckedChange = { enabled ->
                 scope.launch { repository.setTopStripEnabled(enabled) }
             }
@@ -316,7 +316,7 @@ internal fun TopStripSettingsSection(
                     ExpressiveSwitchRow(
                         title = s.smoothVideoLoop,
                         checked = config.smoothVideoLoop,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = SereneTokens.InnerShape,
                         onCheckedChange = { enabled ->
                             scope.launch { repository.setSmoothVideoLoop(enabled) }
                         }
@@ -347,7 +347,7 @@ private fun RecommendedStripSizeCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 6.dp),
-        shape = RoundedCornerShape(14.dp),
+        shape = SereneTokens.InnerShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Column(

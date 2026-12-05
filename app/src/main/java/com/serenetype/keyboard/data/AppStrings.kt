@@ -1240,6 +1240,18 @@ internal fun AppStrings.topBarSensitiveDesc(): String = when {
     else -> "sensitive"
 }
 
+internal fun AppStrings.topBarPastePasswordLabel(): String = when {
+    this === AppStrings.RU -> "вставить пароль ••••••••"
+    this === AppStrings.UK -> "вставити пароль ••••••••"
+    else -> "paste password ••••••••"
+}
+
+internal fun AppStrings.spacebarCursorLabel(): String = when {
+    this === AppStrings.RU -> "курсор"
+    this === AppStrings.UK -> "курсор"
+    else -> "cursor"
+}
+
 internal fun AppStrings.stylePresetsTitle(): String = when {
     this === AppStrings.RU -> "пресеты стиля"
     this === AppStrings.UK -> "пресети стилю"

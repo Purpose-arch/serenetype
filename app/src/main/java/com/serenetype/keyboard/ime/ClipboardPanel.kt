@@ -20,6 +20,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
@@ -112,7 +113,8 @@ internal fun ClipboardPanel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(totalHeight),
+            .height(totalHeight)
+            .systemGestureExclusion(),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
@@ -140,9 +142,9 @@ internal fun ClipboardPanel(
                     label = "ClearBtnAlpha"
                 )
                 FuncKeyCap(
-                    modifier = Modifier.width(52.dp).graphicsLayer { alpha = clearAlpha },
+                    modifier = Modifier.defaultMinSize(minWidth = 52.dp).graphicsLayer { alpha = clearAlpha },
                     height = 32.dp,
-                    radius = config.funcCornerRadiusDp.dp,
+                    radius = 16.dp,
                     config = config,
                     palette = palette,
                     onClick = {
@@ -151,17 +153,33 @@ internal fun ClipboardPanel(
                         }
                     }
                 ) {
-                    Text(s.clipClearLabel(), color = if (activeHasItems) Color(0xFFE0524B) else palette.secondaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = s.clipClearLabel(),
+                        color = if (activeHasItems) Color(0xFFE0524B) else palette.secondaryText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
                 }
                 FuncKeyCap(
-                    modifier = Modifier.width(52.dp),
+                    modifier = Modifier.defaultMinSize(minWidth = 52.dp),
                     height = 32.dp,
-                    radius = config.funcCornerRadiusDp.dp,
+                    radius = 16.dp,
                     config = config,
                     palette = palette,
                     onClick = onBackToLetters
                 ) {
-                    Text("abc", color = palette.keyText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        text = "abc",
+                        color = palette.keyText,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
                 }
             }
         }
@@ -322,7 +340,7 @@ internal fun ClipboardPanel(
                                     scaleY = cardDismissScale * enterScale * scrollScale
                                     alpha = (cardDismissAlpha * ep * sp).coerceIn(0f, 1f)
                                 }
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(palette.keyBackground)
                                 .pointerInput(item, page, isDismissing) {
                                     if (isDismissing) return@pointerInput
@@ -371,7 +389,7 @@ internal fun ClipboardPanel(
                                         .border(
                                             width = 0.6.dp,
                                             color = Color.White.copy(alpha = 0.14f),
-                                            shape = RoundedCornerShape(14.dp)
+                                            shape = RoundedCornerShape(16.dp)
                                         )
                                         .padding(horizontal = 14.dp),
                                     contentAlignment = Alignment.CenterStart
@@ -393,7 +411,7 @@ internal fun ClipboardPanel(
                                             modifier = Modifier.size(17.dp)
                                         )
                                         Text(
-                                            text = "delete",
+                                            text = s.actionDelete,
                                             color = Color.White.copy(alpha = 0.92f),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,

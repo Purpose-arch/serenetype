@@ -257,7 +257,7 @@ internal fun AltCharsPopup(
                         modifier = Modifier
                             .size(40.dp)
                             .graphicsLayer { scaleX = cellScale; scaleY = cellScale }
-                            .clip(RoundedCornerShape(11.dp))
+                            .clip(RoundedCornerShape(10.dp))
                             .pointerInput(alt) {
                                 detectTapGestures(onTap = {
                                     onSelectAlt(alt)

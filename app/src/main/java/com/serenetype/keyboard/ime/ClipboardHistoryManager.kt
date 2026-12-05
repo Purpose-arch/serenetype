@@ -35,8 +35,13 @@ internal class ClipboardHistoryManager(
     }
 
     fun dismissOneTimeSensitiveClip() {
+        dismissedSensitiveText = oneTimeSensitiveClip
+        dismissedSensitiveTs = lastSensitiveClipTs
         oneTimeSensitiveClip = null
     }
+    private var lastSensitiveClipTs: Long = -1L
+    private var dismissedSensitiveText: String? = null
+    private var dismissedSensitiveTs: Long = -1L
     private var latestPinnedClips: List<String> = emptyList()
     private val dismissedClipTexts = LinkedHashSet<String>()
     private var lastCapturedClipText: String? = null
@@ -91,13 +96,26 @@ internal class ClipboardHistoryManager(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val isSensitive = desc.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE, false) == true
             if (isSensitive) {
-                if (fromListener && sensitiveOneTimeEnabled) {
-                    val sensitiveText = runCatching {
-                        val c = clipboardManager.primaryClip
-                        if (c != null && c.itemCount > 0) c.getItemAt(0)?.coerceToText(context)?.toString() else null
-                    }.getOrNull()
-                    if (!sensitiveText.isNullOrEmpty()) {
-                        oneTimeSensitiveClip = sensitiveText
+                if (sensitiveOneTimeEnabled) {
+                    val sensitiveTs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) desc.timestamp else -1L
+                    val isFresh = fromListener || (sensitiveTs > 0L && (System.currentTimeMillis() - sensitiveTs) in 0L..90_000L)
+                    if (isFresh) {
+                        val sensitiveText = runCatching {
+                            val c = clipboardManager.primaryClip
+                            if (c != null && c.itemCount > 0) c.getItemAt(0)?.coerceToText(context)?.toString() else null
+                        }.getOrNull()
+                        if (!sensitiveText.isNullOrEmpty()) {
+                            val alreadyDismissed = !fromListener &&
+                                ((sensitiveTs > 0L && sensitiveTs == dismissedSensitiveTs) || sensitiveText == dismissedSensitiveText)
+                            if (!alreadyDismissed) {
+                                lastSensitiveClipTs = sensitiveTs
+                                if (fromListener) {
+                                    dismissedSensitiveTs = -1L
+                                    dismissedSensitiveText = null
+                                }
+                                oneTimeSensitiveClip = sensitiveText
+                            }
+                        }
                     }
                 }
                 return

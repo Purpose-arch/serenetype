@@ -196,7 +196,9 @@ private class LegacyGifView(context: Context) : View(context) {
         canvas.scale(scale, scale)
         m.draw(canvas, 0f, 0f)
         canvas.restore()
-        postInvalidateOnAnimation()
+        if (isAttachedToWindow && visibility == VISIBLE) {
+            postInvalidateOnAnimation()
+        }
     }
 }
 
@@ -247,9 +249,9 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
 
     private val pollRunnable = object : Runnable {
         override fun run() {
-            checkCrossfadeTrigger()
-            if (isAttachedToWindow && visibility == VISIBLE && !singlePlayerFallback) {
-                mainHandler.postDelayed(this, 16L)
+            val nextDelay = checkCrossfadeTrigger()
+            if (nextDelay > 0L && isAttachedToWindow && visibility == VISIBLE && !singlePlayerFallback) {
+                mainHandler.postDelayed(this, nextDelay)
             }
         }
     }
@@ -324,7 +326,7 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
     private fun startPolling() {
         mainHandler.removeCallbacks(pollRunnable)
         if (isAttachedToWindow && visibility == VISIBLE && !singlePlayerFallback) {
-            mainHandler.postDelayed(pollRunnable, 16L)
+            mainHandler.postDelayed(pollRunnable, 32L)
         }
     }
 
@@ -337,18 +339,18 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         pendingFadeRunnable = null
     }
 
-    private fun checkCrossfadeTrigger() {
-        if (isPreRolling || isCrossfading || singlePlayerFallback || visibility != VISIBLE) return
+    private fun checkCrossfadeTrigger(): Long {
+        if (isPreRolling || isCrossfading || singlePlayerFallback || visibility != VISIBLE) return -1L
         val active = slots[activeIndex]
         val standbyIndex = 1 - activeIndex
         val standby = slots[standbyIndex]
-        val mp = active.player ?: return
-        if (!active.prepared || !standby.prepared) return
+        val mp = active.player ?: return -1L
+        if (!active.prepared || !standby.prepared) return 120L
 
         val duration = runCatching { mp.duration }.getOrDefault(0)
         if (duration <= 900) {
             enableSinglePlayerFallback()
-            return
+            return -1L
         }
         val pos = runCatching { mp.currentPosition }.getOrDefault(0)
         val fadeMs = (duration * 0.34f).toLong().coerceIn(550L, 900L)
@@ -356,7 +358,9 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         val triggerPos = (duration - fadeMs - preRollLeadMs).coerceAtLeast((duration * 0.25f).toLong())
         if (pos >= triggerPos) {
             startPreRollThenCrossfade(activeIndex, standbyIndex, fadeMs, preRollLeadMs)
+            return -1L
         }
+        return (triggerPos - pos - 24L).coerceIn(32L, 400L)
     }
 
     private fun startPreRollThenCrossfade(fromIdx: Int, toIdx: Int, fadeMs: Long, preRollLeadMs: Long) {
@@ -420,6 +424,7 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         slots[1].view.alpha = if (toIdx == 1) 1f else 0f
         activeIndex = toIdx
         isCrossfading = false
+        startPolling()
     }
 
     private fun enableSinglePlayerFallback() {

@@ -210,7 +210,7 @@ internal fun KeyboardBottomRow(
                                                 translationY = (1f - p) * 16f
                                             }
                                             .onSizeChanged { menuHeightPx = it.height }
-                                            .clip(RoundedCornerShape(14.dp))
+                                            .clip(RoundedCornerShape(16.dp))
                                             .background(palette.keyBackground)
                                             .then(
                                                 if ((config.glassSpecularRim || config.showKeyBorder) &&
@@ -218,7 +218,7 @@ internal fun KeyboardBottomRow(
                                                 ) {
                                                     val topRim = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
                                                     val botRim = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
-                                                    Modifier.border(0.85.dp, Brush.verticalGradient(listOf(topRim, botRim)), RoundedCornerShape(14.dp))
+                                                    Modifier.border(0.85.dp, Brush.verticalGradient(listOf(topRim, botRim)), RoundedCornerShape(16.dp))
                                                 } else Modifier
                                             )
                                             .padding(6.dp),

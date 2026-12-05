@@ -30,44 +30,55 @@ class TouchBiasStore(private val file: File) {
     }
     private var lastChar: Char? = null
     private var lastDelta: Pair<Float, Float>? = null
+    @Volatile private var currentKeyW: Float = 0f
+    @Volatile private var currentKeyH: Float = 0f
     @Volatile private var dirty: Boolean = false
     @Volatile private var loadedLastModified: Long = 0L
     private val ioLock = Any()
 
+    fun setCurrentKeySize(keyW: Float, keyH: Float) {
+        if (keyW > 1f) currentKeyW = keyW
+        if (keyH > 1f) currentKeyH = keyH
+    }
+
     fun get(ch: Char): Pair<Float, Float>? = map[ch]
 
     fun getX(ch: Char): Float {
+        val kw = currentKeyW
+        if (kw <= 1f) return 0f
         val c = ch.code
         if (c in 'a'.code..'z'.code) {
             val i = c - 'a'.code
-            return if (asciiValid[i]) asciiX[i] else 0f
+            return if (asciiValid[i]) asciiX[i] * kw else 0f
         }
         if (c in 'а'.code..'я'.code) {
             val i = c - 'а'.code
-            return if (cyrValid[i]) cyrX[i] else 0f
+            return if (cyrValid[i]) cyrX[i] * kw else 0f
         }
         val ext = extCyrSlot(ch)
         if (ext >= 0) {
-            return if (extCyrValid[ext]) extCyrX[ext] else 0f
+            return if (extCyrValid[ext]) extCyrX[ext] * kw else 0f
         }
-        return map[ch]?.first ?: 0f
+        return (map[ch]?.first ?: 0f) * kw
     }
 
     fun getY(ch: Char): Float {
+        val kh = currentKeyH
+        if (kh <= 1f) return 0f
         val c = ch.code
         if (c in 'a'.code..'z'.code) {
             val i = c - 'a'.code
-            return if (asciiValid[i]) asciiY[i] else 0f
+            return if (asciiValid[i]) asciiY[i] * kh else 0f
         }
         if (c in 'а'.code..'я'.code) {
             val i = c - 'а'.code
-            return if (cyrValid[i]) cyrY[i] else 0f
+            return if (cyrValid[i]) cyrY[i] * kh else 0f
         }
         val ext = extCyrSlot(ch)
         if (ext >= 0) {
-            return if (extCyrValid[ext]) extCyrY[ext] else 0f
+            return if (extCyrValid[ext]) extCyrY[ext] * kh else 0f
         }
-        return map[ch]?.second ?: 0f
+        return (map[ch]?.second ?: 0f) * kh
     }
 
     private fun syncPrimitive(ch: Char, x: Float, y: Float, valid: Boolean) {
@@ -102,7 +113,13 @@ class TouchBiasStore(private val file: File) {
                 if (k.length == 1) {
                     val arr = obj.optJSONArray(k)
                     if (arr != null && arr.length() == 2) {
-                        out[k[0]] = arr.optDouble(0, 0.0).toFloat() to arr.optDouble(1, 0.0).toFloat()
+                        var rx = arr.optDouble(0, 0.0).toFloat()
+                        var ry = arr.optDouble(1, 0.0).toFloat()
+                        if (kotlin.math.abs(rx) > 0.25f || kotlin.math.abs(ry) > 0.25f) {
+                            rx = (rx / 100f).coerceIn(-0.22f, 0.22f)
+                            ry = (ry / 100f).coerceIn(-0.22f, 0.22f)
+                        }
+                        out[k[0]] = rx to ry
                     }
                 }
             }
@@ -156,13 +173,15 @@ class TouchBiasStore(private val file: File) {
 
     fun record(ch: Char, dx: Float, dy: Float, keyW: Float, keyH: Float) {
         if (keyW <= 1f || keyH <= 1f) return
+        currentKeyW = keyW
+        currentKeyH = keyH
         val lower = ch.lowercaseChar()
         val prev = map[lower]
         val alpha = 0.045f
-        val maxDx = keyW * 0.22f
-        val maxDy = keyH * 0.22f
-        val nx = ((prev?.first ?: 0f) * (1f - alpha) + dx * alpha).coerceIn(-maxDx, maxDx)
-        val ny = ((prev?.second ?: 0f) * (1f - alpha) + dy * alpha).coerceIn(-maxDy, maxDy)
+        val normDx = dx / keyW
+        val normDy = dy / keyH
+        val nx = ((prev?.first ?: 0f) * (1f - alpha) + normDx * alpha).coerceIn(-0.22f, 0.22f)
+        val ny = ((prev?.second ?: 0f) * (1f - alpha) + normDy * alpha).coerceIn(-0.22f, 0.22f)
         lastChar = lower
         lastDelta = prev
         map[lower] = nx to ny

@@ -141,12 +141,11 @@ class SereneInputMethodService : InputMethodService(),
         isHardwareKeyboardConnected = isHardwareKeyboardActive(resources.configuration)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
 
-        val isUnlocked = applicationContext.getSystemService(UserManager::class.java)?.isUserUnlocked != false
         repository = SettingsRepository(applicationContext)
         dictionary = DictionaryEngine.getInstance(applicationContext)
         hapticHelper = HapticHelper(applicationContext)
         val deCtx = applicationContext.createDeviceProtectedStorageContext()
-        touchBiasStore = TouchBiasStore(File((if (isUnlocked) applicationContext else deCtx).filesDir, "touch_bias.json"))
+        touchBiasStore = TouchBiasStore(File(deCtx.filesDir, "touch_bias.json"))
         clipboardHistoryManager = ClipboardHistoryManager(applicationContext, serviceScope).apply { init() }
 
         inputProcessor = TextInputProcessor(
@@ -220,7 +219,11 @@ class SereneInputMethodService : InputMethodService(),
                 }
                 SideEffect {
                     latestConfig = config
+                }
+                LaunchedEffect(pinnedClips) {
                     clipboardHistoryManager.updatePinnedClips(pinnedClips)
+                }
+                LaunchedEffect(config.sensitiveOneTimePaste) {
                     clipboardHistoryManager.setSensitiveOneTimeEnabled(config.sensitiveOneTimePaste)
                 }
                 LaunchedEffect(config.appleEmojiFontEnabled) {
@@ -279,6 +282,8 @@ class SereneInputMethodService : InputMethodService(),
                 val onGeometryUpdateCb = remember {
                     { centers: Map<Char, Pair<Float, Float>>, avgW: Float ->
                         inputProcessor.updateGeometry(centers, avgW)
+                        val avgH = latestConfig.keyHeightDp * resources.displayMetrics.density
+                        touchBiasStore.setCurrentKeySize(avgW, avgH)
                     }
                 }
                 val nextCharPriorsProvider = remember { { inputProcessor.getNextCharPriors() } }
@@ -637,15 +642,14 @@ class SereneInputMethodService : InputMethodService(),
         }
         val density = resources.displayMetrics.density
         val size = Size((180 * density).toInt(), (34 * density).toInt())
-        val inflated = ArrayList<InlineAutofillChip>(suggestions.size)
+        val slots = arrayOfNulls<InlineAutofillChip>(suggestions.size)
+        val sessionGen = inputSessionId
         suggestions.forEachIndexed { index, suggestion ->
             runCatching {
                 suggestion.inflate(this, size, mainExecutor) { view ->
-                    if (view != null) {
-                        inflated.add(InlineAutofillChip(id = "autofill_$index", view = view))
-                        if (inflated.size <= suggestions.size) {
-                            inlineAutofillChips = inflated.toList()
-                        }
+                    if (view != null && sessionGen == inputSessionId) {
+                        slots[index] = InlineAutofillChip(id = "autofill_$index", view = view)
+                        inlineAutofillChips = slots.filterNotNull()
                     }
                 }
             }

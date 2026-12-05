@@ -409,7 +409,7 @@ internal fun OneHandedSideHandle(
                 scaleX = pressScale
                 scaleY = pressScale
             }
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(palette.funcKeyBackground.copy(alpha = 0.7f))
             .clickable(
                 interactionSource = interactionSource,

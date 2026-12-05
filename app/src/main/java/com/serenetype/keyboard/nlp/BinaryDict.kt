@@ -455,6 +455,8 @@ class BinaryDict private constructor(
         }
 
         var currentVisitBudget = maxDfsVisits
+        var minEditsToRecord = 0
+
         fun dfs(nodeOff: Int, wordIdx: Int, depth: Int, editsLeft: Int, editsUsed: Int, scoreAcc: Int) {
             if (depth >= pathBuf.size || dfsVisits >= currentVisitBudget) return
             dfsVisits++
@@ -466,9 +468,11 @@ class BinaryDict private constructor(
                     val editPenalty = editsUsed * 1950
                     val total = langScore + scoreAcc - editPenalty
                     val candStr = String(pathBuf, 0, depth)
-                    val prev = candidates[candStr]
-                    if (prev == null || total > prev) {
-                        candidates[candStr] = total
+                    if (editsUsed >= minEditsToRecord) {
+                        val prev = candidates[candStr]
+                        if (prev == null || total > prev) {
+                            candidates[candStr] = total
+                        }
                     }
                 }
                 if (editsLeft > 0 && (editsUsed == 0 || len >= 6)) {
@@ -526,15 +530,16 @@ class BinaryDict private constructor(
             for (i in 0 until childCount) {
                 val entryOff = base + i * 6
                 val ch = buf.getChar(entryOff)
-                if (ch == targetCh) continue
                 val childOff = buf.getInt(entryOff + 2)
 
-                // Substitution with continuous spatial score + phonetic fallback
-                val spatialSub = continuousSpatialScore(wordIdx, ch)
-                val subScore = if (spatialSub != Int.MIN_VALUE) spatialSub else phoneticPairScore(targetCh, ch)
-                if (subScore != Int.MIN_VALUE) {
-                    pathBuf[depth] = ch
-                    dfs(childOff, wordIdx + 1, depth + 1, editsLeft - 1, editsUsed + 1, scoreAcc + subScore)
+                if (ch != targetCh) {
+                    // Substitution with continuous spatial score + phonetic fallback
+                    val spatialSub = continuousSpatialScore(wordIdx, ch)
+                    val subScore = if (spatialSub != Int.MIN_VALUE) spatialSub else phoneticPairScore(targetCh, ch)
+                    if (subScore != Int.MIN_VALUE) {
+                        pathBuf[depth] = ch
+                        dfs(childOff, wordIdx + 1, depth + 1, editsLeft - 1, editsUsed + 1, scoreAcc + subScore)
+                    }
                 }
 
                 // Insertion (missed letter before targetCh; allow double-letters & any omitted key)
@@ -555,11 +560,13 @@ class BinaryDict private constructor(
         // Fast full-trie 1-edit pass so 2-edit branches never starve common 1-edit fixes
         currentVisitBudget = if (maxEdits > 1) (maxDfsVisits / 3).coerceAtLeast(900) else maxDfsVisits
         dfs(ROOT_OFFSET, 0, 0, 1, 0, 0)
+        val pass1Complete = dfsVisits < currentVisitBudget
         if (maxEdits >= 2) {
             val hasStrongOneEdit = candidates.values.any { it >= 5200 }
             if (!hasStrongOneEdit || candidates.size < maxResults) {
                 dfsVisits = 0
                 currentVisitBudget = maxDfsVisits
+                if (pass1Complete) minEditsToRecord = 2
                 dfs(ROOT_OFFSET, 0, 0, maxEdits, 0, 0)
             }
         }

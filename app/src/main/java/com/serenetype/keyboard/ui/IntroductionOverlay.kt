@@ -947,12 +947,12 @@ private fun IntroClipboardDemo(palette: KeyboardPalette, isActive: Boolean) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(SereneTokens.InnerShape)
                     .background(palette.keyBackground)
                     .border(
                         0.85.dp,
                         lerp(palette.keyBorder.copy(alpha = 0.45f), palette.accent.copy(alpha = 0.7f), pinProgress.value),
-                        RoundedCornerShape(12.dp),
+                        SereneTokens.InnerShape,
                     )
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1005,9 +1005,9 @@ private fun IntroClipboardDemo(palette: KeyboardPalette, isActive: Boolean) {
                         .fillMaxWidth()
                         .height(38.dp)
                         .offset { IntOffset(swipeDp.value.dp.roundToPx(), 0) }
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(SereneTokens.InnerShape)
                         .background(palette.keyBackground)
-                        .border(0.75.dp, palette.keyBorder.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .border(0.75.dp, palette.keyBorder.copy(alpha = 0.45f), SereneTokens.InnerShape)
                         .padding(horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1090,12 +1090,12 @@ private fun IntroFloatingDockDemo(palette: KeyboardPalette, cardRimBrush: Brush,
                 }
                 .shadow(
                     elevation = (6f + 12f * isDragging.value).dp,
-                    shape = RoundedCornerShape(18.dp),
+                    shape = SereneTokens.OuterShape,
                     ambientColor = Color.Black.copy(alpha = 0.25f),
                 )
-                .clip(RoundedCornerShape(18.dp))
+                .clip(SereneTokens.OuterShape)
                 .background(palette.keyBackground)
-                .border(1.dp, cardRimBrush, RoundedCornerShape(18.dp)),
+                .border(1.dp, cardRimBrush, SereneTokens.OuterShape),
         ) {
             Column(
                 modifier = Modifier
@@ -1164,7 +1164,7 @@ private fun IntroFloatingDockDemo(palette: KeyboardPalette, cardRimBrush: Brush,
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = dockZone.value }
-                    .border(2.dp, palette.keyText, RoundedCornerShape(18.dp)),
+                    .border(2.dp, palette.keyText, SereneTokens.OuterShape),
             )
         }
 

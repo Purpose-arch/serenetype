@@ -44,7 +44,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.SpacebarLongPressAction
+import com.serenetype.keyboard.data.spacebarCursorLabel
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.delay
@@ -248,15 +250,17 @@ internal fun SpacebarKeyCap(
                 },
             contentAlignment = Alignment.Center
         ) {
+            val s = LocalAppStrings.current
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
+                val cursorText = s.spacebarCursorLabel()
                 val shownLabel = when {
-                    cursorMode && maxWidth >= 104.dp -> "◀  cursor  ▶"
-                    cursorMode && maxWidth >= 72.dp -> "◀ cursor ▶"
+                    cursorMode && maxWidth >= 104.dp -> "◀  $cursorText  ▶"
+                    cursorMode && maxWidth >= 72.dp -> "◀ $cursorText ▶"
                     cursorMode -> "◀  ▶"
                     else -> label
                 }
