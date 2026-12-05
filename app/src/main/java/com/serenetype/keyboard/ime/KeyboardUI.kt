@@ -132,10 +132,22 @@ fun KeyboardUI(
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val isFloating = config.floatingModeEnabled
     val effectiveOneHandedMode = if (isFloating) OneHandedMode.OFF else config.oneHandedMode
-    val isSplitActive = effectiveOneHandedMode == OneHandedMode.OFF && when (config.splitKeyboardMode) {
+    val isSplitActive = !isFloating && effectiveOneHandedMode == OneHandedMode.OFF && when (config.splitKeyboardMode) {
         SplitKeyboardMode.ON -> true
         SplitKeyboardMode.AUTO -> screenWidthDp >= 600
         SplitKeyboardMode.OFF -> false
+    }
+    val minFloatingWidthDp = minOf(300f, screenWidthDp * 0.92f)
+    val floatingCardWidthDp = (screenWidthDp * config.floatingWidthFraction).coerceIn(minFloatingWidthDp, screenWidthDp * 0.96f)
+    val effectiveConfig = remember(config, isFloating, floatingCardWidthDp) {
+        if (!isFloating) config
+        else config.copy(
+            sidePaddingDp = minOf(config.sidePaddingDp, 5f),
+            horizontalGapDp = (config.horizontalGapDp * 0.60f).coerceIn(1.5f, 3.0f),
+            verticalGapDp = (config.verticalGapDp * 0.80f).coerceIn(2f, 6f),
+            keyHeightDp = config.keyHeightDp.coerceIn(36f, 46f),
+            keyTextSizeSp = if (floatingCardWidthDp < 330f) (config.keyTextSizeSp - 1.5f).coerceAtLeast(15.5f) else config.keyTextSizeSp,
+        )
     }
     var dragOffsetYDp by remember(isFloating) { mutableFloatStateOf(config.floatingOffsetY) }
 
@@ -217,9 +229,13 @@ fun KeyboardUI(
             )
         } else null
     }
-    val topPadDp = if (cardRadiusDp > 0f) maxOf(config.sidePaddingDp, 10f) else 6f
-    val cardBottomPadDp = if (cardRadiusDp > 0f) maxOf(config.sidePaddingDp, 3f) else 3f
-    val topBarExtraSideDp = if (cardRadiusDp > 0f) (topPadDp - config.sidePaddingDp).coerceAtLeast(0f) else 0f
+    val topPadDp = when {
+        cardRadiusDp <= 0f -> 6f
+        isFloating -> maxOf(effectiveConfig.sidePaddingDp, 7f)
+        else -> maxOf(effectiveConfig.sidePaddingDp, 10f)
+    }
+    val cardBottomPadDp = if (cardRadiusDp > 0f) maxOf(effectiveConfig.sidePaddingDp, 3f) else 3f
+    val topBarExtraSideDp = if (cardRadiusDp > 0f) (topPadDp - effectiveConfig.sidePaddingDp).coerceAtLeast(0f) else 0f
     val navBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val cardRadiusPx = with(LocalDensity.current) { cardRadiusDp.dp.toPx() }
     val backdropShape = remember(cardRadiusPx) {
@@ -378,8 +394,8 @@ fun KeyboardUI(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
-                                start = config.sidePaddingDp.dp,
-                                end = config.sidePaddingDp.dp,
+                                start = effectiveConfig.sidePaddingDp.dp,
+                                end = effectiveConfig.sidePaddingDp.dp,
                                 top = topPadDp.dp,
                                 bottom = if (!showBottomStrip && !isFloating) effectiveBottomDp else cardBottomPadDp.dp
                             ),
@@ -436,7 +452,7 @@ fun KeyboardUI(
                                 recentEmojis = recentEmojis,
                                 emojiFontFamily = emojiFontFamily,
                                 fontFamily = fontFamily,
-                                config = config,
+                                config = effectiveConfig,
                                 palette = palette,
                                 topBarExtraSideDp = topBarExtraSideDp,
                                 concentricTopOuterDp = concentricTopOuterDp,
@@ -468,7 +484,7 @@ fun KeyboardUI(
                                 isEmojiSearchActive = isEmojiSearchActive,
                                 emojiSearchQuery = emojiSearchQuery,
                                 shiftState = shiftState,
-                                config = config,
+                                config = effectiveConfig,
                                 palette = palette,
                                 fontFamily = fontFamily,
                                 emojiFontFamily = emojiFontFamily,
@@ -579,11 +595,11 @@ fun KeyboardUI(
                 overlayBounds = quickSymOverlayBounds,
                 anchorX = quickSymAnchorX,
                 rootWidthPx = rootWidthPx,
-                config = config,
+                config = effectiveConfig,
                 palette = palette,
                 fontFamily = fontFamily,
                 onBoundsChange = { quickSymOverlayBounds = it },
-                bottomClearanceDp = (if (isFloating) cardBottomPadDp + FLOATING_HANDLE_HEIGHT_DP + floatingBottomRestDp + dragOffsetYDp.coerceAtLeast(0f) else effectiveBottomDp.value) + config.keyHeightDp + config.verticalGapDp + 8f,
+                bottomClearanceDp = (if (isFloating) cardBottomPadDp + FLOATING_HANDLE_HEIGHT_DP + floatingBottomRestDp + dragOffsetYDp.coerceAtLeast(0f) else effectiveBottomDp.value) + effectiveConfig.keyHeightDp + effectiveConfig.verticalGapDp + 8f,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .zIndex(50f)

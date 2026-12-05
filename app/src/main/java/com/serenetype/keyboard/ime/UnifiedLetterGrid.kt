@@ -143,6 +143,12 @@ internal fun KeyRowsGrid(
     ) {
         if (!useUnifiedGrid) emptyMap()
         else buildMap<String, Pair<TextLayoutResult, TextLayoutResult?>> {
+            val baseMainStyle = TextStyle(
+                color = palette.keyText,
+                fontSize = uniformFontSp.sp,
+                fontWeight = FontWeight.Normal,
+                fontFamily = fontFamily
+            )
             val hintStyle = TextStyle(
                 color = palette.secondaryText.copy(alpha = 0.72f),
                 fontSize = 9.5.sp,
@@ -160,14 +166,10 @@ internal fun KeyRowsGrid(
                             disp.length == 3 -> (uniformFontSp * 0.62f).coerceAtLeast(11f)
                             else -> (uniformFontSp * 0.50f).coerceIn(9.5f, 12.5f)
                         }
+                        val styleForKey = if (fittedSp == uniformFontSp) baseMainStyle else baseMainStyle.copy(fontSize = fittedSp.sp)
                         val mainRes = textMeasurer.measure(
                             text = disp,
-                            style = TextStyle(
-                                color = palette.keyText,
-                                fontSize = fittedSp.sp,
-                                fontWeight = FontWeight.Normal,
-                                fontFamily = fontFamily
-                            ),
+                            style = styleForKey,
                             maxLines = 1,
                             softWrap = false
                         )

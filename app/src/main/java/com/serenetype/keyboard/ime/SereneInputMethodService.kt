@@ -170,14 +170,14 @@ class SereneInputMethodService : InputMethodService(),
         )
 
         serviceScope.launch {
-            val cfg = repository.configFlow.first()
+            val cfg = kotlinx.coroutines.withContext(Dispatchers.IO) { repository.configFlow.first() }
             latestConfig = cfg
             dictionary.syncDisabledExtendedLangs(cfg.disabledExtendedDicts)
             dictionary.syncBlacklist(cfg.wordBlacklist)
             isIncognitoActive = resolveIncognito(cfg.incognitoMode)
             clipboardHistoryManager.setIncognito(isIncognitoActive)
-            launch { dictionary.ensureLoaded() }
-            launch { EmojiFontManager.ensureLoaded(applicationContext, cfg.appleEmojiFontEnabled) }
+            launch(Dispatchers.IO) { dictionary.ensureLoaded() }
+            launch(Dispatchers.IO) { EmojiFontManager.ensureLoaded(applicationContext, cfg.appleEmojiFontEnabled) }
         }
 
         serviceScope.launch { touchBiasStore.loadAsync() }

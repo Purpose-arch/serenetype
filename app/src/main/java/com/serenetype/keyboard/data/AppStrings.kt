@@ -1350,27 +1350,63 @@ internal fun AppStrings.introSlide3Desc(): String = when {
 }
 
 internal fun AppStrings.introSlide4Title(): String = when {
-    this === AppStrings.RU -> "топ-бар и буфер обмена"
-    this === AppStrings.UK -> "топ-бар і буфер обміну"
-    else -> "top bar & smart clipboard"
+    this === AppStrings.RU -> "двойные действия в топ-баре"
+    this === AppStrings.UK -> "подвійні дії в топ-барі"
+    else -> "top bar dual actions"
 }
 
 internal fun AppStrings.introSlide4Desc(): String = when {
-    this === AppStrings.RU -> "зажмите любую кнопку топ-бара для второго действия. в буфере свайп вправо удаляет запись, а удержание закрепляет."
-    this === AppStrings.UK -> "затисніть будь-яку кнопку топ-бару для другої дії. у буфері свайп праворуч видаляє запис, а утримання закріплює."
-    else -> "long-press top-bar buttons for custom secondary actions. swipe right in clipboard to delete or hold to pin."
+    this === AppStrings.RU -> "короткое нажатие открывает инструмент, а долгое удержание любой кнопки запускает второе настраиваемое действие."
+    this === AppStrings.UK -> "коротке натискання відкриває інструмент, а довге утримання будь-якої кнопки запускає другу налаштовувану дію."
+    else -> "tap any top-bar button for its primary tool, or press and hold to trigger a custom secondary action."
 }
 
 internal fun AppStrings.introSlide5Title(): String = when {
+    this === AppStrings.RU -> "умный буфер обмена"
+    this === AppStrings.UK -> "розумний буфер обміну"
+    else -> "smart clipboard manager"
+}
+
+internal fun AppStrings.introSlide5Desc(): String = when {
+    this === AppStrings.RU -> "удерживайте запись, чтобы закрепить её навсегда, или смахните вправо для быстрого удаления."
+    this === AppStrings.UK -> "утримуйте запис, щоб закріпити його назавжди, або змахніть праворуч для швидкого видалення."
+    else -> "press and hold any clip to pin it, or swipe right to reveal the delete button."
+}
+
+internal fun AppStrings.introSlide6Title(): String = when {
     this === AppStrings.RU -> "плавающий режим и стыковка"
     this === AppStrings.UK -> "плаваючий режим і стикування"
     else -> "floating card & snap dock"
 }
 
-internal fun AppStrings.introSlide5Desc(): String = when {
+internal fun AppStrings.introSlide6Desc(): String = when {
     this === AppStrings.RU -> "перетаскивайте клавиатуру за нижнюю ручку в любое место экрана или потяните вниз до щелчка для возврата."
     this === AppStrings.UK -> "перетягуйте клавіатуру за нижню ручку в будь-яке місце екрана або потягніть донизу до клацання для повернення."
     else -> "drag the bottom pill to float anywhere on screen, or pull down until it snaps back into place."
+}
+
+internal fun AppStrings.introDemoTopTap(): String = when {
+    this === AppStrings.RU -> "нажатие → буфер обмена"
+    this === AppStrings.UK -> "натиск → буфер обміну"
+    else -> "tap → clipboard"
+}
+
+internal fun AppStrings.introDemoTopHold(): String = when {
+    this === AppStrings.RU -> "удержание → второе действие"
+    this === AppStrings.UK -> "утримання → друга дія"
+    else -> "hold → secondary action"
+}
+
+internal fun AppStrings.introDemoClip1(): String = when {
+    this === AppStrings.RU -> "закрепить удержанием"
+    this === AppStrings.UK -> "закріпити утриманням"
+    else -> "hold to pin clip"
+}
+
+internal fun AppStrings.introDemoClip2(): String = when {
+    this === AppStrings.RU -> "свайп вправо → удалить"
+    this === AppStrings.UK -> "свайп праворуч → видалити"
+    else -> "swipe right → delete"
 }
 
 internal fun AppStrings.backupExportedMsg(): String = when {

@@ -102,8 +102,10 @@ internal fun FloatingKeyboardContainer(
 
     val statusTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value
     val effectiveHeightDp = if (rootHeightPx > 0f) with(densityForFloat) { rootHeightPx.toDp().value } else screenHeightDp.toFloat()
+    val minFloatingWidthDp = minOf(300f, screenWidthDp * 0.92f)
+    val floatingCardWidthDp = (screenWidthDp * config.floatingWidthFraction).coerceIn(minFloatingWidthDp, screenWidthDp * 0.96f)
     val cardHeightDp = with(densityForFloat) { floatingCardHeightPx.toDp().value }.coerceAtLeast(220f)
-    val maxFloatX = ((screenWidthDp * (1f - config.floatingWidthFraction)) * 0.5f).coerceAtLeast(0f)
+    val maxFloatX = ((screenWidthDp - floatingCardWidthDp) * 0.5f).coerceAtLeast(0f)
     val maxFloatY = (effectiveHeightDp - cardHeightDp - floatingBottomRestDp - statusTopDp - 12f).coerceAtLeast(48f)
 
     val latestMaxFloatX by rememberUpdatedState(maxFloatX)
@@ -186,7 +188,7 @@ internal fun FloatingKeyboardContainer(
 
     val cardModifier = (if (isFloating) {
         Modifier
-            .width((screenWidthDp * config.floatingWidthFraction).dp)
+            .width(floatingCardWidthDp.dp)
             .graphicsLayer {
                 val maxXPx = maxFloatX * density
                 translationX = (dragOffsetXDp * density).coerceIn(-maxXPx, maxXPx)
