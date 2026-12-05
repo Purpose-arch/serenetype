@@ -141,8 +141,10 @@ internal fun ClipboardPanel(
                     animationSpec = tween(140),
                     label = "ClearBtnAlpha"
                 )
+                val clearText = s.clipClearLabel()
+                var clearFontSp by remember(clearText) { mutableFloatStateOf(12f) }
                 FuncKeyCap(
-                    modifier = Modifier.defaultMinSize(minWidth = 52.dp).graphicsLayer { alpha = clearAlpha },
+                    modifier = Modifier.width(74.dp).graphicsLayer { alpha = clearAlpha },
                     height = 32.dp,
                     radius = 16.dp,
                     config = config,
@@ -154,17 +156,23 @@ internal fun ClipboardPanel(
                     }
                 ) {
                     Text(
-                        text = s.clipClearLabel(),
+                        text = clearText,
                         color = if (activeHasItems) Color(0xFFE0524B) else palette.secondaryText,
-                        fontSize = 12.sp,
+                        fontSize = clearFontSp.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         softWrap = false,
-                        modifier = Modifier.padding(horizontal = 12.dp)
+                        overflow = TextOverflow.Ellipsis,
+                        onTextLayout = { res ->
+                            if (res.hasVisualOverflow && clearFontSp > 8.5f) {
+                                clearFontSp = (clearFontSp * 0.90f).coerceAtLeast(8.5f)
+                            }
+                        },
+                        modifier = Modifier.padding(horizontal = 8.dp)
                     )
                 }
                 FuncKeyCap(
-                    modifier = Modifier.defaultMinSize(minWidth = 52.dp),
+                    modifier = Modifier.width(48.dp),
                     height = 32.dp,
                     radius = 16.dp,
                     config = config,
@@ -177,8 +185,7 @@ internal fun ClipboardPanel(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 12.dp)
+                        softWrap = false
                     )
                 }
             }

@@ -114,18 +114,22 @@ internal fun TypingSettingsScreen(
 
         item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
+                AutoShrinkSingleLineText(
                     text = s.typingSection,
-                    style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
+                    maxFontSize = 14.sp,
+                    minFontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.weight(1f, fill = false).padding(end = 8.dp),
                 )
                 LiquidGlassPillButton(
                     text = s.disableAll,
                     onClick = { scope.launch { repository.disableAllHelpers() } },
+                    compact = true,
                     contentColor = MaterialTheme.colorScheme.primary,
                 )
             }

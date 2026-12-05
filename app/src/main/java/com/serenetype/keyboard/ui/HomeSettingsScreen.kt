@@ -101,7 +101,7 @@ internal fun HomeSettingsScreen(
                                 modifier = Modifier.weight(1f),
                                 shape = SereneTokens.InnerShape,
                             ) {
-                                Text(appStringRes(if (isEnabled) R.string.setup_enabled else R.string.setup_enable))
+                                AutoShrinkSingleLineText(appStringRes(if (isEnabled) R.string.setup_enabled else R.string.setup_enable))
                             }
                             LiquidGlassPillButton(
                                 text = appStringRes(if (isSelected) R.string.setup_selected else R.string.setup_select),

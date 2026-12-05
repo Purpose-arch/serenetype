@@ -132,7 +132,7 @@ internal fun AboutSettingsScreen(
                             modifier = Modifier.weight(1f),
                             shape = SereneTokens.InnerShape,
                         ) {
-                            Text(appStringRes(R.string.backup_import))
+                            AutoShrinkSingleLineText(appStringRes(R.string.backup_import))
                         }
                     }
                 }

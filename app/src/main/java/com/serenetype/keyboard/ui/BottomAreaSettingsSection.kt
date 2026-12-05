@@ -487,7 +487,7 @@ private fun StripBackdropEditor(
                     },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(strings.choosePhoto)
+                    AutoShrinkSingleLineText(strings.choosePhoto)
                 }
                 if (mediaPath.isNotBlank()) {
                     LiquidGlassPillButton(
@@ -509,7 +509,7 @@ private fun StripBackdropEditor(
                     },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(strings.chooseVideoOrGif)
+                    AutoShrinkSingleLineText(strings.chooseVideoOrGif)
                 }
                 if (mediaPath.isNotBlank()) {
                     LiquidGlassPillButton(

@@ -261,7 +261,7 @@ internal fun AppearanceSettingsScreen(
                         contentDescription = null,
                         modifier = Modifier.padding(end = 8.dp).size(18.dp),
                     )
-                    Text(s.syncConcentricLabel())
+                    AutoShrinkSingleLineText(s.syncConcentricLabel())
                 }
                 SliderItem(
                     title = s.keyRadius,

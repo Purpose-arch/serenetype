@@ -278,7 +278,7 @@ internal fun IosEmojiPickerPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FuncKeyCap(
-                modifier = Modifier.defaultMinSize(minWidth = 48.dp),
+                modifier = Modifier.width(48.dp),
                 height = 34.dp,
                 radius = 17.dp,
                 config = config,
@@ -292,7 +292,6 @@ internal fun IosEmojiPickerPanel(
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.padding(horizontal = 10.dp)
                 )
             }
 
