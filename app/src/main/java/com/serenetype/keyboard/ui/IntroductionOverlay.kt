@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -15,6 +14,8 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -36,6 +37,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -66,6 +69,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -74,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.floatingDockLabel
 import com.serenetype.keyboard.data.introDemoClip1
 import com.serenetype.keyboard.data.introDemoClip2
 import com.serenetype.keyboard.data.introDemoCursor
@@ -98,11 +103,12 @@ import com.serenetype.keyboard.data.introSlide5Desc
 import com.serenetype.keyboard.data.introSlide5Title
 import com.serenetype.keyboard.data.introSlide6Desc
 import com.serenetype.keyboard.data.introSlide6Title
+import com.serenetype.keyboard.data.spacebarCursorLabel
 import com.serenetype.keyboard.ime.KeyboardIcons
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -183,23 +189,49 @@ private fun IntroKeyTile(
 private fun IntroFingerDot(
     palette: KeyboardPalette,
     alpha: Float,
-    pressScale: Float = 1f,
+    pressFraction: Float = 0f,
+    holdRingProgress: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
     if (alpha <= 0.01f) return
+    val pressScale = 1f - 0.12f * pressFraction.coerceIn(0f, 1f)
     Box(
-        modifier = modifier
-            .size(24.dp)
-            .graphicsLayer {
-                this.alpha = alpha
-                scaleX = pressScale
-                scaleY = pressScale
-            }
-            .shadow(4.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f))
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.90f))
-            .border(1.5.dp, palette.accent.copy(alpha = 0.85f), CircleShape),
-    )
+        modifier = modifier.size(36.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (holdRingProgress > 0.02f) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .drawBehind {
+                        drawArc(
+                            color = palette.accent.copy(alpha = 0.85f * alpha),
+                            startAngle = -90f,
+                            sweepAngle = 360f * holdRingProgress.coerceIn(0f, 1f),
+                            useCenter = false,
+                            style = Stroke(width = 2.2.dp.toPx()),
+                        )
+                    }
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .graphicsLayer {
+                    this.alpha = alpha
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+                .shadow(4.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f))
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.92f))
+                .border(
+                    width = (1.5f + 0.6f * pressFraction).dp,
+                    color = palette.accent.copy(alpha = 0.75f + 0.25f * pressFraction),
+                    shape = CircleShape,
+                ),
+        )
+    }
 }
 
 @Composable
@@ -210,9 +242,9 @@ internal fun IntroductionOverlay(
 ) {
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(tween(220, easing = SereneMotion.AppleEase)) +
+        enter = fadeIn(tween(240, easing = SereneMotion.AppleEase)) +
             scaleIn(SereneMotion.AppleSmooth, initialScale = 0.96f),
-        exit = fadeOut(tween(160, easing = SereneMotion.AppleEase)) +
+        exit = fadeOut(tween(180, easing = SereneMotion.AppleEase)) +
             scaleOut(SereneMotion.AppleSmooth, targetScale = 0.96f),
         modifier = Modifier.zIndex(100f),
     ) {
@@ -269,11 +301,18 @@ internal fun IntroductionOverlay(
                         .fillMaxWidth()
                         .weight(1f),
                 ) { page ->
-                    val isPageActive = pagerState.currentPage == page || pagerState.settledPage == page
+                    val pageOffset = abs(pagerState.getOffsetFractionForPage(page)).coerceIn(0f, 1f)
+                    val isPageActive = pagerState.currentPage == page && pageOffset < 0.35f
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 8.dp),
+                            .padding(horizontal = 8.dp)
+                            .graphicsLayer {
+                                val sc = 1f - 0.045f * pageOffset
+                                scaleX = sc
+                                scaleY = sc
+                                alpha = 1f - 0.38f * pageOffset
+                            },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
@@ -344,7 +383,18 @@ internal fun IntroductionOverlay(
                                 .background(
                                     if (active) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                ),
+                                )
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                ) {
+                                    scope.launch {
+                                        pagerState.animateScrollToPage(
+                                            page = idx,
+                                            animationSpec = SereneMotion.AppleSmooth,
+                                        )
+                                    }
+                                },
                         )
                     }
                 }
@@ -368,10 +418,20 @@ internal fun IntroductionOverlay(
                         .fillMaxWidth()
                         .height(52.dp),
                 ) {
-                    Text(
-                        text = if (isLast) s.introDone() else s.introNext(),
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    AnimatedContent(
+                        targetState = isLast,
+                        transitionSpec = {
+                            (fadeIn(tween(150, easing = SereneMotion.AppleEase)) +
+                                scaleIn(tween(160), initialScale = 0.94f))
+                                .togetherWith(fadeOut(tween(100)))
+                        },
+                        label = "IntroButtonText",
+                    ) { last ->
+                        Text(
+                            text = if (last) s.introDone() else s.introNext(),
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
             }
         }
@@ -393,28 +453,36 @@ private fun IntroBackspaceDemo(palette: KeyboardPalette, isActive: Boolean) {
         word2Vis.snapTo(1f)
         if (!isActive) return@LaunchedEffect
 
-        while (isActive) {
-            delay(320L)
-            fingerAlpha.animateTo(1f, tween(200, easing = IntroEaseOut))
+        while (true) {
+            delay(280L)
+            fingerAlpha.animateTo(1f, tween(180, easing = IntroEaseOut))
             pressFrac.animateTo(1f, SereneMotion.PressSpring)
-            delay(120L)
+            delay(140L)
 
-            // Swipe left -> delete word
-            launch { fingerX.animateTo(-26f, tween(480, easing = IntroEaseInOut)) }
-            delay(180L)
-            word2Vis.animateTo(0f, tween(220, easing = IntroEaseOut))
-            delay(480L)
+            // Swipe left across keys -> word deletes smoothly
+            coroutineScope {
+                launch { fingerX.animateTo(-34f, tween(460, easing = IntroEaseInOut)) }
+                launch {
+                    delay(140L)
+                    word2Vis.animateTo(0f, tween(220, easing = IntroEaseOut))
+                }
+            }
+            delay(460L)
 
-            // Swipe right without lifting -> restore word
-            launch { fingerX.animateTo(48f, tween(480, easing = IntroEaseInOut)) }
-            delay(180L)
-            word2Vis.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 420f))
-            delay(380L)
+            // Swipe right without lifting -> word restores with spring
+            coroutineScope {
+                launch { fingerX.animateTo(48f, tween(460, easing = IntroEaseInOut)) }
+                launch {
+                    delay(140L)
+                    word2Vis.animateTo(1f, spring(dampingRatio = 0.76f, stiffness = 420f))
+                }
+            }
+            delay(360L)
 
-            // Release cleanly
+            // Release
             pressFrac.animateTo(0f, SereneMotion.PressSpring)
             fingerAlpha.animateTo(0f, tween(180, easing = IntroEaseOut))
-            delay(450L)
+            delay(420L)
         }
     }
 
@@ -429,22 +497,32 @@ private fun IntroBackspaceDemo(palette: KeyboardPalette, isActive: Boolean) {
                 .background(palette.funcKeyBackground.copy(alpha = 0.55f))
                 .border(0.75.dp, palette.keyBorder.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                 .padding(horizontal = 16.dp, vertical = 9.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(s.introDemoWord1(), color = palette.keyText, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-            Text(
-                text = s.introDemoWord2(),
-                color = palette.accent,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.graphicsLayer {
-                    val v = word2Vis.value
-                    alpha = 0.14f + 0.86f * v
-                    val sc = 0.88f + 0.12f * v
-                    scaleX = sc
-                    scaleY = sc
-                },
+            if (word2Vis.value > 0.03f) {
+                Text(
+                    text = s.introDemoWord2(),
+                    color = palette.accent,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.graphicsLayer {
+                        val v = word2Vis.value
+                        alpha = v
+                        val sc = 0.85f + 0.15f * v
+                        scaleX = sc
+                        scaleY = sc
+                        translationX = -(1f - v) * 10f
+                    },
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .width(2.dp)
+                    .height(18.dp)
+                    .clip(CircleShape)
+                    .background(palette.accent)
             )
         }
 
@@ -480,8 +558,8 @@ private fun IntroBackspaceDemo(palette: KeyboardPalette, isActive: Boolean) {
             IntroFingerDot(
                 palette = palette,
                 alpha = fingerAlpha.value,
-                pressScale = 1f - 0.10f * pressFrac.value,
-                modifier = Modifier.offset { IntOffset(fingerX.value.roundToInt(), 12) },
+                pressFraction = pressFrac.value,
+                modifier = Modifier.offset { IntOffset(fingerX.value.dp.roundToPx(), 10.dp.roundToPx()) },
             )
         }
     }
@@ -491,57 +569,84 @@ private fun IntroBackspaceDemo(palette: KeyboardPalette, isActive: Boolean) {
 private fun IntroQuick123Demo(palette: KeyboardPalette, isActive: Boolean) {
     val fingerAlpha = remember { Animatable(0f) }
     val pressFrac = remember { Animatable(0f) }
+    val holdRing = remember { Animatable(0f) }
     val popupVis = remember { Animatable(0f) }
     val pillIdx = remember { Animatable(0f) }
+    val fingerSlideStep = remember { Animatable(0f) }
     var selectedIdx by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(isActive) {
         fingerAlpha.snapTo(0f)
         pressFrac.snapTo(0f)
+        holdRing.snapTo(0f)
         popupVis.snapTo(0f)
         pillIdx.snapTo(0f)
+        fingerSlideStep.snapTo(0f)
         selectedIdx = 0
         if (!isActive) return@LaunchedEffect
 
-        while (isActive) {
-            delay(300L)
-            fingerAlpha.animateTo(1f, tween(200, easing = IntroEaseOut))
+        while (true) {
+            delay(280L)
+            fingerAlpha.animateTo(1f, tween(180, easing = IntroEaseOut))
             pressFrac.animateTo(1f, SereneMotion.PressSpring)
+            holdRing.animateTo(1f, tween(240, easing = IntroEaseOut))
+            holdRing.snapTo(0f)
+
+            // Hold -> glass popup springs open above 123
+            popupVis.animateTo(1f, SereneMotion.AppleSnappy)
             delay(220L)
 
-            // Hold -> popup springs open
-            popupVis.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 460f))
-            delay(240L)
-
-            // Slide across symbols smoothly
+            // Slide smoothly across symbols 0 -> 1 -> 2
             selectedIdx = 1
-            pillIdx.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 360f))
-            delay(280L)
+            coroutineScope {
+                launch { pillIdx.animateTo(1f, spring(dampingRatio = 0.84f, stiffness = 380f)) }
+                launch { fingerSlideStep.animateTo(1f, tween(260, easing = IntroEaseInOut)) }
+            }
+            delay(240L)
             selectedIdx = 2
-            pillIdx.animateTo(2f, spring(dampingRatio = 0.82f, stiffness = 360f))
-            delay(420L)
+            coroutineScope {
+                launch { pillIdx.animateTo(2f, spring(dampingRatio = 0.84f, stiffness = 380f)) }
+                launch { fingerSlideStep.animateTo(2f, tween(260, easing = IntroEaseInOut)) }
+            }
+            delay(380L)
 
-            // Release -> popup closes, pill resets
-            launch { popupVis.animateTo(0f, tween(180, easing = IntroEaseOut)) }
-            launch { pressFrac.animateTo(0f, SereneMotion.PressSpring) }
-            fingerAlpha.animateTo(0f, tween(180, easing = IntroEaseOut))
+            // Release cleanly right where finger is (no jump back left)
+            coroutineScope {
+                launch { popupVis.animateTo(0f, tween(160, easing = IntroEaseOut)) }
+                launch { pressFrac.animateTo(0f, SereneMotion.PressSpring) }
+                launch { fingerAlpha.animateTo(0f, tween(160, easing = IntroEaseOut)) }
+            }
             selectedIdx = 0
             pillIdx.snapTo(0f)
+            fingerSlideStep.snapTo(0f)
             delay(420L)
         }
     }
 
     val density = LocalDensity.current
-    val cellDp = 36.dp
+    val cellDp = 38.dp
     val gapDp = 4.dp
     val cellPx = with(density) { cellDp.toPx() }
     val stepPx = with(density) { (cellDp + gapDp).toPx() }
     val pillRadiusPx = with(density) { 10.dp.toPx() }
+    val cornerRadPx = with(density) { 16.dp.toPx() }
+    val shadowDropPx = with(density) { 2.5.dp.toPx() }
+    val rimWidthPx = with(density) { 0.9.dp.toPx() }
     val rimBrush = rememberKeyRimBrush(palette)
+    val isDark = palette.keyBackground.luminance() < 0.5f
+    val glassSheenBrush = remember(palette.keyBackground, isDark) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (isDark) 0.10f else 0.35f),
+                Color.Transparent,
+                Color.Black.copy(alpha = if (isDark) 0.08f else 0.03f),
+            )
+        )
+    }
     val syms = remember { listOf("*", "\"", "'") }
     val key123Bg = lerp(palette.funcKeyBackground, palette.funcKeyPressedBackground, pressFrac.value)
-    val fingerOffsetX = -76f + pillIdx.value * 38f * popupVis.value
-    val fingerOffsetY = 10f - 18f * popupVis.value
+    val fingerOffsetX = -78f + fingerSlideStep.value * 42f
+    val fingerOffsetY = 10f - 22f * popupVis.value
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -555,12 +660,38 @@ private fun IntroQuick123Demo(palette: KeyboardPalette, isActive: Boolean) {
                     val s = 0.86f + 0.14f * p
                     scaleX = s
                     scaleY = s
-                    translationY = (1f - p) * 16f
+                    translationY = (1f - p) * 14f
                 }
-                .shadow(10.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = 0.24f))
-                .clip(RoundedCornerShape(16.dp))
-                .background(palette.keyBackground)
-                .then(if (rimBrush != null) Modifier.border(0.85.dp, rimBrush, RoundedCornerShape(16.dp)) else Modifier)
+                .drawBehind {
+                    val cr = CornerRadius(cornerRadPx, cornerRadPx)
+                    drawRoundRect(
+                        color = Color.Black.copy(alpha = 0.16f),
+                        topLeft = Offset(0f, shadowDropPx),
+                        size = size,
+                        cornerRadius = cr,
+                    )
+                    drawRoundRect(
+                        color = palette.keyBackground,
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = cr,
+                    )
+                    drawRoundRect(
+                        brush = glassSheenBrush,
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = cr,
+                    )
+                    if (rimBrush != null) {
+                        drawRoundRect(
+                            brush = rimBrush,
+                            topLeft = Offset.Zero,
+                            size = size,
+                            cornerRadius = cr,
+                            style = Stroke(width = rimWidthPx),
+                        )
+                    }
+                }
                 .padding(6.dp)
                 .drawBehind {
                     val left = (pillIdx.value * stepPx).coerceIn(0f, (size.width - cellPx).coerceAtLeast(0f))
@@ -640,7 +771,8 @@ private fun IntroQuick123Demo(palette: KeyboardPalette, isActive: Boolean) {
             IntroFingerDot(
                 palette = palette,
                 alpha = fingerAlpha.value,
-                pressScale = 1f - 0.10f * pressFrac.value,
+                pressFraction = pressFrac.value,
+                holdRingProgress = holdRing.value,
                 modifier = Modifier.offset { IntOffset(fingerOffsetX.dp.roundToPx(), fingerOffsetY.dp.roundToPx()) },
             )
         }
@@ -651,46 +783,74 @@ private fun IntroQuick123Demo(palette: KeyboardPalette, isActive: Boolean) {
 private fun IntroSpacebarDemo(palette: KeyboardPalette, isActive: Boolean) {
     val s = LocalAppStrings.current
     val fingerAlpha = remember { Animatable(0f) }
-    val fingerX = remember { Animatable(-28f) }
+    val fingerX = remember { Animatable(-32f) }
     val pressFrac = remember { Animatable(0f) }
+    val holdRing = remember { Animatable(0f) }
+    val cursorOffsetDp = remember { Animatable(0f) }
     var cursorMode by remember { mutableStateOf(false) }
+    var langSwitched by remember { mutableStateOf(false) }
 
     LaunchedEffect(isActive) {
         fingerAlpha.snapTo(0f)
-        fingerX.snapTo(-28f)
+        fingerX.snapTo(-32f)
         pressFrac.snapTo(0f)
+        holdRing.snapTo(0f)
+        cursorOffsetDp.snapTo(0f)
         cursorMode = false
+        langSwitched = false
         if (!isActive) return@LaunchedEffect
 
-        while (isActive) {
+        while (true) {
             // Beat A: Swipe spacebar -> switch language
-            delay(300L)
+            delay(280L)
             cursorMode = false
-            fingerX.snapTo(-32f)
+            langSwitched = false
+            fingerX.snapTo(-34f)
             fingerAlpha.animateTo(1f, tween(180, easing = IntroEaseOut))
             pressFrac.animateTo(1f, SereneMotion.PressSpring)
-            fingerX.animateTo(32f, tween(420, easing = IntroEaseInOut))
+            coroutineScope {
+                launch { fingerX.animateTo(34f, tween(420, easing = IntroEaseInOut)) }
+                launch {
+                    delay(200L)
+                    langSwitched = true
+                }
+            }
             delay(360L)
             pressFrac.animateTo(0f, SereneMotion.PressSpring)
             fingerAlpha.animateTo(0f, tween(180, easing = IntroEaseOut))
-            delay(340L)
+            delay(320L)
 
-            // Beat B: Hold spacebar -> scrub cursor
+            // Beat B: Hold spacebar -> scrub cursor in text
             fingerX.snapTo(0f)
+            cursorOffsetDp.snapTo(0f)
             fingerAlpha.animateTo(1f, tween(180, easing = IntroEaseOut))
             pressFrac.animateTo(1f, SereneMotion.PressSpring)
-            delay(260L)
+            holdRing.animateTo(1f, tween(260, easing = IntroEaseOut))
+            holdRing.snapTo(0f)
             cursorMode = true
-            fingerX.animateTo(-42f, tween(420, easing = IntroEaseInOut))
-            fingerX.animateTo(42f, tween(520, easing = IntroEaseInOut))
-            delay(320L)
+            coroutineScope {
+                launch { fingerX.animateTo(-40f, tween(420, easing = IntroEaseInOut)) }
+                launch { cursorOffsetDp.animateTo(-28f, tween(420, easing = IntroEaseInOut)) }
+            }
+            coroutineScope {
+                launch { fingerX.animateTo(40f, tween(520, easing = IntroEaseInOut)) }
+                launch { cursorOffsetDp.animateTo(28f, tween(520, easing = IntroEaseInOut)) }
+            }
+            delay(280L)
             pressFrac.animateTo(0f, SereneMotion.PressSpring)
             fingerAlpha.animateTo(0f, tween(180, easing = IntroEaseOut))
-            delay(380L)
+            cursorMode = false
+            delay(360L)
         }
     }
 
     val spaceBg = lerp(palette.keyBackground, palette.keyPressedBackground, pressFrac.value)
+    val spaceLabel = when {
+        cursorMode -> s.spacebarCursorLabel()
+        langSwitched -> "english · ru"
+        else -> s.introDemoSpaceLabel()
+    }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -701,10 +861,11 @@ private fun IntroSpacebarDemo(palette: KeyboardPalette, isActive: Boolean) {
                 .background(palette.funcKeyBackground)
                 .border(
                     0.85.dp,
-                    if (cursorMode) palette.accent.copy(alpha = 0.7f) else palette.keyBorder.copy(alpha = 0.45f),
+                    if (cursorMode) palette.accent.copy(alpha = 0.75f) else palette.keyBorder.copy(alpha = 0.45f),
                     CircleShape,
                 )
                 .padding(horizontal = 16.dp, vertical = 7.dp),
+            contentAlignment = Alignment.Center,
         ) {
             AnimatedContent(
                 targetState = cursorMode,
@@ -715,12 +876,46 @@ private fun IntroSpacebarDemo(palette: KeyboardPalette, isActive: Boolean) {
                 },
                 label = "SpaceHintSwitch",
             ) { isCursor ->
-                Text(
-                    text = if (isCursor) s.introDemoCursor() else s.introDemoLangSwitch(),
-                    color = palette.keyText,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                )
+                if (isCursor) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = s.introDemoCursor(),
+                            color = palette.keyText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .width(68.dp)
+                                .height(16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = s.introDemoWord1(),
+                                color = palette.secondaryText,
+                                fontSize = 12.sp,
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .offset { IntOffset(cursorOffsetDp.value.dp.roundToPx(), 0) }
+                                    .width(2.dp)
+                                    .height(14.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.accent),
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        text = s.introDemoLangSwitch(),
+                        color = palette.keyText,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
             }
         }
 
@@ -742,9 +937,28 @@ private fun IntroSpacebarDemo(palette: KeyboardPalette, isActive: Boolean) {
                     backgroundColor = spaceBg,
                     pressFraction = pressFrac.value,
                     pressScaleTarget = 0.97f,
-                    modifier = Modifier.size(width = 136.dp, height = 44.dp),
+                    modifier = Modifier
+                        .size(width = 136.dp, height = 44.dp)
+                        .then(
+                            if (cursorMode) Modifier.border(1.dp, palette.accent.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                            else Modifier
+                        ),
                 ) {
-                    Text(s.introDemoSpaceLabel(), color = palette.secondaryText, fontSize = 12.sp)
+                    AnimatedContent(
+                        targetState = spaceLabel,
+                        transitionSpec = {
+                            fadeIn(tween(150, easing = SereneMotion.AppleEase))
+                                .togetherWith(fadeOut(tween(100)))
+                        },
+                        label = "SpaceLabelSwitch",
+                    ) { lbl ->
+                        Text(
+                            text = lbl,
+                            color = if (cursorMode) palette.accent else palette.secondaryText,
+                            fontSize = 12.sp,
+                            fontWeight = if (cursorMode) FontWeight.Medium else FontWeight.Normal,
+                        )
+                    }
                 }
                 IntroKeyTile(
                     palette = palette,
@@ -763,8 +977,9 @@ private fun IntroSpacebarDemo(palette: KeyboardPalette, isActive: Boolean) {
             IntroFingerDot(
                 palette = palette,
                 alpha = fingerAlpha.value,
-                pressScale = 1f - 0.10f * pressFrac.value,
-                modifier = Modifier.offset { IntOffset(fingerX.value.roundToInt(), 10) },
+                pressFraction = pressFrac.value,
+                holdRingProgress = holdRing.value,
+                modifier = Modifier.offset { IntOffset(fingerX.value.dp.roundToPx(), 10.dp.roundToPx()) },
             )
         }
     }
@@ -775,45 +990,48 @@ private fun IntroTopBarDemo(palette: KeyboardPalette, isActive: Boolean) {
     val s = LocalAppStrings.current
     val fingerAlpha = remember { Animatable(0f) }
     val pressFrac = remember { Animatable(0f) }
+    val holdRing = remember { Animatable(0f) }
     val activeHighlight = remember { Animatable(0f) }
     var isHoldMode by remember { mutableStateOf(false) }
 
     LaunchedEffect(isActive) {
         fingerAlpha.snapTo(0f)
         pressFrac.snapTo(0f)
+        holdRing.snapTo(0f)
         activeHighlight.snapTo(0f)
         isHoldMode = false
         if (!isActive) return@LaunchedEffect
 
-        while (isActive) {
+        while (true) {
             // Beat A: Quick tap on CLIPBOARD button
-            delay(320L)
+            delay(300L)
             isHoldMode = false
             fingerAlpha.animateTo(1f, tween(180, easing = IntroEaseOut))
             pressFrac.animateTo(1f, SereneMotion.PressSpring)
-            activeHighlight.animateTo(1f, tween(160))
+            activeHighlight.animateTo(1f, tween(150))
             delay(140L)
             pressFrac.animateTo(0f, SereneMotion.PressSpring)
             fingerAlpha.animateTo(0f, tween(160))
-            delay(560L)
+            delay(540L)
             activeHighlight.animateTo(0f, tween(180))
             delay(280L)
 
-            // Beat B: Long-press for secondary action
+            // Beat B: Long-press with circular hold progress
             fingerAlpha.animateTo(1f, tween(180, easing = IntroEaseOut))
             pressFrac.animateTo(1f, SereneMotion.PressSpring)
-            delay(320L)
+            holdRing.animateTo(1f, tween(320, easing = IntroEaseOut))
+            holdRing.snapTo(0f)
             isHoldMode = true
             activeHighlight.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 420f))
-            delay(620L)
+            delay(580L)
             pressFrac.animateTo(0f, SereneMotion.PressSpring)
             fingerAlpha.animateTo(0f, tween(180))
             activeHighlight.animateTo(0f, tween(200))
-            delay(400L)
+            delay(380L)
         }
     }
 
-    val topButtons = remember { listOf("EMOJI", "CLIPBOARD", "UNDO", "SETTINGS") }
+    val topButtons = remember { listOf("EMOJI", "CLIPBOARD", "UNDO", "PASTE") }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -853,7 +1071,8 @@ private fun IntroTopBarDemo(palette: KeyboardPalette, isActive: Boolean) {
             IntroFingerDot(
                 palette = palette,
                 alpha = fingerAlpha.value,
-                pressScale = 1f - 0.10f * pressFrac.value,
+                pressFraction = pressFrac.value,
+                holdRingProgress = holdRing.value,
                 modifier = Modifier.offset { IntOffset((-27).dp.roundToPx(), 8.dp.roundToPx()) },
             )
         }
@@ -864,7 +1083,7 @@ private fun IntroTopBarDemo(palette: KeyboardPalette, isActive: Boolean) {
                 .background(palette.keyBackground)
                 .border(
                     0.85.dp,
-                    if (isHoldMode && activeHighlight.value > 0.3f) palette.accent.copy(alpha = 0.7f)
+                    if (isHoldMode && activeHighlight.value > 0.3f) palette.accent.copy(alpha = 0.75f)
                     else palette.keyBorder.copy(alpha = 0.45f),
                     CircleShape,
                 )
@@ -896,6 +1115,8 @@ private fun IntroClipboardDemo(palette: KeyboardPalette, isActive: Boolean) {
     val fingerAlpha = remember { Animatable(0f) }
     val fingerX = remember { Animatable(0f) }
     val fingerY = remember { Animatable(-24f) }
+    val holdRing = remember { Animatable(0f) }
+    val clip1Press = remember { Animatable(0f) }
     val pinProgress = remember { Animatable(0f) }
     val swipeDp = remember { Animatable(0f) }
 
@@ -903,38 +1124,48 @@ private fun IntroClipboardDemo(palette: KeyboardPalette, isActive: Boolean) {
         fingerAlpha.snapTo(0f)
         fingerX.snapTo(0f)
         fingerY.snapTo(-24f)
+        holdRing.snapTo(0f)
+        clip1Press.snapTo(0f)
         pinProgress.snapTo(0f)
         swipeDp.snapTo(0f)
         if (!isActive) return@LaunchedEffect
 
-        while (isActive) {
-            // Beat A: Long-press first clip -> pin
-            delay(300L)
-            fingerX.snapTo(20f)
-            fingerY.snapTo(-24f)
-            fingerAlpha.animateTo(1f, tween(180, easing = IntroEaseOut))
-            delay(260L)
-            pinProgress.animateTo(1f, spring(dampingRatio = 0.70f, stiffness = 460f))
-            delay(380L)
-            fingerAlpha.animateTo(0f, tween(160))
+        while (true) {
+            // Beat A: Long-press first clip -> pin with tactile spring
             delay(280L)
-
-            // Beat B: Swipe right on second clip -> delete button
-            fingerX.snapTo(-32f)
-            fingerY.snapTo(24f)
+            fingerX.snapTo(20f)
+            fingerY.snapTo(-23f)
             fingerAlpha.animateTo(1f, tween(180, easing = IntroEaseOut))
-            launch { fingerX.animateTo(28f, tween(420, easing = IntroEaseInOut)) }
-            swipeDp.animateTo(46f, tween(420, easing = IntroEaseInOut))
-            delay(460L)
+            clip1Press.animateTo(1f, SereneMotion.PressSpring)
+            holdRing.animateTo(1f, tween(260, easing = IntroEaseOut))
+            holdRing.snapTo(0f)
+            pinProgress.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = 460f))
+            clip1Press.animateTo(0f, SereneMotion.PressSpring)
+            delay(360L)
             fingerAlpha.animateTo(0f, tween(160))
-            launch { swipeDp.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
-            pinProgress.animateTo(0f, tween(220))
-            delay(420L)
+            delay(260L)
+
+            // Beat B: Swipe right on second clip -> 1:1 finger & card tracking
+            fingerX.snapTo(-28f)
+            fingerY.snapTo(23f)
+            fingerAlpha.animateTo(1f, tween(180, easing = IntroEaseOut))
+            coroutineScope {
+                launch { fingerX.animateTo(18f, tween(420, easing = IntroEaseInOut)) }
+                launch { swipeDp.animateTo(46f, tween(420, easing = IntroEaseInOut)) }
+            }
+            delay(440L)
+            fingerAlpha.animateTo(0f, tween(160))
+            coroutineScope {
+                launch { swipeDp.animateTo(0f, SereneMotion.AppleSnappy) }
+                launch { pinProgress.animateTo(0f, tween(220)) }
+            }
+            delay(400L)
         }
     }
 
     val pinTint = lerp(palette.secondaryText, palette.accent, pinProgress.value)
     val pinScale = 1f + 0.22f * pinProgress.value - 0.12f * (pinProgress.value * pinProgress.value)
+    val pinRot = -22f * pinProgress.value + 22f * (pinProgress.value * pinProgress.value)
     val delFrac = (swipeDp.value / 46f).coerceIn(0f, 1f)
 
     Box(contentAlignment = Alignment.Center) {
@@ -942,16 +1173,20 @@ private fun IntroClipboardDemo(palette: KeyboardPalette, isActive: Boolean) {
             modifier = Modifier.width(214.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Clip 1: hold to pin
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(38.dp)
+                    .graphicsLayer {
+                        val sc = 1f - 0.03f * clip1Press.value
+                        scaleX = sc
+                        scaleY = sc
+                    }
                     .clip(SereneTokens.InnerShape)
                     .background(palette.keyBackground)
                     .border(
                         0.85.dp,
-                        lerp(palette.keyBorder.copy(alpha = 0.45f), palette.accent.copy(alpha = 0.7f), pinProgress.value),
+                        lerp(palette.keyBorder.copy(alpha = 0.45f), palette.accent.copy(alpha = 0.75f), pinProgress.value),
                         SereneTokens.InnerShape,
                     )
                     .padding(horizontal = 12.dp),
@@ -968,11 +1203,11 @@ private fun IntroClipboardDemo(palette: KeyboardPalette, isActive: Boolean) {
                         .graphicsLayer {
                             scaleX = pinScale
                             scaleY = pinScale
+                            rotationZ = pinRot
                         },
                 )
             }
 
-            // Clip 2: swipe right to delete
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1020,6 +1255,8 @@ private fun IntroClipboardDemo(palette: KeyboardPalette, isActive: Boolean) {
         IntroFingerDot(
             palette = palette,
             alpha = fingerAlpha.value,
+            pressFraction = clip1Press.value,
+            holdRingProgress = holdRing.value,
             modifier = Modifier.offset { IntOffset(fingerX.value.dp.roundToPx(), fingerY.value.dp.roundToPx()) },
         )
     }
@@ -1027,6 +1264,7 @@ private fun IntroClipboardDemo(palette: KeyboardPalette, isActive: Boolean) {
 
 @Composable
 private fun IntroFloatingDockDemo(palette: KeyboardPalette, cardRimBrush: Brush, isActive: Boolean) {
+    val s = LocalAppStrings.current
     val liftDp = remember { Animatable(0f) }
     val floatX = remember { Animatable(0f) }
     val widthFrac = remember { Animatable(0f) }
@@ -1043,34 +1281,43 @@ private fun IntroFloatingDockDemo(palette: KeyboardPalette, cardRimBrush: Brush,
         fingerAlpha.snapTo(0f)
         if (!isActive) return@LaunchedEffect
 
-        while (isActive) {
+        while (true) {
             delay(320L)
             fingerAlpha.animateTo(1f, tween(180, easing = IntroEaseOut))
             isDragging.animateTo(1f, SereneMotion.AppleSnappy)
-            launch { widthFrac.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 420f)) }
-            launch { floatX.animateTo(14f, tween(520, easing = IntroEaseInOut)) }
-            liftDp.animateTo(-38f, tween(520, easing = IntroEaseInOut))
-            delay(450L)
+            coroutineScope {
+                launch { widthFrac.animateTo(1f, SereneMotion.AppleSnappy) }
+                launch { floatX.animateTo(14f, tween(500, easing = IntroEaseInOut)) }
+                launch { liftDp.animateTo(-40f, tween(500, easing = IntroEaseInOut)) }
+            }
+            delay(460L)
 
-            // Pull down into dock snap zone
-            launch { floatX.animateTo(0f, tween(460, easing = IntroEaseInOut)) }
-            liftDp.animateTo(4f, tween(460, easing = IntroEaseInOut))
-            dockZone.animateTo(1f, tween(140, easing = IntroEaseOut))
-            delay(260L)
+            // Drag down into dock snap zone
+            coroutineScope {
+                launch { floatX.animateTo(0f, tween(440, easing = IntroEaseInOut)) }
+                launch { liftDp.animateTo(4f, tween(440, easing = IntroEaseInOut)) }
+                launch {
+                    delay(260L)
+                    dockZone.animateTo(1f, tween(160, easing = IntroEaseOut))
+                }
+            }
+            delay(280L)
 
-            // Snap dock!
-            launch { dockZone.animateTo(0f, tween(160)) }
-            launch { isDragging.animateTo(0f, SereneMotion.AppleSnappy) }
-            launch { widthFrac.animateTo(0f, spring(dampingRatio = 0.85f, stiffness = 440f)) }
-            launch { liftDp.animateTo(0f, SereneMotion.AppleSnappy) }
-            fingerAlpha.animateTo(0f, tween(180))
+            // Snap dock cleanly
+            coroutineScope {
+                launch { dockZone.animateTo(0f, tween(160)) }
+                launch { isDragging.animateTo(0f, SereneMotion.AppleSnappy) }
+                launch { widthFrac.animateTo(0f, SereneMotion.AppleSnappy) }
+                launch { liftDp.animateTo(0f, SereneMotion.AppleSnappy) }
+                launch { fingerAlpha.animateTo(0f, tween(180)) }
+            }
             delay(460L)
         }
     }
 
-    val cardWidthDp = 216f - (40f * widthFrac.value)
-    val cardScale = 1f + 0.018f * isDragging.value - 0.044f * dockZone.value
-    val handleScaleX = 1f + 0.25f * dockZone.value
+    val cardWidthDp = 216f - (42f * widthFrac.value)
+    val cardScale = 1f + 0.018f * isDragging.value - 0.045f * dockZone.value
+    val handleScaleX = 1f + 0.28f * dockZone.value
 
     Box(
         modifier = Modifier
@@ -1078,10 +1325,47 @@ private fun IntroFloatingDockDemo(palette: KeyboardPalette, cardRimBrush: Brush,
             .padding(bottom = 10.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
+        if (isDragging.value > 0.05f) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .graphicsLayer {
+                        alpha = isDragging.value
+                        val sc = 0.90f + 0.10f * dockZone.value
+                        scaleX = sc
+                        scaleY = sc
+                    }
+                    .clip(CircleShape)
+                    .background(
+                        lerp(
+                            palette.funcKeyBackground.copy(alpha = 0.85f),
+                            palette.accent,
+                            dockZone.value,
+                        )
+                    )
+                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = lerp(palette.secondaryText, palette.accentText, dockZone.value),
+                    modifier = Modifier.size(13.dp),
+                )
+                Text(
+                    text = s.floatingDockLabel(),
+                    color = lerp(palette.secondaryText, palette.accentText, dockZone.value),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
+
         Box(
             modifier = Modifier
                 .width(cardWidthDp.dp)
-                .height(104.dp)
+                .height(106.dp)
                 .graphicsLayer {
                     translationX = floatX.value * density
                     translationY = liftDp.value * density
@@ -1089,7 +1373,7 @@ private fun IntroFloatingDockDemo(palette: KeyboardPalette, cardRimBrush: Brush,
                     scaleY = cardScale
                 }
                 .shadow(
-                    elevation = (6f + 12f * isDragging.value).dp,
+                    elevation = (6f + 14f * isDragging.value).dp,
                     shape = SereneTokens.OuterShape,
                     ambientColor = Color.Black.copy(alpha = 0.25f),
                 )
@@ -1100,7 +1384,7 @@ private fun IntroFloatingDockDemo(palette: KeyboardPalette, cardRimBrush: Brush,
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 10.dp, vertical = 9.dp),
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -1144,39 +1428,62 @@ private fun IntroFloatingDockDemo(palette: KeyboardPalette, cardRimBrush: Brush,
                             .background(palette.enterBackground),
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .width(44.dp)
-                        .height(4.dp)
-                        .graphicsLayer { scaleX = handleScaleX }
-                        .clip(CircleShape)
-                        .background(
-                            lerp(
-                                palette.secondaryText.copy(alpha = 0.5f),
-                                palette.keyText.copy(alpha = 0.9f),
-                                dockZone.value,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Spacer(modifier = Modifier.size(14.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(44.dp)
+                            .height(4.dp)
+                            .graphicsLayer { scaleX = handleScaleX }
+                            .clip(CircleShape)
+                            .background(
+                                lerp(
+                                    palette.secondaryText.copy(alpha = 0.5f),
+                                    palette.accent,
+                                    dockZone.value,
+                                ),
                             ),
-                        ),
-                )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .graphicsLayer { alpha = widthFrac.value }
+                            .clip(CircleShape)
+                            .background(palette.funcKeyBackground.copy(alpha = 0.7f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.OpenInFull,
+                            contentDescription = null,
+                            tint = palette.secondaryText,
+                            modifier = Modifier.size(10.dp),
+                        )
+                    }
+                }
             }
 
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = dockZone.value }
-                    .border(2.dp, palette.keyText, SereneTokens.OuterShape),
+                    .border(2.dp, palette.accent, SereneTokens.OuterShape),
             )
         }
 
         IntroFingerDot(
             palette = palette,
             alpha = fingerAlpha.value,
+            pressFraction = isDragging.value,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .offset {
                     IntOffset(
                         x = floatX.value.dp.roundToPx(),
-                        y = (liftDp.value - 6f).dp.roundToPx(),
+                        y = (liftDp.value - 4f).dp.roundToPx(),
                     )
                 },
         )
