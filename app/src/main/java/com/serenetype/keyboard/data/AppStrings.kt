@@ -2899,8 +2899,8 @@ internal fun AppStrings.introSlide2Title(): String = pick(
 
 internal fun AppStrings.introSlide2Desc(): String = pick(
     "hold 123 to pop up quick symbols without leaving letters — just like alternate characters on letter keys.",
-    "удерживайте 123 для мгновенной вставки * " ` без переключения раскладки — как альт-символы на буквах.",
-    "утримуйте 123 для миттєвої вставки * " ` без перемикання розкладки — як альт-символи на літерах.",
+    "удерживайте 123 для мгновенной вставки * \" ` без переключения раскладки — как альт-символы на буквах.",
+    "утримуйте 123 для миттєвої вставки * \" ` без перемикання розкладки — як альт-символи на літерах.",
     "mantén 123 para insertar símbolos rápidos sin salir de las letras.",
     "maintenez 123 pour afficher les symboles rapides sans quitter les lettres.",
     "123 gedrückt halten für schnellsymbole ohne die buchstabenebene zu verlassen.",
@@ -3035,10 +3035,10 @@ internal fun AppStrings.searchSettingsPlaceholder(): String = pick(
 )
 internal fun AppStrings.searchClearDesc(): String = pick("clear search", "очистить поиск", "очистити пошук", "limpiar búsqueda", "effacer recherche", "suche löschen", "limpar busca", "pulisci ricerca", "مسح البحث", "खोज साफ़ करें", "清除搜索")
 internal fun AppStrings.searchNoResults(query: String): String = pick(
-    "no settings found for "$query"", "по запросу «$query» настройки не найдены", "за запитом «$query» налаштування не знайдено",
-    "sin ajustes para "$query"", "aucun réglage pour « $query »", "keine einstellungen für „$query“",
-    "nenhum ajuste para "$query"", "nessuna impostazione per "$query"", "لا توجد نتائج لـ «$query»",
-    ""$query" के लिए कोई सेटिंग नहीं मिली", "未找到与“$query”相关的设置"
+    "no settings found for \"$query\"", "по запросу «$query» настройки не найдены", "за запитом «$query» налаштування не знайдено",
+    "sin ajustes para \"$query\"", "aucun réglage pour « $query »", "keine einstellungen für „$query“",
+    "nenhum ajuste para \"$query\"", "nessuna impostazione per \"$query\"", "لا توجد نتائج لـ «$query»",
+    "\"$query\" के लिए कोई सेटिंग नहीं मिली", "未找到与“$query”相关的设置"
 )
 internal fun AppStrings.searchTryKeywordsHint(): String = pick(
     "try: glass, cursor, otp, haptic, backdrop, backup", "попробуйте: стекло, курсор, otp, вибро, фон, бекап", "спробуйте: скло, курсор, otp, вібро, фон, бекап",

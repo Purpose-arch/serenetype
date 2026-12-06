@@ -275,7 +275,6 @@ internal class TextInputProcessor(
                     dictionary.suggestPinyin(word, maxResults = 8)
                 }
                 if (gen == candidateGen) {
-                    lastAutoSuggestLang = lang
                     hasCandidates = res.isNotEmpty()
                     onCandidatesChanged(res)
                 }
@@ -303,7 +302,6 @@ internal class TextInputProcessor(
                 )
             }
             if (gen == candidateGen) {
-                lastAutoSuggestLang = lang
                 hasCandidates = res.isNotEmpty()
                 onCandidatesChanged(res)
             }
