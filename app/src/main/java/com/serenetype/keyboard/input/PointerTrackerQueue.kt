@@ -16,7 +16,8 @@ class ActivePointer(
     var lastPos: Offset,
     var holdJob: Job? = null,
     var altsTriggered: Boolean = false,
-    var committed: Boolean = false
+    var committed: Boolean = false,
+    var visualReleased: Boolean = false
 )
 
 /**

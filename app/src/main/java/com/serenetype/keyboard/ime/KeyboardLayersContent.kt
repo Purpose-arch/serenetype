@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.font.FontFamily
@@ -170,11 +172,12 @@ internal fun KeyboardLayersContent(
                         transitionSpec = { SereneMotion.keysLayerTransition(initialState, targetState, config) },
                         label = "KeyboardKeysLayerSwitch"
                     ) { currentLayer ->
-                        val rows = remember(currentLayer, langLayout, config.showNumberRow, sym1Rows, sym2Rows) {
+                        val useShiftRows = shiftState > 0 && langLayout.shiftRows != null
+                        val rows = remember(currentLayer, langLayout, useShiftRows, config.showNumberRow, sym1Rows, sym2Rows) {
                             when (currentLayer) {
                                 KeyboardLayer.LETTERS -> buildList {
                                     if (config.showNumberRow) add(KeyboardLayouts.numberRow)
-                                    addAll(langLayout.rows)
+                                    addAll(if (useShiftRows) langLayout.shiftRows!! else langLayout.rows)
                                 }
                                 KeyboardLayer.SYM1 -> sym1Rows
                                 KeyboardLayer.SYM2 -> sym2Rows
@@ -222,48 +225,92 @@ internal fun KeyboardLayersContent(
                             touchBiasYProvider = touchBiasYProvider,
                             onTouchSample = onTouchSample,
                             onKeyGeometryUpdate = onKeyGeometryUpdate,
-                            onChar = { ch ->
-                                if (isEmojiSearchActive && currentLayer == KeyboardLayer.LETTERS) {
-                                    onHaptic()
-                                    onEmojiSearchQueryChange(emojiSearchQuery + ch)
-                                } else {
-                                    onChar(ch)
-                                }
-                            },
-                            onCharWithPos = { ch, tx, ty ->
-                                if (isEmojiSearchActive && currentLayer == KeyboardLayer.LETTERS) {
-                                    onHaptic()
-                                    onEmojiSearchQueryChange(emojiSearchQuery + ch)
-                                } else {
-                                    onCharWithPos(ch, tx, ty)
-                                }
-                            },
-                            onBackspace = {
-                                if (isEmojiSearchActive && currentLayer == KeyboardLayer.LETTERS) {
-                                    onHaptic()
-                                    if (emojiSearchQuery.isNotEmpty()) {
-                                        onEmojiSearchQueryChange(emojiSearchQuery.dropLast(1))
+                            onChar = run {
+                                val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
+                                val latestEmojiQuery by rememberUpdatedState(emojiSearchQuery)
+                                val latestCurLayer by rememberUpdatedState(currentLayer)
+                                val latestOnHaptic by rememberUpdatedState(onHaptic)
+                                val latestOnQueryChange by rememberUpdatedState(onEmojiSearchQueryChange)
+                                val latestOnChar by rememberUpdatedState(onChar)
+                                remember {
+                                    { ch: String ->
+                                        if (latestEmojiSearchActive && latestCurLayer == KeyboardLayer.LETTERS) {
+                                            latestOnHaptic()
+                                            latestOnQueryChange(latestEmojiQuery + ch)
+                                        } else {
+                                            latestOnChar(ch)
+                                        }
                                     }
-                                } else {
-                                    onBackspace()
                                 }
                             },
-                            onDeleteWord = {
-                                if (isEmojiSearchActive) {
-                                    onHaptic()
-                                    onEmojiSearchQueryChange("")
-                                } else {
-                                    onDeleteWord()
+                            onCharWithPos = run {
+                                val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
+                                val latestEmojiQuery by rememberUpdatedState(emojiSearchQuery)
+                                val latestCurLayer by rememberUpdatedState(currentLayer)
+                                val latestOnHaptic by rememberUpdatedState(onHaptic)
+                                val latestOnQueryChange by rememberUpdatedState(onEmojiSearchQueryChange)
+                                val latestOnCharWithPos by rememberUpdatedState(onCharWithPos)
+                                remember {
+                                    { ch: String, tx: Float?, ty: Float? ->
+                                        if (latestEmojiSearchActive && latestCurLayer == KeyboardLayer.LETTERS) {
+                                            latestOnHaptic()
+                                            latestOnQueryChange(latestEmojiQuery + ch)
+                                        } else {
+                                            latestOnCharWithPos(ch, tx, ty)
+                                        }
+                                    }
                                 }
                             },
-                            onSwipeDeleteStart = {
-                                if (!isEmojiSearchActive) onSwipeDeleteStart()
+                            onBackspace = run {
+                                val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
+                                val latestEmojiQuery by rememberUpdatedState(emojiSearchQuery)
+                                val latestCurLayer by rememberUpdatedState(currentLayer)
+                                val latestOnHaptic by rememberUpdatedState(onHaptic)
+                                val latestOnQueryChange by rememberUpdatedState(onEmojiSearchQueryChange)
+                                val latestOnBackspace by rememberUpdatedState(onBackspace)
+                                remember {
+                                    {
+                                        if (latestEmojiSearchActive && latestCurLayer == KeyboardLayer.LETTERS) {
+                                            latestOnHaptic()
+                                            if (latestEmojiQuery.isNotEmpty()) {
+                                                latestOnQueryChange(latestEmojiQuery.dropLast(1))
+                                            }
+                                        } else {
+                                            latestOnBackspace()
+                                        }
+                                    }
+                                }
                             },
-                            onSwipeDeleteStep = {
-                                if (!isEmojiSearchActive) onSwipeDeleteStep()
+                            onDeleteWord = run {
+                                val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
+                                val latestOnHaptic by rememberUpdatedState(onHaptic)
+                                val latestOnQueryChange by rememberUpdatedState(onEmojiSearchQueryChange)
+                                val latestOnDeleteWord by rememberUpdatedState(onDeleteWord)
+                                remember {
+                                    {
+                                        if (latestEmojiSearchActive) {
+                                            latestOnHaptic()
+                                            latestOnQueryChange("")
+                                        } else {
+                                            latestOnDeleteWord()
+                                        }
+                                    }
+                                }
                             },
-                            onSwipeRestoreStep = {
-                                if (!isEmojiSearchActive) onSwipeRestoreStep()
+                            onSwipeDeleteStart = run {
+                                val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
+                                val latestCb by rememberUpdatedState(onSwipeDeleteStart)
+                                remember { { if (!latestEmojiSearchActive) latestCb() } }
+                            },
+                            onSwipeDeleteStep = run {
+                                val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
+                                val latestCb by rememberUpdatedState(onSwipeDeleteStep)
+                                remember { { if (!latestEmojiSearchActive) latestCb() } }
+                            },
+                            onSwipeRestoreStep = run {
+                                val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
+                                val latestCb by rememberUpdatedState(onSwipeRestoreStep)
+                                remember { { if (!latestEmojiSearchActive) latestCb() } }
                             },
                             onShiftTap = onShiftTap,
                             onSwitchLayer = onSwitchLayer,
@@ -296,31 +343,59 @@ internal fun KeyboardLayersContent(
                         canTriggerUtilityTap = canTriggerUtilityTap,
                         onSwitchLayer = onSwitchLayer,
                         onHaptic = onHaptic,
-                        onChar = { ch ->
-                            if (isEmojiSearchActive) {
-                                onHaptic()
-                                onEmojiSearchQueryChange(emojiSearchQuery + ch)
-                            } else {
-                                onChar(ch)
-                            }
-                        },
-                        onSpace = {
-                            if (isEmojiSearchActive) {
-                                onHaptic()
-                                onEmojiSearchQueryChange("$emojiSearchQuery ")
-                            } else {
-                                onSpace()
-                            }
-                        },
-                        onEnter = {
-                            if (isEmojiSearchActive) {
-                                val first = EmojiSearchIndex.search(emojiSearchQuery, recentEmojis).firstOrNull()
-                                if (first != null) {
-                                    onEmoji(first)
+                        onChar = run {
+                            val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
+                            val latestEmojiQuery by rememberUpdatedState(emojiSearchQuery)
+                            val latestOnHaptic by rememberUpdatedState(onHaptic)
+                            val latestOnQueryChange by rememberUpdatedState(onEmojiSearchQueryChange)
+                            val latestOnChar by rememberUpdatedState(onChar)
+                            remember {
+                                { ch: String ->
+                                    if (latestEmojiSearchActive) {
+                                        latestOnHaptic()
+                                        latestOnQueryChange(latestEmojiQuery + ch)
+                                    } else {
+                                        latestOnChar(ch)
+                                    }
                                 }
-                                onCloseEmojiSearch()
-                            } else {
-                                onEnter()
+                            }
+                        },
+                        onSpace = run {
+                            val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
+                            val latestEmojiQuery by rememberUpdatedState(emojiSearchQuery)
+                            val latestOnHaptic by rememberUpdatedState(onHaptic)
+                            val latestOnQueryChange by rememberUpdatedState(onEmojiSearchQueryChange)
+                            val latestOnSpace by rememberUpdatedState(onSpace)
+                            remember {
+                                {
+                                    if (latestEmojiSearchActive) {
+                                        latestOnHaptic()
+                                        latestOnQueryChange("$latestEmojiQuery ")
+                                    } else {
+                                        latestOnSpace()
+                                    }
+                                }
+                            }
+                        },
+                        onEnter = run {
+                            val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
+                            val latestEmojiQuery by rememberUpdatedState(emojiSearchQuery)
+                            val latestRecentEmojis by rememberUpdatedState(recentEmojis)
+                            val latestOnEmoji by rememberUpdatedState(onEmoji)
+                            val latestOnCloseEmojiSearch by rememberUpdatedState(onCloseEmojiSearch)
+                            val latestOnEnter by rememberUpdatedState(onEnter)
+                            remember {
+                                {
+                                    if (latestEmojiSearchActive) {
+                                        val first = EmojiSearchIndex.search(latestEmojiQuery, latestRecentEmojis).firstOrNull()
+                                        if (first != null) {
+                                            latestOnEmoji(first)
+                                        }
+                                        latestOnCloseEmojiSearch()
+                                    } else {
+                                        latestOnEnter()
+                                    }
+                                }
                             }
                         },
                         onCycleLanguage = onCycleLanguage,
@@ -330,8 +405,8 @@ internal fun KeyboardLayersContent(
                         onToggleFloating = onToggleFloating,
                         onToggleOneHanded = onToggleOneHanded,
                         onLightHaptic = onLightHaptic,
-                        onMarkTypingActivity = {
-                            typingRecorder.markActivity(SystemClock.uptimeMillis())
+                        onMarkTypingActivity = remember(typingRecorder) {
+                            { typingRecorder.markActivity(SystemClock.uptimeMillis()) }
                         }
                     )
                 }

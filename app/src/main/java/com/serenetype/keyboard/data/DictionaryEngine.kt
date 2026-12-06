@@ -7,6 +7,7 @@ import android.os.UserManager
 import com.serenetype.keyboard.nlp.BinaryDict
 import com.serenetype.keyboard.nlp.GrammarContextScorer
 import com.serenetype.keyboard.nlp.MorphologyEngine
+import com.serenetype.keyboard.nlp.PinyinEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,7 @@ import kotlin.math.ln
 class DictionaryEngine private constructor(private val context: Context) {
 
     companion object {
-        private val SUPPORTED_LANGS = listOf("en", "ru", "uk")
+        private val SUPPORTED_LANGS = listOf("en", "ru", "uk", "es", "fr", "de", "pt", "it", "ar", "hi", "zh")
         private const val MAX_EXT_WORDS = 150_000
         private const val STAGING_PROMOTE_THRESHOLD = 3
         private val SPACE_ADJACENT_CHARS = setOf('v', 'b', 'n', 'm', 'c', 'с', 'м', 'и', 'т', 'ь', 'ю')
@@ -150,14 +151,63 @@ class DictionaryEngine private constructor(private val context: Context) {
         private val ONE_LETTER_WORDS: Map<String, Set<String>> = mapOf(
             "en" to setOf("i", "a"),
             "ru" to setOf("я", "в", "и", "с", "к", "у", "о", "а"),
-            "uk" to setOf("я", "в", "і", "з", "у", "о", "а")
+            "uk" to setOf("я", "в", "і", "з", "у", "о", "а"),
+            "es" to setOf("y", "o", "a", "e", "u"),
+            "fr" to setOf("à", "y", "a"),
+            "pt" to setOf("e", "o", "a", "é"),
+            "it" to setOf("e", "è", "o", "a", "i"),
+            "ar" to setOf("و", "ف", "ب", "ل", "ك")
         )
+
+        private val LANGUAGE_DIACRITIC_FIXES: Map<String, Map<String, String>> = mapOf(
+            "es" to hashMapOf(
+                "tambien" to "también", "ademas" to "además", "despues" to "después",
+                "facil" to "fácil", "dificil" to "difícil", "rapido" to "rápido",
+                "telefono" to "teléfono", "numero" to "número", "musica" to "música",
+                "ingles" to "inglés", "espanol" to "español", "manana" to "mañana",
+                "dias" to "días", "adios" to "adiós", "perdon" to "perdón",
+                "corazon" to "corazón", "informacion" to "información", "aqui" to "aquí"
+            ),
+            "fr" to hashMapOf(
+                "cest" to "c'est", "jai" to "j'ai", "nest" to "n'est", "quil" to "qu'il",
+                "quelle" to "qu'elle", "quon" to "qu'on", "aujourdhui" to "aujourd'hui",
+                "daccord" to "d'accord", "quelquun" to "quelqu'un", "jetaime" to "je t'aime",
+                "sil" to "s'il", "tres" to "très", "etre" to "être", "francais" to "français",
+                "deja" to "déjà", "voila" to "voilà", "apres" to "après", "numero" to "numéro"
+            ),
+            "de" to hashMapOf(
+                "fur" to "für", "uber" to "über", "konnen" to "können", "mussen" to "müssen",
+                "mochte" to "möchte", "schon" to "schön", "groß" to "groß", "gruße" to "grüße",
+                "tschuss" to "tschüss", "naturlich" to "natürlich", "spater" to "später",
+                "gluck" to "glück", "ubung" to "übung", "offnen" to "öffnen"
+            ),
+            "pt" to hashMapOf(
+                "nao" to "não", "voce" to "você", "voces" to "vocês", "tambem" to "também",
+                "entao" to "então", "ate" to "até", "ja" to "já", "so" to "só",
+                "coracao" to "coração", "informacao" to "informação", "amanha" to "amanhã",
+                "portugues" to "português", "ingles" to "inglês", "otimo" to "ótimo",
+                "facil" to "fácil", "dificil" to "difícil", "musica" to "música"
+            ),
+            "it" to hashMapOf(
+                "perche" to "perché", "piu" to "più", "puo" to "può", "cosi" to "così",
+                "cioe" to "cioè", "gia" to "già", "ce" to "c'è", "lho" to "l'ho",
+                "citta" to "città", "universita" to "università", "caffe" to "caffè",
+                "lunedi" to "lunedì", "martedi" to "martedì", "mercoledi" to "mercoledì",
+                "giovedi" to "giovedì", "venerdi" to "venerdì"
+            )
+        )
+
+        private fun isWordChar(c: Char): Boolean {
+            if (c.isLetter()) return true
+            val t = Character.getType(c)
+            return t == Character.NON_SPACING_MARK.toInt() || t == Character.COMBINING_SPACING_MARK.toInt()
+        }
 
         private fun isValidWordToken(w: String): Boolean {
             if (w.isEmpty()) return false
             for (i in w.indices) {
                 val c = w[i]
-                if (!c.isLetter()) {
+                if (!isWordChar(c)) {
                     if ((c != '\'' && c != '’') || i == 0 || i == w.lastIndex) return false
                 }
             }
@@ -165,6 +215,68 @@ class DictionaryEngine private constructor(private val context: Context) {
         }
 
         private val SEEDED_BIGRAMS: Map<String, Map<String, Set<String>>> = mapOf(
+            "es" to mapOf(
+                "buenos" to setOf("días"),
+                "buenas" to setOf("tardes", "noches"),
+                "cómo" to setOf("estás", "está", "va"),
+                "por" to setOf("favor", "eso", "qué", "ejemplo"),
+                "muchas" to setOf("gracias"),
+                "hasta" to setOf("luego", "mañana", "pronto"),
+                "te" to setOf("quiero", "amo", "llamo")
+            ),
+            "fr" to mapOf(
+                "comment" to setOf("ça", "allez-vous", "vas-tu"),
+                "s'il" to setOf("vous", "te"),
+                "merci" to setOf("beaucoup", "bien"),
+                "bonne" to setOf("journée", "soirée", "nuit"),
+                "à" to setOf("bientôt", "demain", "plus"),
+                "tout" to setOf("va", "le"),
+                "je" to setOf("suis", "t'aime", "vais")
+            ),
+            "de" to mapOf(
+                "guten" to setOf("morgen", "tag", "abend"),
+                "gute" to setOf("nacht", "besserung"),
+                "wie" to setOf("geht", "spät", "viel"),
+                "mir" to setOf("geht"),
+                "alles" to setOf("klar", "gute"),
+                "bis" to setOf("bald", "morgen", "dann"),
+                "vielen" to setOf("dank")
+            ),
+            "pt" to mapOf(
+                "bom" to setOf("dia"),
+                "boa" to setOf("tarde", "noite"),
+                "tudo" to setOf("bem", "bom"),
+                "por" to setOf("favor", "que", "isso"),
+                "muito" to setOf("obrigado", "obrigada", "bem"),
+                "até" to setOf("logo", "amanhã", "mais"),
+                "eu" to setOf("te", "amo", "estou")
+            ),
+            "it" to mapOf(
+                "come" to setOf("stai", "va"),
+                "tutto" to setOf("bene", "ok"),
+                "per" to setOf("favore", "piacere"),
+                "grazie" to setOf("mille", "molto"),
+                "a" to setOf("presto", "domani", "dopo"),
+                "ti" to setOf("amo", "voglio"),
+                "buona" to setOf("giornata", "sera", "notte")
+            ),
+            "ar" to mapOf(
+                "صباح" to setOf("الخير", "النور"),
+                "مساء" to setOf("الخير", "النور"),
+                "كيف" to setOf("حالك", "الحال"),
+                "مع" to setOf("السلامة"),
+                "شكرا" to setOf("لك", "جزيلا"),
+                "من" to setOf("فضلك"),
+                "الحمد" to setOf("لله")
+            ),
+            "hi" to mapOf(
+                "शुभ" to setOf("प्रभात", "रात्रि"),
+                "कैसे" to setOf("हैं", "हो"),
+                "मैं" to setOf("ठीक"),
+                "बहुत" to setOf("बढ़िया", "अच्छा"),
+                "फिर" to setOf("मिलेंगे"),
+                "क्या" to setOf("हाल", "है")
+            ),
             "ru" to mapOf(
                 "доброе" to setOf("утро"),
                 "добрый" to setOf("день", "вечер"),
@@ -357,7 +469,8 @@ class DictionaryEngine private constructor(private val context: Context) {
                             } else if (isSpace && start != -1) {
                                 val w = line.substring(start, i).lowercase()
                                 start = -1
-                                if (w.length >= 2 && !map.containsKey(w)) {
+                                val minLen = if (lang == "zh") 1 else 2
+                                if (w.length >= minLen && !map.containsKey(w)) {
                                     map[w] = rank.coerceAtLeast(25)
                                     if (rank > 200) rank -= 3
                                 }
@@ -384,7 +497,8 @@ class DictionaryEngine private constructor(private val context: Context) {
                             if (trimmed.isEmpty()) continue
                             val sepIdx = trimmed.indexOfFirst { it == '\t' || it == ' ' }
                             val w = (if (sepIdx > 0) trimmed.substring(0, sepIdx) else trimmed).lowercase()
-                            if (w.length < 2 || w.length > 28 || w.any { !it.isLetter() }) continue
+                            val minLen = if (lang == "zh") 1 else 2
+                            if (w.length < minLen || w.length > 28 || w.any { !isWordChar(it) }) continue
                             val rawFreq = if (sepIdx > 0) {
                                 trimmed.substring(sepIdx + 1).trim().toLongOrNull() ?: 0L
                             } else 0L
@@ -818,6 +932,9 @@ class DictionaryEngine private constructor(private val context: Context) {
     }
 
 
+    fun suggestPinyin(rawPinyin: String, maxResults: Int = 8): List<String> =
+        PinyinEngine.suggest(context, rawPinyin, maxResults)
+
     fun suggestStarterWords(lang: String, maxResults: Int = 3): List<String> {
         val out = LinkedHashSet<String>(maxResults * 2)
         val userTop = userWordsByLang[lang]
@@ -833,6 +950,14 @@ class DictionaryEngine private constructor(private val context: Context) {
         val defaults = when (lang) {
             "ru" -> listOf("Привет", "Как", "Да")
             "uk" -> listOf("Привіт", "Як", "Так")
+            "es" -> listOf("Hola", "Sí", "Gracias")
+            "fr" -> listOf("Bonjour", "Oui", "Merci")
+            "de" -> listOf("Hallo", "Ja", "Danke")
+            "pt" -> listOf("Olá", "Tudo", "Obrigado")
+            "it" -> listOf("Ciao", "Sì", "Grazie")
+            "ar" -> listOf("مرحبا", "كيف", "شكرا")
+            "hi" -> listOf("नमस्ते", "मैं", "हाँ")
+            "zh" -> listOf("你好", "我", "谢谢")
             else -> listOf("I", "The", "Hi")
         }
         for (d in defaults) {
@@ -940,6 +1065,9 @@ class DictionaryEngine private constructor(private val context: Context) {
         if (lang == "ru") {
             RUSSIAN_HYPHENATED[lower]?.let { scored[it] = 25000 }
         }
+        LANGUAGE_DIACRITIC_FIXES[lang]?.get(lower)?.let { fixed ->
+            scored[fixed] = 25500
+        }
         if (lang == "en") {
             val directContraction = ENGLISH_CONTRACTIONS[lower]
             if (directContraction != null) {
@@ -950,7 +1078,8 @@ class DictionaryEngine private constructor(private val context: Context) {
                 }
             }
         }
-        if (isKnown(lower, lang)) {
+        val exactKnown = isKnown(lower, lang)
+        if (exactKnown) {
             scored[lower] = 22000 + contextBonus(lower, lang, p1, p2)
         }
         val firstCharBucket = userWordsByFirstChar[lang]?.get(lower[0])
@@ -1006,7 +1135,7 @@ class DictionaryEngine private constructor(private val context: Context) {
             val prev = scored[cand]
             if (prev == null || sc > prev) scored[cand] = sc
         }
-        if (!isKnown(lower, lang)) {
+        if (!exactKnown) {
             binaryDicts[lang]?.let { dict ->
                 val infList = MorphologyEngine.suggestInflectedCorrections(lower, lang, dict, ::isBlocked, maxResults = 6)
                 for ((inf, infBaseScore) in infList) {
@@ -1017,7 +1146,7 @@ class DictionaryEngine private constructor(private val context: Context) {
                 }
             }
         }
-        if (lower.length >= 5 && !isKnown(lower, lang)) {
+        if (lower.length >= 5 && !exactKnown) {
             trySplitMissedSpace(lower, lang)?.let { split ->
                 scored[split] = 14000
             }
@@ -1082,6 +1211,12 @@ class DictionaryEngine private constructor(private val context: Context) {
         } else if (lang == "ru") {
             RUSSIAN_HYPHENATED[lower]?.let { hyphenated ->
                 return preserveCase(word, hyphenated)
+            }
+        } else {
+            LANGUAGE_DIACRITIC_FIXES[lang]?.get(lower)?.let { fixed ->
+                if (!rejectedForLower.orEmpty().contains(fixed)) {
+                    return preserveCase(word, fixed)
+                }
             }
         }
         if (isKnown(lower, lang)) {
@@ -1293,20 +1428,14 @@ class DictionaryEngine private constructor(private val context: Context) {
         onProgress: (Float?) -> Unit = {}
     ): Boolean = withContext(Dispatchers.IO) {
         if (BuildConfig.IS_OFFLINE_BUILD) return@withContext false
-        val urls = when (lang) {
-            "en" -> listOf(
-                "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_full.txt",
-                "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt"
+        val remoteCode = if (lang == "zh") "zh_cn" else lang
+        val urls = if (lang in SUPPORTED_LANGS) {
+            listOf(
+                "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/$remoteCode/${remoteCode}_full.txt",
+                "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/$remoteCode/${remoteCode}_50k.txt"
             )
-            "ru" -> listOf(
-                "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_full.txt",
-                "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_50k.txt"
-            )
-            "uk" -> listOf(
-                "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/uk/uk_full.txt",
-                "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/uk/uk_50k.txt"
-            )
-            else -> return@withContext false
+        } else {
+            return@withContext false
         }
 
         for (url in urls) {

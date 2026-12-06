@@ -155,6 +155,10 @@ internal fun KeyboardMiniPreview(
             ) {
                 val (leftKeys, rightKeys) = when (config.activeLanguage) {
                     "ru", "uk" -> listOf("й", "ц", "у", "к", "е") to listOf("н", "г", "ш", "щ", "з")
+                    "fr" -> listOf("a", "z", "e", "r", "t") to listOf("y", "u", "i", "o", "p")
+                    "de" -> listOf("q", "w", "e", "r", "t") to listOf("z", "u", "i", "o", "p")
+                    "ar" -> listOf("ض", "ص", "ث", "ق", "ف") to listOf("غ", "ع", "ه", "خ", "ح")
+                    "hi" -> listOf("ौ", "ै", "ा", "ी", "ू") to listOf("ब", "ह", "ग", "द", "ज")
                     else -> listOf("q", "w", "e", "r", "t") to listOf("y", "u", "i", "o", "p")
                 }
                 leftKeys.forEach { k ->

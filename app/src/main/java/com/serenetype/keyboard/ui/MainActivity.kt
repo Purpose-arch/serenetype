@@ -56,6 +56,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -90,6 +91,7 @@ import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.LocalLocalizedContext
 import com.serenetype.keyboard.data.appStringRes
 import com.serenetype.keyboard.data.DictionaryEngine
+import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.data.EmojiFontManager
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SettingsBackupManager
@@ -186,9 +188,13 @@ private fun SereneSettingsApp(
     var showBlacklist by remember { mutableStateOf(false) }
     var showIntro by remember { mutableStateOf(false) }
 
-    var hasEnExt by remember { mutableStateOf(dictionary.hasExtendedDict("en")) }
-    var hasRuExt by remember { mutableStateOf(dictionary.hasExtendedDict("ru")) }
-    var hasUkExt by remember { mutableStateOf(dictionary.hasExtendedDict("uk")) }
+    val extDictDownloaded = remember {
+        mutableStateMapOf<String, Boolean>().apply {
+            KeyboardLayouts.languages.keys.forEach { code ->
+                put(code, dictionary.hasExtendedDict(code))
+            }
+        }
+    }
     var downloadingLang by remember { mutableStateOf<String?>(null) }
     var dictProgress by remember { mutableStateOf<Float?>(null) }
     var hasEmojiFont by remember { mutableStateOf(EmojiFontManager.isDownloaded(context)) }
@@ -197,11 +203,7 @@ private fun SereneSettingsApp(
     var userWordCount by remember { mutableIntStateOf(0) }
 
     fun setExtDownloaded(lang: String, downloaded: Boolean) {
-        when (lang) {
-            "en" -> hasEnExt = downloaded
-            "ru" -> hasRuExt = downloaded
-            "uk" -> hasUkExt = downloaded
-        }
+        extDictDownloaded[lang] = downloaded
     }
 
     LaunchedEffect(Unit) {
@@ -470,9 +472,7 @@ private fun SereneSettingsApp(
                     repository = repository,
                     dictionary = dictionary,
                     userWordCount = userWordCount,
-                    hasEnExt = hasEnExt,
-                    hasRuExt = hasRuExt,
-                    hasUkExt = hasUkExt,
+                    extDictDownloaded = extDictDownloaded,
                     downloadingLang = downloadingLang,
                     dictProgress = dictProgress,
                     onDownloadDict = { code, title ->

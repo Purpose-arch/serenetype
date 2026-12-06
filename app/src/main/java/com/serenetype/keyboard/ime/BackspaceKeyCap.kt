@@ -94,11 +94,13 @@ internal fun BackspaceKeyCap(
         }
     }
 
+    var didRepeat by remember { mutableStateOf(false) }
     LaunchedEffect(pressed, swipeDeleteActive) {
         if (pressed && !swipeDeleteActive) {
             delay(320)
             var elapsed = 320L
             while (pressed && !swipeDeleteActive) {
+                didRepeat = true
                 if (elapsed < 950L) {
                     latestOnBackspace()
                     delay(35)
@@ -163,6 +165,7 @@ internal fun BackspaceKeyCap(
                         val down = awaitFirstDown(requireUnconsumed = false)
                         down.consume()
                         pressed = true
+                        didRepeat = false
                         swipeDeleteActive = false
                         var totalDx = 0f
                         var prevX = down.position.x
@@ -173,7 +176,7 @@ internal fun BackspaceKeyCap(
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                 if (!change.pressed) {
-                                    if (!swipeDeleteActive && !tapped && !change.isConsumed) {
+                                    if (!swipeDeleteActive && !tapped && !didRepeat && !change.isConsumed) {
                                         latestOnBackspace()
                                         tapped = true
                                     }

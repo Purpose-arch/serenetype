@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">serenetype</string>
+    <string name="route_home">serenetype</string>
+    <string name="route_themes">المظاهر</string>
+    <string name="route_appearance">الشكل</string>
+    <string name="route_layout">التخطيط</string>
+    <string name="route_animations">الحركات</string>
+    <string name="route_typing">الكتابة</string>
+    <string name="route_about">حول</string>
+    <string name="action_back">رجوع</string>
+    <string name="action_test">تجربة</string>
+    <string name="setup_title">تفعيل serenetype</string>
+    <string name="setup_enable">1. تفعيل</string>
+    <string name="setup_enabled">1. مفعّل</string>
+    <string name="setup_select">2. اختيار</string>
+    <string name="setup_selected">2. محدّد</string>
+    <string name="test_placeholder">اكتب هنا…</string>
+    <string name="home_layout_sub">الأسفل %d dp · الشريط العلوي</string>
+    <string name="home_animations_sub">النمط: %s</string>
+    <string name="home_about_sub">الإصدار، النسخ الاحتياطي والروابط</string>
+    <string name="about_tagline">لوحة مفاتيح أندرويد بسيطة مستوحاة من ios مع تصحيح t9 دون اتصال وإعدادات liquid glass ودون تتبع.</string>
+    <string name="backup_title">النسخ الاحتياطي والاستعادة</string>
+    <string name="backup_subtitle">تصدير أو استيراد الإعدادات والمظاهر والاختصارات والقاموس</string>
+    <string name="backup_export">تصدير</string>
+    <string name="backup_import">استيراد</string>
+</resources>

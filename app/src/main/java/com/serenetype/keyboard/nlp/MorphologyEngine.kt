@@ -117,6 +117,12 @@ internal object MorphologyEngine {
             "ru" -> isKnownRussianInflection(lowerWord, dict)
             "uk" -> isKnownUkrainianInflection(lowerWord, dict)
             "en" -> checkEnglishInflection(lowerWord, dict)
+            "es" -> checkSuffixAndBase(lowerWord, ES_SUFFIXES, ES_VERB_BASES, dict)
+            "fr" -> checkSuffixAndBase(lowerWord, FR_SUFFIXES, FR_VERB_BASES, dict)
+            "de" -> checkGermanInflection(lowerWord, dict)
+            "pt" -> checkSuffixAndBase(lowerWord, PT_SUFFIXES, PT_VERB_BASES, dict)
+            "it" -> checkSuffixAndBase(lowerWord, IT_SUFFIXES, IT_VERB_BASES, dict)
+            "ar" -> checkArabicPrefix(lowerWord, dict)
             else -> false
         }
     }
@@ -253,6 +259,11 @@ internal object MorphologyEngine {
             "ru" -> suggestRussianCorrections(lowerWord, dict, isBlocked, maxResults)
             "uk" -> suggestUkrainianCorrections(lowerWord, dict, isBlocked, maxResults)
             "en" -> suggestEnglishCorrections(lowerWord, dict, isBlocked, maxResults)
+            "es" -> suggestSuffixCorrections(lowerWord, ES_SUFFIXES, ES_VERB_BASES, dict, isBlocked, maxResults)
+            "fr" -> suggestSuffixCorrections(lowerWord, FR_SUFFIXES, FR_VERB_BASES, dict, isBlocked, maxResults)
+            "de" -> suggestSuffixCorrections(lowerWord, DE_SUFFIXES, DE_VERB_BASES, dict, isBlocked, maxResults)
+            "pt" -> suggestSuffixCorrections(lowerWord, PT_SUFFIXES, PT_VERB_BASES, dict, isBlocked, maxResults)
+            "it" -> suggestSuffixCorrections(lowerWord, IT_SUFFIXES, IT_VERB_BASES, dict, isBlocked, maxResults)
             else -> emptyList()
         }
     }
@@ -426,5 +437,104 @@ internal object MorphologyEngine {
             }
         }
         return true
+    }
+
+    private val ES_SUFFIXES = arrayOf(
+        "amos", "emos", "imos", "aron", "ieron", "ando", "iendo", "mente",
+        "es", "as", "os", "an", "en", "ar", "er", "ir", "o", "a", "s"
+    )
+    private val ES_VERB_BASES = arrayOf("", "ar", "er", "ir", "o", "a", "e")
+
+    private val FR_SUFFIXES = arrayOf(
+        "ions", "iez", "aient", "ement", "ons", "ez", "ent", "ais", "ait",
+        "er", "ir", "re", "ée", "és", "ées", "es", "e", "s"
+    )
+    private val FR_VERB_BASES = arrayOf("", "er", "ir", "re", "e")
+
+    private val DE_SUFFIXES = arrayOf(
+        "ung", "heit", "keit", "schaft", "chen", "lein", "lich", "isch",
+        "ten", "test", "tet", "en", "er", "es", "em", "st", "te", "e", "n", "s", "t"
+    )
+    private val DE_VERB_BASES = arrayOf("", "en", "ern", "eln", "e")
+
+    private val PT_SUFFIXES = arrayOf(
+        "amos", "emos", "imos", "aram", "eram", "iram", "ando", "endo", "indo", "mente",
+        "ões", "ães", "es", "as", "os", "am", "em", "ar", "er", "ir", "o", "a", "s"
+    )
+    private val PT_VERB_BASES = arrayOf("", "ar", "er", "ir", "o", "a", "e", "ão")
+
+    private val IT_SUFFIXES = arrayOf(
+        "iamo", "avano", "evano", "ivano", "ando", "endo", "mente",
+        "ate", "ete", "ite", "ano", "ono", "are", "ere", "ire", "i", "e", "a", "o"
+    )
+    private val IT_VERB_BASES = arrayOf("", "are", "ere", "ire", "o", "a", "e")
+
+    private fun checkSuffixAndBase(
+        word: String,
+        suffixes: Array<String>,
+        baseEndings: Array<String>,
+        dict: BinaryDict
+    ): Boolean {
+        for (suf in suffixes) {
+            if (word.length - suf.length < 3 || !word.endsWith(suf)) continue
+            val stem = word.substring(0, word.length - suf.length)
+            if (hasBase(stem, baseEndings, dict, minFreq = 50)) return true
+        }
+        return false
+    }
+
+    private fun checkGermanInflection(word: String, dict: BinaryDict): Boolean {
+        if (checkSuffixAndBase(word, DE_SUFFIXES, DE_VERB_BASES, dict)) return true
+        if (word.startsWith("ge") && word.length >= 6) {
+            val noGe = word.substring(2)
+            if (dict.getWordFrequency(noGe) >= 50 || checkSuffixAndBase(noGe, DE_SUFFIXES, DE_VERB_BASES, dict)) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private fun checkArabicPrefix(word: String, dict: BinaryDict): Boolean {
+        if (word.length >= 4 && word.startsWith("ال")) {
+            if (dict.getWordFrequency(word.substring(2)) >= 40) return true
+        }
+        if (word.length >= 5 && (word.startsWith("وال") || word.startsWith("بال") || word.startsWith("كال") || word.startsWith("فال") || word.startsWith("لل"))) {
+            val rest = if (word.startsWith("لل")) word.substring(2) else word.substring(3)
+            if (dict.getWordFrequency(rest) >= 40) return true
+        }
+        return false
+    }
+
+    private fun suggestSuffixCorrections(
+        lowerWord: String,
+        suffixes: Array<String>,
+        baseEndings: Array<String>,
+        dict: BinaryDict,
+        isBlocked: (String) -> Boolean,
+        maxResults: Int
+    ): List<Pair<String, Int>> {
+        val out = HashMap<String, Int>(8)
+        val maxTail = minOf(4, lowerWord.length - 3)
+        for (tailLen in 1..maxTail) {
+            val stem = lowerWord.substring(0, lowerWord.length - tailLen)
+            val baseFreq = bestBaseFreq(stem, baseEndings, dict)
+            if (baseFreq < 120) continue
+            val typedTail = lowerWord.substring(lowerWord.length - tailLen)
+            for (suf in suffixes) {
+                if (kotlin.math.abs(suf.length - typedTail.length) > 1 || suf == typedTail) continue
+                if (!isEditDistanceOne(typedTail, suf)) continue
+                val cand = stem + suf
+                if (isBlocked(cand)) continue
+                val realFreq = dict.getWordFrequency(cand)
+                val score = if (realFreq > 0) {
+                    4300 + (kotlin.math.ln((realFreq + 1).toDouble()) * 420.0).toInt()
+                } else {
+                    3100 + (kotlin.math.ln((baseFreq + 1).toDouble()) * 140.0).toInt()
+                }
+                val prev = out[cand]
+                if (prev == null || score > prev) out[cand] = score
+            }
+        }
+        return out.entries.sortedByDescending { it.value }.take(maxResults).map { it.key to it.value }
     }
 }

@@ -15,6 +15,7 @@ import com.serenetype.keyboard.input.ComposingSession
 import com.serenetype.keyboard.input.EditorWindowCache
 import com.serenetype.keyboard.input.LastCorrection
 import com.serenetype.keyboard.input.TouchBiasStore
+import com.serenetype.keyboard.nlp.PinyinEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,9 +64,6 @@ internal class TextInputProcessor(
     private var keyCentersMap: Map<Char, Pair<Float, Float>> = emptyMap()
     private var avgKeyWidthPx: Float = 0f
 
-    @Volatile
-    private var lastAutoSuggestLang: String = ""
-
     fun markSelfEdit() {
         lastSelfEditUptimeMs = SystemClock.uptimeMillis()
     }
@@ -112,7 +110,6 @@ internal class TextInputProcessor(
         session.resetAll()
         pendingSmartSpace = false
         autoInsertedSpaceAfterPunct = false
-        lastAutoSuggestLang = ""
         if (clearUndo) {
             editorCache.invalidate()
             undoStack.clear()
@@ -139,7 +136,7 @@ internal class TextInputProcessor(
         while (idx > 0 && tokens.size < 2) {
             while (idx > 0 && trimmed[idx - 1].isWhitespace()) idx--
             val end = idx
-            while (idx > 0 && (trimmed[idx - 1].isLetter() || trimmed[idx - 1] == '\'' || trimmed[idx - 1] == '’')) idx--
+            while (idx > 0 && isContextWordChar(trimmed[idx - 1])) idx--
             if (end > idx) {
                 tokens.add(trimmed.substring(idx, end))
             } else {
@@ -174,9 +171,13 @@ internal class TextInputProcessor(
     fun onWordFinishedByExternal(commitEmoji: String? = null) {
         pendingSmartSpace = false
         autoInsertedSpaceAfterPunct = false
+        val hadWord = session.currentWord.isNotEmpty()
         session.finishWord(null)
         session.lastCorrection = null
         clearCandidates()
+        if (commitEmoji == null && hadWord) {
+            icProvider()?.finishComposingText()
+        }
         if (commitEmoji != null) {
             icProvider()?.let { ic ->
                 markSelfEdit()
@@ -204,6 +205,7 @@ internal class TextInputProcessor(
 
     fun shouldAutoCap(): Boolean {
         if (isPasswordProvider() || isNoSuggestionsProvider()) return false
+        if (configProvider().activeLanguage in setOf("ar", "hi", "zh")) return false
         val ic = icProvider() ?: return false
         val info = editorInfoProvider() ?: return false
         if (info.inputType == InputType.TYPE_NULL) return false
@@ -267,6 +269,19 @@ internal class TextInputProcessor(
             }
             return
         }
+        if (lang == "zh") {
+            candidateJob = scope.launch {
+                val res = withContext(Dispatchers.Default) {
+                    dictionary.suggestPinyin(word, maxResults = 8)
+                }
+                if (gen == candidateGen) {
+                    lastAutoSuggestLang = lang
+                    hasCandidates = res.isNotEmpty()
+                    onCandidatesChanged(res)
+                }
+            }
+            return
+        }
         val touches = if (session.touchPoints.isNotEmpty()) session.touchPoints.toList() else emptyList()
         val centers = keyCentersMap
         val avgW = avgKeyWidthPx
@@ -303,22 +318,34 @@ internal class TextInputProcessor(
         markSelfEdit()
         ic.beginBatchEdit()
         var deletedCur = ""
-        if (cur.isNotEmpty()) {
+        val isZh = cfg.activeLanguage == "zh"
+        if (isZh) {
+            ic.finishComposingText()
+            if (cur.isNotEmpty()) {
+                val compLen = PinyinEngine.formatComposing(cur).length
+                val before = runCatching { ic.getTextBeforeCursor(compLen, 0)?.toString() }.getOrNull()
+                if (before != null && before.replace("'", "").equals(cur, ignoreCase = true)) {
+                    ic.deleteSurroundingText(before.length, 0)
+                    deletedCur = before
+                }
+            }
+        } else if (cur.isNotEmpty()) {
             val before = runCatching { ic.getTextBeforeCursor(cur.length, 0)?.toString() }.getOrNull()
             if (before != null && before.equals(cur, ignoreCase = true)) {
                 ic.deleteSurroundingText(cur.length, 0)
                 deletedCur = before
             }
         }
-        ic.commitText("$cand ", 1)
+        val commitStr = if (isZh) cand else "$cand "
+        ic.commitText(commitStr, 1)
         ic.endBatchEdit()
         if (deletedCur.isNotEmpty()) editorCache.onDeleteSurrounding(deletedCur.length)
-        editorCache.onCommitText("$cand ")
-        pushUndo(deletedCur, "$cand ")
+        editorCache.onCommitText(commitStr)
+        pushUndo(deletedCur, commitStr)
         if (!isPasswordProvider() && !isIncognitoProvider()) {
             dictionary.learnWord(cand, cfg.activeLanguage, prevWord1 = session.prevWord1, prevWord2 = session.prevWord2)
         }
-        session.finishWord(cand, " ")
+        session.finishWord(cand, if (isZh) "" else " ")
         session.lastCorrection = null
         if (cfg.candidateBarMode == CandidateBarMode.SEPARATE || cfg.candidateBarMode == CandidateBarMode.INLINE) {
             refreshCandidates()
@@ -335,7 +362,7 @@ internal class TextInputProcessor(
         hapticHelper.perform(config)
         val isPassword = isPasswordProvider()
         val isSeparator = ch.length == 1 && when (ch[0]) {
-            ',', '.', '!', '?', ';', ':' -> true
+            ',', '.', '!', '?', ';', ':', '，', '。', '？', '！', '、', '،', '؟', '؛', '।' -> true
             else -> false
         }
         if (isSeparator) {
@@ -362,6 +389,8 @@ internal class TextInputProcessor(
                     if (deleteBefore > 0) ic.deleteSurroundingText(deleteBefore, 0)
                     ic.commitText(matched.expansion, 1)
                     ic.endBatchEdit()
+                    if (deleteBefore > 0) editorCache.onDeleteSurrounding(deleteBefore)
+                    editorCache.onCommitText(matched.expansion)
                     pushUndo(deletedText, matched.expansion)
                     session.finishWord(null)
                     session.lastCorrection = null
@@ -386,11 +415,13 @@ internal class TextInputProcessor(
                 }
             }
             commitWithAutocorrect(ch, config, prefetchedBefore = prefetched)
-            if (!isPassword && config.smartPunctuation) {
+            if (!isPassword && config.smartPunctuation && config.activeLanguage != "zh") {
                 pendingSmartSpace = true
             }
             autoInsertedSpaceAfterPunct = false
-            if (!isPassword && config.autoCap && (ch == "." || ch == "!" || ch == "?") && shiftStateProvider() != 2) {
+            if (!isPassword && config.autoCap && config.activeLanguage !in setOf("ar", "hi", "zh") &&
+                (ch == "." || ch == "!" || ch == "?" || ch == "؟" || ch == "।") && shiftStateProvider() != 2
+            ) {
                 if (config.smartPunctuation || shouldAutoCap()) {
                     onShiftStateChange(1)
                 }
@@ -403,6 +434,29 @@ internal class TextInputProcessor(
         session.lastCorrection = null
         val shift = shiftStateProvider()
         val out = if (shift > 0) ch.uppercase() else ch
+        if (!isPassword && config.activeLanguage == "zh" && out.length == 1 && out[0] in 'a'..'z') {
+            session.appendChar(out[0], touchX, touchY)
+            icProvider()?.let { ic ->
+                markSelfEdit()
+                val composing = PinyinEngine.formatComposing(session.currentWord)
+                ic.setComposingText(composing, 1)
+                onClearSelection()
+            }
+            refreshCandidates()
+            if (shift == 1) onShiftStateChange(0)
+            return
+        }
+        if (config.activeLanguage == "zh" && session.currentWord.isNotEmpty()) {
+            val topHanzi = dictionary.suggestPinyin(session.currentWord, maxResults = 1).firstOrNull() ?: session.currentWord
+            icProvider()?.let { ic ->
+                markSelfEdit()
+                ic.commitText(topHanzi, 1)
+                editorCache.onCommitText(topHanzi)
+                pushUndo("", topHanzi)
+            }
+            session.finishWord(topHanzi, "")
+            clearCandidates()
+        }
         var insertedSmartSpace = false
         var prefetchedBefore: String? = null
         val endChars = instantEndCharsProvider()
@@ -430,7 +484,11 @@ internal class TextInputProcessor(
             pendingSmartSpace = false
             val committedStr = if (insertedSmartSpace) " $out" else out
             ic.commitText(committedStr, 1)
-            editorCache.onCommitText(committedStr)
+            if (replacedSelection.isNotEmpty()) {
+                editorCache.invalidate()
+            } else {
+                editorCache.onCommitText(committedStr)
+            }
             onClearSelection()
             pushUndo(replacedSelection, committedStr)
             if (prefetchedBefore != null) {
@@ -438,10 +496,14 @@ internal class TextInputProcessor(
             }
         }
         autoInsertedSpaceAfterPunct = insertedSmartSpace
-        val isSingleWordChar = out.length == 1 && (out[0].isLetter() || ((out[0] == '\'' || out[0] == '’') && session.currentWord.isNotEmpty()))
+        val isSingleWordChar = out.length == 1 && (
+            out[0].isLetter() ||
+                Character.getType(out[0]).let { it == Character.NON_SPACING_MARK.toInt() || it == Character.COMBINING_SPACING_MARK.toInt() } ||
+                ((out[0] == '\'' || out[0] == '’') && session.currentWord.isNotEmpty())
+            )
         if (isSingleWordChar) {
             session.appendChar(out[0], touchX, touchY)
-        } else if (out.length > 1 && out.all { it.isLetter() }) {
+        } else if (out.length > 1 && out.all { isContextWordChar(it) }) {
             for (c in out) session.appendChar(c, touchX, touchY)
         } else {
             session.finishWord(null)
@@ -503,6 +565,8 @@ internal class TextInputProcessor(
                 ic.deleteSurroundingText(2, 0)
                 ic.commitText(prev[1].toString(), 1)
                 ic.endBatchEdit()
+                editorCache.onDeleteSurrounding(2)
+                editorCache.onCommitText(prev[1].toString())
                 if (undoStack.lastOrNull()?.committed == prev) {
                     val last = undoStack.removeLast()
                     undoStack.addLast(UndoOp(last.deletedBefore, prev[1].toString()))
@@ -517,7 +581,18 @@ internal class TextInputProcessor(
             session.resetAll()
             clearCandidates()
             ic.commitText("", 1)
+            editorCache.invalidate()
             pushUndo(selected.toString(), "")
+        } else if (config.activeLanguage == "zh" && session.currentWord.isNotEmpty()) {
+            session.dropLastChar()
+            markSelfEdit()
+            if (session.currentWord.isEmpty()) {
+                ic.setComposingText("", 1)
+                ic.finishComposingText()
+            } else {
+                ic.setComposingText(PinyinEngine.formatComposing(session.currentWord), 1)
+            }
+            refreshCandidates()
         } else {
             session.dropLastChar()
             refreshCandidates()
@@ -577,6 +652,17 @@ internal class TextInputProcessor(
         val now = SystemClock.uptimeMillis()
         val isPassword = isPasswordProvider()
 
+        if (!isPassword && config.activeLanguage == "zh" && session.currentWord.isNotEmpty()) {
+            val topHanzi = dictionary.suggestPinyin(session.currentWord, maxResults = 1).firstOrNull() ?: session.currentWord
+            markSelfEdit()
+            ic.commitText(topHanzi, 1)
+            editorCache.onCommitText(topHanzi)
+            pushUndo("", topHanzi)
+            session.finishWord(topHanzi, "")
+            clearCandidates()
+            lastSpaceTime = now
+            return
+        }
         val needBefore = !isPassword && (
             config.doubleSpacePeriod ||
                 (config.textExpanderEnabled && config.textSnippets.isNotEmpty()) ||
@@ -593,19 +679,26 @@ internal class TextInputProcessor(
             before.length >= 2 &&
             before.endsWith(" ") &&
             !prevForDot.isWhitespace() &&
-            prevForDot !in charArrayOf('.', ',', '!', '?', ';', ':', '-')
+            prevForDot !in charArrayOf('.', ',', '!', '?', ';', ':', '-', '。', '，', '؟', '।')
         ) {
+            val dotStr = when (config.activeLanguage) {
+                "zh" -> "。"
+                "hi" -> "। "
+                else -> ". "
+            }
             session.lastCorrection = null
             session.finishWord(null)
             markSelfEdit()
             ic.beginBatchEdit()
             ic.deleteSurroundingText(1, 0)
-            ic.commitText(". ", 1)
+            ic.commitText(dotStr, 1)
             ic.endBatchEdit()
             editorCache.onDeleteSurrounding(1)
-            editorCache.onCommitText(". ")
-            pushUndo(" ", ". ")
-            if (config.autoCap && shiftStateProvider() != 2) onShiftStateChange(1)
+            editorCache.onCommitText(dotStr)
+            pushUndo(" ", dotStr)
+            if (config.autoCap && config.activeLanguage !in setOf("ar", "hi", "zh") && shiftStateProvider() != 2) {
+                onShiftStateChange(1)
+            }
             if (config.candidateBarMode == CandidateBarMode.SEPARATE || config.candidateBarMode == CandidateBarMode.INLINE) {
                 refreshCandidates()
             }
@@ -623,7 +716,20 @@ internal class TextInputProcessor(
 
     fun commitBeforeEnter() {
         val config = configProvider()
-        if (!isPasswordProvider() && !isNoSuggestionsProvider() && config.autocorrectEnabled && session.currentWord.isNotEmpty()) {
+        if (config.activeLanguage == "zh" && session.currentWord.isNotEmpty()) {
+            val raw = session.currentWord
+            icProvider()?.let { ic ->
+                markSelfEdit()
+                ic.beginBatchEdit()
+                ic.commitText(raw, 1)
+                ic.endBatchEdit()
+                editorCache.onCommitText(raw)
+                pushUndo("", raw)
+            }
+            session.finishWord(null, "\n")
+            session.lastCorrection = null
+            clearCandidates()
+        } else if (!isPasswordProvider() && !isNoSuggestionsProvider() && config.autocorrectEnabled && session.currentWord.isNotEmpty()) {
             commitWithAutocorrect("", config)
             session.finishWord(null, "\n")
             session.lastCorrection = null
@@ -1004,5 +1110,11 @@ internal class TextInputProcessor(
             }
         }
         return before.substring(idx)
+    }
+
+    private fun isContextWordChar(c: Char): Boolean {
+        if (c.isLetter() || c == '\'' || c == '’') return true
+        val t = Character.getType(c)
+        return t == Character.NON_SPACING_MARK.toInt() || t == Character.COMBINING_SPACING_MARK.toInt()
     }
 }

@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">serenetype</string>
+    <string name="route_home">serenetype</string>
+    <string name="route_themes">temi</string>
+    <string name="route_appearance">aspetto</string>
+    <string name="route_layout">layout</string>
+    <string name="route_animations">animazioni</string>
+    <string name="route_typing">digitazione</string>
+    <string name="route_about">info</string>
+    <string name="action_back">indietro</string>
+    <string name="action_test">prova</string>
+    <string name="setup_title">attiva serenetype</string>
+    <string name="setup_enable">1. attiva</string>
+    <string name="setup_enabled">1. attivo</string>
+    <string name="setup_select">2. seleziona</string>
+    <string name="setup_selected">2. selezionato</string>
+    <string name="test_placeholder">scrivi qui…</string>
+    <string name="home_layout_sub">basso %d dp · barra in alto</string>
+    <string name="home_animations_sub">profilo: %s</string>
+    <string name="home_about_sub">versione, backup e link</string>
+    <string name="about_tagline">tastiera android minimalista ispirata a ios con t9 spaziale offline, impostazioni liquid glass e zero tracciamento.</string>
+    <string name="backup_title">backup e ripristino</string>
+    <string name="backup_subtitle">esporta o importa impostazioni, temi, scorciatoie e dizionario</string>
+    <string name="backup_export">esporta</string>
+    <string name="backup_import">importa</string>
+</resources>

@@ -138,8 +138,9 @@ internal fun KeyRowsGrid(
             }
         }
     }
+    val isUpperCase = currentLayer == KeyboardLayer.LETTERS && shiftState > 0
     val labelLayouts = remember(
-        useUnifiedGrid, rowMeta, shiftState, uniformFontSp, palette.keyText, palette.secondaryText, config.showKeyHints, fontFamily
+        useUnifiedGrid, rowMeta, isUpperCase, uniformFontSp, palette.keyText, palette.secondaryText, config.showKeyHints, fontFamily
     ) {
         if (!useUnifiedGrid) emptyMap()
         else buildMap<String, Pair<TextLayoutResult, TextLayoutResult?>> {
@@ -159,7 +160,7 @@ internal fun KeyRowsGrid(
                 row.forEach { meta ->
                     val raw = meta.raw
                     if (raw != "SHIFT" && raw != "BACK" && raw != "ALT_SYM" && raw != "ALT_123") {
-                        val disp = if (shiftState > 0) meta.upper else raw
+                        val disp = if (isUpperCase) meta.upper else raw
                         val fittedSp = when {
                             disp.length <= 1 -> uniformFontSp
                             disp.length == 2 -> (uniformFontSp * 0.78f).coerceAtLeast(13f)
@@ -174,7 +175,7 @@ internal fun KeyRowsGrid(
                             softWrap = false
                         )
                         val hintRes = if (config.showKeyHints && meta.alts.isNotEmpty()) {
-                            val hText = if (shiftState > 0) meta.alts.first().uppercase() else meta.alts.first()
+                            val hText = if (isUpperCase) meta.alts.first().uppercase() else meta.alts.first()
                             textMeasurer.measure(text = hText, style = hintStyle, maxLines = 1, softWrap = false)
                         } else null
                         put(raw, mainRes to hintRes)
@@ -196,6 +197,7 @@ internal fun KeyRowsGrid(
     val latestOnGeometryUpdate by rememberUpdatedState(onKeyGeometryUpdate)
     val latestOnCharWithPos by rememberUpdatedState(onCharWithPos)
     val latestOnActivePointersChanged by rememberUpdatedState(onActivePointersChanged)
+    val latestOnHaptic by rememberUpdatedState(onHaptic)
 
     DisposableEffect(keyDetector) {
         onDispose {
@@ -241,7 +243,8 @@ internal fun KeyRowsGrid(
 
     fun releaseVisualForPointer(p: ActivePointer) {
         p.holdJob?.cancel()
-        if (!p.altsTriggered) {
+        if (!p.visualReleased && !p.altsTriggered) {
+            p.visualReleased = true
             val c = (pressedKeyCounts[p.keyId] ?: 1) - 1
             if (c <= 0) pressedKeyCounts.remove(p.keyId) else pressedKeyCounts[p.keyId] = c
         }
@@ -426,8 +429,11 @@ internal fun KeyRowsGrid(
                                             ptr.holdJob = scope.launch {
                                                 delay(latestAltDelayMs.toLong())
                                                 ptr.altsTriggered = true
-                                                val c = (pressedKeyCounts[ptr.keyId] ?: 1) - 1
-                                                if (c <= 0) pressedKeyCounts.remove(ptr.keyId) else pressedKeyCounts[ptr.keyId] = c
+                                                if (!ptr.visualReleased) {
+                                                    ptr.visualReleased = true
+                                                    val c = (pressedKeyCounts[ptr.keyId] ?: 1) - 1
+                                                    if (c <= 0) pressedKeyCounts.remove(ptr.keyId) else pressedKeyCounts[ptr.keyId] = c
+                                                }
                                                 previewController.hideImmediate(change.id)
                                                 gridAltsTouchRootX = ptr.lastPos.x
                                                 gridAltsSelectedIdx = computeAltPopupIndex(
@@ -441,7 +447,7 @@ internal fun KeyRowsGrid(
                                                     marginPx = altMarginPx
                                                 )
                                                 gridAltsKey = ptr.keyId
-                                                onHaptic()
+                                                latestOnHaptic()
                                             }
                                         }
                                     } else if (change.pressed) {
@@ -463,7 +469,7 @@ internal fun KeyRowsGrid(
                                                 )
                                                 if (idx != gridAltsSelectedIdx) {
                                                     gridAltsSelectedIdx = idx
-                                                    onHaptic()
+                                                    latestOnHaptic()
                                                 }
                                             }
                                             continue
@@ -491,7 +497,7 @@ internal fun KeyRowsGrid(
                                                 val outAlt = if (latestShiftState > 0) flickAlt.uppercase() else flickAlt
                                                 typingRecorder.markActivity(nowMs)
                                                 latestOnCharWithPos(outAlt, null, null)
-                                                onHaptic()
+                                                latestOnHaptic()
                                                 releaseVisualForPointer(ptr)
                                                 continue
                                             }
@@ -506,8 +512,11 @@ internal fun KeyRowsGrid(
                                             )
                                             if (moved != null && moved.first != ptr.keyId) {
                                                 ptr.holdJob?.cancel()
-                                                val oldC = (pressedKeyCounts[ptr.keyId] ?: 1) - 1
-                                                if (oldC <= 0) pressedKeyCounts.remove(ptr.keyId) else pressedKeyCounts[ptr.keyId] = oldC
+                                                if (!ptr.visualReleased) {
+                                                    val oldC = (pressedKeyCounts[ptr.keyId] ?: 1) - 1
+                                                    if (oldC <= 0) pressedKeyCounts.remove(ptr.keyId) else pressedKeyCounts[ptr.keyId] = oldC
+                                                }
+                                                ptr.visualReleased = false
                                                 ptr.keyId = moved.first
                                                 ptr.rect = moved.second
                                                 ptr.label = if (latestShiftState > 0) moved.first.uppercase() else moved.first
@@ -523,8 +532,11 @@ internal fun KeyRowsGrid(
                                                     ptr.holdJob = scope.launch {
                                                         delay(latestAltDelayMs.toLong())
                                                         ptr.altsTriggered = true
-                                                        val c = (pressedKeyCounts[ptr.keyId] ?: 1) - 1
-                                                        if (c <= 0) pressedKeyCounts.remove(ptr.keyId) else pressedKeyCounts[ptr.keyId] = c
+                                                        if (!ptr.visualReleased) {
+                                                            ptr.visualReleased = true
+                                                            val c = (pressedKeyCounts[ptr.keyId] ?: 1) - 1
+                                                            if (c <= 0) pressedKeyCounts.remove(ptr.keyId) else pressedKeyCounts[ptr.keyId] = c
+                                                        }
                                                         previewController.hideImmediate(change.id)
                                                         gridAltsTouchRootX = ptr.lastPos.x
                                                         gridAltsSelectedIdx = computeAltPopupIndex(
@@ -538,7 +550,7 @@ internal fun KeyRowsGrid(
                                                             marginPx = altMarginPx
                                                         )
                                                         gridAltsKey = ptr.keyId
-                                                        onHaptic()
+                                                        latestOnHaptic()
                                                     }
                                                 }
                                             }
@@ -756,11 +768,6 @@ internal fun KeyRowsGrid(
                                             { rect: Rect -> keyDetector.updateKeyBounds(key, rect) }
                                         }
                                         val onDismiss = remember { { gridAltsKey = null; gridAltsTouchRootX = Float.NaN } }
-                                        val waveFrac = remember(rowIdx, colIdx, totalRows, maxRowLen) {
-                                            val nx = (colIdx.toFloat() / maxRowLen.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                            val ny = (1f - rowIdx.toFloat() / totalRows.coerceAtLeast(1)).coerceIn(0f, 1f)
-                                            (nx * 0.18f + ny * 0.16f).coerceIn(0f, 0.34f)
-                                        }
                                         GridLetterKeyCap(
                                             modifier = Modifier.width(rowKeyWidth),
                                             alts = alts,

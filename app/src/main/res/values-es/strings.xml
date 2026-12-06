@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">serenetype</string>
+    <string name="route_home">serenetype</string>
+    <string name="route_themes">temas</string>
+    <string name="route_appearance">apariencia</string>
+    <string name="route_layout">diseño</string>
+    <string name="route_animations">animaciones</string>
+    <string name="route_typing">escritura</string>
+    <string name="route_about">acerca de</string>
+    <string name="action_back">atrás</string>
+    <string name="action_test">probar</string>
+    <string name="setup_title">activar serenetype</string>
+    <string name="setup_enable">1. activar</string>
+    <string name="setup_enabled">1. activado</string>
+    <string name="setup_select">2. elegir</string>
+    <string name="setup_selected">2. elegido</string>
+    <string name="test_placeholder">escribe aquí…</string>
+    <string name="home_layout_sub">inferior %d dp · barra superior</string>
+    <string name="home_animations_sub">ajuste: %s</string>
+    <string name="home_about_sub">versión, respaldo y enlaces</string>
+    <string name="about_tagline">teclado android minimalista inspirado en ios con t9 espacial sin conexión, ajustes liquid glass y cero rastreo.</string>
+    <string name="backup_title">respaldo y restauración</string>
+    <string name="backup_subtitle">exporta o importa ajustes, temas, atajos y diccionario</string>
+    <string name="backup_export">exportar</string>
+    <string name="backup_import">importar</string>
+</resources>

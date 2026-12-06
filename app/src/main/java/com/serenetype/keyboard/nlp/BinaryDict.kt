@@ -563,7 +563,7 @@ class BinaryDict private constructor(
         val pass1Complete = dfsVisits < currentVisitBudget
         if (maxEdits >= 2) {
             val hasStrongOneEdit = candidates.values.any { it >= 5200 }
-            if (!hasStrongOneEdit || candidates.size < maxResults) {
+            if (!hasStrongOneEdit || candidates.size < minOf(maxResults, 4)) {
                 dfsVisits = 0
                 currentVisitBudget = maxDfsVisits
                 if (pass1Complete) minEditsToRecord = 2

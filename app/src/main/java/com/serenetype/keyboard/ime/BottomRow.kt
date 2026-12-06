@@ -3,6 +3,8 @@ package com.serenetype.keyboard.ime
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -126,10 +130,15 @@ internal fun KeyboardBottomRow(
                     }
 
                     "COMMA" -> {
+                        val (commaLabel, commaAlts) = when (langLayout.code) {
+                            "zh" -> "，" to listOf(",", "、", ";")
+                            "ar" -> "،" to listOf(",", ";", "؛")
+                            else -> "," to listOf(";")
+                        }
                         CharKeyCap(
                             modifier = Modifier.weight(config.punctWeight),
-                            label = ",",
-                            alts = listOf(";"),
+                            label = commaLabel,
+                            alts = commaAlts,
                             height = config.keyHeightDp.dp,
                             radius = config.funcCornerRadiusDp.dp,
                             fontSizeSp = uniformFontSp,
@@ -146,10 +155,17 @@ internal fun KeyboardBottomRow(
                     }
 
                     "PERIOD" -> {
+                        val (periodLabel, periodAlts) = when (langLayout.code) {
+                            "zh" -> "。" to listOf(".", "？", "！", "…")
+                            "ar" -> "." to listOf("؟", "!", ":", "…")
+                            "hi" -> "।" to listOf(".", "?", "!", "…")
+                            "es" -> "." to listOf("?", "¿", "!", "¡", "…")
+                            else -> "." to listOf("?", "!", ":", "…")
+                        }
                         CharKeyCap(
                             modifier = Modifier.weight(config.punctWeight),
-                            label = ".",
-                            alts = listOf("?", "!", ":", "…"),
+                            label = periodLabel,
+                            alts = periodAlts,
                             height = config.keyHeightDp.dp,
                             radius = config.funcCornerRadiusDp.dp,
                             fontSizeSp = uniformFontSp,
@@ -222,9 +238,13 @@ internal fun KeyboardBottomRow(
                                                     Modifier.border(0.85.dp, Brush.verticalGradient(listOf(topRim, botRim)), RoundedCornerShape(16.dp))
                                                 } else Modifier
                                             )
+                                            .heightIn(max = 260.dp)
+                                            .verticalScroll(rememberScrollState())
                                             .padding(6.dp),
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
+                                        val latestOnSelectLanguage by rememberUpdatedState(onSelectLanguage)
+                                        val latestOnShowLangMenuChange by rememberUpdatedState(onShowLangMenuChange)
                                         config.enabledLanguages.forEach { code ->
                                             val info = KeyboardLayouts.languages[code] ?: return@forEach
                                             val active = code == config.activeLanguage
@@ -234,8 +254,8 @@ internal fun KeyboardBottomRow(
                                                     .background(if (active) palette.accent else Color.Transparent)
                                                     .pointerInput(code) {
                                                         detectTapGestures(onTap = {
-                                                            onSelectLanguage(code)
-                                                            onShowLangMenuChange(false)
+                                                            latestOnSelectLanguage(code)
+                                                            latestOnShowLangMenuChange(false)
                                                         })
                                                     }
                                                     .padding(horizontal = 14.dp, vertical = 8.dp)

@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -444,35 +445,46 @@ fun KeyboardUI(
                         Column(
                             modifier = if (effectiveOneHandedMode == OneHandedMode.OFF) Modifier.fillMaxWidth() else Modifier.weight(0.86f)
                         ) {
-                            val dispatchTopAction: (String) -> Unit = { actId ->
-                                when (actId) {
-                                    "EMOJI" -> {
-                                        onHaptic()
-                                        isEmojiSearchActive = false
-                                        switchLayer(if (layer == KeyboardLayer.EMOJI) KeyboardLayer.LETTERS else KeyboardLayer.EMOJI)
+                            val latestLayer by rememberUpdatedState(layer)
+                            val latestIsSplitActive by rememberUpdatedState(isSplitActive)
+                            val latestSwitchLayer by rememberUpdatedState(switchLayer)
+                            val latestToggleOneHanded by rememberUpdatedState(toggleOneHanded)
+                            val latestOnHaptic by rememberUpdatedState(onHaptic)
+                            val latestOnHideKeyboard by rememberUpdatedState(onHideKeyboard)
+                            val latestOnToggleFloating by rememberUpdatedState(onToggleFloating)
+                            val latestOnToggleSplit by rememberUpdatedState(onToggleSplit)
+                            val latestOnTopAction by rememberUpdatedState(onTopAction)
+                            val dispatchTopAction: (String) -> Unit = remember {
+                                { actId ->
+                                    when (actId) {
+                                        "EMOJI" -> {
+                                            latestOnHaptic()
+                                            isEmojiSearchActive = false
+                                            latestSwitchLayer(if (latestLayer == KeyboardLayer.EMOJI) KeyboardLayer.LETTERS else KeyboardLayer.EMOJI)
+                                        }
+                                        "CLIPBOARD" -> {
+                                            latestOnHaptic()
+                                            isEmojiSearchActive = false
+                                            latestSwitchLayer(if (latestLayer == KeyboardLayer.CLIPBOARD) KeyboardLayer.LETTERS else KeyboardLayer.CLIPBOARD)
+                                        }
+                                        "HIDE_KEYBOARD" -> {
+                                            latestOnHaptic()
+                                            latestOnHideKeyboard()
+                                        }
+                                        "FLOATING" -> {
+                                            latestOnHaptic()
+                                            latestOnToggleFloating()
+                                        }
+                                        "SPLIT" -> {
+                                            latestOnHaptic()
+                                            latestOnToggleSplit(!latestIsSplitActive)
+                                        }
+                                        "ONE_HANDED" -> {
+                                            latestOnHaptic()
+                                            latestToggleOneHanded()
+                                        }
+                                        else -> latestOnTopAction(actId)
                                     }
-                                    "CLIPBOARD" -> {
-                                        onHaptic()
-                                        isEmojiSearchActive = false
-                                        switchLayer(if (layer == KeyboardLayer.CLIPBOARD) KeyboardLayer.LETTERS else KeyboardLayer.CLIPBOARD)
-                                    }
-                                    "HIDE_KEYBOARD" -> {
-                                        onHaptic()
-                                        onHideKeyboard()
-                                    }
-                                    "FLOATING" -> {
-                                        onHaptic()
-                                        onToggleFloating()
-                                    }
-                                    "SPLIT" -> {
-                                        onHaptic()
-                                        onToggleSplit(!isSplitActive)
-                                    }
-                                    "ONE_HANDED" -> {
-                                        onHaptic()
-                                        toggleOneHanded()
-                                    }
-                                    else -> onTopAction(actId)
                                 }
                             }
 

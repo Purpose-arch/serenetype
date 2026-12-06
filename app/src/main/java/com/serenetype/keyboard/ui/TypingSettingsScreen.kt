@@ -58,9 +58,7 @@ internal fun TypingSettingsScreen(
     repository: SettingsRepository,
     dictionary: DictionaryEngine,
     userWordCount: Int,
-    hasEnExt: Boolean,
-    hasRuExt: Boolean,
-    hasUkExt: Boolean,
+    extDictDownloaded: Map<String, Boolean>,
     downloadingLang: String?,
     dictProgress: Float?,
     onDownloadDict: (code: String, title: String) -> Unit,
@@ -356,11 +354,9 @@ internal fun TypingSettingsScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                val dictEntries = listOf(
-                    Triple("en", s.languageDisplayName("en"), hasEnExt),
-                    Triple("ru", s.languageDisplayName("ru"), hasRuExt),
-                    Triple("uk", s.languageDisplayName("uk"), hasUkExt),
-                )
+                val dictEntries = KeyboardLayouts.languages.keys.map { code ->
+                    Triple(code, s.languageDisplayName(code), extDictDownloaded[code] == true)
+                }
                 dictEntries.forEachIndexed { idx, (code, title, downloaded) ->
                     val isDictEnabled = code !in config.disabledExtendedDicts
                     DictDownloadRow(

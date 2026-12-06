@@ -161,8 +161,7 @@ internal class ClipboardHistoryManager(
         }
     }
 
-    fun removeClip(text: String) {
-        history.remove(text)
+    private fun recordDismissed(text: String) {
         if (text.length <= 2048) {
             dismissedClipTexts.add(text)
         }
@@ -177,6 +176,11 @@ internal class ClipboardHistoryManager(
             editor.putString("dismissed_text", text).putLong("dismissed_ts", lastCapturedClipTimestamp)
         }
         editor.apply()
+    }
+
+    fun removeClip(text: String) {
+        history.remove(text)
+        recordDismissed(text)
     }
 
     fun clearAll() {
@@ -215,7 +219,11 @@ internal class ClipboardHistoryManager(
 
     fun onRemovePinned(text: String): Boolean {
         history.remove(text)
-        return text in latestPinnedClips
+        val wasPinned = text in latestPinnedClips
+        if (wasPinned) {
+            recordDismissed(text)
+        }
+        return wasPinned
     }
 
     fun onClearPinned() {

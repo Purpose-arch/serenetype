@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">serenetype</string>
+    <string name="route_home">serenetype</string>
+    <string name="route_themes">主题</string>
+    <string name="route_appearance">外观</string>
+    <string name="route_layout">布局</string>
+    <string name="route_animations">动画</string>
+    <string name="route_typing">输入</string>
+    <string name="route_about">关于</string>
+    <string name="action_back">返回</string>
+    <string name="action_test">测试</string>
+    <string name="setup_title">启用 serenetype</string>
+    <string name="setup_enable">1. 启用</string>
+    <string name="setup_enabled">1. 已启用</string>
+    <string name="setup_select">2. 选择</string>
+    <string name="setup_selected">2. 已选择</string>
+    <string name="test_placeholder">在此输入…</string>
+    <string name="home_layout_sub">底部 %d dp · 顶栏</string>
+    <string name="home_animations_sub">预设: %s</string>
+    <string name="home_about_sub">版本、备份与链接</string>
+    <string name="about_tagline">受 ios 启发的极简 android 键盘，支持离线智能纠错、liquid glass 设置且零追踪。</string>
+    <string name="backup_title">备份与恢复</string>
+    <string name="backup_subtitle">导出或导入所有设置、主题、短语和词库</string>
+    <string name="backup_export">导出</string>
+    <string name="backup_import">导入</string>
+</resources>

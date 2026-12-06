@@ -465,56 +465,68 @@ class SereneInputMethodService : InputMethodService(),
                     onCandidateLongPress = onCandidateLongPressCb,
                     inlineAutofillChips = inlineAutofillChips,
                     forceNumpad = forceNumpad,
-                    onSetOneHandedMode = { mode ->
-                        if (mode != OneHandedMode.OFF && latestConfig.floatingModeEnabled) {
-                            latestConfig = latestConfig.copy(floatingModeEnabled = false, oneHandedMode = mode)
-                            isFloatingDragging = false
-                            floatingCardBounds = null
-                            scheduleInsetsRefresh()
-                            serviceScope.launch(Dispatchers.IO) {
-                                repository.setFloatingModeEnabled(false)
-                                repository.setOneHandedMode(mode)
+                    onSetOneHandedMode = remember {
+                        { mode ->
+                            if (mode != OneHandedMode.OFF && latestConfig.floatingModeEnabled) {
+                                latestConfig = latestConfig.copy(floatingModeEnabled = false, oneHandedMode = mode)
+                                isFloatingDragging = false
+                                floatingCardBounds = null
+                                scheduleInsetsRefresh()
+                                serviceScope.launch(Dispatchers.IO) {
+                                    repository.setFloatingModeEnabled(false)
+                                    repository.setOneHandedMode(mode)
+                                }
+                            } else {
+                                latestConfig = latestConfig.copy(oneHandedMode = mode)
+                                serviceScope.launch(Dispatchers.IO) { repository.setOneHandedMode(mode) }
                             }
-                        } else {
-                            latestConfig = latestConfig.copy(oneHandedMode = mode)
-                            serviceScope.launch(Dispatchers.IO) { repository.setOneHandedMode(mode) }
                         }
                     },
-                    onToggleSplit = { enable ->
-                        val nextMode = if (enable) SplitKeyboardMode.ON else SplitKeyboardMode.OFF
-                        serviceScope.launch(Dispatchers.IO) { repository.setSplitKeyboardMode(nextMode) }
-                    },
-                    onToggleFloating = {
-                        val next = !latestConfig.floatingModeEnabled
-                        latestConfig = latestConfig.copy(floatingModeEnabled = next)
-                        if (!next) {
-                            isFloatingDragging = false
-                            floatingCardBounds = null
+                    onToggleSplit = remember {
+                        { enable ->
+                            val nextMode = if (enable) SplitKeyboardMode.ON else SplitKeyboardMode.OFF
+                            serviceScope.launch(Dispatchers.IO) { repository.setSplitKeyboardMode(nextMode) }
                         }
-                        scheduleInsetsRefresh()
-                        serviceScope.launch(Dispatchers.IO) { repository.setFloatingModeEnabled(next) }
                     },
-                    onFloatingDraggingChanged = { dragging ->
-                        if (isFloatingDragging != dragging) {
-                            isFloatingDragging = dragging
+                    onToggleFloating = remember {
+                        {
+                            val next = !latestConfig.floatingModeEnabled
+                            latestConfig = latestConfig.copy(floatingModeEnabled = next)
+                            if (!next) {
+                                isFloatingDragging = false
+                                floatingCardBounds = null
+                            }
                             scheduleInsetsRefresh()
+                            serviceScope.launch(Dispatchers.IO) { repository.setFloatingModeEnabled(next) }
                         }
                     },
-                    onUpdateFloatingPosition = { ox, oy ->
-                        serviceScope.launch(Dispatchers.IO) { repository.setFloatingPosition(ox, oy) }
-                    },
-                    onFloatingCardBoundsChanged = { rect ->
-                        val androidRect = rect?.let {
-                            android.graphics.Rect(
-                                it.left.roundToInt(),
-                                it.top.roundToInt(),
-                                it.right.roundToInt(),
-                                it.bottom.roundToInt(),
-                            )
+                    onFloatingDraggingChanged = remember {
+                        { dragging ->
+                            if (isFloatingDragging != dragging) {
+                                isFloatingDragging = dragging
+                                scheduleInsetsRefresh()
+                            }
                         }
-                        if (floatingCardBounds != androidRect) {
-                            floatingCardBounds = androidRect
-                            scheduleInsetsRefresh()
+                    },
+                    onUpdateFloatingPosition = remember {
+                        { ox, oy ->
+                            serviceScope.launch(Dispatchers.IO) { repository.setFloatingPosition(ox, oy) }
+                        }
+                    },
+                    onFloatingCardBoundsChanged = remember {
+                        { rect ->
+                            val androidRect = rect?.let {
+                                android.graphics.Rect(
+                                    it.left.roundToInt(),
+                                    it.top.roundToInt(),
+                                    it.right.roundToInt(),
+                                    it.bottom.roundToInt(),
+                                )
+                            }
+                            if (floatingCardBounds != androidRect) {
+                                floatingCardBounds = androidRect
+                                scheduleInsetsRefresh()
+                            }
                         }
                     }
                 )

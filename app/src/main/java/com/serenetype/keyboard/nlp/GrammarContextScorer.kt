@@ -78,12 +78,66 @@ internal object GrammarContextScorer {
     private val RU_PAST_N = arrayOf("лось", "ло")
     private val RU_PAST_P = arrayOf("лись", "ли")
 
+
+    private val HOISTED_SET_1 = setOf("мне", "тебе", "нём", "нем", "ней", "нас", "вас", "них", "себе", "чём", "чем", "ком", "этом", "этой", "том", "той")
+    private val HOISTED_SET_2 = setOf("этом", "этой", "эту", "это", "ней", "нём", "нем", "них", "нас", "вас", "неё", "нее", "него", "себе", "себя")
+    private val HOISTED_SET_3 = setOf("меня", "тебя", "него", "неё", "нее", "нас", "вас", "них", "себя", "этого", "этой", "того", "той", "чего", "кого")
+    private val HOISTED_SET_4 = setOf("мне", "тебе", "нему", "ней", "нам", "вам", "ним", "себе", "этому", "этой", "тому", "той", "чему", "кому")
+    private val HOISTED_SET_5 = setOf("мной", "мною", "тобой", "тобою", "ним", "ней", "нами", "вами", "ними", "собой", "собою", "этим", "этой", "тем", "той", "кем", "чем")
+    private val HOISTED_SET_6 = setOf("меня", "тебя", "него", "неё", "нее", "нас", "вас", "них", "себя", "это", "эту", "того", "ту")
+    private val HOISTED_SET_7 = setOf("мені", "тобі", "ньому", "ній", "нас", "вас", "них", "собі", "цьому", "цій", "тому", "тій")
+    private val HOISTED_SET_8 = setOf("мене", "тебе", "нього", "неї", "нас", "вас", "них", "себе", "цього", "цієї", "того", "тієї")
+    private val HOISTED_SET_9 = setOf("мені", "тобі", "йому", "їй", "нам", "вам", "їм", "собі")
+    private val HOISTED_SET_10 = setOf("мною", "тобою", "ним", "нею", "нами", "вами", "ними", "собою")
+    private val HOISTED_SET_11 = setOf("not", "always", "never", "just", "really", "also", "already", "still")
+    private val HOISTED_SET_12 = setOf("para", "sin", "quiero", "puedo", "debo", "necesito", "voy")
+    private val HOISTED_SET_13 = setOf("no", "ya", "siempre", "nunca", "también", "solo", "aquí")
+    private val HOISTED_SET_14 = setOf("soy", "estoy", "tengo", "voy", "hago", "digo", "quiero", "puedo", "sé")
+    private val HOISTED_SET_15 = setOf("eres", "estás", "tienes", "vas", "haces", "quieres", "puedes")
+    private val HOISTED_SET_16 = setOf("es", "está", "tiene", "va", "hace", "quiere", "puede")
+    private val HOISTED_SET_17 = setOf("somos", "estamos", "tenemos", "vamos", "hacemos")
+    private val HOISTED_SET_18 = setOf("son", "están", "tienen", "van", "hacen", "quieren", "pueden")
+    private val HOISTED_SET_19 = setOf("pour", "sans", "veux", "peux", "dois", "faut", "vais")
+    private val HOISTED_SET_20 = setOf("ne", "n'", "toujours", "jamais", "déjà", "bien", "aussi")
+    private val HOISTED_SET_21 = setOf("suis", "ai", "vais", "fais", "veux", "peux", "dois", "sais")
+    private val HOISTED_SET_22 = setOf("es", "as", "vas", "fais", "veux", "peux", "dois")
+    private val HOISTED_SET_23 = setOf("est", "a", "va", "fait", "veut", "peut", "doit", "faut")
+    private val HOISTED_SET_24 = setOf("sommes", "avons", "allons", "faisons")
+    private val HOISTED_SET_25 = setOf("êtes", "avez", "allez", "faites")
+    private val HOISTED_SET_26 = setOf("sont", "ont", "vont", "font", "veulent", "peuvent")
+    private val HOISTED_SET_27 = setOf("zu", "um", "ohne", "kann", "will", "muss", "soll", "möchte")
+    private val HOISTED_SET_28 = setOf("nicht", "immer", "nie", "schon", "auch", "noch", "gerne")
+    private val HOISTED_SET_29 = setOf("bin", "habe", "werde", "kann", "will", "muss", "möchte", "weiß")
+    private val HOISTED_SET_30 = setOf("bist", "hast", "wirst", "kannst", "willst", "musst", "möchtest")
+    private val HOISTED_SET_31 = setOf("ist", "hat", "wird", "kann", "will", "muss", "möchte")
+    private val HOISTED_SET_32 = setOf("sind", "haben", "werden", "können", "wollen", "müssen")
+    private val HOISTED_SET_33 = setOf("seid", "habt", "werdet", "könnt", "wollt", "müsst")
+    private val HOISTED_SET_34 = setOf("para", "sem", "quero", "posso", "devo", "vou")
+    private val HOISTED_SET_35 = setOf("não", "já", "sempre", "nunca", "também", "só")
+    private val HOISTED_SET_36 = setOf("sou", "estou", "tenho", "vou", "faço", "quero", "posso", "sei")
+    private val HOISTED_SET_37 = setOf("é", "está", "tem", "vai", "faz", "quer", "pode")
+    private val HOISTED_SET_38 = setOf("somos", "estamos", "temos", "vamos", "fazemos")
+    private val HOISTED_SET_39 = setOf("são", "estão", "têm", "vão", "fazem", "querem", "podem")
+    private val HOISTED_SET_40 = setOf("per", "senza", "voglio", "posso", "devo")
+    private val HOISTED_SET_41 = setOf("non", "già", "sempre", "mai", "anche", "solo")
+    private val HOISTED_SET_42 = setOf("sono", "ho", "vado", "faccio", "voglio", "posso", "devo", "so")
+    private val HOISTED_SET_43 = setOf("sei", "hai", "vai", "fai", "vuoi", "puoi", "devi")
+    private val HOISTED_SET_44 = setOf("è", "ha", "va", "fa", "vuole", "può", "deve")
+    private val HOISTED_SET_45 = setOf("siamo", "abbiamo", "andiamo", "facciamo")
+    private val HOISTED_SET_46 = setOf("siete", "avete", "andate", "fate")
+    private val HOISTED_SET_47 = setOf("sono", "hanno", "vanno", "fanno", "vogliono", "possono")
+
     fun score(candLower: String, lang: String, prevWord1: String?, prevWord2: String?): Int {
         if (candLower.length < 2 || prevWord1.isNullOrEmpty()) return 0
         return when (lang) {
             "ru" -> scoreRussian(candLower, prevWord1, prevWord2)
             "uk" -> scoreUkrainian(candLower, prevWord1, prevWord2)
             "en" -> scoreEnglish(candLower, prevWord1, prevWord2)
+            "es" -> scoreSpanish(candLower, prevWord1, prevWord2)
+            "fr" -> scoreFrench(candLower, prevWord1, prevWord2)
+            "de" -> scoreGerman(candLower, prevWord1, prevWord2)
+            "pt" -> scorePortuguese(candLower, prevWord1, prevWord2)
+            "it" -> scoreItalian(candLower, prevWord1, prevWord2)
             else -> 0
         }
     }
@@ -103,7 +157,7 @@ internal object GrammarContextScorer {
         // 1. Prepositions directly before the word
         when (p1) {
             in RU_PREP_PREPOSITIONAL -> {
-                if (cand in setOf("мне", "тебе", "нём", "нем", "ней", "нас", "вас", "них", "себе", "чём", "чем", "ком", "этом", "этой", "том", "той")) return 2100
+                if (cand in HOISTED_SET_1) return 2100
                 if (cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ами") || cand.endsWith("ями") || cand.endsWith("ого") || cand.endsWith("его")) return -850
                 if (cand.endsWith("ом") || cand.endsWith("ем") || cand.endsWith("ой") || cand.endsWith("ей") ||
                     cand.endsWith("ых") || cand.endsWith("их") || cand.endsWith("ах") || cand.endsWith("ях") ||
@@ -111,7 +165,7 @@ internal object GrammarContextScorer {
                 ) return 1450
             }
             in RU_PREP_LOC_ACC -> {
-                if (cand in setOf("этом", "этой", "эту", "это", "ней", "нём", "нем", "них", "нас", "вас", "неё", "нее", "него", "себе", "себя")) return 1850
+                if (cand in HOISTED_SET_2) return 1850
                 if (cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ами") || cand.endsWith("ями")) return -700
                 if (cand.endsWith("е") || cand.endsWith("и") || cand.endsWith("ии") ||
                     cand.endsWith("ах") || cand.endsWith("ях") || cand.endsWith("ом") || cand.endsWith("ем") ||
@@ -120,7 +174,7 @@ internal object GrammarContextScorer {
                 ) return 1200
             }
             in RU_PREP_GENITIVE -> {
-                if (cand in setOf("меня", "тебя", "него", "неё", "нее", "нас", "вас", "них", "себя", "этого", "этой", "того", "той", "чего", "кого")) return 2100
+                if (cand in HOISTED_SET_3) return 2100
                 if (cand.endsWith("ом") || cand.endsWith("ем") || cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ами") || cand.endsWith("ями")) return -750
                 if (cand.endsWith("ого") || cand.endsWith("его") || cand.endsWith("ов") || cand.endsWith("ев") || cand.endsWith("ёв") ||
                     cand.endsWith("ых") || cand.endsWith("их") || cand.endsWith("ей") || cand.endsWith("ой") ||
@@ -128,7 +182,7 @@ internal object GrammarContextScorer {
                 ) return 1350
             }
             in RU_PREP_DATIVE -> {
-                if (cand in setOf("мне", "тебе", "нему", "ней", "нам", "вам", "ним", "себе", "этому", "этой", "тому", "той", "чему", "кому")) return 2100
+                if (cand in HOISTED_SET_4) return 2100
                 if (cand.endsWith("ого") || cand.endsWith("его") || cand.endsWith("ами") || cand.endsWith("ями") || cand.endsWith("ах") || cand.endsWith("ях")) return -750
                 if (cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ам") || cand.endsWith("ям") ||
                     cand.endsWith("ым") || cand.endsWith("им") || cand.endsWith("ой") || cand.endsWith("ей") ||
@@ -136,7 +190,7 @@ internal object GrammarContextScorer {
                 ) return 1350
             }
             in RU_PREP_INSTRUMENTAL -> {
-                if (cand in setOf("мной", "мною", "тобой", "тобою", "ним", "ней", "нами", "вами", "ними", "собой", "собою", "этим", "этой", "тем", "той", "кем", "чем")) return 2100
+                if (cand in HOISTED_SET_5) return 2100
                 if (cand.endsWith("ого") || cand.endsWith("его") || cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ах") || cand.endsWith("ях")) return -800
                 if (cand.endsWith("ым") || cand.endsWith("им") || cand.endsWith("ыми") || cand.endsWith("ими") ||
                     cand.endsWith("ами") || cand.endsWith("ями") || cand.endsWith("ом") || cand.endsWith("ем") || cand.endsWith("ём") ||
@@ -144,7 +198,7 @@ internal object GrammarContextScorer {
                 ) return 1450
             }
             in RU_PREP_ACC -> {
-                if (cand in setOf("меня", "тебя", "него", "неё", "нее", "нас", "вас", "них", "себя", "это", "эту", "того", "ту")) return 1950
+                if (cand in HOISTED_SET_6) return 1950
                 if (cand.endsWith("ую") || cand.endsWith("юю") || cand.endsWith("ого") || cand.endsWith("его") || cand.endsWith("у") || cand.endsWith("ю")) return 1150
             }
         }
@@ -224,26 +278,26 @@ internal object GrammarContextScorer {
     private fun scoreUkrainian(cand: String, p1: String, p2: String?): Int {
         when (p1) {
             in UK_PREP_LOC -> {
-                if (cand in setOf("мені", "тобі", "ньому", "ній", "нас", "вас", "них", "собі", "цьому", "цій", "тому", "тій")) return 2000
+                if (cand in HOISTED_SET_7) return 2000
                 if (cand.endsWith("і") || cand.endsWith("ї") || cand.endsWith("ому") || cand.endsWith("ьому") ||
                     cand.endsWith("ій") || cand.endsWith("ах") || cand.endsWith("ях") || cand.endsWith("у") || cand.endsWith("ю")
                 ) return 1300
             }
             in UK_PREP_GENITIVE -> {
-                if (cand in setOf("мене", "тебе", "нього", "неї", "нас", "вас", "них", "себе", "цього", "цієї", "того", "тієї")) return 2000
+                if (cand in HOISTED_SET_8) return 2000
                 if (cand.endsWith("ого") || cand.endsWith("ього") || cand.endsWith("ів") || cand.endsWith("їв") ||
                     cand.endsWith("их") || cand.endsWith("іх") || cand.endsWith("ої") || cand.endsWith("єї") ||
                     cand.endsWith("а") || cand.endsWith("я") || cand.endsWith("и") || cand.endsWith("і")
                 ) return 1300
             }
             in UK_PREP_DATIVE -> {
-                if (cand in setOf("мені", "тобі", "йому", "їй", "нам", "вам", "їм", "собі")) return 2000
+                if (cand in HOISTED_SET_9) return 2000
                 if (cand.endsWith("ові") || cand.endsWith("еві") || cand.endsWith("єві") || cand.endsWith("ому") ||
                     cand.endsWith("ам") || cand.endsWith("ям") || cand.endsWith("у") || cand.endsWith("ю")
                 ) return 1300
             }
             in UK_PREP_INSTRUMENTAL -> {
-                if (cand in setOf("мною", "тобою", "ним", "нею", "нами", "вами", "ними", "собою")) return 2000
+                if (cand in HOISTED_SET_10) return 2000
                 if (cand.endsWith("им") || cand.endsWith("ім") || cand.endsWith("ом") || cand.endsWith("ем") || cand.endsWith("єм") ||
                     cand.endsWith("ою") || cand.endsWith("ею") || cand.endsWith("єю") || cand.endsWith("ами") || cand.endsWith("ями")
                 ) return 1400
@@ -304,7 +358,7 @@ internal object GrammarContextScorer {
     }
 
     private fun scoreEnglish(cand: String, p1: String, p2: String?): Int {
-        val subj = if (p1 in setOf("not", "always", "never", "just", "really", "also", "already", "still") && !p2.isNullOrEmpty()) p2 else p1
+        val subj = if (p1 in HOISTED_SET_11 && !p2.isNullOrEmpty()) p2 else p1
         return when (subj) {
             "i" -> when (cand) {
                 "am", "was", "have", "had", "do", "did", "will", "would", "can", "could" -> 1600
@@ -323,6 +377,177 @@ internal object GrammarContextScorer {
             }
             "to", "will", "would", "can", "could", "should", "must", "did", "didn't", "don't", "doesn't", "won't" -> {
                 if (cand.endsWith("ing") || cand.endsWith("ed")) -900 else 0
+            }
+            else -> 0
+        }
+    }
+
+    private fun scoreSpanish(cand: String, p1: String, p2: String?): Int {
+        if (p1 in HOISTED_SET_12) {
+            if (cand.endsWith("ar") || cand.endsWith("er") || cand.endsWith("ir")) return 1550
+        }
+        val subj = resolveEffectiveSubject(p1, p2, HOISTED_SET_13)
+        return when (subj) {
+            "yo" -> when {
+                cand in HOISTED_SET_14 || cand.endsWith("o") -> 1500
+                cand.endsWith("amos") || cand.endsWith("emos") || cand.endsWith("imos") || cand.endsWith("an") || cand.endsWith("en") -> -1000
+                else -> 0
+            }
+            "tú" -> when {
+                cand in HOISTED_SET_15 || cand.endsWith("as") || cand.endsWith("es") -> 1500
+                cand.endsWith("amos") || cand.endsWith("emos") || cand.endsWith("imos") -> -1000
+                else -> 0
+            }
+            "él", "ella", "usted" -> when {
+                cand in HOISTED_SET_16 || cand.endsWith("a") || cand.endsWith("e") -> 1250
+                cand.endsWith("amos") || cand.endsWith("emos") || cand.endsWith("imos") -> -1000
+                else -> 0
+            }
+            "nosotros", "nosotras" -> when {
+                cand in HOISTED_SET_17 ||
+                    cand.endsWith("amos") || cand.endsWith("emos") || cand.endsWith("imos") -> 1700
+                else -> 0
+            }
+            "ellos", "ellas", "ustedes" -> when {
+                cand in HOISTED_SET_18 ||
+                    cand.endsWith("an") || cand.endsWith("en") -> 1550
+                else -> 0
+            }
+            else -> 0
+        }
+    }
+
+    private fun scoreFrench(cand: String, p1: String, p2: String?): Int {
+        if (p1 in HOISTED_SET_19) {
+            if (cand.endsWith("er") || cand.endsWith("ir") || cand.endsWith("re")) return 1550
+        }
+        val subj = resolveEffectiveSubject(p1, p2, HOISTED_SET_20)
+        return when (subj) {
+            "je", "j'" -> when {
+                cand in HOISTED_SET_21 || cand.endsWith("e") -> 1450
+                cand.endsWith("ons") || cand.endsWith("ez") || cand.endsWith("ent") -> -1050
+                else -> 0
+            }
+            "tu" -> when {
+                cand in HOISTED_SET_22 || cand.endsWith("es") || cand.endsWith("s") -> 1450
+                cand.endsWith("ons") || cand.endsWith("ez") -> -1050
+                else -> 0
+            }
+            "il", "elle", "on" -> when {
+                cand in HOISTED_SET_23 || cand.endsWith("e") || cand.endsWith("t") -> 1350
+                cand.endsWith("ons") || cand.endsWith("ez") -> -1050
+                else -> 0
+            }
+            "nous" -> when {
+                cand in HOISTED_SET_24 || cand.endsWith("ons") -> 1750
+                else -> 0
+            }
+            "vous" -> when {
+                cand in HOISTED_SET_25 || cand.endsWith("ez") -> 1750
+                else -> 0
+            }
+            "ils", "elles" -> when {
+                cand in HOISTED_SET_26 || cand.endsWith("ent") -> 1600
+                else -> 0
+            }
+            else -> 0
+        }
+    }
+
+    private fun scoreGerman(cand: String, p1: String, p2: String?): Int {
+        if (p1 in HOISTED_SET_27) {
+            if (cand.endsWith("en") || cand.endsWith("ern") || cand.endsWith("eln")) return 1500
+        }
+        val subj = resolveEffectiveSubject(p1, p2, HOISTED_SET_28)
+        return when (subj) {
+            "ich" -> when {
+                cand in HOISTED_SET_29 || cand.endsWith("e") -> 1500
+                cand.endsWith("st") -> -1050
+                else -> 0
+            }
+            "du" -> when {
+                cand in HOISTED_SET_30 || cand.endsWith("st") -> 1650
+                cand.endsWith("en") -> -900
+                else -> 0
+            }
+            "er", "sie", "es" -> when {
+                cand in HOISTED_SET_31 || cand.endsWith("t") -> 1350
+                else -> 0
+            }
+            "wir" -> when {
+                cand in HOISTED_SET_32 || cand.endsWith("en") -> 1600
+                else -> 0
+            }
+            "ihr" -> when {
+                cand in HOISTED_SET_33 || cand.endsWith("t") -> 1500
+                else -> 0
+            }
+            else -> 0
+        }
+    }
+
+    private fun scorePortuguese(cand: String, p1: String, p2: String?): Int {
+        if (p1 in HOISTED_SET_34) {
+            if (cand.endsWith("ar") || cand.endsWith("er") || cand.endsWith("ir")) return 1550
+        }
+        val subj = resolveEffectiveSubject(p1, p2, HOISTED_SET_35)
+        return when (subj) {
+            "eu" -> when {
+                cand in HOISTED_SET_36 || cand.endsWith("o") -> 1500
+                cand.endsWith("amos") || cand.endsWith("emos") || cand.endsWith("imos") || cand.endsWith("am") -> -1000
+                else -> 0
+            }
+            "você", "ele", "ela" -> when {
+                cand in HOISTED_SET_37 || cand.endsWith("a") || cand.endsWith("e") -> 1250
+                cand.endsWith("amos") || cand.endsWith("emos") || cand.endsWith("imos") -> -1000
+                else -> 0
+            }
+            "nós" -> when {
+                cand in HOISTED_SET_38 ||
+                    cand.endsWith("amos") || cand.endsWith("emos") || cand.endsWith("imos") -> 1700
+                else -> 0
+            }
+            "eles", "elas", "vocês" -> when {
+                cand in HOISTED_SET_39 ||
+                    cand.endsWith("am") || cand.endsWith("em") -> 1550
+                else -> 0
+            }
+            else -> 0
+        }
+    }
+
+    private fun scoreItalian(cand: String, p1: String, p2: String?): Int {
+        if (p1 in HOISTED_SET_40) {
+            if (cand.endsWith("are") || cand.endsWith("ere") || cand.endsWith("ire")) return 1550
+        }
+        val subj = resolveEffectiveSubject(p1, p2, HOISTED_SET_41)
+        return when (subj) {
+            "io" -> when {
+                cand in HOISTED_SET_42 || cand.endsWith("o") -> 1500
+                cand.endsWith("iamo") || cand.endsWith("ano") || cand.endsWith("ono") -> -1000
+                else -> 0
+            }
+            "tu" -> when {
+                cand in HOISTED_SET_43 || cand.endsWith("i") -> 1450
+                cand.endsWith("iamo") -> -1000
+                else -> 0
+            }
+            "lui", "lei" -> when {
+                cand in HOISTED_SET_44 || cand.endsWith("a") || cand.endsWith("e") -> 1300
+                cand.endsWith("iamo") -> -1000
+                else -> 0
+            }
+            "noi" -> when {
+                cand in HOISTED_SET_45 || cand.endsWith("iamo") -> 1750
+                else -> 0
+            }
+            "voi" -> when {
+                cand in HOISTED_SET_46 || cand.endsWith("ate") || cand.endsWith("ete") || cand.endsWith("ite") -> 1650
+                else -> 0
+            }
+            "loro" -> when {
+                cand in HOISTED_SET_47 || cand.endsWith("ano") || cand.endsWith("ono") -> 1550
+                else -> 0
             }
             else -> 0
         }

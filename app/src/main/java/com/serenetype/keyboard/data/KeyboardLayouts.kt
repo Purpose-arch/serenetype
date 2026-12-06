@@ -1,12 +1,19 @@
 package com.serenetype.keyboard.data
 
+import androidx.compose.runtime.Immutable
+
+@Immutable
 data class LanguageLayout(
     val code: String,
     val displayName: String,
     val spaceLabel: String,
-    val rows: List<List<String>>
+    val rows: List<List<String>>,
+    val shiftRows: List<List<String>>? = null,
+    val hasShift: Boolean = true,
+    val isRtl: Boolean = false
 )
 
+@Immutable
 data class EmojiCategory(
     val id: String,
     val title: String,
@@ -45,6 +52,93 @@ object KeyboardLayouts {
                 listOf("ф", "і", "в", "а", "п", "р", "о", "л", "д", "ж", "є"),
                 listOf("SHIFT", "я", "ч", "с", "м", "и", "т", "ь", "б", "ю", "ґ", "BACK")
             )
+        ),
+        "es" to LanguageLayout(
+            code = "es",
+            displayName = "spanish",
+            spaceLabel = "espacio",
+            rows = listOf(
+                listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
+                listOf("a", "s", "d", "f", "g", "h", "j", "k", "l", "ñ"),
+                listOf("SHIFT", "z", "x", "c", "v", "b", "n", "m", "BACK")
+            )
+        ),
+        "fr" to LanguageLayout(
+            code = "fr",
+            displayName = "french",
+            spaceLabel = "espace",
+            rows = listOf(
+                listOf("a", "z", "e", "r", "t", "y", "u", "i", "o", "p"),
+                listOf("q", "s", "d", "f", "g", "h", "j", "k", "l", "m"),
+                listOf("SHIFT", "w", "x", "c", "v", "b", "n", "'", "BACK")
+            )
+        ),
+        "de" to LanguageLayout(
+            code = "de",
+            displayName = "german",
+            spaceLabel = "leerzeichen",
+            rows = listOf(
+                listOf("q", "w", "e", "r", "t", "z", "u", "i", "o", "p"),
+                listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
+                listOf("SHIFT", "y", "x", "c", "v", "b", "n", "m", "BACK")
+            )
+        ),
+        "pt" to LanguageLayout(
+            code = "pt",
+            displayName = "portuguese",
+            spaceLabel = "espaço",
+            rows = listOf(
+                listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
+                listOf("a", "s", "d", "f", "g", "h", "j", "k", "l", "ç"),
+                listOf("SHIFT", "z", "x", "c", "v", "b", "n", "m", "BACK")
+            )
+        ),
+        "it" to LanguageLayout(
+            code = "it",
+            displayName = "italian",
+            spaceLabel = "spazio",
+            rows = listOf(
+                listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
+                listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
+                listOf("SHIFT", "z", "x", "c", "v", "b", "n", "m", "BACK")
+            )
+        ),
+        "ar" to LanguageLayout(
+            code = "ar",
+            displayName = "arabic",
+            spaceLabel = "مسافة",
+            hasShift = false,
+            isRtl = true,
+            rows = listOf(
+                listOf("ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "د"),
+                listOf("ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط"),
+                listOf("ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ", "BACK")
+            )
+        ),
+        "hi" to LanguageLayout(
+            code = "hi",
+            displayName = "hindi",
+            spaceLabel = "स्पेस",
+            rows = listOf(
+                listOf("ौ", "ै", "ा", "ी", "ू", "ब", "ह", "ग", "द", "ज", "ड"),
+                listOf("ो", "े", "्", "ि", "ु", "प", "र", "क", "त", "च", "ट"),
+                listOf("SHIFT", "ं", "म", "न", "व", "ल", "स", "य", "श", "ष", "BACK")
+            ),
+            shiftRows = listOf(
+                listOf("औ", "ऐ", "आ", "ई", "ऊ", "भ", "ङ", "घ", "ध", "झ", "ढ"),
+                listOf("ओ", "ए", "अ", "इ", "उ", "फ", "ऱ", "ख", "थ", "छ", "ठ"),
+                listOf("SHIFT", "ँ", "ण", "ऩ", "ळ", "ज्ञ", "क्ष", "त्र", "श्र", "ः", "BACK")
+            )
+        ),
+        "zh" to LanguageLayout(
+            code = "zh",
+            displayName = "chinese (pinyin)",
+            spaceLabel = "空格",
+            rows = listOf(
+                listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"),
+                listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"),
+                listOf("SHIFT", "z", "x", "c", "v", "b", "n", "m", "BACK")
+            )
         )
     )
 
@@ -74,18 +168,48 @@ object KeyboardLayouts {
         "и" to listOf("й", "і", "ї"),
         "г" to listOf("ґ"),
         "ь" to listOf("ъ"),
-        "a" to listOf("ä", "å", "à", "á", "â", "æ"),
-        "o" to listOf("ö", "ø", "ó", "ò", "ô", "œ"),
-        "u" to listOf("ü", "ú", "ù", "û"),
+        "a" to listOf("á", "à", "â", "ä", "ã", "å", "æ"),
+        "o" to listOf("ó", "ò", "ô", "ö", "õ", "ø", "œ"),
+        "u" to listOf("ú", "ù", "û", "ü"),
         "e" to listOf("é", "è", "ê", "ë"),
         "i" to listOf("í", "ì", "î", "ï"),
         "n" to listOf("ñ", "ń"),
         "c" to listOf("ç", "č", "ć"),
         "s" to listOf("ß", "š", "ś"),
+        "y" to listOf("ÿ", "ý"),
         "z" to listOf("ž", "ź", "ż"),
+        // Arabic variants & harakat
+        "ا" to listOf("أ", "إ", "آ", "ٱ"),
+        "ه" to listOf("ة"),
+        "ي" to listOf("ى", "ئ"),
+        "و" to listOf("ؤ"),
+        "ت" to listOf("ة"),
+        "د" to listOf("ذ"),
+        "ل" to listOf("لا", "لأ", "لإ", "لآ"),
+        "ك" to listOf("گ"),
+        "ج" to listOf("چ"),
+        "ء" to listOf("َ", "ُ", "ِ", "ّ", "ْ", "ً", "ٌ", "ٍ"),
+        // Hindi Devanagari variants & nukta
+        "ा" to listOf("ॉ", "ॅ"),
+        "ि" to listOf("ी"),
+        "ु" to listOf("ू", "ृ"),
+        "े" to listOf("ै"),
+        "ो" to listOf("ौ"),
+        "क" to listOf("क़"),
+        "ख" to listOf("ख़"),
+        "ग" to listOf("ग़"),
+        "ज" to listOf("ज़"),
+        "ड" to listOf("ड़"),
+        "ढ" to listOf("ढ़"),
+        "फ" to listOf("फ़"),
+        "ं" to listOf("ँ", "ः"),
+        "्" to listOf("़"),
+        // Punctuation & symbols
+        "?" to listOf("¿", "؟"),
+        "!" to listOf("¡"),
         "-" to listOf("—", "–", "•"),
-        "\"" to listOf("«", "»", "„", "“"),
-        "$" to listOf("€", "£", "¥", "₽", "₴"),
+        "\"" to listOf("«", "»", "„", "“", "「", "」"),
+        "$" to listOf("€", "£", "¥", "₹", "₽", "₴"),
         "‘" to listOf("'", "’", "`"),
         "'" to listOf("‘", "’", "`")
     )

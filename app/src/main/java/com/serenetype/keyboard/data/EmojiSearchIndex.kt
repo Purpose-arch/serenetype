@@ -88,6 +88,10 @@ internal object EmojiSearchIndex {
         "flag флаг страна украина россия сша германия прапор" to listOf("🇺🇦", "🇷🇺", "🇺🇸", "🇬🇧", "🇩🇪", "🇫🇷", "🇵🇱", "🇪🇸", "🇮🇹", "🇯🇵", "🇨🇳", "🏁")
     )
 
+    private val KEYWORD_ENTRIES: List<Triple<String, List<String>, List<String>>> = KEYWORD_MAP.map { (tags, emojis) ->
+        Triple(tags, tags.split(' '), emojis)
+    }
+
     private val unicodeNameIndex: List<Pair<String, String>> by lazy {
         val out = ArrayList<Pair<String, String>>(512)
         val seen = HashSet<String>(512)
@@ -127,8 +131,7 @@ internal object EmojiSearchIndex {
         val exactMatches = LinkedHashSet<String>(16)
         val prefixMatches = LinkedHashSet<String>(16)
         val subMatches = LinkedHashSet<String>(16)
-        for ((tags, emojis) in KEYWORD_MAP) {
-            val words = tags.split(' ')
+        for ((tags, words, emojis) in KEYWORD_ENTRIES) {
             when {
                 tokens.all { tok -> words.any { it == tok } } -> exactMatches.addAll(emojis)
                 tokens.all { tok -> words.any { it.startsWith(tok) } } -> prefixMatches.addAll(emojis)
