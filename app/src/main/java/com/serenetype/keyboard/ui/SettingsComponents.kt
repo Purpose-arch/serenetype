@@ -418,6 +418,54 @@ internal fun CleanNavRow(
 }
 
 @Composable
+internal fun ExpressiveRadioRow(
+    title: String,
+    selected: Boolean,
+    shape: Shape,
+    subtitle: String? = null,
+    onSelect: () -> Unit
+) {
+    val rowColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = SereneMotion.ColorTween,
+        label = "ExpressiveRadioRowBg"
+    )
+    Surface(
+        onClick = onSelect,
+        shape = shape,
+        color = rowColor
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
+                if (!subtitle.isNullOrEmpty()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            LiquidGlassRadioButton(selected = selected, onClick = onSelect)
+        }
+    }
+}
+
+@Composable
 internal fun ExpressiveSwitchRow(
     title: String,
     checked: Boolean,

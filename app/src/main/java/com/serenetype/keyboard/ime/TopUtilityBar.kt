@@ -596,7 +596,7 @@ internal fun EmojiSearchBarStrip(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            items(results, key = { it }) { emoji ->
+            items(results, key = { it }, contentType = { "emoji_chip" }) { emoji ->
                 Box(
                     modifier = Modifier
                         .size(34.dp)

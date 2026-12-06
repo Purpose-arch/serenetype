@@ -395,12 +395,20 @@ internal fun AppearanceSettingsScreen(
                 onToggle = { langExpanded = !langExpanded },
             ) {
                 val options = remember { listOf(AppLocaleManager.SYSTEM_CODE) + AppLocaleManager.supportedCodes() }
-                LiquidGlassSegmentedRow(
-                    items = options,
-                    selectedItem = config.appLanguage,
-                    labelProvider = { AppLocaleManager.displayNameFor(it, s) },
-                    onSelect = { code -> scope.launch { repository.setAppLanguage(code) } },
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    options.forEachIndexed { idx, code ->
+                        val itemSubtitle = if (code == AppLocaleManager.SYSTEM_CODE) {
+                            AppLocaleManager.displayNameFor(resolvedLang, s)
+                        } else null
+                        ExpressiveRadioRow(
+                            title = AppLocaleManager.displayNameFor(code, s),
+                            selected = config.appLanguage == code,
+                            shape = expressiveShape(idx, options.size),
+                            subtitle = itemSubtitle,
+                            onSelect = { scope.launch { repository.setAppLanguage(code) } }
+                        )
+                    }
+                }
             }
         }
 

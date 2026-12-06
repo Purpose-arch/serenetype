@@ -1,5 +1,6 @@
 package com.serenetype.keyboard.ime
 
+import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
@@ -703,6 +704,18 @@ class SereneInputMethodService : InputMethodService(),
                 outInsets.touchableRegion.set(bounds)
             } else {
                 outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_FRAME
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
+            if (!isInputViewShown) {
+                currentCandidates = emptyList()
+                inlineAutofillChips = emptyList()
+                inputProcessor.clearCandidates()
             }
         }
     }

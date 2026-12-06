@@ -420,14 +420,19 @@ internal fun TypingSettingsScreen(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(s.spacebarLongPressTitle, fontWeight = FontWeight.Medium)
-                    LiquidGlassSegmentedRow(
-                        items = SpacebarLongPressAction.entries,
-                        selectedItem = config.spacebarLongPressAction,
-                        labelProvider = { s.labelFor(it) },
-                        onSelect = { action -> scope.launch { repository.setSpacebarLongPressAction(action) } },
-                    )
+                    val actions = SpacebarLongPressAction.entries
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        actions.forEachIndexed { idx, action ->
+                            ExpressiveRadioRow(
+                                title = s.labelFor(action),
+                                selected = config.spacebarLongPressAction == action,
+                                shape = expressiveShape(idx, actions.size),
+                                onSelect = { scope.launch { repository.setSpacebarLongPressAction(action) } }
+                            )
+                        }
+                    }
                 }
             }
         }

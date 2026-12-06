@@ -225,7 +225,7 @@ internal fun IosEmojiPickerPanel(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    itemsIndexed(emojis, key = { idx, item -> "${page}_${idx}_$item" }) { idx, emoji ->
+                    itemsIndexed(emojis, key = { idx, item -> "${page}_${idx}_$item" }, contentType = { _, _ -> "emoji_cell" }) { idx, emoji ->
                         var emojiPressed by remember(emoji) { mutableStateOf(false) }
                         val pressScale by animateFloatAsState(
                             targetValue = if (emojiPressed) 0.80f else 1f,

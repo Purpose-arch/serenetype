@@ -86,14 +86,22 @@ internal fun HomeSettingsScreen(
 ) {
     val s = LocalAppStrings.current
 
-    val routeTitles = mapOf(
-        SettingsRoute.THEMES to appStringRes(R.string.route_themes),
-        SettingsRoute.APPEARANCE to appStringRes(R.string.route_appearance),
-        SettingsRoute.LAYOUT to appStringRes(R.string.route_layout),
-        SettingsRoute.ANIMATIONS to appStringRes(R.string.route_animations),
-        SettingsRoute.TYPING to appStringRes(R.string.route_typing),
-        SettingsRoute.ABOUT to appStringRes(R.string.route_about),
-    )
+    val tThemes = appStringRes(R.string.route_themes)
+    val tAppearance = appStringRes(R.string.route_appearance)
+    val tLayout = appStringRes(R.string.route_layout)
+    val tAnimations = appStringRes(R.string.route_animations)
+    val tTyping = appStringRes(R.string.route_typing)
+    val tAbout = appStringRes(R.string.route_about)
+    val routeTitles = remember(tThemes, tAppearance, tLayout, tAnimations, tTyping, tAbout) {
+        mapOf(
+            SettingsRoute.THEMES to tThemes,
+            SettingsRoute.APPEARANCE to tAppearance,
+            SettingsRoute.LAYOUT to tLayout,
+            SettingsRoute.ANIMATIONS to tAnimations,
+            SettingsRoute.TYPING to tTyping,
+            SettingsRoute.ABOUT to tAbout,
+        )
+    }
     val backupTitle = appStringRes(R.string.backup_title)
     val searchIndex = remember(s, backupTitle) {
         buildSettingsSearchIndex(s = s, backupTitle = backupTitle)

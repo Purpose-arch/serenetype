@@ -38,6 +38,9 @@ android {
         targetSdk = 35
         versionCode = (project.findProperty("versionCodeOverride") as String?)?.toIntOrNull() ?: 1
         versionName = (project.findProperty("versionNameOverride") as String?) ?: "1.0"
+        androidResources {
+            localeFilters += listOf("en", "ru", "uk")
+        }
     }
 
     signingConfigs {
@@ -95,6 +98,19 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "META-INF/*.version",
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "kotlin/**/*.kotlin_builtins",
+                "DebugProbesKt.bin"
+            )
+        }
     }
 }
 

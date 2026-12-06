@@ -119,7 +119,7 @@ internal fun KeyboardTopSection(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                items(inlineAutofillChips, key = { it.id }) { chip ->
+                items(inlineAutofillChips, key = { it.id }, contentType = { "autofill_chip" }) { chip ->
                     AndroidView(
                         factory = { chip.view },
                         modifier = Modifier.height(34.dp)
