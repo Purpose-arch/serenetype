@@ -38,9 +38,7 @@ android {
         targetSdk = 35
         versionCode = (project.findProperty("versionCodeOverride") as String?)?.toIntOrNull() ?: 1
         versionName = (project.findProperty("versionNameOverride") as String?) ?: "1.0"
-        androidResources {
-            localeFilters += listOf("en", "ru", "uk")
-        }
+        resourceConfigurations += listOf("en", "ru", "uk")
     }
 
     signingConfigs {
