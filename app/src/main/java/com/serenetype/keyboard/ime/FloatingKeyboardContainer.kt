@@ -139,6 +139,7 @@ internal fun FloatingKeyboardContainer(
     val latestOnToggleFloating by rememberUpdatedState(onToggleFloating)
     val latestOnUpdateFloatingPosition by rememberUpdatedState(onUpdateFloatingPosition)
     val latestOnFloatingDraggingChanged by rememberUpdatedState(onFloatingDraggingChanged)
+    val latestOnDragOffsetYDpChange by rememberUpdatedState(onDragOffsetYDpChange)
     val latestOnFloatingCardBoundsChanged by rememberUpdatedState(onFloatingCardBoundsChanged)
 
     val enterScale = remember { Animatable(1f) }
@@ -350,7 +351,7 @@ internal fun FloatingKeyboardContainer(
                                                                 targetValue = 0f,
                                                                 animationSpec = SereneMotion.AppleSnappy,
                                                             ) { value, _ ->
-                                                                onDragOffsetYDpChange(value)
+                                                                latestOnDragOffsetYDpChange(value)
                                                             }
                                                             floatingCardCoords?.takeIf { it.isAttached }?.let {
                                                                 latestOnFloatingCardBoundsChanged(it.boundsInWindow())

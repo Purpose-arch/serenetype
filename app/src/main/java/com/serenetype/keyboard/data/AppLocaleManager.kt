@@ -14,17 +14,15 @@ internal object AppLocaleManager {
     const val SYSTEM_CODE = "system"
     const val FALLBACK_CODE = "en"
 
-    /**
-     * Dynamically mirrors the typing languages registered in KeyboardLayouts
-     * so adding a new typing language automatically exposes it as an app language option.
-     */
-    fun supportedCodes(): List<String> = KeyboardLayouts.languages.keys.toList()
+    private val APP_LANGUAGES = listOf("en", "ru")
+    private val APP_LANGUAGE_SET = APP_LANGUAGES.toSet()
+
+    fun supportedCodes(): List<String> = APP_LANGUAGES
 
     fun resolveCode(selected: String): String {
-        val supported = KeyboardLayouts.languages.keys
-        if (selected != SYSTEM_CODE && selected in supported) return selected
+        if (selected != SYSTEM_CODE && selected in APP_LANGUAGE_SET) return selected
         val sys = Locale.getDefault().language.lowercase()
-        return if (sys in supported) sys else FALLBACK_CODE
+        return if (sys in APP_LANGUAGE_SET) sys else FALLBACK_CODE
     }
 
     fun localizedContext(base: Context, resolvedCode: String): Context {
@@ -37,7 +35,7 @@ internal object AppLocaleManager {
 
     fun displayNameFor(code: String, strings: AppStrings): String {
         if (code == SYSTEM_CODE) return strings.langSystem
-        return KeyboardLayouts.languages[code]?.displayName ?: code
+        return strings.languageDisplayName(code)
     }
 }
 

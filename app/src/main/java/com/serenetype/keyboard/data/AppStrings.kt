@@ -624,1941 +624,90 @@ internal data class AppStrings(
             openGithub = "открыть github"
         )
 
-        val UK = AppStrings(
-            langSystem = "системна",
-            appLanguageTitle = "мова застосунку",
-            appLanguageSummaryPrefix = "обрано",
-            actionAdd = "додати",
-            actionEdit = "змінити",
-            actionDelete = "видалити",
-            actionRemove = "прибрати",
-            actionCancel = "скасувати",
-            actionSave = "зберегти",
-            actionReset = "скинути",
-            actionApply = "застосувати",
-            actionClearAll = "очистити все",
-            actionOpen = "відкрити",
-            homeGapLabel = "проміжок",
-            sizeAndSpacing = "розміри та відступи",
-            keyRadius = "заокруглення клавіш",
-            funcRadius = "заокруглення функц. клавіш",
-            topBarRadius = "заокруглення верхньої панелі",
-            cardCorners = "заокруглення картки",
-            horizontalGap = "горизонтальний проміжок",
-            verticalGap = "вертикальний проміжок",
-            keyTextSize = "розмір шрифту",
-            stripsAndBorderTitle = "верхня/нижня стрічки та рамка",
-            cardBorder = "межа картки",
-            borderThickness = "товщина межі",
-            topStripToggle = "верхня стрічка",
-            topStripToggleSub = "окремий фон над карткою клавіатури",
-            sharedStripHeight = "висота верхньої та нижньої стрічок",
-            bottomStripHeight = "висота нижньої стрічки",
-            bottomBackground = "фон нижньої стрічки",
-            topBackground = "фон верхньої стрічки",
-            recommendedSizeHint = "рекомендований розмір: %d × %d px",
-            choosePhoto = "обрати фото з галереї",
-            chooseVideoOrGif = "обрати відео або gif",
-            clearMedia = "скинути",
-            hexColorLabel = "hex-колір",
-            applyHex = "застосувати",
-            backdropModeDefault = "звичайний",
-            backdropModeColor = "колір",
-            backdropModePhoto = "фото",
-            backdropModeVideo = "відео / gif",
-            borderModeGlassRim = "glass rim",
-            borderModeBorderless = "без рамки",
-            smoothVideoLoop = "плавний перехід відео",
-            floatingModeTitle = "плаваюче вікно",
-            floatingModeToggle = "плаваюча клавіатура",
-            floatingWidthLabel = "ширина вікна",
-            spacebarLongPressTitle = "довге затискання пробілу",
-            bottomStripToggle = "показувати нижню смугу",
-            glassSpecularRim = "скляний відблиск рамки",
-            keyBorders = "рамка клавіш",
-            keyShadows = "тінь клавіш",
-            keyPopup = "спливаючі клавіші",
-            keyHints = "підказки на клавішах",
-            showOnHardwareKeyboard = "показувати з фізичною клавіатурою",
-            splitKeyboardTitle = "розділена клавіатура",
-            splitAuto = "авто",
-            splitOn = "увімк",
-            splitOff = "вимк",
-            appleColorEmoji = "apple color emoji",
-            emojiDownloadingPct = "завантаження %d%%",
-            emojiDownloading = "завантаження…",
-            emojiOfflineActive = "вбудовано в офлайн-збірку · активний",
-            emojiOfflineDisabled = "вбудовано в офлайн-збірку · вимк",
-            emojiIosActive = "шрифт емодзі ios активний",
-            emojiDownloadedDisabled = "завантажено · вимк",
-            emojiOptionalDownload = "необов'язкове завантаження · інакше системний шрифт",
-            emojiRemoveDesc = "видалити шрифт емодзі",
-            emojiDownloadDesc = "завантажити",
-            customThemes = "власні теми",
-            addTheme = "додати тему",
-            themeNewTitle = "нова тема",
-            themeEditTitle = "редагувати тему",
-            themeTray = "підкладка",
-            themeKeys = "клавіші",
-            themeFuncKeys = "функц. клавіші",
-            themeText = "текст",
-            themeAccent = "акцент",
-            themeNameLabel = "назва",
-            themePickColor = "вибір кольору: %s",
-            themeBrightness = "яскравість",
-            interactiveLayout = "інтерактивна розкладка",
-            holdDragBottomHint = "утримуйте й перетягуйте нижні клавіші",
-            keyLabelLanguage = "мова",
-            keyLabelEmoji = "емодзі",
-            keyLabelEnter = "введення",
-            keyLabelComma = "кома (,)",
-            keyLabelPeriod = "крапка (.)",
-            bottomKeys = "нижні клавіші",
-            topBar = "верхня панель",
-            holdDragReorder = "утримуйте й перетягуйте для порядку",
-            dimensions = "розміри",
-            keyHeight = "висота клавіш",
-            sidePadding = "бічні відступи",
-            bottomPadding = "нижній відступ",
-            spaceWidth = "ширина пробілу",
-            commaAndPeriodWidth = "кома і крапка",
-            enterWidth = "ширина enter",
-            sym123Width = "ширина 123",
-            hold123Title = "утримання 123",
-            symbolsSection = "символи",
-            tapToEditAdd = "натисніть для правки · + щоб додати",
-            tapAnyKeyToReplace = "натисніть на будь-яку клавішу для заміни",
-            addQuickSymbol = "додати швидкий символ",
-            resetSymbols = "скинути символи",
-            quick123Popup = "швидке меню 123",
-            quick123PopupSub = "утримуйте 123 і проведіть для вставки",
-            holdDelay = "затримка утримання",
-            addSymbolTitle = "додати символ",
-            replaceKeyTitle = "замінити клавішу",
-            presetsLabel = "пресети:",
-            backspaceLabel = "стерти",
-            animPresetTitle = "пресет",
-            animDescOff = "усі анімації клавіатури вимкнено",
-            animDescMinimal = "чисте й швидке згасання без зайвого руху",
-            animDescApple = "фірмова радіальна хвиля, ковзання та фізика",
-            animDescPlayful = "пружні пружини та жива реакція клавіш",
-            animDescCustom = "індивідуальне налаштування кожного переходу",
-            animSymbolsHeader = "символи та шари",
-            animSymEnter = "вхід у 123",
-            animSymEnterSub = "відкриття цифр і символів",
-            animSymReturn = "повернення abc",
-            animSymReturnSub = "повернення до літер",
-            animSymSwitch = "перемикання 123 ↔ #+=",
-            animSymSwitchSub = "перехід між сторінками символів",
-            animPanelsHeader = "панелі та спливаючі вікна",
-            animEmojiPanel = "панель емодзі",
-            animEmojiPanelSub = "відкриття та хвиля сітки",
-            animClipPanel = "буфер обміну",
-            animClipPanelSub = "відкриття та каскад карток",
-            animClipDelete = "видалення з буфера",
-            animClipDeleteSub = "анімація змахування картки",
-            animQuickPopup = "меню утримання 123",
-            animQuickPopupSub = "швидка панель при утриманні 123",
-            animEmojiScroll = "прокрутка емодзі",
-            animEmojiScrollSub = "анімація емодзі під час скролу",
-            animClipScroll = "прокрутка буфера",
-            animClipScrollSub = "анімація карток під час скролу",
-            typingLanguages = "мови",
-            typingSection = "введення та t9",
-            disableAll = "вимкнути все",
-            t9Autocorrect = "автокорекція t9",
-            autoCaps = "авто-великі літери",
-            doubleSpacePeriod = "крапка подвійним пробілом",
-            smartPunctuation = "розумна пунктуація",
-            autocorrectStrength = "сила автокорекції",
-            autocorrectStrengthSub = "наскільки активно виправляються помилки",
-            smartTapZones = "розумні зони натискання",
-            smartTapZonesSub = "розширює область імовірних наступних літер",
-            suggestionsBar = "панель підказок",
-            suggestionsBarSub = "кандидати слів над клавіатурою",
-            quick123PopupDelay = "затримка швидкого меню 123",
-            altCharDelay = "затримка дод. символів",
-            textExpander = "сніпети тексту",
-            enableSnippets = "увімкнути сніпети",
-            snippetsCount = "сніпети (%d)",
-            snippetsSub = "швидкі скорочення та фрази",
-            openSnippets = "відкрити сніпети",
-            privacyAndBlacklist = "приватність і чорний список",
-            incognitoMode = "режим інкогніто",
-            incognitoAutoSub = "авто: вмикається в паролях і приватних вкладках",
-            incognitoOnSub = "завжди увімк: не зберігає слова, натискання та буфер",
-            incognitoOffSub = "завжди вимк: захищені лише поля паролів",
-            wordBlacklistCount = "чорний список (%d)",
-            wordBlacklistSub = "приховати небажані слова з t9 та автокорекції",
-            openBlacklist = "відкрити список",
-            dictionariesCount = "словники (%d локальних слів)",
-            keysAndHaptics = "клавіші та відгук",
-            instantKeyCommit = "миттєве введення при дотику",
-            spacebarLabel = "підпис на пробілі",
-            swipeSpaceLang = "свайп по пробілу для зміни мови",
-            holdSpaceCursor = "утримання пробілу для курсора",
-            swipeBackspaceDelete = "свайп по backspace для видалення слів",
-            swipeDownHide = "свайп вниз по верхній панелі для приховування",
-            otpPasteChip = "швидка вставка одноразових кодів",
-            numberRow = "цифровий ряд",
-            hapticsTitle = "вібровідгук",
-            hapticStrength = "сила вібровідгуку",
-            hapticLight = "легкий",
-            hapticMedium = "середній",
-            hapticCrisp = "чіткий",
-            expanderSubtitle = "розгортання скорочень у фрази",
-            expanderEmpty = "сніпетів поки немає",
-            expanderEmptySub = "додайте тригер на кшталт «omw» → «on my way»",
-            expanderAddSnippet = "додати сніпет",
-            expanderOnSpace = "після пробілу",
-            expanderInstant = "миттєво",
-            expanderNewSnippet = "новий сніпет",
-            expanderEditSnippet = "редагувати сніпет",
-            expanderRequireSpace = "вимагати пробіл",
-            expanderAfterSpaceSub = "спрацьовує після пробілу",
-            expanderImmediateSub = "спрацьовує миттєво",
-            expanderTriggerLabel = "скорочення",
-            expanderExpansionLabel = "фраза",
-            blacklistSubtitle = "заблоковані слова не пропонуються та не запам'ятовуються",
-            blacklistEmpty = "чорний список порожній",
-            blacklistEmptySub = "додайте помилки чи зайві слова, щоб приховати їх у t9",
-            blacklistWordLabel = "слово",
-            openGithub = "відкрити github"
-        )
-
-
-        val ES = AppStrings(
-            langSystem = "sistema",
-            appLanguageTitle = "idioma de la app",
-            appLanguageSummaryPrefix = "activo",
-            actionAdd = "añadir",
-            actionEdit = "editar",
-            actionDelete = "eliminar",
-            actionRemove = "quitar",
-            actionCancel = "cancelar",
-            actionSave = "guardar",
-            actionReset = "restablecer",
-            actionApply = "aplicar",
-            actionClearAll = "borrar todo",
-            actionOpen = "abrir",
-            homeGapLabel = "espacio",
-            sizeAndSpacing = "tamaño y espaciado",
-            keyRadius = "radio de teclas",
-            funcRadius = "radio de teclas func.",
-            topBarRadius = "radio barra superior",
-            cardCorners = "esquinas de tarjeta",
-            horizontalGap = "espacio horizontal",
-            verticalGap = "espacio vertical",
-            keyTextSize = "tamaño de fuente",
-            stripsAndBorderTitle = "bandas y borde de tarjeta",
-            cardBorder = "borde de tarjeta",
-            borderThickness = "grosor del borde",
-            topStripToggle = "banda superior",
-            topStripToggleSub = "fondo independiente sobre el teclado",
-            sharedStripHeight = "altura de bandas",
-            bottomStripHeight = "altura banda inferior",
-            bottomBackground = "fondo banda inferior",
-            topBackground = "fondo banda superior",
-            recommendedSizeHint = "tamaño recomendado: %d × %d px",
-            choosePhoto = "elegir foto de galería",
-            chooseVideoOrGif = "elegir video o gif",
-            clearMedia = "limpiar",
-            hexColorLabel = "color hex",
-            applyHex = "aplicar",
-            backdropModeDefault = "predeterminado",
-            backdropModeColor = "color",
-            backdropModePhoto = "foto",
-            backdropModeVideo = "video / gif",
-            borderModeGlassRim = "borde cristal",
-            borderModeBorderless = "sin borde",
-            smoothVideoLoop = "bucle de video fluido",
-            floatingModeTitle = "ventana flotante",
-            floatingModeToggle = "teclado flotante",
-            floatingWidthLabel = "ancho flotante",
-            spacebarLongPressTitle = "mantener barra espaciadora",
-            bottomStripToggle = "mostrar banda inferior",
-            glassSpecularRim = "brillo especular",
-            keyBorders = "borde de teclas",
-            keyShadows = "sombra de teclas",
-            keyPopup = "ventana emergente",
-            keyHints = "pistas en teclas",
-            showOnHardwareKeyboard = "mostrar con teclado físico",
-            splitKeyboardTitle = "teclado dividido",
-            splitAuto = "auto",
-            splitOn = "sí",
-            splitOff = "no",
-            appleColorEmoji = "apple color emoji",
-            emojiDownloadingPct = "descargando %d%%",
-            emojiDownloading = "descargando…",
-            emojiOfflineActive = "incluido sin conexión · activo",
-            emojiOfflineDisabled = "incluido sin conexión · desactivado",
-            emojiIosActive = "fuente emoji ios activa",
-            emojiDownloadedDisabled = "descargado · desactivado",
-            emojiOptionalDownload = "descarga opcional · usa fuente del sistema",
-            emojiRemoveDesc = "quitar fuente emoji",
-            emojiDownloadDesc = "descargar",
-            customThemes = "temas personalizados",
-            addTheme = "añadir tema",
-            themeNewTitle = "nuevo tema",
-            themeEditTitle = "editar tema",
-            themeTray = "fondo",
-            themeKeys = "teclas",
-            themeFuncKeys = "teclas func.",
-            themeText = "texto",
-            themeAccent = "acento",
-            themeNameLabel = "nombre",
-            themePickColor = "elegir color %s",
-            themeBrightness = "brillo",
-            interactiveLayout = "diseño interactivo",
-            holdDragBottomHint = "mantén y arrastra las teclas inferiores",
-            keyLabelLanguage = "idioma",
-            keyLabelEmoji = "emoji",
-            keyLabelEnter = "intro",
-            keyLabelComma = "coma (,)",
-            keyLabelPeriod = "punto (.)",
-            bottomKeys = "teclas inferiores",
-            topBar = "barra superior",
-            holdDragReorder = "mantén y arrastra para ordenar",
-            dimensions = "dimensiones",
-            keyHeight = "altura de tecla",
-            sidePadding = "margen lateral",
-            bottomPadding = "margen inferior",
-            spaceWidth = "ancho de espacio",
-            commaAndPeriodWidth = "coma y punto",
-            enterWidth = "ancho de intro",
-            sym123Width = "ancho de 123",
-            hold123Title = "mantener 123",
-            symbolsSection = "símbolos",
-            tapToEditAdd = "toca para editar · + para añadir",
-            tapAnyKeyToReplace = "toca cualquier tecla para reemplazar",
-            addQuickSymbol = "añadir símbolo rápido",
-            resetSymbols = "restablecer símbolos",
-            quick123Popup = "emergente rápido 123",
-            quick123PopupSub = "mantén 123 y desliza para insertar",
-            holdDelay = "retardo al mantener",
-            addSymbolTitle = "añadir símbolo",
-            replaceKeyTitle = "reemplazar tecla",
-            presetsLabel = "ajustes:",
-            backspaceLabel = "retroceso",
-            animPresetTitle = "ajuste",
-            animDescOff = "todas las animaciones desactivadas",
-            animDescMinimal = "fundidos limpios y movimiento mínimo",
-            animDescApple = "onda radial, deslizamiento y física fluida",
-            animDescPlayful = "resortes alegres y respuesta viva",
-            animDescCustom = "configuración personalizada",
-            animSymbolsHeader = "símbolos y capas",
-            animSymEnter = "entrar a 123",
-            animSymEnterSub = "al abrir números y símbolos",
-            animSymReturn = "volver a abc",
-            animSymReturnSub = "al volver a letras",
-            animSymSwitch = "cambio 123 ↔ #+= ",
-            animSymSwitchSub = "al cambiar páginas de símbolos",
-            animPanelsHeader = "paneles y emergentes",
-            animEmojiPanel = "panel de emojis",
-            animEmojiPanelSub = "apertura y onda en cuadrícula",
-            animClipPanel = "panel portapapeles",
-            animClipPanelSub = "apertura y cascada de tarjetas",
-            animClipDelete = "borrar portapapeles",
-            animClipDeleteSub = "salida al deslizar para borrar",
-            animQuickPopup = "emergente mantener 123",
-            animQuickPopupSub = "bandeja rápida al mantener 123",
-            animEmojiScroll = "desplazamiento emoji",
-            animEmojiScrollSub = "animar emojis al desplazarse",
-            animClipScroll = "desplazamiento portapapeles",
-            animClipScrollSub = "animar tarjetas al desplazarse",
-            typingLanguages = "idiomas",
-            typingSection = "escritura y t9",
-            disableAll = "desactivar todo",
-            t9Autocorrect = "autocorrección t9",
-            autoCaps = "mayúsculas automáticas",
-            doubleSpacePeriod = "punto con doble espacio",
-            smartPunctuation = "puntuación inteligente",
-            autocorrectStrength = "fuerza de autocorrección",
-            autocorrectStrengthSub = "qué tan agresivo se corrigen errores",
-            smartTapZones = "zonas táctiles inteligentes",
-            smartTapZonesSub = "amplía el área de letras probables",
-            suggestionsBar = "barra de sugerencias",
-            suggestionsBarSub = "palabras sugeridas sobre el teclado",
-            quick123PopupDelay = "retardo emergente 123",
-            altCharDelay = "retardo caracteres alternativos",
-            textExpander = "expansor de texto",
-            enableSnippets = "activar atajos",
-            snippetsCount = "atajos (%d)",
-            snippetsSub = "disparadores y frases personalizadas",
-            openSnippets = "abrir atajos",
-            privacyAndBlacklist = "privacidad y lista negra",
-            incognitoMode = "modo incógnito",
-            incognitoAutoSub = "auto: activo en contraseñas y modo privado",
-            incognitoOnSub = "siempre: nunca guarda palabras ni portapapeles",
-            incognitoOffSub = "desactivado: solo protege campos de contraseña",
-            wordBlacklistCount = "lista negra (%d)",
-            wordBlacklistSub = "oculta palabras de t9 y autocorrección",
-            openBlacklist = "abrir lista negra",
-            dictionariesCount = "diccionarios (%d locales)",
-            keysAndHaptics = "teclas y vibración",
-            instantKeyCommit = "inserción instantánea",
-            spacebarLabel = "etiqueta en barra espaciadora",
-            swipeSpaceLang = "deslizar espacio para cambiar idioma",
-            holdSpaceCursor = "mantener espacio para cursor",
-            swipeBackspaceDelete = "deslizar retroceso para borrar palabras",
-            swipeDownHide = "deslizar barra superior abajo para ocultar",
-            otpPasteChip = "pegar códigos de un solo uso",
-            numberRow = "fila numérica",
-            hapticsTitle = "vibración",
-            hapticStrength = "intensidad de vibración",
-            hapticLight = "suave",
-            hapticMedium = "media",
-            hapticCrisp = "nítida",
-            expanderSubtitle = "expande abreviaturas en frases",
-            expanderEmpty = "sin atajos aún",
-            expanderEmptySub = "añade uno como \"omw\" → \"on my way\"",
-            expanderAddSnippet = "añadir atajo",
-            expanderOnSpace = "con espacio",
-            expanderInstant = "al instante",
-            expanderNewSnippet = "nuevo atajo",
-            expanderEditSnippet = "editar atajo",
-            expanderRequireSpace = "requerir espacio",
-            expanderAfterSpaceSub = "se expande tras espacio",
-            expanderImmediateSub = "se expande al instante",
-            expanderTriggerLabel = "disparador",
-            expanderExpansionLabel = "frase",
-            blacklistSubtitle = "las palabras bloqueadas no se sugieren ni aprenden",
-            blacklistEmpty = "lista negra vacía",
-            blacklistEmptySub = "añade errores para ocultarlos de t9",
-            blacklistWordLabel = "palabra",
-            openGithub = "abrir github"
-        )
-
-        val FR = AppStrings(
-            langSystem = "système",
-            appLanguageTitle = "langue de l'app",
-            appLanguageSummaryPrefix = "active",
-            actionAdd = "ajouter",
-            actionEdit = "modifier",
-            actionDelete = "supprimer",
-            actionRemove = "retirer",
-            actionCancel = "annuler",
-            actionSave = "enregistrer",
-            actionReset = "réinitialiser",
-            actionApply = "appliquer",
-            actionClearAll = "tout effacer",
-            actionOpen = "ouvrir",
-            homeGapLabel = "écart",
-            sizeAndSpacing = "taille et espacement",
-            keyRadius = "arrondi des touches",
-            funcRadius = "arrondi touches fonct.",
-            topBarRadius = "arrondi barre haute",
-            cardCorners = "coins de la carte",
-            horizontalGap = "écart horizontal",
-            verticalGap = "écart vertical",
-            keyTextSize = "taille de police",
-            stripsAndBorderTitle = "bandes et bordure",
-            cardBorder = "bordure de carte",
-            borderThickness = "épaisseur de bordure",
-            topStripToggle = "bande supérieure",
-            topStripToggleSub = "fond indépendant au-dessus du clavier",
-            sharedStripHeight = "hauteur des bandes",
-            bottomStripHeight = "hauteur bande basse",
-            bottomBackground = "fond bande basse",
-            topBackground = "fond bande haute",
-            recommendedSizeHint = "taille recommandée : %d × %d px",
-            choosePhoto = "choisir une photo",
-            chooseVideoOrGif = "choisir vidéo ou gif",
-            clearMedia = "effacer",
-            hexColorLabel = "couleur hex",
-            applyHex = "appliquer",
-            backdropModeDefault = "défaut",
-            backdropModeColor = "couleur",
-            backdropModePhoto = "photo",
-            backdropModeVideo = "vidéo / gif",
-            borderModeGlassRim = "bord verre",
-            borderModeBorderless = "sans bord",
-            smoothVideoLoop = "boucle vidéo fluide",
-            floatingModeTitle = "fenêtre flottante",
-            floatingModeToggle = "clavier flottant",
-            floatingWidthLabel = "largeur flottante",
-            spacebarLongPressTitle = "appui long espace",
-            bottomStripToggle = "afficher bande basse",
-            glassSpecularRim = "reflet spéculaire",
-            keyBorders = "bordure des touches",
-            keyShadows = "ombre des touches",
-            keyPopup = "aperçu de touche",
-            keyHints = "indices sur touches",
-            showOnHardwareKeyboard = "afficher avec clavier physique",
-            splitKeyboardTitle = "clavier scindé",
-            splitAuto = "auto",
-            splitOn = "oui",
-            splitOff = "non",
-            appleColorEmoji = "apple color emoji",
-            emojiDownloadingPct = "téléchargement %d%%",
-            emojiDownloading = "téléchargement…",
-            emojiOfflineActive = "intégré hors ligne · actif",
-            emojiOfflineDisabled = "intégré hors ligne · inactif",
-            emojiIosActive = "police emoji ios active",
-            emojiDownloadedDisabled = "téléchargé · inactif",
-            emojiOptionalDownload = "téléchargement optionnel · police système sinon",
-            emojiRemoveDesc = "supprimer police emoji",
-            emojiDownloadDesc = "télécharger",
-            customThemes = "thèmes personnalisés",
-            addTheme = "ajouter un thème",
-            themeNewTitle = "nouveau thème",
-            themeEditTitle = "modifier le thème",
-            themeTray = "fond",
-            themeKeys = "touches",
-            themeFuncKeys = "touches fonct.",
-            themeText = "texte",
-            themeAccent = "accent",
-            themeNameLabel = "nom",
-            themePickColor = "choisir couleur %s",
-            themeBrightness = "luminosité",
-            interactiveLayout = "disposition interactive",
-            holdDragBottomHint = "maintenez et glissez les touches du bas",
-            keyLabelLanguage = "langue",
-            keyLabelEmoji = "emoji",
-            keyLabelEnter = "entrée",
-            keyLabelComma = "virgule (,)",
-            keyLabelPeriod = "point (.)",
-            bottomKeys = "touches du bas",
-            topBar = "barre supérieure",
-            holdDragReorder = "maintenez et glissez pour réorganiser",
-            dimensions = "dimensions",
-            keyHeight = "hauteur de touche",
-            sidePadding = "marge latérale",
-            bottomPadding = "marge inférieure",
-            spaceWidth = "largeur espace",
-            commaAndPeriodWidth = "virgule et point",
-            enterWidth = "largeur entrée",
-            sym123Width = "largeur 123",
-            hold123Title = "maintenir 123",
-            symbolsSection = "symboles",
-            tapToEditAdd = "touchez pour modifier · + pour ajouter",
-            tapAnyKeyToReplace = "touchez une touche pour remplacer",
-            addQuickSymbol = "ajouter symbole rapide",
-            resetSymbols = "réinitialiser symboles",
-            quick123Popup = "popup rapide 123",
-            quick123PopupSub = "maintenez 123 et glissez pour insérer",
-            holdDelay = "délai de maintien",
-            addSymbolTitle = "ajouter symbole",
-            replaceKeyTitle = "remplacer touche",
-            presetsLabel = "préréglages :",
-            backspaceLabel = "retour",
-            animPresetTitle = "préréglage",
-            animDescOff = "toutes les animations désactivées",
-            animDescMinimal = "fondus nets et mouvement minimal",
-            animDescApple = "onde radiale, glissement et physique fluide",
-            animDescPlayful = "ressorts dynamiques et touches réactives",
-            animDescCustom = "configuration personnalisée",
-            animSymbolsHeader = "symboles et couches",
-            animSymEnter = "entrée 123",
-            animSymEnterSub = "ouverture chiffres et symboles",
-            animSymReturn = "retour abc",
-            animSymReturnSub = "retour aux lettres",
-            animSymSwitch = "bascule 123 ↔ #+= ",
-            animSymSwitchSub = "changement de page symboles",
-            animPanelsHeader = "panneaux et popups",
-            animEmojiPanel = "panneau emoji",
-            animEmojiPanelSub = "ouverture et onde de grille",
-            animClipPanel = "presse-papiers",
-            animClipPanelSub = "ouverture et cascade de cartes",
-            animClipDelete = "suppression clip",
-            animClipDeleteSub = "glisser pour supprimer",
-            animQuickPopup = "popup maintenir 123",
-            animQuickPopupSub = "tiroir rapide au maintien de 123",
-            animEmojiScroll = "défilement emoji",
-            animEmojiScrollSub = "animer les emojis au défilement",
-            animClipScroll = "défilement clips",
-            animClipScrollSub = "animer les cartes au défilement",
-            typingLanguages = "langues",
-            typingSection = "saisie et t9",
-            disableAll = "tout désactiver",
-            t9Autocorrect = "correction auto t9",
-            autoCaps = "majuscules auto",
-            doubleSpacePeriod = "point par double espace",
-            smartPunctuation = "ponctuation intelligente",
-            autocorrectStrength = "force de correction",
-            autocorrectStrengthSub = "intensité du remplacement des fautes",
-            smartTapZones = "zones tactiles intelligentes",
-            smartTapZonesSub = "agrandit la zone des lettres probables",
-            suggestionsBar = "barre de suggestions",
-            suggestionsBarSub = "mots suggérés au-dessus du clavier",
-            quick123PopupDelay = "délai popup rapide 123",
-            altCharDelay = "délai caractères alternatifs",
-            textExpander = "raccourcis texte",
-            enableSnippets = "activer les raccourcis",
-            snippetsCount = "raccourcis (%d)",
-            snippetsSub = "déclencheurs et phrases personnalisés",
-            openSnippets = "ouvrir raccourcis",
-            privacyAndBlacklist = "confidentialité et liste noire",
-            incognitoMode = "mode incognito",
-            incognitoAutoSub = "auto : actif dans mots de passe et navigation privée",
-            incognitoOnSub = "toujours : n'enregistre ni mots ni presse-papiers",
-            incognitoOffSub = "désactivé : protège uniquement les mots de passe",
-            wordBlacklistCount = "liste noire (%d)",
-            wordBlacklistSub = "masquer des mots de t9 et correction",
-            openBlacklist = "ouvrir liste noire",
-            dictionariesCount = "dictionnaires (%d locaux)",
-            keysAndHaptics = "touches et haptique",
-            instantKeyCommit = "validation instantanée",
-            spacebarLabel = "libellé sur espace",
-            swipeSpaceLang = "glisser espace pour changer de langue",
-            holdSpaceCursor = "maintenir espace pour le curseur",
-            swipeBackspaceDelete = "glisser retour pour effacer par mot",
-            swipeDownHide = "glisser barre haute vers le bas pour masquer",
-            otpPasteChip = "collage rapide codes à usage unique",
-            numberRow = "rangée numérique",
-            hapticsTitle = "retour haptique",
-            hapticStrength = "intensité haptique",
-            hapticLight = "léger",
-            hapticMedium = "moyen",
-            hapticCrisp = "net",
-            expanderSubtitle = "développer des abréviations en phrases",
-            expanderEmpty = "aucun raccourci",
-            expanderEmptySub = "ajoutez un déclencheur comme \"omw\" → \"on my way\"",
-            expanderAddSnippet = "ajouter raccourci",
-            expanderOnSpace = "après espace",
-            expanderInstant = "instantané",
-            expanderNewSnippet = "nouveau raccourci",
-            expanderEditSnippet = "modifier raccourci",
-            expanderRequireSpace = "exiger un espace",
-            expanderAfterSpaceSub = "se déclenche après espace",
-            expanderImmediateSub = "se déclenche immédiatement",
-            expanderTriggerLabel = "déclencheur",
-            expanderExpansionLabel = "phrase",
-            blacklistSubtitle = "les mots bloqués ne sont ni suggérés ni appris",
-            blacklistEmpty = "liste noire vide",
-            blacklistEmptySub = "ajoutez des fautes pour les masquer de t9",
-            blacklistWordLabel = "mot",
-            openGithub = "ouvrir github"
-        )
-
-        val DE = AppStrings(
-            langSystem = "system",
-            appLanguageTitle = "app-sprache",
-            appLanguageSummaryPrefix = "aktiv",
-            actionAdd = "hinzufügen",
-            actionEdit = "bearbeiten",
-            actionDelete = "löschen",
-            actionRemove = "entfernen",
-            actionCancel = "abbrechen",
-            actionSave = "speichern",
-            actionReset = "zurücksetzen",
-            actionApply = "anwenden",
-            actionClearAll = "alles löschen",
-            actionOpen = "öffnen",
-            homeGapLabel = "abstand",
-            sizeAndSpacing = "größe & abstände",
-            keyRadius = "tastenradius",
-            funcRadius = "funktionstasten-radius",
-            topBarRadius = "leiste oben radius",
-            cardCorners = "kartenecken",
-            horizontalGap = "horizontaler abstand",
-            verticalGap = "vertikaler abstand",
-            keyTextSize = "schriftgröße",
-            stripsAndBorderTitle = "leisten & kartenrahmen",
-            cardBorder = "kartenrahmen",
-            borderThickness = "rahmenstärke",
-            topStripToggle = "obere leiste",
-            topStripToggleSub = "eigener hintergrund über der tastatur",
-            sharedStripHeight = "leistenhöhe",
-            bottomStripHeight = "untere leistenhöhe",
-            bottomBackground = "hintergrund unten",
-            topBackground = "hintergrund oben",
-            recommendedSizeHint = "empfohlene größe: %d × %d px",
-            choosePhoto = "foto aus galerie wählen",
-            chooseVideoOrGif = "video oder gif wählen",
-            clearMedia = "leeren",
-            hexColorLabel = "hex-farbe",
-            applyHex = "anwenden",
-            backdropModeDefault = "standard",
-            backdropModeColor = "farbe",
-            backdropModePhoto = "foto",
-            backdropModeVideo = "video / gif",
-            borderModeGlassRim = "glasrand",
-            borderModeBorderless = "rahmenlos",
-            smoothVideoLoop = "sanfte videoschleife",
-            floatingModeTitle = "schwebefenster",
-            floatingModeToggle = "schwebende tastatur",
-            floatingWidthLabel = "schwebebreite",
-            spacebarLongPressTitle = "leertaste gedrückt halten",
-            bottomStripToggle = "untere leiste zeigen",
-            glassSpecularRim = "glas-glanzrand",
-            keyBorders = "tastenrahmen",
-            keyShadows = "tastenschatten",
-            keyPopup = "tasten-popup",
-            keyHints = "tastenhinweise",
-            showOnHardwareKeyboard = "bei hardware-tastatur zeigen",
-            splitKeyboardTitle = "geteilte tastatur",
-            splitAuto = "auto",
-            splitOn = "ein",
-            splitOff = "aus",
-            appleColorEmoji = "apple color emoji",
-            emojiDownloadingPct = "lädt %d%%",
-            emojiDownloading = "lädt…",
-            emojiOfflineActive = "offline integriert · aktiv",
-            emojiOfflineDisabled = "offline integriert · deaktiviert",
-            emojiIosActive = "ios-emoji-schrift aktiv",
-            emojiDownloadedDisabled = "geladen · deaktiviert",
-            emojiOptionalDownload = "optionaler download · sonst systemschrift",
-            emojiRemoveDesc = "emoji-schrift entfernen",
-            emojiDownloadDesc = "herunterladen",
-            customThemes = "eigene designs",
-            addTheme = "design hinzufügen",
-            themeNewTitle = "neues design",
-            themeEditTitle = "design bearbeiten",
-            themeTray = "hintergrund",
-            themeKeys = "tasten",
-            themeFuncKeys = "funktionstasten",
-            themeText = "text",
-            themeAccent = "akzent",
-            themeNameLabel = "name",
-            themePickColor = "%s-farbe wählen",
-            themeBrightness = "helligkeit",
-            interactiveLayout = "interaktives layout",
-            holdDragBottomHint = "untere tasten halten & ziehen",
-            keyLabelLanguage = "sprache",
-            keyLabelEmoji = "emoji",
-            keyLabelEnter = "enter",
-            keyLabelComma = "komma (,)",
-            keyLabelPeriod = "punkt (.)",
-            bottomKeys = "untere tasten",
-            topBar = "obere leiste",
-            holdDragReorder = "halten & ziehen zum sortieren",
-            dimensions = "abmessungen",
-            keyHeight = "tastenhöhe",
-            sidePadding = "seitenabstand",
-            bottomPadding = "abstand unten",
-            spaceWidth = "leertastenbreite",
-            commaAndPeriodWidth = "komma & punkt",
-            enterWidth = "enter-breite",
-            sym123Width = "123-breite",
-            hold123Title = "123 halten",
-            symbolsSection = "symbole",
-            tapToEditAdd = "tippen zum bearbeiten · + zum hinzufügen",
-            tapAnyKeyToReplace = "beliebige taste zum ersetzen tippen",
-            addQuickSymbol = "schnellsymbol hinzufügen",
-            resetSymbols = "symbole zurücksetzen",
-            quick123Popup = "123-schnellpopup",
-            quick123PopupSub = "123 halten und zum einfügen ziehen",
-            holdDelay = "halteverzögerung",
-            addSymbolTitle = "symbol hinzufügen",
-            replaceKeyTitle = "taste ersetzen",
-            presetsLabel = "vorlagen:",
-            backspaceLabel = "löschen",
-            animPresetTitle = "vorlage",
-            animDescOff = "alle animationen deaktiviert",
-            animDescMinimal = "sauberes einblenden & minimale bewegung",
-            animDescApple = "radiale welle, gleiten & flüssige physik",
-            animDescPlayful = "federnde animationen & lebendige tasten",
-            animDescCustom = "benutzerdefinierte einstellung",
-            animSymbolsHeader = "symbole & ebenen",
-            animSymEnter = "123 öffnen",
-            animSymEnterSub = "zahlen & symbole öffnen",
-            animSymReturn = "abc zurück",
-            animSymReturnSub = "zurück zu buchstaben",
-            animSymSwitch = "123 ↔ #+= wechsel",
-            animSymSwitchSub = "zwischen symbolseiten wechseln",
-            animPanelsHeader = "felder & popups",
-            animEmojiPanel = "emoji-feld",
-            animEmojiPanelSub = "öffnen & rasterwelle",
-            animClipPanel = "zwischenablage",
-            animClipPanelSub = "öffnen & kartenkaskade",
-            animClipDelete = "eintrag löschen",
-            animClipDeleteSub = "wischen-zum-löschen animation",
-            animQuickPopup = "123-halte-popup",
-            animQuickPopupSub = "schnellleiste beim halten von 123",
-            animEmojiScroll = "emoji-scrollen",
-            animEmojiScrollSub = "emojis beim scrollen animieren",
-            animClipScroll = "zwischenablage-scrollen",
-            animClipScrollSub = "karten beim scrollen animieren",
-            typingLanguages = "sprachen",
-            typingSection = "eingabe & t9",
-            disableAll = "alle deaktivieren",
-            t9Autocorrect = "t9-autokorrektur",
-            autoCaps = "auto-großschreibung",
-            doubleSpacePeriod = "doppelleerzeichen-punkt",
-            smartPunctuation = "intelligente zeichensetzung",
-            autocorrectStrength = "korrekturstärke",
-            autocorrectStrengthSub = "wie stark tippfehler ersetzt werden",
-            smartTapZones = "intelligente tippzonen",
-            smartTapZonesSub = "vergrößert treffbereich wahrscheinlicher buchstaben",
-            suggestionsBar = "vorschlagsleiste",
-            suggestionsBarSub = "wortvorschläge über der tastatur",
-            quick123PopupDelay = "123-popup verzögerung",
-            altCharDelay = "alternativzeichen verzögerung",
-            textExpander = "texterweiterung",
-            enableSnippets = "kürzel aktivieren",
-            snippetsCount = "kürzel (%d)",
-            snippetsSub = "eigene auslöser & phrasen",
-            openSnippets = "kürzel öffnen",
-            privacyAndBlacklist = "datenschutz & sperrliste",
-            incognitoMode = "inkognito-modus",
-            incognitoAutoSub = "auto: aktiv in passwort- & privatfeldern",
-            incognitoOnSub = "immer ein: lernt keine wörter oder clips",
-            incognitoOffSub = "immer aus: nur passwortfelder geschützt",
-            wordBlacklistCount = "sperrliste (%d)",
-            wordBlacklistSub = "wörter aus t9 & autokorrektur ausblenden",
-            openBlacklist = "sperrliste öffnen",
-            dictionariesCount = "wörterbücher (%d lokal)",
-            keysAndHaptics = "tasten & haptik",
-            instantKeyCommit = "sofortige tasteneingabe",
-            spacebarLabel = "leertasten-beschriftung",
-            swipeSpaceLang = "leertaste wischen für sprache",
-            holdSpaceCursor = "leertaste halten für cursor",
-            swipeBackspaceDelete = "löschtaste wischen für wortlöschung",
-            swipeDownHide = "obere leiste runterziehen zum schließen",
-            otpPasteChip = "einmalcode-einfügechip",
-            numberRow = "zahlenreihe",
-            hapticsTitle = "vibration",
-            hapticStrength = "vibrationsstärke",
-            hapticLight = "leicht",
-            hapticMedium = "mittel",
-            hapticCrisp = "knackig",
-            expanderSubtitle = "kürzel zu phrasen erweitern",
-            expanderEmpty = "noch keine kürzel",
-            expanderEmptySub = "füge eines hinzu wie \"omw\" → \"on my way\"",
-            expanderAddSnippet = "kürzel hinzufügen",
-            expanderOnSpace = "nach leerzeichen",
-            expanderInstant = "sofort",
-            expanderNewSnippet = "neues kürzel",
-            expanderEditSnippet = "kürzel bearbeiten",
-            expanderRequireSpace = "leerzeichen nötig",
-            expanderAfterSpaceSub = "löst nach leerzeichen aus",
-            expanderImmediateSub = "löst sofort aus",
-            expanderTriggerLabel = "auslöser",
-            expanderExpansionLabel = "phrase",
-            blacklistSubtitle = "gesperrte wörter werden nie vorgeschlagen oder gelernt",
-            blacklistEmpty = "sperrliste ist leer",
-            blacklistEmptySub = "füge tippfehler hinzu, um sie auszublenden",
-            blacklistWordLabel = "wort",
-            openGithub = "github öffnen"
-        )
-
-        val PT = AppStrings(
-            langSystem = "sistema",
-            appLanguageTitle = "idioma do app",
-            appLanguageSummaryPrefix = "ativo",
-            actionAdd = "adicionar",
-            actionEdit = "editar",
-            actionDelete = "excluir",
-            actionRemove = "remover",
-            actionCancel = "cancelar",
-            actionSave = "salvar",
-            actionReset = "redefinir",
-            actionApply = "aplicar",
-            actionClearAll = "limpar tudo",
-            actionOpen = "abrir",
-            homeGapLabel = "espaço",
-            sizeAndSpacing = "tamanho e espaçamento",
-            keyRadius = "raio das teclas",
-            funcRadius = "raio teclas func.",
-            topBarRadius = "raio barra superior",
-            cardCorners = "cantos do cartão",
-            horizontalGap = "espaço horizontal",
-            verticalGap = "espaço vertical",
-            keyTextSize = "tamanho da fonte",
-            stripsAndBorderTitle = "faixas e borda do cartão",
-            cardBorder = "borda do cartão",
-            borderThickness = "espessura da borda",
-            topStripToggle = "faixa superior",
-            topStripToggleSub = "fundo independente acima do teclado",
-            sharedStripHeight = "altura das faixas",
-            bottomStripHeight = "altura faixa inferior",
-            bottomBackground = "fundo faixa inferior",
-            topBackground = "fundo faixa superior",
-            recommendedSizeHint = "tamanho recomendado: %d × %d px",
-            choosePhoto = "escolher foto da galeria",
-            chooseVideoOrGif = "escolher vídeo ou gif",
-            clearMedia = "limpar",
-            hexColorLabel = "cor hex",
-            applyHex = "aplicar",
-            backdropModeDefault = "padrão",
-            backdropModeColor = "cor",
-            backdropModePhoto = "foto",
-            backdropModeVideo = "vídeo / gif",
-            borderModeGlassRim = "borda vidro",
-            borderModeBorderless = "sem borda",
-            smoothVideoLoop = "loop de vídeo suave",
-            floatingModeTitle = "janela flutuante",
-            floatingModeToggle = "teclado flutuante",
-            floatingWidthLabel = "largura flutuante",
-            spacebarLongPressTitle = "pressionar espaço",
-            bottomStripToggle = "mostrar faixa inferior",
-            glassSpecularRim = "brilho especular",
-            keyBorders = "borda das teclas",
-            keyShadows = "sombra das teclas",
-            keyPopup = "popup da tecla",
-            keyHints = "dicas nas teclas",
-            showOnHardwareKeyboard = "mostrar com teclado físico",
-            splitKeyboardTitle = "teclado dividido",
-            splitAuto = "auto",
-            splitOn = "sim",
-            splitOff = "não",
-            appleColorEmoji = "apple color emoji",
-            emojiDownloadingPct = "baixando %d%%",
-            emojiDownloading = "baixando…",
-            emojiOfflineActive = "integrado offline · ativo",
-            emojiOfflineDisabled = "integrado offline · desativado",
-            emojiIosActive = "fonte emoji ios ativa",
-            emojiDownloadedDisabled = "baixado · desativado",
-            emojiOptionalDownload = "download opcional · usa fonte do sistema",
-            emojiRemoveDesc = "remover fonte emoji",
-            emojiDownloadDesc = "baixar",
-            customThemes = "temas personalizados",
-            addTheme = "adicionar tema",
-            themeNewTitle = "novo tema",
-            themeEditTitle = "editar tema",
-            themeTray = "fundo",
-            themeKeys = "teclas",
-            themeFuncKeys = "teclas func.",
-            themeText = "texto",
-            themeAccent = "destaque",
-            themeNameLabel = "nome",
-            themePickColor = "escolher cor %s",
-            themeBrightness = "brilho",
-            interactiveLayout = "layout interativo",
-            holdDragBottomHint = "segure e arraste as teclas inferiores",
-            keyLabelLanguage = "idioma",
-            keyLabelEmoji = "emoji",
-            keyLabelEnter = "enter",
-            keyLabelComma = "vírgula (,)",
-            keyLabelPeriod = "ponto (.)",
-            bottomKeys = "teclas inferiores",
-            topBar = "barra superior",
-            holdDragReorder = "segure e arraste para ordenar",
-            dimensions = "dimensões",
-            keyHeight = "altura da tecla",
-            sidePadding = "margem lateral",
-            bottomPadding = "margem inferior",
-            spaceWidth = "largura do espaço",
-            commaAndPeriodWidth = "vírgula e ponto",
-            enterWidth = "largura do enter",
-            sym123Width = "largura 123",
-            hold123Title = "segurar 123",
-            symbolsSection = "símbolos",
-            tapToEditAdd = "toque para editar · + para adicionar",
-            tapAnyKeyToReplace = "toque em qualquer tecla para substituir",
-            addQuickSymbol = "adicionar símbolo rápido",
-            resetSymbols = "redefinir símbolos",
-            quick123Popup = "popup rápido 123",
-            quick123PopupSub = "segure 123 e deslize para inserir",
-            holdDelay = "atraso ao segurar",
-            addSymbolTitle = "adicionar símbolo",
-            replaceKeyTitle = "substituir tecla",
-            presetsLabel = "predefinições:",
-            backspaceLabel = "apagar",
-            animPresetTitle = "predefinição",
-            animDescOff = "todas as animações desativadas",
-            animDescMinimal = "transições limpas e movimento mínimo",
-            animDescApple = "onda radial, deslizamento e física fluida",
-            animDescPlayful = "molas animadas e teclas vivas",
-            animDescCustom = "configuração personalizada",
-            animSymbolsHeader = "símbolos e camadas",
-            animSymEnter = "entrar 123",
-            animSymEnterSub = "abrindo números e símbolos",
-            animSymReturn = "voltar abc",
-            animSymReturnSub = "voltando para letras",
-            animSymSwitch = "troca 123 ↔ #+= ",
-            animSymSwitchSub = "alternando páginas de símbolos",
-            animPanelsHeader = "painéis e popups",
-            animEmojiPanel = "painel de emojis",
-            animEmojiPanelSub = "abertura e onda na grade",
-            animClipPanel = "área de transferência",
-            animClipPanelSub = "abertura e cascata de cartões",
-            animClipDelete = "apagar item",
-            animClipDeleteSub = "saída ao deslizar para apagar",
-            animQuickPopup = "popup segurar 123",
-            animQuickPopupSub = "bandeja rápida ao segurar 123",
-            animEmojiScroll = "rolagem de emoji",
-            animEmojiScrollSub = "animar emojis ao rolar",
-            animClipScroll = "rolagem de clipes",
-            animClipScrollSub = "animar cartões ao rolar",
-            typingLanguages = "idiomas",
-            typingSection = "digitação e t9",
-            disableAll = "desativar tudo",
-            t9Autocorrect = "autocorreção t9",
-            autoCaps = "maiúsculas automáticas",
-            doubleSpacePeriod = "ponto com espaço duplo",
-            smartPunctuation = "pontuação inteligente",
-            autocorrectStrength = "força da autocorreção",
-            autocorrectStrengthSub = "intensidade da correção de erros",
-            smartTapZones = "zonas de toque inteligentes",
-            smartTapZonesSub = "expande área de letras prováveis",
-            suggestionsBar = "barra de sugestões",
-            suggestionsBarSub = "sugestões de palavras acima do teclado",
-            quick123PopupDelay = "atraso popup 123",
-            altCharDelay = "atraso caracteres alternativos",
-            textExpander = "expansor de texto",
-            enableSnippets = "ativar atalhos",
-            snippetsCount = "atalhos (%d)",
-            snippetsSub = "gatilhos e frases personalizadas",
-            openSnippets = "abrir atalhos",
-            privacyAndBlacklist = "privacidade e lista negra",
-            incognitoMode = "modo anônimo",
-            incognitoAutoSub = "auto: ativo em senhas e navegação privada",
-            incognitoOnSub = "sempre: nunca salva palavras ou clipes",
-            incognitoOffSub = "desativado: apenas campos de senha protegidos",
-            wordBlacklistCount = "lista negra (%d)",
-            wordBlacklistSub = "ocultar palavras do t9 e autocorreção",
-            openBlacklist = "abrir lista negra",
-            dictionariesCount = "dicionários (%d locais)",
-            keysAndHaptics = "teclas e vibração",
-            instantKeyCommit = "inserção instantânea",
-            spacebarLabel = "rótulo na barra de espaço",
-            swipeSpaceLang = "deslizar espaço para trocar idioma",
-            holdSpaceCursor = "segurar espaço para cursor",
-            swipeBackspaceDelete = "deslizar apagar para excluir palavras",
-            swipeDownHide = "deslizar barra superior para ocultar",
-            otpPasteChip = "colagem rápida de códigos otp",
-            numberRow = "linha numérica",
-            hapticsTitle = "vibração",
-            hapticStrength = "intensidade da vibração",
-            hapticLight = "leve",
-            hapticMedium = "média",
-            hapticCrisp = "firme",
-            expanderSubtitle = "expande abreviações em frases",
-            expanderEmpty = "nenhum atalho ainda",
-            expanderEmptySub = "adicione algo como \"omw\" → \"on my way\"",
-            expanderAddSnippet = "adicionar atalho",
-            expanderOnSpace = "com espaço",
-            expanderInstant = "instantâneo",
-            expanderNewSnippet = "novo atalho",
-            expanderEditSnippet = "editar atalho",
-            expanderRequireSpace = "exigir espaço",
-            expanderAfterSpaceSub = "expande após espaço",
-            expanderImmediateSub = "expande imediatamente",
-            expanderTriggerLabel = "gatilho",
-            expanderExpansionLabel = "frase",
-            blacklistSubtitle = "palavras bloqueadas não são sugeridas nem aprendidas",
-            blacklistEmpty = "lista negra vazia",
-            blacklistEmptySub = "adicione erros para ocultá-los do t9",
-            blacklistWordLabel = "palavra",
-            openGithub = "abrir github"
-        )
-
-        val IT = AppStrings(
-            langSystem = "sistema",
-            appLanguageTitle = "lingua dell'app",
-            appLanguageSummaryPrefix = "attiva",
-            actionAdd = "aggiungi",
-            actionEdit = "modifica",
-            actionDelete = "elimina",
-            actionRemove = "rimuovi",
-            actionCancel = "annulla",
-            actionSave = "salva",
-            actionReset = "ripristina",
-            actionApply = "applica",
-            actionClearAll = "cancella tutto",
-            actionOpen = "apri",
-            homeGapLabel = "spazio",
-            sizeAndSpacing = "dimensioni e spazi",
-            keyRadius = "raggio tasti",
-            funcRadius = "raggio tasti funz.",
-            topBarRadius = "raggio barra in alto",
-            cardCorners = "angoli scheda",
-            horizontalGap = "spazio orizzontale",
-            verticalGap = "spazio verticale",
-            keyTextSize = "dimensione testo",
-            stripsAndBorderTitle = "fasce e bordo scheda",
-            cardBorder = "bordo scheda",
-            borderThickness = "spessore bordo",
-            topStripToggle = "fascia superiore",
-            topStripToggleSub = "sfondo indipendente sopra la tastiera",
-            sharedStripHeight = "altezza fasce",
-            bottomStripHeight = "altezza fascia inferiore",
-            bottomBackground = "sfondo fascia inferiore",
-            topBackground = "sfondo fascia superiore",
-            recommendedSizeHint = "dimensione consigliata: %d × %d px",
-            choosePhoto = "scegli foto da galleria",
-            chooseVideoOrGif = "scegli video o gif",
-            clearMedia = "pulisci",
-            hexColorLabel = "colore hex",
-            applyHex = "applica",
-            backdropModeDefault = "predefinito",
-            backdropModeColor = "colore",
-            backdropModePhoto = "foto",
-            backdropModeVideo = "video / gif",
-            borderModeGlassRim = "bordo vetro",
-            borderModeBorderless = "senza bordo",
-            smoothVideoLoop = "loop video fluido",
-            floatingModeTitle = "finestra mobile",
-            floatingModeToggle = "tastiera mobile",
-            floatingWidthLabel = "larghezza mobile",
-            spacebarLongPressTitle = "pressione lunga spazio",
-            bottomStripToggle = "mostra fascia inferiore",
-            glassSpecularRim = "riflesso speculare",
-            keyBorders = "bordo tasti",
-            keyShadows = "ombra tasti",
-            keyPopup = "popup tasto",
-            keyHints = "suggerimenti tasti",
-            showOnHardwareKeyboard = "mostra con tastiera fisica",
-            splitKeyboardTitle = "tastiera divisa",
-            splitAuto = "auto",
-            splitOn = "sì",
-            splitOff = "no",
-            appleColorEmoji = "apple color emoji",
-            emojiDownloadingPct = "scaricamento %d%%",
-            emojiDownloading = "scaricamento…",
-            emojiOfflineActive = "integrato offline · attivo",
-            emojiOfflineDisabled = "integrato offline · disattivato",
-            emojiIosActive = "font emoji ios attivo",
-            emojiDownloadedDisabled = "scaricato · disattivato",
-            emojiOptionalDownload = "download opzionale · usa font di sistema",
-            emojiRemoveDesc = "rimuovi font emoji",
-            emojiDownloadDesc = "scarica",
-            customThemes = "temi personalizzati",
-            addTheme = "aggiungi tema",
-            themeNewTitle = "nuovo tema",
-            themeEditTitle = "modifica tema",
-            themeTray = "sfondo",
-            themeKeys = "tasti",
-            themeFuncKeys = "tasti funz.",
-            themeText = "testo",
-            themeAccent = "accento",
-            themeNameLabel = "nome",
-            themePickColor = "scegli colore %s",
-            themeBrightness = "luminosità",
-            interactiveLayout = "layout interattivo",
-            holdDragBottomHint = "tieni e trascina i tasti in basso",
-            keyLabelLanguage = "lingua",
-            keyLabelEmoji = "emoji",
-            keyLabelEnter = "invio",
-            keyLabelComma = "virgola (,)",
-            keyLabelPeriod = "punto (.)",
-            bottomKeys = "tasti inferiori",
-            topBar = "barra superiore",
-            holdDragReorder = "tieni e trascina per ordinare",
-            dimensions = "dimensioni",
-            keyHeight = "altezza tasto",
-            sidePadding = "margine laterale",
-            bottomPadding = "margine inferiore",
-            spaceWidth = "larghezza spazio",
-            commaAndPeriodWidth = "virgola e punto",
-            enterWidth = "larghezza invio",
-            sym123Width = "larghezza 123",
-            hold123Title = "tieni 123",
-            symbolsSection = "simboli",
-            tapToEditAdd = "tocca per modificare · + per aggiungere",
-            tapAnyKeyToReplace = "tocca un tasto per sostituire",
-            addQuickSymbol = "aggiungi simbolo rapido",
-            resetSymbols = "ripristina simboli",
-            quick123Popup = "popup rapido 123",
-            quick123PopupSub = "tieni 123 e scorri per inserire",
-            holdDelay = "ritardo pressione",
-            addSymbolTitle = "aggiungi simbolo",
-            replaceKeyTitle = "sostituisci tasto",
-            presetsLabel = "profili:",
-            backspaceLabel = "cancella",
-            animPresetTitle = "profilo",
-            animDescOff = "tutte le animazioni disattivate",
-            animDescMinimal = "dissolvenze pulite e moto minimo",
-            animDescApple = "onda radiale, scorrimento e fisica fluida",
-            animDescPlayful = "molle vivaci e reazioni dinamiche",
-            animDescCustom = "configurazione personalizzata",
-            animSymbolsHeader = "simboli e livelli",
-            animSymEnter = "ingresso 123",
-            animSymEnterSub = "apertura numeri e simboli",
-            animSymReturn = "ritorno abc",
-            animSymReturnSub = "ritorno alle lettere",
-            animSymSwitch = "cambio 123 ↔ #+= ",
-            animSymSwitchSub = "cambio pagine simboli",
-            animPanelsHeader = "pannelli e popup",
-            animEmojiPanel = "pannello emoji",
-            animEmojiPanelSub = "apertura e onda griglia",
-            animClipPanel = "appunti",
-            animClipPanelSub = "apertura e cascata schede",
-            animClipDelete = "elimina appunto",
-            animClipDeleteSub = "uscita con scorrimento",
-            animQuickPopup = "popup tieni 123",
-            animQuickPopupSub = "barra rapida tenendo 123",
-            animEmojiScroll = "scorrimento emoji",
-            animEmojiScrollSub = "anima emoji durante lo scorrimento",
-            animClipScroll = "scorrimento appunti",
-            animClipScrollSub = "anima schede durante lo scorrimento",
-            typingLanguages = "lingue",
-            typingSection = "digitazione e t9",
-            disableAll = "disattiva tutto",
-            t9Autocorrect = "correzione automatica t9",
-            autoCaps = "maiuscole automatiche",
-            doubleSpacePeriod = "punto con doppio spazio",
-            smartPunctuation = "punteggiatura intelligente",
-            autocorrectStrength = "forza correzione",
-            autocorrectStrengthSub = "quanto aggressivamente corregge gli errori",
-            smartTapZones = "zone tocco intelligenti",
-            smartTapZonesSub = "espande l'area delle lettere probabili",
-            suggestionsBar = "barra suggerimenti",
-            suggestionsBarSub = "parole suggerite sopra la tastiera",
-            quick123PopupDelay = "ritardo popup 123",
-            altCharDelay = "ritardo caratteri alternativi",
-            textExpander = "espansione testo",
-            enableSnippets = "attiva scorciatoie",
-            snippetsCount = "scorciatoie (%d)",
-            snippetsSub = "abbreviazioni e frasi personalizzate",
-            openSnippets = "apri scorciatoie",
-            privacyAndBlacklist = "privacy e lista nera",
-            incognitoMode = "modalità incognito",
-            incognitoAutoSub = "auto: attiva in password e navigazione privata",
-            incognitoOnSub = "sempre: non salva mai parole o appunti",
-            incognitoOffSub = "disattivata: protegge solo i campi password",
-            wordBlacklistCount = "lista nera (%d)",
-            wordBlacklistSub = "nascondi parole da t9 e correzione",
-            openBlacklist = "apri lista nera",
-            dictionariesCount = "dizionari (%d locali)",
-            keysAndHaptics = "tasti e feedback",
-            instantKeyCommit = "inserimento istantaneo",
-            spacebarLabel = "etichetta barra spazio",
-            swipeSpaceLang = "scorri spazio per cambiare lingua",
-            holdSpaceCursor = "tieni spazio per cursore",
-            swipeBackspaceDelete = "scorri cancella per eliminare parole",
-            swipeDownHide = "scorri barra in alto giù per nascondere",
-            otpPasteChip = "incolla rapido codici monouso",
-            numberRow = "riga numerica",
-            hapticsTitle = "vibrazione",
-            hapticStrength = "intensità vibrazione",
-            hapticLight = "leggera",
-            hapticMedium = "media",
-            hapticCrisp = "netta",
-            expanderSubtitle = "espandi abbreviazioni in frasi",
-            expanderEmpty = "nessuna scorciatoia",
-            expanderEmptySub = "aggiungi qualcosa come \"omw\" → \"on my way\"",
-            expanderAddSnippet = "aggiungi scorciatoia",
-            expanderOnSpace = "dopo spazio",
-            expanderInstant = "istantaneo",
-            expanderNewSnippet = "nuova scorciatoia",
-            expanderEditSnippet = "modifica scorciatoia",
-            expanderRequireSpace = "richiedi spazio",
-            expanderAfterSpaceSub = "si espande dopo lo spazio",
-            expanderImmediateSub = "si espande subito",
-            expanderTriggerLabel = "abbreviazione",
-            expanderExpansionLabel = "frase",
-            blacklistSubtitle = "le parole bloccate non sono suggerite né apprese",
-            blacklistEmpty = "lista nera vuota",
-            blacklistEmptySub = "aggiungi errori per nasconderli da t9",
-            blacklistWordLabel = "parola",
-            openGithub = "apri github"
-        )
-
-        val AR = AppStrings(
-            langSystem = "النظام",
-            appLanguageTitle = "لغة التطبيق",
-            appLanguageSummaryPrefix = "المحددة",
-            actionAdd = "إضافة",
-            actionEdit = "تعديل",
-            actionDelete = "حذف",
-            actionRemove = "إزالة",
-            actionCancel = "إلغاء",
-            actionSave = "حفظ",
-            actionReset = "إعادة ضبط",
-            actionApply = "تطبيق",
-            actionClearAll = "مسح الكل",
-            actionOpen = "فتح",
-            homeGapLabel = "الفراغ",
-            sizeAndSpacing = "الحجم والتباعد",
-            keyRadius = "استدارة المفاتيح",
-            funcRadius = "استدارة مفاتيح الوظائف",
-            topBarRadius = "استدارة الشريط العلوي",
-            cardCorners = "زوايا البطاقة",
-            horizontalGap = "الفراغ الأفقي",
-            verticalGap = "الفراغ العمودي",
-            keyTextSize = "حجم الخط",
-            stripsAndBorderTitle = "الأشرطة وإطار البطاقة",
-            cardBorder = "إطار البطاقة",
-            borderThickness = "سمك الإطار",
-            topStripToggle = "الشريط العلوي",
-            topStripToggleSub = "خلفية مستقلة أعلى لوحة المفاتيح",
-            sharedStripHeight = "ارتفاع الأشرطة",
-            bottomStripHeight = "ارتفاع الشريط السفلي",
-            bottomBackground = "خلفية الشريط السفلي",
-            topBackground = "خلفية الشريط العلوي",
-            recommendedSizeHint = "الحجم الموصى به: %d × %d px",
-            choosePhoto = "اختيار صورة من المعرض",
-            chooseVideoOrGif = "اختيار فيديو أو gif",
-            clearMedia = "مسح",
-            hexColorLabel = "لون hex",
-            applyHex = "تطبيق",
-            backdropModeDefault = "افتراضي",
-            backdropModeColor = "لون",
-            backdropModePhoto = "صورة",
-            backdropModeVideo = "فيديو / gif",
-            borderModeGlassRim = "حافة زجاجية",
-            borderModeBorderless = "بلا حدود",
-            smoothVideoLoop = "تكرار فيديو سلس",
-            floatingModeTitle = "النافذة العائمة",
-            floatingModeToggle = "لوحة مفاتيح عائمة",
-            floatingWidthLabel = "عرض اللوحة العائمة",
-            spacebarLongPressTitle = "الضغط المطول على المسافة",
-            bottomStripToggle = "إظهار الشريط السفلي",
-            glassSpecularRim = "لمعان زجاجي",
-            keyBorders = "حدود المفاتيح",
-            keyShadows = "ظل المفاتيح",
-            keyPopup = "منبثق المفتاح",
-            keyHints = "تلميحات المفاتيح",
-            showOnHardwareKeyboard = "إظهار مع لوحة المفاتيح الفعلية",
-            splitKeyboardTitle = "لوحة مفاتيح مقسمة",
-            splitAuto = "تلقائي",
-            splitOn = "تشغيل",
-            splitOff = "إيقاف",
-            appleColorEmoji = "apple color emoji",
-            emojiDownloadingPct = "جارٍ التنزيل %d%%",
-            emojiDownloading = "جارٍ التنزيل…",
-            emojiOfflineActive = "مدمج دون اتصال · مفعّل",
-            emojiOfflineDisabled = "مدمج دون اتصال · معطّل",
-            emojiIosActive = "خط إيموجي ios مفعّل",
-            emojiDownloadedDisabled = "تم التنزيل · معطّل",
-            emojiOptionalDownload = "تنزيل اختياري · يستخدم خط النظام بدونه",
-            emojiRemoveDesc = "إزالة خط الإيموجي",
-            emojiDownloadDesc = "تنزيل",
-            customThemes = "مظاهر مخصصة",
-            addTheme = "إضافة مظهر",
-            themeNewTitle = "مظهر جديد",
-            themeEditTitle = "تعديل المظهر",
-            themeTray = "الخلفية",
-            themeKeys = "المفاتيح",
-            themeFuncKeys = "مفاتيح الوظائف",
-            themeText = "النص",
-            themeAccent = "التمييز",
-            themeNameLabel = "الاسم",
-            themePickColor = "اختيار لون %s",
-            themeBrightness = "السطوع",
-            interactiveLayout = "تخطيط تفاعلي",
-            holdDragBottomHint = "اضغط مطولاً واسحب المفاتيح السفلية",
-            keyLabelLanguage = "اللغة",
-            keyLabelEmoji = "إيموجي",
-            keyLabelEnter = "إدخال",
-            keyLabelComma = "فاصلة (،)",
-            keyLabelPeriod = "نقطة (.)",
-            bottomKeys = "المفاتيح السفلية",
-            topBar = "الشريط العلوي",
-            holdDragReorder = "اضغط مطولاً واسحب لإعادة الترتيب",
-            dimensions = "الأبعاد",
-            keyHeight = "ارتفاع المفتاح",
-            sidePadding = "الهامش الجانبي",
-            bottomPadding = "الهامش السفلي",
-            spaceWidth = "عرض المسافة",
-            commaAndPeriodWidth = "الفاصلة والنقطة",
-            enterWidth = "عرض الإدخال",
-            sym123Width = "عرض 123",
-            hold123Title = "الضغط المطول على 123",
-            symbolsSection = "الرموز",
-            tapToEditAdd = "انقر للتعديل · + للإضافة",
-            tapAnyKeyToReplace = "انقر أي مفتاح للاستبدال",
-            addQuickSymbol = "إضافة رمز سريع",
-            resetSymbols = "إعادة ضبط الرموز",
-            quick123Popup = "منبثق 123 السريع",
-            quick123PopupSub = "اضغط مطولاً على 123 واسحب للإدراج",
-            holdDelay = "مدة الضغط المطول",
-            addSymbolTitle = "إضافة رمز",
-            replaceKeyTitle = "استبدال المفتاح",
-            presetsLabel = "الأنماط:",
-            backspaceLabel = "حذف",
-            animPresetTitle = "النمط",
-            animDescOff = "جميع الحركات معطلة",
-            animDescMinimal = "تلاشي بسيط وحركة خفيفة",
-            animDescApple = "موجة شعاعية وانزلاق فيزيائي سلس",
-            animDescPlayful = "حركات مرنة واستجابة حيوية",
-            animDescCustom = "تخصيص لكل حركة",
-            animSymbolsHeader = "الرموز والطبقات",
-            animSymEnter = "دخول 123",
-            animSymEnterSub = "فتح الأرقام والرموز",
-            animSymReturn = "عودة للحروف",
-            animSymReturnSub = "الرجوع إلى الحروف",
-            animSymSwitch = "تبديل 123 ↔ #+= ",
-            animSymSwitchSub = "التبديل بين صفحات الرموز",
-            animPanelsHeader = "اللوحات والنوافذ",
-            animEmojiPanel = "لوحة الإيموجي",
-            animEmojiPanelSub = "الفتح وموجة الشبكة",
-            animClipPanel = "الحافظة",
-            animClipPanelSub = "الفتح وتتابع البطاقات",
-            animClipDelete = "حذف من الحافظة",
-            animClipDeleteSub = "خروج البطاقة عند السحب",
-            animQuickPopup = "منبثق 123",
-            animQuickPopupSub = "شريط الرموز السريع عند 123",
-            animEmojiScroll = "تمرير الإيموجي",
-            animEmojiScrollSub = "تحريك الإيموجي أثناء التمرير",
-            animClipScroll = "تمرير الحافظة",
-            animClipScrollSub = "تحريك البطاقات أثناء التمرير",
-            typingLanguages = "اللغات",
-            typingSection = "الكتابة و t9",
-            disableAll = "تعطيل الكل",
-            t9Autocorrect = "التصحيح التلقائي t9",
-            autoCaps = "أحرف كبيرة تلقائية",
-            doubleSpacePeriod = "نقطة بمسافتين",
-            smartPunctuation = "ترقيم ذكي",
-            autocorrectStrength = "قوة التصحيح",
-            autocorrectStrengthSub = "مدى سرعة تصحيح الأخطاء",
-            smartTapZones = "مناطق اللمس الذكية",
-            smartTapZonesSub = "توسيع منطقة الحروف المحتملة",
-            suggestionsBar = "شريط الاقتراحات",
-            suggestionsBarSub = "اقتراحات الكلمات أعلى اللوحة",
-            quick123PopupDelay = "تأخير منبثق 123",
-            altCharDelay = "تأخير الأحرف البديلة",
-            textExpander = "موسّع النص",
-            enableSnippets = "تفعيل الاختصارات",
-            snippetsCount = "الاختصارات (%d)",
-            snippetsSub = "اختصارات وعبارات مخصصة",
-            openSnippets = "فتح الاختصارات",
-            privacyAndBlacklist = "الخصوصية والقائمة السوداء",
-            incognitoMode = "الوضع المتخفي",
-            incognitoAutoSub = "تلقائي: يعمل في حقول كلمات المرور والخاص",
-            incognitoOnSub = "دائماً: لا يحفظ الكلمات أو الحافظة أبداً",
-            incognitoOffSub = "معطّل: يحمي حقول كلمات المرور فقط",
-            wordBlacklistCount = "القائمة السوداء (%d)",
-            wordBlacklistSub = "إخفاء كلمات من t9 والتصحيح",
-            openBlacklist = "فتح القائمة السوداء",
-            dictionariesCount = "القواميس (%d محلي)",
-            keysAndHaptics = "المفاتيح والاهتزاز",
-            instantKeyCommit = "إدراج فوري للمفتاح",
-            spacebarLabel = "تسمية مفتاح المسافة",
-            swipeSpaceLang = "سحب المسافة لتغيير اللغة",
-            holdSpaceCursor = "الضغط على المسافة للمؤشر",
-            swipeBackspaceDelete = "سحب الحذف لمسح كلمات",
-            swipeDownHide = "سحب الشريط العلوي للأسفل للإخفاء",
-            otpPasteChip = "لصق سريع لرموز التحقق",
-            numberRow = "صف الأرقام",
-            hapticsTitle = "الاهتزاز",
-            hapticStrength = "قوة الاهتزاز",
-            hapticLight = "خفيف",
-            hapticMedium = "متوسط",
-            hapticCrisp = "واضح",
-            expanderSubtitle = "توسيع الاختصارات إلى عبارات",
-            expanderEmpty = "لا توجد اختصارات بعد",
-            expanderEmptySub = "أضف اختصاراً مثل \"omw\" → \"on my way\"",
-            expanderAddSnippet = "إضافة اختصار",
-            expanderOnSpace = "بعد المسافة",
-            expanderInstant = "فوري",
-            expanderNewSnippet = "اختصار جديد",
-            expanderEditSnippet = "تعديل الاختصار",
-            expanderRequireSpace = "يتطلب مسافة",
-            expanderAfterSpaceSub = "يتوسع بعد المسافة",
-            expanderImmediateSub = "يتوسع فوراً",
-            expanderTriggerLabel = "الاختصار",
-            expanderExpansionLabel = "العبارة",
-            blacklistSubtitle = "الكلمات المحظورة لا تُقترح ولا تُحفظ",
-            blacklistEmpty = "القائمة السوداء فارغة",
-            blacklistEmptySub = "أضف أخطاء لإخفائها من t9",
-            blacklistWordLabel = "الكلمة",
-            openGithub = "فتح github"
-        )
-
-        val HI = AppStrings(
-            langSystem = "सिस्टम",
-            appLanguageTitle = "ऐप की भाषा",
-            appLanguageSummaryPrefix = "सक्रिय",
-            actionAdd = "जोड़ें",
-            actionEdit = "संपादित करें",
-            actionDelete = "हटाएं",
-            actionRemove = "निकालें",
-            actionCancel = "रद्द करें",
-            actionSave = "सहेजें",
-            actionReset = "रीसेट",
-            actionApply = "लागू करें",
-            actionClearAll = "सभी साफ़ करें",
-            actionOpen = "खोलें",
-            homeGapLabel = "अंतर",
-            sizeAndSpacing = "आकार और अंतर",
-            keyRadius = "कुंजी गोलाई",
-            funcRadius = "फ़ंक्शन कुंजी गोलाई",
-            topBarRadius = "ऊपरी पट्टी गोलाई",
-            cardCorners = "कार्ड के कोने",
-            horizontalGap = "क्षैतिज अंतर",
-            verticalGap = "ऊर्ध्वाधर अंतर",
-            keyTextSize = "फ़ॉन्ट आकार",
-            stripsAndBorderTitle = "पट्टियाँ और कार्ड बॉर्डर",
-            cardBorder = "कार्ड बॉर्डर",
-            borderThickness = "बॉर्डर मोटाई",
-            topStripToggle = "ऊपरी पट्टी",
-            topStripToggleSub = "कीबोर्ड के ऊपर अलग बैकग्राउंड",
-            sharedStripHeight = "पट्टियों की ऊंचाई",
-            bottomStripHeight = "निचली पट्टी ऊंचाई",
-            bottomBackground = "निचली पट्टी बैकग्राउंड",
-            topBackground = "ऊपरी पट्टी बैकग्राउंड",
-            recommendedSizeHint = "सुझाया गया आकार: %d × %d px",
-            choosePhoto = "गैलरी से फ़ोटो चुनें",
-            chooseVideoOrGif = "वीडियो या gif चुनें",
-            clearMedia = "साफ़ करें",
-            hexColorLabel = "हेक्स रंग",
-            applyHex = "लागू करें",
-            backdropModeDefault = "डिफ़ॉल्ट",
-            backdropModeColor = "रंग",
-            backdropModePhoto = "फ़ोटो",
-            backdropModeVideo = "वीडियो / gif",
-            borderModeGlassRim = "ग्लास किनारा",
-            borderModeBorderless = "बिना बॉर्डर",
-            smoothVideoLoop = "स्मूथ वीडियो लूप",
-            floatingModeTitle = "फ़्लोटिंग विंडो",
-            floatingModeToggle = "फ़्लोटिंग कीबोर्ड",
-            floatingWidthLabel = "फ़्लोटिंग चौड़ाई",
-            spacebarLongPressTitle = "स्पेसबार लॉन्ग प्रेस",
-            bottomStripToggle = "निचली पट्टी दिखाएं",
-            glassSpecularRim = "ग्लास चमकदार किनारा",
-            keyBorders = "कुंजी बॉर्डर",
-            keyShadows = "कुंजी छाया",
-            keyPopup = "कुंजी पॉपअप",
-            keyHints = "कुंजी संकेत",
-            showOnHardwareKeyboard = "हार्डवेयर कीबोर्ड पर दिखाएं",
-            splitKeyboardTitle = "विभाजित कीबोर्ड",
-            splitAuto = "ऑटो",
-            splitOn = "चालू",
-            splitOff = "बंद",
-            appleColorEmoji = "apple color emoji",
-            emojiDownloadingPct = "डाउनलोड %d%%",
-            emojiDownloading = "डाउनलोड हो रहा है…",
-            emojiOfflineActive = "ऑफ़लाइन शामिल · सक्रिय",
-            emojiOfflineDisabled = "ऑफ़लाइन शामिल · बंद",
-            emojiIosActive = "ios इमोजी फ़ॉन्ट सक्रिय",
-            emojiDownloadedDisabled = "डाउनलोड किया गया · बंद",
-            emojiOptionalDownload = "वैकल्पिक डाउनलोड · अन्यथा सिस्टम फ़ॉन्ट",
-            emojiRemoveDesc = "इमोजी फ़ॉन्ट हटाएं",
-            emojiDownloadDesc = "डाउनलोड करें",
-            customThemes = "कस्टम थीम",
-            addTheme = "थीम जोड़ें",
-            themeNewTitle = "नई थीम",
-            themeEditTitle = "थीम संपादित करें",
-            themeTray = "बैकग्राउंड",
-            themeKeys = "कुंजियाँ",
-            themeFuncKeys = "फ़ंक्शन कुंजियाँ",
-            themeText = "टेक्स्ट",
-            themeAccent = "एक्सेंट",
-            themeNameLabel = "नाम",
-            themePickColor = "%s रंग चुनें",
-            themeBrightness = "चमक",
-            interactiveLayout = "इंटरैक्टिव लेआउट",
-            holdDragBottomHint = "निचली कुंजियों को दबाकर खींचें",
-            keyLabelLanguage = "भाषा",
-            keyLabelEmoji = "इमोजी",
-            keyLabelEnter = "एंटर",
-            keyLabelComma = "कॉमा (,)",
-            keyLabelPeriod = "पूर्ण विराम (।)",
-            bottomKeys = "निचली कुंजियाँ",
-            topBar = "ऊपरी पट्टी",
-            holdDragReorder = "क्रम बदलने के लिए दबाकर खींचें",
-            dimensions = "आयाम",
-            keyHeight = "कुंजी ऊंचाई",
-            sidePadding = "किनारे का अंतर",
-            bottomPadding = "निचला अंतर",
-            spaceWidth = "स्पेस चौड़ाई",
-            commaAndPeriodWidth = "कॉमा और विराम",
-            enterWidth = "एंटर चौड़ाई",
-            sym123Width = "123 चौड़ाई",
-            hold123Title = "123 दबाकर रखें",
-            symbolsSection = "प्रतीक",
-            tapToEditAdd = "संपादन के लिए टैप करें · जोड़ने के लिए +",
-            tapAnyKeyToReplace = "बदलने के लिए किसी कुंजी पर टैप करें",
-            addQuickSymbol = "त्वरित प्रतीक जोड़ें",
-            resetSymbols = "प्रतीक रीसेट करें",
-            quick123Popup = "त्वरित 123 पॉपअप",
-            quick123PopupSub = "123 दबाकर स्लाइड करें",
-            holdDelay = "दबाने की देरी",
-            addSymbolTitle = "प्रतीक जोड़ें",
-            replaceKeyTitle = "कुंजी बदलें",
-            presetsLabel = "प्रीसेट:",
-            backspaceLabel = "बैकस्पेस",
-            animPresetTitle = "प्रीसेट",
-            animDescOff = "सभी एनिमेशन बंद हैं",
-            animDescMinimal = "साफ़ फ़ेड और हल्की गति",
-            animDescApple = "रेडियल वेव, स्लाइड और स्मूथ फ़िज़िक्स",
-            animDescPlayful = "उछाल वाले स्प्रिंग और जीवंत कुंजियाँ",
-            animDescCustom = "कस्टम एनिमेशन सेटिंग",
-            animSymbolsHeader = "प्रतीक और परतें",
-            animSymEnter = "123 खोलना",
-            animSymEnterSub = "संख्या और प्रतीक खोलते समय",
-            animSymReturn = "abc पर वापसी",
-            animSymReturnSub = "अक्षरों पर लौटते समय",
-            animSymSwitch = "123 ↔ #+= बदलाव",
-            animSymSwitchSub = "प्रतीक पृष्ठ बदलते समय",
-            animPanelsHeader = "पैनल और पॉपअप",
-            animEmojiPanel = "इमोजी पैनल",
-            animEmojiPanelSub = "खुलना और ग्रिड वेव",
-            animClipPanel = "क्लिपबोर्ड पैनल",
-            animClipPanelSub = "खुलना और कार्ड कैस्केड",
-            animClipDelete = "क्लिप हटाना",
-            animClipDeleteSub = "स्वाइप-टू-डिलीट एनिमेशन",
-            animQuickPopup = "123 होल्ड पॉपअप",
-            animQuickPopupSub = "123 दबाने पर त्वरित पट्टी",
-            animEmojiScroll = "इमोजी स्क्रॉल",
-            animEmojiScrollSub = "स्क्रॉल करते समय इमोजी एनिमेशन",
-            animClipScroll = "क्लिपबोर्ड स्क्रॉल",
-            animClipScrollSub = "स्क्रॉल करते समय कार्ड एनिमेशन",
-            typingLanguages = "भाषाएँ",
-            typingSection = "टाइपिंग और t9",
-            disableAll = "सभी बंद करें",
-            t9Autocorrect = "t9 ऑटोकरेक्ट",
-            autoCaps = "ऑटो-कैप्स",
-            doubleSpacePeriod = "डबल-स्पेस विराम",
-            smartPunctuation = "स्मार्ट विराम चिह्न",
-            autocorrectStrength = "सुधार की तीव्रता",
-            autocorrectStrengthSub = "गलतियाँ कितनी तेज़ी से सुधारी जाएँ",
-            smartTapZones = "स्मार्ट टैप ज़ोन",
-            smartTapZonesSub = "संभावित अगले अक्षरों का क्षेत्र बढ़ाता है",
-            suggestionsBar = "सुझाव पट्टी",
-            suggestionsBarSub = "कीबोर्ड के ऊपर शब्द सुझाव",
-            quick123PopupDelay = "123 पॉपअप देरी",
-            altCharDelay = "वैकल्पिक अक्षर देरी",
-            textExpander = "टेक्स्ट एक्सपैंडर",
-            enableSnippets = "स्निपेट्स चालू करें",
-            snippetsCount = "स्निपेट्स (%d)",
-            snippetsSub = "कस्टम ट्रिगर और वाक्यांश",
-            openSnippets = "स्निपेट्स खोलें",
-            privacyAndBlacklist = "गोपनीयता और ब्लैकलिस्ट",
-            incognitoMode = "गुप्त मोड",
-            incognitoAutoSub = "ऑटो: पासवर्ड और निजी ब्राउज़र में सक्रिय",
-            incognitoOnSub = "हमेशा चालू: कोई शब्द या क्लिप नहीं सहेजता",
-            incognitoOffSub = "बंद: केवल पासवर्ड फ़ील्ड सुरक्षित",
-            wordBlacklistCount = "शब्द ब्लैकलिस्ट (%d)",
-            wordBlacklistSub = "t9 और ऑटोकरेक्ट से शब्द छिपाएँ",
-            openBlacklist = "ब्लैकलिस्ट खोलें",
-            dictionariesCount = "शब्दकोश (%d स्थानीय)",
-            keysAndHaptics = "कुंजियाँ और हैप्टिक्स",
-            instantKeyCommit = "तुरंत कुंजी दर्ज",
-            spacebarLabel = "स्पेसबार लेबल",
-            swipeSpaceLang = "भाषा बदलने के लिए स्पेस स्वाइप",
-            holdSpaceCursor = "कर्सर के लिए स्पेस दबाएं",
-            swipeBackspaceDelete = "शब्द हटाने के लिए बैकस्पेस स्वाइप",
-            swipeDownHide = "छिपाने के लिए ऊपरी पट्टी नीचे खींचें",
-            otpPasteChip = "ओटीपी त्वरित पेस्ट चिप",
-            numberRow = "संख्या पंक्ति",
-            hapticsTitle = "कंपन",
-            hapticStrength = "कंपन तीव्रता",
-            hapticLight = "हल्का",
-            hapticMedium = "मध्यम",
-            hapticCrisp = "तीव्र",
-            expanderSubtitle = "संक्षिप्त रूपों को वाक्यों में बदलें",
-            expanderEmpty = "अभी कोई स्निपेट नहीं",
-            expanderEmptySub = "जैसे \"omw\" → \"on my way\" जोड़ें",
-            expanderAddSnippet = "स्निपेट जोड़ें",
-            expanderOnSpace = "स्पेस पर",
-            expanderInstant = "तुरंत",
-            expanderNewSnippet = "नया स्निपेट",
-            expanderEditSnippet = "स्निपेट संपादित करें",
-            expanderRequireSpace = "स्पेस आवश्यक",
-            expanderAfterSpaceSub = "स्पेस के बाद विस्तार",
-            expanderImmediateSub = "तुरंत विस्तार",
-            expanderTriggerLabel = "ट्रिगर",
-            expanderExpansionLabel = "वाक्यांश",
-            blacklistSubtitle = "ब्लॉक किए गए शब्द कभी सुझाए नहीं जाते",
-            blacklistEmpty = "ब्लैकलिस्ट खाली है",
-            blacklistEmptySub = "t9 से छिपाने के लिए ग़लत शब्द जोड़ें",
-            blacklistWordLabel = "शब्द",
-            openGithub = "github खोलें"
-        )
-
-        val ZH = AppStrings(
-            langSystem = "系统默认",
-            appLanguageTitle = "应用语言",
-            appLanguageSummaryPrefix = "当前",
-            actionAdd = "添加",
-            actionEdit = "编辑",
-            actionDelete = "删除",
-            actionRemove = "移除",
-            actionCancel = "取消",
-            actionSave = "保存",
-            actionReset = "重置",
-            actionApply = "应用",
-            actionClearAll = "全部清除",
-            actionOpen = "打开",
-            homeGapLabel = "间距",
-            sizeAndSpacing = "尺寸与间距",
-            keyRadius = "按键圆角",
-            funcRadius = "功能键圆角",
-            topBarRadius = "顶栏圆角",
-            cardCorners = "卡片圆角",
-            horizontalGap = "水平间距",
-            verticalGap = "垂直间距",
-            keyTextSize = "字体大小",
-            stripsAndBorderTitle = "上下背景条与卡片边框",
-            cardBorder = "卡片边框",
-            borderThickness = "边框粗细",
-            topStripToggle = "顶部背景条",
-            topStripToggleSub = "键盘卡片上方的独立背景",
-            sharedStripHeight = "背景条高度",
-            bottomStripHeight = "底部背景条高度",
-            bottomBackground = "底部背景",
-            topBackground = "顶部背景",
-            recommendedSizeHint = "建议尺寸：%d × %d px",
-            choosePhoto = "从相册选择照片",
-            chooseVideoOrGif = "选择视频或 gif",
-            clearMedia = "清除",
-            hexColorLabel = "hex 颜色",
-            applyHex = "应用",
-            backdropModeDefault = "默认",
-            backdropModeColor = "纯色",
-            backdropModePhoto = "照片",
-            backdropModeVideo = "视频 / gif",
-            borderModeGlassRim = "玻璃高光边",
-            borderModeBorderless = "无边框",
-            smoothVideoLoop = "视频平滑循环",
-            floatingModeTitle = "悬浮窗口",
-            floatingModeToggle = "悬浮键盘",
-            floatingWidthLabel = "悬浮宽度",
-            spacebarLongPressTitle = "长按空格键",
-            bottomStripToggle = "显示底部背景条",
-            glassSpecularRim = "玻璃高光边缘",
-            keyBorders = "按键边框",
-            keyShadows = "按键阴影",
-            keyPopup = "按键气泡",
-            keyHints = "按键提示",
-            showOnHardwareKeyboard = "连接实体键盘时显示",
-            splitKeyboardTitle = "分体键盘",
-            splitAuto = "自动",
-            splitOn = "开启",
-            splitOff = "关闭",
-            appleColorEmoji = "apple 彩色表情",
-            emojiDownloadingPct = "下载中 %d%%",
-            emojiDownloading = "下载中…",
-            emojiOfflineActive = "离线内置 · 已启用",
-            emojiOfflineDisabled = "离线内置 · 已禁用",
-            emojiIosActive = "ios 表情字体已启用",
-            emojiDownloadedDisabled = "已下载 · 已禁用",
-            emojiOptionalDownload = "可选下载 · 未下载则使用系统字体",
-            emojiRemoveDesc = "移除表情字体",
-            emojiDownloadDesc = "下载",
-            customThemes = "自定义主题",
-            addTheme = "添加主题",
-            themeNewTitle = "新建主题",
-            themeEditTitle = "编辑主题",
-            themeTray = "底盘",
-            themeKeys = "按键",
-            themeFuncKeys = "功能键",
-            themeText = "文字",
-            themeAccent = "强调色",
-            themeNameLabel = "名称",
-            themePickColor = "选择%s颜色",
-            themeBrightness = "明暗度",
-            interactiveLayout = "交互式布局",
-            holdDragBottomHint = "长按并拖动底部按键排序",
-            keyLabelLanguage = "语言",
-            keyLabelEmoji = "表情",
-            keyLabelEnter = "回车",
-            keyLabelComma = "逗号 (，)",
-            keyLabelPeriod = "句号 (。)",
-            bottomKeys = "底部按键",
-            topBar = "顶部工具栏",
-            holdDragReorder = "长按并拖动以重新排序",
-            dimensions = "尺寸调整",
-            keyHeight = "按键高度",
-            sidePadding = "左右边距",
-            bottomPadding = "底部边距",
-            spaceWidth = "空格宽度",
-            commaAndPeriodWidth = "逗号和句号",
-            enterWidth = "回车宽度",
-            sym123Width = "123 宽度",
-            hold123Title = "长按 123",
-            symbolsSection = "符号",
-            tapToEditAdd = "点击编辑 · + 添加",
-            tapAnyKeyToReplace = "点击任意按键替换",
-            addQuickSymbol = "添加快捷符号",
-            resetSymbols = "重置符号",
-            quick123Popup = "123 快捷弹窗",
-            quick123PopupSub = "长按 123 并滑动即可输入",
-            holdDelay = "长按延迟",
-            addSymbolTitle = "添加符号",
-            replaceKeyTitle = "替换按键",
-            presetsLabel = "预设：",
-            backspaceLabel = "退格",
-            animPresetTitle = "动画预设",
-            animDescOff = "已关闭所有键盘动画",
-            animDescMinimal = "简洁淡入淡出与极简动效",
-            animDescApple = "标志性径向波纹、滑动与物理回弹",
-            animDescPlayful = "灵动弹性与活泼按键反馈",
-            animDescCustom = "自定义各页面过渡动画",
-            animSymbolsHeader = "符号与层级",
-            animSymEnter = "进入 123",
-            animSymEnterSub = "打开数字与符号键盘",
-            animSymReturn = "返回字母",
-            animSymReturnSub = "切回字母键盘",
-            animSymSwitch = "123 ↔ #+= 切换",
-            animSymSwitchSub = "切换符号分页",
-            animPanelsHeader = "面板与弹窗",
-            animEmojiPanel = "表情面板",
-            animEmojiPanelSub = "打开与网格波纹",
-            animClipPanel = "剪贴板面板",
-            animClipPanelSub = "打开与卡片瀑布流",
-            animClipDelete = "删除剪贴项",
-            animClipDeleteSub = "滑动删除卡片动画",
-            animQuickPopup = "长按 123 弹窗",
-            animQuickPopupSub = "长按 123 时的快捷符号条",
-            animEmojiScroll = "表情滚动",
-            animEmojiScrollSub = "滚动时动态缩放表情",
-            animClipScroll = "剪贴板滚动",
-            animClipScrollSub = "滚动时动态缩放卡片",
-            typingLanguages = "输入语言",
-            typingSection = "输入与纠错",
-            disableAll = "全部关闭",
-            t9Autocorrect = "智能纠错",
-            autoCaps = "自动大写",
-            doubleSpacePeriod = "双击空格输入句号",
-            smartPunctuation = "智能标点",
-            autocorrectStrength = "纠错强度",
-            autocorrectStrengthSub = "错别字自动替换的积极程度",
-            smartTapZones = "智能触控热区",
-            smartTapZonesSub = "动态扩大下一个可能字母的点击范围",
-            suggestionsBar = "候选词栏",
-            suggestionsBarSub = "键盘上方的候选词条",
-            quick123PopupDelay = "123 快捷弹窗延迟",
-            altCharDelay = "备选字符长按延迟",
-            textExpander = "文本扩展",
-            enableSnippets = "启用短语快捷输入",
-            snippetsCount = "短语 (%d)",
-            snippetsSub = "自定义缩写触发与常用短语",
-            openSnippets = "打开短语",
-            privacyAndBlacklist = "隐私与黑名单",
-            incognitoMode = "无痕模式",
-            incognitoAutoSub = "自动：在密码框和隐私浏览器中启用",
-            incognitoOnSub = "始终开启：不学习新词、触控偏好或剪贴板",
-            incognitoOffSub = "始终关闭：仅保护密码输入框",
-            wordBlacklistCount = "词库黑名单 (%d)",
-            wordBlacklistSub = "隐藏不想在候选和纠错中出现的词",
-            openBlacklist = "打开黑名单",
-            dictionariesCount = "词库 (%d 本地词)",
-            keysAndHaptics = "按键与触感",
-            instantKeyCommit = "按键即时上屏",
-            spacebarLabel = "空格键显示语言",
-            swipeSpaceLang = "滑动空格切换语言",
-            holdSpaceCursor = "长按空格移动光标",
-            swipeBackspaceDelete = "左滑退格整词删除",
-            swipeDownHide = "下滑顶栏收起键盘",
-            otpPasteChip = "验证码一键粘贴胶囊",
-            numberRow = "数字行",
-            hapticsTitle = "触感振动",
-            hapticStrength = "振动强度",
-            hapticLight = "轻柔",
-            hapticMedium = "适中",
-            hapticCrisp = "清脆",
-            expanderSubtitle = "将缩写自动展开为完整短语",
-            expanderEmpty = "暂无短语",
-            expanderEmptySub = "添加如 \"omw\" → \"on my way\"",
-            expanderAddSnippet = "添加短语",
-            expanderOnSpace = "空格触发",
-            expanderInstant = "即时触发",
-            expanderNewSnippet = "新建短语",
-            expanderEditSnippet = "编辑短语",
-            expanderRequireSpace = "需要空格",
-            expanderAfterSpaceSub = "输入空格后展开",
-            expanderImmediateSub = "输入后立即展开",
-            expanderTriggerLabel = "缩写触发词",
-            expanderExpansionLabel = "完整短语",
-            blacklistSubtitle = "黑名单中的词不会被推荐或学习",
-            blacklistEmpty = "黑名单为空",
-            blacklistEmptySub = "添加误触词以从候选中屏蔽",
-            blacklistWordLabel = "屏蔽词",
-            openGithub = "打开 github"
-        )
-
         private val byCode: Map<String, AppStrings> = mapOf(
             "en" to EN,
-            "ru" to RU,
-            "uk" to UK,
-            "es" to ES,
-            "fr" to FR,
-            "de" to DE,
-            "pt" to PT,
-            "it" to IT,
-            "ar" to AR,
-            "hi" to HI,
-            "zh" to ZH
+            "ru" to RU
         )
 
         fun forCode(resolvedCode: String): AppStrings = byCode[resolvedCode] ?: EN
     }
 }
 
-private inline fun AppStrings.pick(
-    en: String,
-    ru: String,
-    uk: String,
-    es: String,
-    fr: String,
-    de: String,
-    pt: String,
-    it: String,
-    ar: String,
-    hi: String,
-    zh: String,
-): String = when {
-    this === AppStrings.RU -> ru
-    this === AppStrings.UK -> uk
-    this === AppStrings.ES -> es
-    this === AppStrings.FR -> fr
-    this === AppStrings.DE -> de
-    this === AppStrings.PT -> pt
-    this === AppStrings.IT -> it
-    this === AppStrings.AR -> ar
-    this === AppStrings.HI -> hi
-    this === AppStrings.ZH -> zh
-    else -> en
-}
+private inline fun AppStrings.pick(en: String, ru: String): String =
+    if (this === AppStrings.RU) ru else en
 
 internal fun AppStrings.dictDisabledLabel(): String = pick(
-    en = "disabled", ru = "отключён", uk = "вимкнено", es = "desactivado", fr = "désactivé",
-    de = "deaktiviert", pt = "desativado", it = "disattivato", ar = "معطّل", hi = "बंद", zh = "已禁用"
+    en = "disabled",
+    ru = "отключён"
 )
 
 internal fun AppStrings.languageDisplayName(code: String): String = when (code) {
-    "en" -> pick("english", "английский", "англійська", "inglés", "anglais", "englisch", "inglês", "inglese", "الإنجليزية", "अंग्रेज़ी", "英语")
-    "ru" -> pick("russian", "русский", "російська", "ruso", "russe", "russisch", "russo", "russo", "الروسية", "रूसी", "俄语")
-    "uk" -> pick("ukrainian", "украинский", "українська", "ucraniano", "ukrainien", "ukrainisch", "ucraniano", "ucraino", "الأوكرانية", "यूक्रेनी", "乌克兰语")
-    "es" -> pick("spanish", "испанский", "іспанська", "español", "espagnol", "spanisch", "espanhol", "spagnolo", "الإسبانية", "स्पेनिश", "西班牙语")
-    "fr" -> pick("french", "французский", "французька", "francés", "français", "französisch", "francês", "francese", "الفرنسية", "फ़्रेंच", "法语")
-    "de" -> pick("german", "немецкий", "німецька", "alemán", "allemand", "deutsch", "alemão", "tedesco", "الألمانية", "जर्मन", "德语")
-    "pt" -> pick("portuguese", "португальский", "португальська", "portugués", "portugais", "portugiesisch", "português", "portoghese", "البرتغالية", "पुर्तगाली", "葡萄牙语")
-    "it" -> pick("italian", "итальянский", "італійська", "italiano", "italien", "italienisch", "italiano", "italiano", "الإيطالية", "इतालवी", "意大利语")
-    "ar" -> pick("arabic", "арабский", "арабська", "árabe", "arabe", "arabisch", "árabe", "arabo", "العربية", "अरबी", "阿拉伯语")
-    "hi" -> pick("hindi", "хинди", "гінді", "hindi", "hindi", "hindi", "híndi", "hindi", "الهندية", "हिन्दी", "印地语")
-    "zh" -> pick("chinese (pinyin)", "китайский (пиньинь)", "китайська (піньїнь)", "chino (pinyin)", "chinois (pinyin)", "chinesisch (pinyin)", "chinês (pinyin)", "cinese (pinyin)", "الصينية (بينيين)", "चीनी (पिनयिन)", "中文（拼音）")
+    "en" -> pick("english", "английский")
+    "ru" -> pick("russian", "русский")
+    "uk" -> pick("ukrainian", "украинский")
+    "es" -> pick("spanish", "испанский")
+    "fr" -> pick("french", "французский")
+    "de" -> pick("german", "немецкий")
+    "pt" -> pick("portuguese", "португальский")
+    "it" -> pick("italian", "итальянский")
+    "ar" -> pick("arabic", "арабский")
+    "hi" -> pick("hindi", "хинди")
+    "zh" -> pick("chinese (pinyin)", "китайский (пиньинь)")
     else -> KeyboardLayouts.languages[code]?.displayName ?: code
 }
 
 internal fun AppStrings.labelFor(mode: AutocorrectMode): String = when (mode) {
-    AutocorrectMode.LIGHT -> pick("light", "лёгкая", "легка", "suave", "légère", "leicht", "leve", "leggera", "خفيف", "हल्का", "轻度")
-    AutocorrectMode.BALANCED -> pick("balanced", "средняя", "середня", "equilibrada", "équilibrée", "ausgewogen", "equilibrada", "bilanciata", "متوازن", "संतुलित", "均衡")
-    AutocorrectMode.AGGRESSIVE -> pick("aggressive", "строгая", "сувора", "fuerte", "stricte", "stark", "forte", "forte", "قوي", "तीव्र", "强力")
+    AutocorrectMode.LIGHT -> pick("light", "лёгкая")
+    AutocorrectMode.BALANCED -> pick("balanced", "средняя")
+    AutocorrectMode.AGGRESSIVE -> pick("aggressive", "строгая")
 }
 
 internal fun AppStrings.labelFor(mode: SmartTapMode): String = when (mode) {
     SmartTapMode.OFF -> statusOffLabel()
-    SmartTapMode.BALANCED -> pick("balanced", "баланс", "баланс", "balance", "équilibré", "balance", "balance", "bilanciato", "متوازن", "संतुलित", "均衡")
-    SmartTapMode.STRONG -> pick("strong", "сильно", "сильно", "fuerte", "fort", "stark", "forte", "forte", "قوي", "मज़बूत", "强")
+    SmartTapMode.BALANCED -> pick("balanced", "баланс")
+    SmartTapMode.STRONG -> pick("strong", "сильно")
 }
 
 internal fun AppStrings.labelFor(mode: CandidateBarMode): String = when (mode) {
     CandidateBarMode.OFF -> statusOffLabel()
-    CandidateBarMode.SEPARATE -> pick("separate", "отдельно", "окремо", "separada", "séparée", "getrennt", "separada", "separata", "منفصل", "अलग", "独立栏")
-    CandidateBarMode.INLINE -> pick("inline", "в строке", "у рядку", "en línea", "en ligne", "in zeile", "em linha", "in linea", "مدمج", "इनलाइन", "内嵌")
-    CandidateBarMode.DYNAMIC -> pick("dynamic", "динамично", "динамічно", "dinámica", "dynamique", "dynamisch", "dinâmica", "dinamica", "ديناميكي", "डायनामिक", "动态")
+    CandidateBarMode.SEPARATE -> pick("separate", "отдельно")
+    CandidateBarMode.INLINE -> pick("inline", "в строке")
+    CandidateBarMode.DYNAMIC -> pick("dynamic", "динамично")
 }
 
 internal fun AppStrings.labelFor(mode: IncognitoMode): String = when (mode) {
-    IncognitoMode.AUTO -> pick("auto", "авто", "авто", "auto", "auto", "auto", "auto", "auto", "تلقائي", "ऑटो", "自动")
-    IncognitoMode.ALWAYS_ON -> pick("always on", "всегда", "завжди", "siempre", "toujours", "immer ein", "sempre", "sempre", "دائماً", "हमेशा चालू", "始终开启")
+    IncognitoMode.AUTO -> pick("auto", "авто")
+    IncognitoMode.ALWAYS_ON -> pick("always on", "всегда")
     IncognitoMode.ALWAYS_OFF -> statusOffLabel()
 }
 
 internal fun AppStrings.labelFor(btn: TopBarButton): String = when (btn) {
-    TopBarButton.EMOJI -> pick("emoji", "эмодзи", "емодзі", "emoji", "emoji", "emoji", "emoji", "emoji", "إيموجي", "इमोजी", "表情")
-    TopBarButton.CLIPBOARD -> pick("clipboard", "буфер", "буфер", "portapapeles", "presse-papiers", "zwischenablage", "área de transf.", "appunti", "الحافظة", "क्लिपबोर्ड", "剪贴板")
-    TopBarButton.SELECT_ALL -> pick("select all", "выбрать всё", "вибрати все", "seleccionar todo", "tout sélectionner", "alles auswählen", "selecionar tudo", "seleziona tutto", "تحديد الكل", "सभी चुनें", "全选")
-    TopBarButton.COPY -> pick("copy", "копировать", "копіювати", "copiar", "copier", "kopieren", "copiar", "copia", "نسخ", "कॉपी", "复制")
-    TopBarButton.PASTE -> pick("paste", "вставить", "вставити", "pegar", "coller", "einfügen", "colar", "incolla", "لصق", "पेस्ट", "粘贴")
-    TopBarButton.CUT -> pick("cut", "вырезать", "вирізати", "cortar", "couper", "ausschneiden", "recortar", "taglia", "قص", "कट", "剪切")
-    TopBarButton.UNDO -> pick("undo", "отменить", "скасувати", "deshacer", "annuler", "rückgängig", "desfazer", "annulla", "تراجع", "पूर्ववत", "撤销")
-    TopBarButton.FLOATING -> pick("floating", "плавающая", "плаваюча", "flotante", "flottant", "schwebend", "flutuante", "mobile", "عائم", "फ़्लोटिंग", "悬浮")
-    TopBarButton.SPLIT -> pick("split", "разделение", "розділення", "dividido", "scindé", "geteilt", "dividido", "divisa", "مقسم", "विभाजित", "分体")
-    TopBarButton.ONE_HANDED -> pick("one-handed", "одной рукой", "однією рукою", "una mano", "une main", "einhändig", "uma mão", "una mano", "يد واحدة", "एक हाथ", "单手")
+    TopBarButton.EMOJI -> pick("emoji", "эмодзи")
+    TopBarButton.CLIPBOARD -> pick("clipboard", "буфер")
+    TopBarButton.SELECT_ALL -> pick("select all", "выбрать всё")
+    TopBarButton.COPY -> pick("copy", "копировать")
+    TopBarButton.PASTE -> pick("paste", "вставить")
+    TopBarButton.CUT -> pick("cut", "вырезать")
+    TopBarButton.UNDO -> pick("undo", "отменить")
+    TopBarButton.FLOATING -> pick("floating", "плавающая")
+    TopBarButton.SPLIT -> pick("split", "разделение")
+    TopBarButton.ONE_HANDED -> pick("one-handed", "одной рукой")
 }
 
 internal fun AppStrings.labelFor(action: SpacebarLongPressAction): String = when (action) {
-    SpacebarLongPressAction.CURSOR -> pick("cursor", "курсор", "курсор", "cursor", "curseur", "cursor", "cursor", "cursore", "مؤشر", "कर्सर", "光标")
-    SpacebarLongPressAction.SPLIT_KEYBOARD -> pick("split", "разделить", "розділити", "dividir", "scinder", "teilen", "dividir", "dividi", "تقسيم", "विभाजित", "分体")
-    SpacebarLongPressAction.FLOATING_MODE -> pick("floating", "плавающая", "плаваюча", "flotante", "flottant", "schwebend", "flutuante", "mobile", "عائم", "फ़्लोटिंग", "悬浮")
-    SpacebarLongPressAction.ONE_HANDED -> pick("one-handed", "одной рукой", "однією рукою", "una mano", "une main", "einhändig", "uma mão", "una mano", "يد واحدة", "एक हाथ", "单手")
-    SpacebarLongPressAction.SWITCH_LANGUAGE -> pick("language", "язык", "мова", "idioma", "langue", "sprache", "idioma", "lingua", "اللغة", "भाषा", "语言")
+    SpacebarLongPressAction.CURSOR -> pick("cursor", "курсор")
+    SpacebarLongPressAction.SPLIT_KEYBOARD -> pick("split", "разделить")
+    SpacebarLongPressAction.FLOATING_MODE -> pick("floating", "плавающая")
+    SpacebarLongPressAction.ONE_HANDED -> pick("one-handed", "одной рукой")
+    SpacebarLongPressAction.SWITCH_LANGUAGE -> pick("language", "язык")
     SpacebarLongPressAction.NONE -> statusOffLabel()
 }
 
 internal fun AppStrings.labelFor(preset: AnimationPreset): String = when (preset) {
     AnimationPreset.OFF -> statusOffLabel()
-    AnimationPreset.BALANCED -> pick("balanced", "баланс", "баланс", "balance", "équilibré", "balance", "balance", "bilanciato", "متوازن", "संतुलित", "均衡")
-    AnimationPreset.FLUID -> pick("fluid", "плавно", "плавно", "fluido", "fluide", "flüssig", "fluido", "fluido", "سلس", "स्मूथ", "灵动")
-    AnimationPreset.CUSTOM -> pick("custom", "свои", "власні", "propio", "perso", "eigen", "próprio", "personal.", "مخصص", "कस्टम", "自定义")
+    AnimationPreset.BALANCED -> pick("balanced", "баланс")
+    AnimationPreset.FLUID -> pick("fluid", "плавно")
+    AnimationPreset.CUSTOM -> pick("custom", "свои")
 }
 
 private fun AppStrings.animCommon(off: String, wave: String, slide: String, scale: String, fade: String, choice: Int): String = when (choice) {
@@ -2569,10 +718,10 @@ private fun AppStrings.animCommon(off: String, wave: String, slide: String, scal
     else -> fade
 }
 
-private fun AppStrings.pickWave(): String = pick("wave", "волна", "хвиля", "onda", "onde", "welle", "onda", "onda", "موجة", "लहर", "波纹")
-private fun AppStrings.pickSlide(): String = pick("slide", "сдвиг", "зсув", "deslizar", "glisser", "gleiten", "deslizar", "scorrere", "انزلاق", "स्लाइड", "滑动")
-private fun AppStrings.pickScale(): String = pick("scale", "масштаб", "масштаб", "escala", "échelle", "skalieren", "escala", "scala", "تكبير", "स्केल", "缩放")
-private fun AppStrings.pickFade(): String = pick("fade", "плавно", "згасання", "fundido", "fondu", "blenden", "esmaecer", "dissolvenza", "تلاشي", "फ़ेड", "淡入")
+private fun AppStrings.pickWave(): String = pick("wave", "волна")
+private fun AppStrings.pickSlide(): String = pick("slide", "сдвиг")
+private fun AppStrings.pickScale(): String = pick("scale", "масштаб")
+private fun AppStrings.pickFade(): String = pick("fade", "плавно")
 
 internal fun AppStrings.labelFor(anim: SymEnterAnim): String = when (anim) {
     SymEnterAnim.NONE -> statusOffLabel()
@@ -2608,14 +757,14 @@ internal fun AppStrings.labelFor(anim: PanelAnim): String = when (anim) {
 
 internal fun AppStrings.labelFor(anim: ClipDeleteAnim): String = when (anim) {
     ClipDeleteAnim.NONE -> statusOffLabel()
-    ClipDeleteAnim.FLY_RIGHT -> pick("fly right", "вправо", "праворуч", "a la derecha", "à droite", "nach rechts", "para direita", "a destra", "لليمين", "दाएँ", "向右飞出")
-    ClipDeleteAnim.SHRINK_FADE -> pick("shrink", "сжатие", "стиснення", "encoger", "réduire", "schrumpfen", "encolher", "riduci", "تقليص", "सिकुड़ना", "缩小")
-    ClipDeleteAnim.SLIDE_LEFT -> pick("slide left", "влево", "ліворуч", "a la izquierda", "à gauche", "nach links", "para esquerda", "a sinistra", "لليسار", "बाएँ", "向左滑出")
+    ClipDeleteAnim.FLY_RIGHT -> pick("fly right", "вправо")
+    ClipDeleteAnim.SHRINK_FADE -> pick("shrink", "сжатие")
+    ClipDeleteAnim.SLIDE_LEFT -> pick("slide left", "влево")
 }
 
 internal fun AppStrings.labelFor(anim: QuickPopupAnim): String = when (anim) {
     QuickPopupAnim.NONE -> statusOffLabel()
-    QuickPopupAnim.POP -> pick("pop", "всплеск", "поява", "pop", "pop", "pop", "pop", "pop", "انبثاق", "पॉप", "弹出")
+    QuickPopupAnim.POP -> pick("pop", "всплеск")
     QuickPopupAnim.FADE -> pickFade()
     QuickPopupAnim.SLIDE_UP -> pickSlide()
 }
@@ -2629,422 +778,325 @@ internal fun AppStrings.labelFor(anim: ScrollAnim): String = when (anim) {
 }
 
 internal fun AppStrings.topStripHeightLabel(): String = pick(
-    "top strip height", "высота верхней полосы", "висота верхньої смуги",
-    "altura banda superior", "hauteur bande haute", "höhe obere leiste",
-    "altura faixa superior", "altezza fascia superiore", "ارتفاع الشريط العلوي",
-    "ऊपरी पट्टी की ऊंचाई", "顶部背景条高度"
+    "top strip height",
+    "высота верхней полосы"
 )
 
 internal fun AppStrings.bottomStripSectionTitle(): String = pick(
-    "bottom strip", "нижняя полоса", "нижня смуга",
-    "banda inferior", "bande basse", "untere leiste",
-    "faixa inferior", "fascia inferiore", "الشريط السفلي",
-    "निचली पट्टी", "底部背景条"
+    "bottom strip",
+    "нижняя полоса"
 )
 
 internal fun AppStrings.topStripSectionTitle(): String = pick(
-    "top strip", "верхняя полоса", "верхня смуга",
-    "banda superior", "bande haute", "obere leiste",
-    "faixa superior", "fascia superiore", "الشريط العلوي",
-    "ऊपरी पट्टी", "顶部背景条"
+    "top strip",
+    "верхняя полоса"
 )
 
 internal fun AppStrings.statusOffLabel(): String = pick(
-    "off", "выкл", "вимк", "no", "non", "aus", "não", "no", "إيقاف", "बंद", "关闭"
+    "off",
+    "выкл"
 )
 
 internal fun AppStrings.cornerRadiusHintLabel(stripDp: Int, cornerDp: Int): String = pick(
     "$stripDp dp + $cornerDp dp corner radius",
-    "$stripDp dp + $cornerDp dp скругление углов",
-    "$stripDp dp + $cornerDp dp заокруглення кутів",
-    "$stripDp dp + $cornerDp dp radio de esquina",
-    "$stripDp dp + $cornerDp dp rayon d'angle",
-    "$stripDp dp + $cornerDp dp eckenradius",
-    "$stripDp dp + $cornerDp dp raio dos cantos",
-    "$stripDp dp + $cornerDp dp raggio angoli",
-    "$stripDp dp + $cornerDp dp استدارة الزوايا",
-    "$stripDp dp + $cornerDp dp कोने की गोलाई",
-    "$stripDp dp + $cornerDp dp 圆角半径"
+    "$stripDp dp + $cornerDp dp скругление углов"
 )
 
 internal fun AppStrings.collapseLabel(): String = pick(
-    "collapse", "свернуть", "згорнути", "contraer", "réduire", "einklappen", "recolher", "comprimi", "طي", "समेटें", "收起"
+    "collapse",
+    "свернуть"
 )
 
 internal fun AppStrings.expandLabel(): String = pick(
-    "expand", "развернуть", "розгорнути", "expandir", "déplier", "ausklappen", "expandir", "espandi", "توسيع", "फैलाएं", "展开"
+    "expand",
+    "развернуть"
 )
 
 internal fun AppStrings.labelFor(mode: ThemeMode): String = when (mode) {
-    ThemeMode.IOS_CLASSIC -> pick("ios classic", "классическая ios", "класична ios", "ios clásico", "ios classique", "ios klassisch", "ios clássico", "ios classico", "ios كلاسيكي", "ios क्लासिक", "ios 经典")
-    ThemeMode.IOS_26_GLASS -> pick("ios 26", "ios 26 стекло", "ios 26 скло", "ios 26 cristal", "ios 26 verre", "ios 26 glas", "ios 26 vidro", "ios 26 vetro", "ios 26 زجاج", "ios 26 ग्लास", "ios 26 玻璃")
-    ThemeMode.GRAPHITE_SCREENSHOT -> pick("graphite", "графитовая", "графітова", "grafito", "graphite", "graphit", "grafite", "grafite", "غرافيت", "ग्रेफ़ाइट", "石墨灰")
+    ThemeMode.IOS_CLASSIC -> pick("ios classic", "классическая ios")
+    ThemeMode.IOS_26_GLASS -> pick("ios 26", "ios 26 стекло")
+    ThemeMode.GRAPHITE_SCREENSHOT -> pick("graphite", "графитовая")
     ThemeMode.MATERIAL_YOU -> "material you"
-    ThemeMode.OLED_PURE -> pick("oled black", "oled чёрная", "oled чорна", "oled negro", "oled noir", "oled schwarz", "oled preto", "oled nero", "oled أسود", "oled काला", "oled 纯黑")
-    ThemeMode.CUSTOM -> pick("custom", "своя тема", "власна тема", "propio", "personnalisé", "eigenes", "próprio", "personal.", "مخصص", "कस्टम", "自定义")
+    ThemeMode.OLED_PURE -> pick("oled black", "oled чёрная")
+    ThemeMode.CUSTOM -> pick("custom", "своя тема")
 }
 
 internal fun AppStrings.themeBrightnessTitle(): String = pick(
-    "appearance mode", "режим темы", "режим теми", "modo de tema", "mode d'apparence",
-    "erscheinungsbild", "modo de aparência", "modalità aspetto", "وضع المظهر", "दिखावट मोड", "外观模式"
+    "appearance mode",
+    "режим темы"
 )
 
 internal fun AppStrings.labelFor(mode: ThemeBrightnessMode): String = when (mode) {
-    ThemeBrightnessMode.AUTO -> pick("auto", "авто", "авто", "auto", "auto", "auto", "auto", "auto", "تلقائي", "ऑटो", "自动")
-    ThemeBrightnessMode.LIGHT -> pick("light", "светлая", "світла", "claro", "clair", "hell", "claro", "chiaro", "فاتح", "हल्का", "浅色")
-    ThemeBrightnessMode.DARK -> pick("dark", "тёмная", "темна", "oscuro", "sombre", "dunkel", "escuro", "scuro", "داكن", "गहरा", "深色")
+    ThemeBrightnessMode.AUTO -> pick("auto", "авто")
+    ThemeBrightnessMode.LIGHT -> pick("light", "светлая")
+    ThemeBrightnessMode.DARK -> pick("dark", "тёмная")
 }
 
 internal fun AppStrings.imeFullWidthLabel(): String = pick(
-    "full width", "на всю ширину", "на всю ширину", "ancho completo", "pleine largeur",
-    "volle breite", "largura total", "tutta larghezza", "عرض كامل", "पूरी चौड़ाई", "全宽"
+    "full width",
+    "на всю ширину"
 )
 
 internal fun AppStrings.oneHandedFlipLabel(): String = pick(
-    "switch side", "сменить сторону", "змінити сторону", "cambiar lado", "changer de côté",
-    "seite wechseln", "trocar lado", "cambia lato", "تبديل الجهة", "साइड बदलें", "切换左右"
+    "switch side",
+    "сменить сторону"
 )
 
 internal fun AppStrings.floatingDockLabel(): String = pick(
-    "dock", "прикрепить", "закріпити", "acoplar", "ancrer",
-    "andocken", "fixar", "ancora", "تثبيت", "डॉक करें", "贴靠"
+    "dock",
+    "прикрепить"
 )
 
 internal fun AppStrings.floatingCenterLabel(): String = pick(
-    "center", "по центру", "по центру", "centrar", "centrer",
-    "zentrieren", "centralizar", "centra", "توسيط", "केंद्र", "居中"
+    "center",
+    "по центру"
 )
 
 internal fun AppStrings.clipClearLabel(): String = pick(
-    "clear", "очистить", "очистити", "limpiar", "effacer",
-    "leeren", "limpar", "pulisci", "مسح", "साफ़ करें", "清空"
+    "clear",
+    "очистить"
 )
 
 internal fun AppStrings.clipTabLabel(pinned: Boolean): String = if (pinned) {
-    pick("pinned", "закреплено", "закріплено", "fijados", "épinglés", "angeheftet", "fixados", "fissati", "مثبّت", "पिन किए गए", "已置顶")
+    pick("pinned", "закреплено")
 } else {
-    pick("recent", "недавние", "нещодавні", "recientes", "récents", "zuletzt", "recentes", "recenti", "الأخيرة", "हाल के", "最近")
+    pick("recent", "недавние")
 }
 
 internal fun AppStrings.clipEmptyLabel(pinned: Boolean): String = if (pinned) {
-    pick("no pinned clips yet", "закреплённых записей нет", "закріплених записів немає", "sin elementos fijados", "aucun élément épinglé", "keine angehefteten einträge", "nenhum item fixado", "nessun elemento fissato", "لا توجد عناصر مثبتة", "कोई पिन किया गया क्लिप नहीं", "暂无置顶内容")
+    pick("no pinned clips yet", "закреплённых записей нет")
 } else {
-    pick("clipboard is empty", "буфер обмена пуст", "буфер обміну порожній", "portapapeles vacío", "presse-papiers vide", "zwischenablage leer", "área de transferência vazia", "appunti vuoti", "الحافظة فارغة", "क्लिपबोर्ड खाली है", "剪贴板为空")
+    pick("clipboard is empty", "буфер обмена пуст")
 }
 
 internal fun AppStrings.emojiSearchLabel(): String = pick(
-    "search emoji", "поиск эмодзи", "пошук емодзі", "buscar emoji", "rechercher emoji",
-    "emoji suchen", "buscar emoji", "cerca emoji", "بحث إيموجي", "इमोजी खोजें", "搜索表情"
+    "search emoji",
+    "поиск эмодзи"
 )
 
 internal fun AppStrings.emojiRecentLabel(): String = pick(
-    "recent", "недавние", "нещодавні", "recientes", "récents",
-    "zuletzt", "recentes", "recenti", "الأخيرة", "हाल के", "最近"
+    "recent",
+    "недавние"
 )
 
 internal fun AppStrings.emojiEmptyRecentLabel(): String = pick(
-    "no recent emojis yet", "недавних эмодзи пока нет", "нещодавніх емодзі поки немає",
-    "sin emojis recientes", "aucun emoji récent", "noch keine letzten emojis",
-    "sem emojis recentes", "nessun emoji recente", "لا توجد إيموجي حديثة",
-    "अभी कोई हाल का इमोजी नहीं", "暂无最近使用的表情"
+    "no recent emojis yet",
+    "недавних эмодзи пока нет"
 )
 
 internal fun AppStrings.emojiNoMatchLabel(): String = pick(
-    "no matches", "ничего не найдено", "нічого не знайдено", "sin resultados", "aucun résultat",
-    "keine treffer", "sem resultados", "nessun risultato", "لا توجد نتائج", "कोई मिलान नहीं", "无匹配结果"
+    "no matches",
+    "ничего не найдено"
 )
 
 internal fun AppStrings.emojiCategoryLabel(rawTitle: String): String = when (rawTitle.lowercase()) {
     "recent" -> emojiRecentLabel()
-    "smileys" -> pick("smileys", "смайлы", "смайли", "caritas", "émoticônes", "smileys", "rostos", "faccine", "وجوه", "इमोजी", "笑脸")
-    "people" -> pick("people", "люди", "люди", "personas", "personnes", "personen", "pessoas", "persone", "أشخاص", "लोग", "人物")
-    "animals" -> pick("animals", "животные", "тварини", "animales", "animaux", "tiere", "animais", "animali", "حيوانات", "जानवर", "动物")
-    "food" -> pick("food", "еда", "їжа", "comida", "nourriture", "essen", "comida", "cibo", "طعام", "भोजन", "食物")
-    "travel" -> pick("travel", "путешествия", "подорожі", "viajes", "voyages", "reisen", "viagem", "viaggi", "سفر", "यात्रा", "旅行")
-    "activities" -> pick("activities", "занятия", "заняття", "actividades", "activités", "aktivitäten", "atividades", "attività", "أنشطة", "गतिविधियाँ", "活动")
-    "objects" -> pick("objects", "предметы", "предмети", "objetos", "objets", "objekte", "objetos", "oggetti", "أشياء", "वस्तुएँ", "物品")
-    "symbols" -> pick("symbols", "символы", "символи", "símbolos", "symboles", "symbole", "símbolos", "simboli", "رموز", "प्रतीक", "符号")
-    "flags" -> pick("flags", "флаги", "прапори", "banderas", "drapeaux", "flaggen", "bandeiras", "bandiere", "أعلام", "झंडे", "旗帜")
+    "smileys" -> pick("smileys", "смайлы")
+    "people" -> pick("people", "люди")
+    "animals" -> pick("animals", "животные")
+    "food" -> pick("food", "еда")
+    "travel" -> pick("travel", "путешествия")
+    "activities" -> pick("activities", "занятия")
+    "objects" -> pick("objects", "предметы")
+    "symbols" -> pick("symbols", "символы")
+    "flags" -> pick("flags", "флаги")
     else -> rawTitle.lowercase()
 }
 
 internal fun AppStrings.topBarSearchLabel(): String = pick(
-    "search", "поиск", "пошук", "buscar", "rechercher", "suchen", "buscar", "cerca", "بحث", "खोजें", "搜索"
+    "search",
+    "поиск"
 )
 
 internal fun AppStrings.topBarCloseSearchDesc(): String = pick(
-    "close search", "закрыть поиск", "закрити пошук", "cerrar búsqueda", "fermer recherche",
-    "suche schließen", "fechar busca", "chiudi ricerca", "إغلاق البحث", "खोज बंद करें", "关闭搜索"
+    "close search",
+    "закрыть поиск"
 )
 
 internal fun AppStrings.topBarDismissDesc(): String = pick(
-    "dismiss", "скрыть", "приховати", "ocultar", "masquer", "ausblenden", "dispensar", "nascondi", "إخفاء", "हटाएं", "收起"
+    "dismiss",
+    "скрыть"
 )
 
 internal fun AppStrings.topBarSensitiveDesc(): String = pick(
-    "sensitive", "приватное поле", "приватне поле", "campo privado", "champ privé",
-    "sensibles feld", "campo privado", "campo privato", "حقل خاص", "गोपनीय फ़ील्ड", "隐私输入框"
+    "sensitive",
+    "приватное поле"
 )
 
 internal fun AppStrings.topBarPastePasswordLabel(): String = pick(
-    "paste password ••••••••", "вставить пароль ••••••••", "вставити пароль ••••••••",
-    "pegar contraseña ••••••••", "coller mot de passe ••••••••", "passwort einfügen ••••••••",
-    "colar senha ••••••••", "incolla password ••••••••", "لصق كلمة المرور ••••••••",
-    "पासवर्ड पेस्ट करें ••••••••", "粘贴密码 ••••••••"
+    "paste password ••••••••",
+    "вставить пароль ••••••••"
 )
 
 internal fun AppStrings.spacebarCursorLabel(): String = pick(
-    "cursor", "курсор", "курсор", "cursor", "curseur", "cursor", "cursor", "cursore", "مؤشر", "कर्सर", "光标"
+    "cursor",
+    "курсор"
 )
 
 internal fun AppStrings.stylePresetsTitle(): String = pick(
-    "style presets", "пресеты стиля", "пресети стилю", "estilos predefinidos", "styles prédéfinis",
-    "stil-vorlagen", "predefinições de estilo", "stili predefiniti", "أنماط جاهزة", "स्टाइल प्रीसेट", "样式预设"
+    "style presets",
+    "пресеты стиля"
 )
 
 internal fun AppStrings.labelFor(preset: StylePreset): String = when (preset) {
-    StylePreset.MINIMAL -> pick("minimal", "минимал", "мінімал", "mínimo", "minimal", "minimal", "minimal", "minimale", "بسيط", "मिनिमल", "极简")
-    StylePreset.IOS_26_GLASS -> pick("glass", "стекло", "скло", "cristal", "verre", "glas", "vidro", "vetro", "زجاج", "ग्लास", "玻璃")
-    StylePreset.CLASSIC -> pick("classic", "классика", "класика", "clásico", "classique", "klassisch", "clássico", "classico", "كلاسيكي", "क्लासिक", "经典")
-    StylePreset.COMPACT -> pick("compact", "компакт", "компакт", "compacto", "compact", "kompakt", "compacto", "compatto", "مضغوط", "कॉम्पैक्ट", "紧凑")
+    StylePreset.MINIMAL -> pick("minimal", "минимал")
+    StylePreset.IOS_26_GLASS -> pick("glass", "стекло")
+    StylePreset.CLASSIC -> pick("classic", "классика")
+    StylePreset.COMPACT -> pick("compact", "компакт")
 }
 
 internal fun AppStrings.formFactorTitle(): String = pick(
-    "form factor & modes", "форм-фактор и режимы", "форм-фактор і режими",
-    "formato y modos", "format et modes", "format & modi",
-    "formato e modos", "formato e modalità", "الشكل والأوضاع",
-    "फ़ॉर्म फ़ैक्टर और मोड", "形态与模式"
+    "form factor & modes",
+    "форм-фактор и режимы"
 )
 
 internal fun AppStrings.oneHandedModeTitle(): String = pick(
-    "one-handed mode", "управление одной рукой", "керування однією рукою",
-    "modo a una mano", "mode une main", "einhandmodus",
-    "modo de uma mão", "modalità una mano", "وضع اليد الواحدة",
-    "एक हाथ मोड", "单手模式"
+    "one-handed mode",
+    "управление одной рукой"
 )
 
 internal fun AppStrings.labelFor(mode: OneHandedMode): String = when (mode) {
     OneHandedMode.OFF -> statusOffLabel()
-    OneHandedMode.LEFT -> pick("left", "слева", "ліворуч", "izquierda", "gauche", "links", "esquerda", "sinistra", "يسار", "बाएँ", "左侧")
-    OneHandedMode.RIGHT -> pick("right", "справа", "праворуч", "derecha", "droite", "rechts", "direita", "destra", "يمين", "दाएँ", "右侧")
+    OneHandedMode.LEFT -> pick("left", "слева")
+    OneHandedMode.RIGHT -> pick("right", "справа")
 }
 
 internal fun AppStrings.visualDetailsTitle(): String = pick(
-    "visual details", "детали и эффекты", "деталі та ефекти",
-    "detalles visuales", "détails visuels", "visuelle details",
-    "detalhes visuais", "dettagli visivi", "التفاصيل المرئية",
-    "विज़ुअल विवरण", "视觉细节"
+    "visual details",
+    "детали и эффекты"
 )
 
 internal fun AppStrings.syncConcentricLabel(): String = pick(
-    "sync concentric radii", "синхронизировать концентричность", "синхронізувати концентричність",
-    "sincronizar radios concéntricos", "synchroniser les rayons", "konzentrische radien abgleichen",
-    "sincronizar raios concêntricos", "sincronizza raggi concentrici", "مزامنة الزوايا المتداخلة",
-    "समकेंद्रिक गोलाई सिंक करें", "同步同心圆角"
+    "sync concentric radii",
+    "синхронизировать концентричность"
 )
 
 internal fun AppStrings.introSkip(): String = pick(
-    "skip", "пропустить", "пропустити", "saltar", "passer", "überspringen", "pular", "salta", "تخطي", "छोड़ें", "跳过"
+    "skip",
+    "пропустить"
 )
 
 internal fun AppStrings.introNext(): String = pick(
-    "next", "далее", "далі", "siguiente", "suivant", "weiter", "próximo", "avanti", "التالي", "आगे", "下一步"
+    "next",
+    "далее"
 )
 
 internal fun AppStrings.introDone(): String = pick(
-    "get started", "начать", "почати", "empezar", "commencer", "starten", "começar", "inizia", "ابدأ", "शुरू करें", "开始使用"
+    "get started",
+    "начать"
 )
 
 internal fun AppStrings.introReplayTitle(): String = pick(
-    "interactive gesture tour", "гид по жестам и фишкам", "гід по жестах і фішках",
-    "guía interactiva de gestos", "guide interactif des gestes", "interaktive gesten-tour",
-    "guia interativo de gestos", "tour interattivo dei gesti", "جولة الإيماءات التفاعلية",
-    "इंटरैक्टिव जेस्चर टूर", "交互式手势指南"
+    "interactive gesture tour",
+    "гид по жестам и фишкам"
 )
 
 internal fun AppStrings.introReplaySubtitle(): String = pick(
-    "quick visual walkthrough of hidden gestures", "короткий обзор неочевидных возможностей", "короткий огляд неочевидних можливостей",
-    "recorrido visual de gestos ocultos", "aperçu visuel des gestes cachés", "kurzer überblick über versteckte gesten",
-    "visão rápida dos gestos ocultos", "rapida guida ai gesti nascosti", "نظرة سريعة على الإيماءات المخفية",
-    "छिपे हुए जेस्चर की त्वरित झलक", "快速了解隐藏手势与技巧"
+    "quick visual walkthrough of hidden gestures",
+    "короткий обзор неочевидных возможностей"
 )
 
 internal fun AppStrings.introSlide1Title(): String = pick(
-    "swipe on backspace", "свайп по backspace", "свайп по backspace",
-    "deslizar en retroceso", "glisser sur retour", "auf löschtaste wischen",
-    "deslizar no apagar", "scorri su cancella", "اسحب على مفتاح الحذف",
-    "बैकस्पेस पर स्वाइप", "在退格键上滑动"
+    "swipe on backspace",
+    "свайп по backspace"
 )
 
 internal fun AppStrings.introSlide1Desc(): String = pick(
     "slide left to delete word by word, then slide right without lifting to restore what you just removed.",
-    "тяните влево для удаления по словам, а вправо не отрывая палец — чтобы мгновенно вернуть удалённое.",
-    "тягніть ліворуч для видалення по словах, а праворуч не відриваючи палець — щоб миттєво повернути видалене.",
-    "desliza a la izquierda para borrar palabras, y a la derecha sin soltar para restaurarlas.",
-    "glissez à gauche pour effacer par mot, puis à droite sans lever le doigt pour restaurer.",
-    "nach links wischen zum wortweisen löschen, ohne absetzen nach rechts zum wiederherstellen.",
-    "deslize para a esquerda para apagar palavras e para a direita sem soltar para restaurar.",
-    "scorri a sinistra per cancellare parole e a destra senza alzare il dito per ripristinare.",
-    "اسحب لليسار لحذف الكلمات، ولليمين دون رفع إصبعك لاستعادتها فوراً.",
-    "शब्दों को मिटाने के लिए बाएँ स्वाइप करें, और वापस लाने के लिए बिना उंगली उठाए दाएँ स्वाइप करें।",
-    "向左滑动可逐词删除，不松手向右滑动即可立即恢复。"
+    "тяните влево для удаления по словам, а вправо не отрывая палец — чтобы мгновенно вернуть удалённое."
 )
 
 internal fun AppStrings.introSlide2Title(): String = pick(
-    "quick symbols on 123", "быстрые символы на 123", "швидкі символи на 123",
-    "símbolos rápidos en 123", "symboles rapides sur 123", "schnellsymbole auf 123",
-    "símbolos rápidos em 123", "simboli rapidi su 123", "رموز سريعة على 123",
-    "123 पर त्वरित प्रतीक", "123 快捷符号"
+    "quick symbols on 123",
+    "быстрые символы на 123"
 )
 
 internal fun AppStrings.introSlide2Desc(): String = pick(
     "hold 123 to pop up quick symbols without leaving letters — just like alternate characters on letter keys.",
-    "удерживайте 123 для мгновенной вставки * \" ` без переключения раскладки — как альт-символы на буквах.",
-    "утримуйте 123 для миттєвої вставки * \" ` без перемикання розкладки — як альт-символи на літерах.",
-    "mantén 123 para insertar símbolos rápidos sin salir de las letras.",
-    "maintenez 123 pour afficher les symboles rapides sans quitter les lettres.",
-    "123 gedrückt halten für schnellsymbole ohne die buchstabenebene zu verlassen.",
-    "segure 123 para inserir símbolos rápidos sem sair das letras.",
-    "tieni 123 per inserire simboli rapidi senza lasciare le lettere.",
-    "اضغط مطولاً على 123 لإدراج الرموز السريعة دون مغادرة الحروف.",
-    "अक्षरों से बाहर निकले बिना त्वरित प्रतीकों के लिए 123 दबाकर रखें।",
-    "长按 123 即可弹出快捷符号条，无需切换键盘页面。"
+    "удерживайте 123 для мгновенной вставки * \" ` без переключения раскладки — как альт-символы на буквах."
 )
 
 internal fun AppStrings.introSlide3Title(): String = pick(
-    "spacebar trackpad & language", "пробел: язык и курсор", "пробіл: мова і курсор",
-    "espacio: idioma y cursor", "espace : langue et curseur", "leertaste: sprache & cursor",
-    "espaço: idioma e cursor", "spazio: lingua e cursore", "المسافة: اللغة والمؤشر",
-    "स्पेसबार: भाषा और कर्सर", "空格键：语言与光标"
+    "spacebar trackpad & language",
+    "пробел: язык и курсор"
 )
 
 internal fun AppStrings.introSlide3Desc(): String = pick(
     "swipe across the spacebar to switch languages, or hold it to scrub the cursor and toggle modes.",
-    "свайпайте пробел влево/вправо для смены языка или удерживайте, чтобы двигать курсор и менять режим.",
-    "свайпайте пробіл ліворуч/праворуч для зміни мови або утримуйте, щоб рухати курсор і змінювати режим.",
-    "desliza el espacio para cambiar de idioma o mantenlo para mover el cursor.",
-    "glissez sur l'espace pour changer de langue ou maintenez pour déplacer le curseur.",
-    "über die leertaste wischen zum sprachwechsel oder gedrückt halten für den cursor.",
-    "deslize no espaço para trocar o idioma ou segure para mover o cursor.",
-    "scorri sullo spazio per cambiare lingua o tieni premuto per muovere il cursore.",
-    "اسحب على المسافة لتبديل اللغة أو اضغط مطولاً لتحريك المؤشر.",
-    "भाषा बदलने के लिए स्पेस स्वाइप करें, या कर्सर घुमाने के लिए दबाकर रखें।",
-    "左右滑动空格键切换语言，长按空格可精准移动光标或切换模式。"
+    "свайпайте пробел влево/вправо для смены языка или удерживайте, чтобы двигать курсор и менять режим."
 )
 
 internal fun AppStrings.introSlide4Title(): String = pick(
-    "top bar dual actions", "двойные действия в топ-баре", "подвійні дії в топ-барі",
-    "acciones dobles en barra superior", "double action barre haute", "doppelfunktionen obere leiste",
-    "ações duplas na barra superior", "doppie azioni barra superiore", "إجراءات مزدوجة في الشريط العلوي",
-    "ऊपरी पट्टी में दोहरी क्रियाएं", "顶栏双重操作"
+    "top bar dual actions",
+    "двойные действия в топ-баре"
 )
 
 internal fun AppStrings.introSlide4Desc(): String = pick(
     "tap any top-bar button for its primary tool, or press and hold to trigger a custom secondary action.",
-    "короткое нажатие открывает инструмент, а долгое удержание любой кнопки запускает второе настраиваемое действие.",
-    "коротке натискання відкриває інструмент, а довге утримання будь-якої кнопки запускає другу налаштовувану дію.",
-    "toca cualquier botón para su función principal o mantén pulsado para la acción secundaria.",
-    "appuyez pour l'outil principal, ou maintenez pour déclencher une action secondaire.",
-    "kurz tippen für das hauptwerkzeug, gedrückt halten für eine zweite aktion.",
-    "toque para a ferramenta principal ou segure para uma ação secundária.",
-    "tocca per lo strumento principale o tieni premuto per un'azione secondaria.",
-    "انقر للأداة الأساسية، أو اضغط مطولاً لتنفيذ إجراء ثانوي مخصص.",
-    "मुख्य टूल के लिए टैप करें, या दूसरी क्रिया के लिए दबाकर रखें।",
-    "轻点顶栏按钮打开主工具，长按可触发自定义快捷操作。"
+    "короткое нажатие открывает инструмент, а долгое удержание любой кнопки запускает второе настраиваемое действие."
 )
 
 internal fun AppStrings.introSlide5Title(): String = pick(
-    "smart clipboard manager", "умный буфер обмена", "розумний буфер обміну",
-    "portapapeles inteligente", "presse-papiers intelligent", "intelligente zwischenablage",
-    "área de transferência inteligente", "gestore appunti intelligente", "مدير الحافظة الذكي",
-    "स्मार्ट क्लिपबोर्ड प्रबंधक", "智能剪贴板"
+    "smart clipboard manager",
+    "умный буфер обмена"
 )
 
 internal fun AppStrings.introSlide5Desc(): String = pick(
     "press and hold any clip to pin it, or swipe right to reveal the delete button.",
-    "удерживайте запись, чтобы закрепить её навсегда, или смахните вправо для быстрого удаления.",
-    "утримуйте запис, щоб закріпити його назавжди, або змахніть праворуч для швидкого видалення.",
-    "mantén cualquier elemento para fijarlo, o desliza a la derecha para eliminarlo.",
-    "maintenez un élément pour l'épingler, ou glissez à droite pour le supprimer.",
-    "eintrag halten zum anheften oder nach rechts wischen zum löschen.",
-    "segure qualquer item para fixar, ou deslize para a direita para excluir.",
-    "tieni premuto un elemento per fissarlo o scorri a destra per eliminarlo.",
-    "اضغط مطولاً على أي نص لتثبيته، أو اسحب لليمين لحذفه.",
-    "क्लिप को पिन करने के लिए दबाकर रखें, या हटाने के लिए दाएँ स्वाइप करें।",
-    "长按任意剪贴项可置顶，向右滑动可快速删除。"
+    "удерживайте запись, чтобы закрепить её навсегда, или смахните вправо для быстрого удаления."
 )
 
 internal fun AppStrings.introSlide6Title(): String = pick(
-    "floating card & snap dock", "плавающий режим и стыковка", "плаваючий режим і стикування",
-    "tarjeta flotante y acople", "carte flottante et ancrage", "schwebekarte & andocken",
-    "cartão flutuante e encaixe", "scheda mobile e aggancio", "الوضع العائم والتثبيت",
-    "फ़्लोटिंग कार्ड और डॉक", "悬浮键盘与贴靠"
+    "floating card & snap dock",
+    "плавающий режим и стыковка"
 )
 
 internal fun AppStrings.introSlide6Desc(): String = pick(
     "drag the bottom pill to float anywhere on screen, or pull down until it snaps back into place.",
-    "перетаскивайте клавиатуру за нижнюю ручку в любое место экрана или потяните вниз до щелчка для возврата.",
-    "перетягуйте клавіатуру за нижню ручку в будь-яке місце екрана або потягніть донизу до клацання для повернення.",
-    "arrastra la barra inferior para mover el teclado o tira hacia abajo para acoplarlo.",
-    "glissez la poignée inférieure pour déplacer le clavier ou tirez vers le bas pour l'ancrer.",
-    "ziehe am unteren griff zum freien platzieren oder nach unten bis er einrastet.",
-    "arraste a alça inferior para mover o teclado ou puxe para baixo para encaixar.",
-    "trascina la barra in basso per spostare la tastiera o tira giù per agganciarla.",
-    "اسحب المقبض السفلي لتحريك اللوحة في أي مكان أو اسحب للأسفل لتثبيتها.",
-    "स्क्रीन पर कहीं भी ले जाने के लिए निचले हैंडल को खींचें, या वापस डॉक करने के लिए नीचे खींचें।",
-    "拖动底部把手可自由悬浮移动键盘，向下拉到底即可吸附归位。"
+    "перетаскивайте клавиатуру за нижнюю ручку в любое место экрана или потяните вниз до щелчка для возврата."
 )
 
-internal fun AppStrings.introDemoTopTap(): String = pick("tap → clipboard", "нажатие → буфер обмена", "натиск → буфер обміну", "toque → portapapeles", "appui → presse-papiers", "tipp → zwischenablage", "toque → área transf.", "tocco → appunti", "نقر → الحافظة", "टैप → क्लिपबोर्ड", "轻点 → 剪贴板")
-internal fun AppStrings.introDemoTopHold(): String = pick("hold → secondary action", "удержание → второе действие", "утримання → друга дія", "mantener → 2ª acción", "maintenir → 2e action", "halten → zweitaktion", "segurar → 2ª ação", "tieni → 2ª azione", "ضغط → إجراء ثانوي", "होल्ड → दूसरी क्रिया", "长按 → 第二动作")
-internal fun AppStrings.introDemoClip1(): String = pick("hold to pin clip", "закрепить удержанием", "закріпити утриманням", "mantén para fijar", "maintenir pour épingler", "halten zum anheften", "segure para fixar", "tieni per fissare", "اضغط للتثبيت", "पिन करने के लिए दबाएं", "长按置顶")
-internal fun AppStrings.introDemoClip2(): String = pick("swipe right → delete", "свайп вправо → удалить", "свайп праворуч → видалити", "desliza → eliminar", "glisser → supprimer", "rechts wischen → löschen", "deslize → excluir", "scorri → elimina", "اسحب يميناً → حذف", "दाएँ स्वाइप → हटाएं", "右滑 → 删除")
+internal fun AppStrings.introDemoTopTap(): String = pick("tap → clipboard", "нажатие → буфер обмена")
+internal fun AppStrings.introDemoTopHold(): String = pick("hold → secondary action", "удержание → второе действие")
+internal fun AppStrings.introDemoClip1(): String = pick("hold to pin clip", "закрепить удержанием")
+internal fun AppStrings.introDemoClip2(): String = pick("swipe right → delete", "свайп вправо → удалить")
 
-internal fun AppStrings.backupExportedMsg(): String = pick("backup exported", "бэкап сохранён", "бекап збережено", "respaldo guardado", "sauvegarde exportée", "backup exportiert", "backup salvo", "backup esportato", "تم تصدير النسخة", "बैकअप सहेजा गया", "备份已导出")
-internal fun AppStrings.backupExportFailedMsg(): String = pick("export failed", "ошибка экспорта", "помилка експорту", "error al exportar", "échec de l'export", "export fehlgeschlagen", "falha ao exportar", "errore esportazione", "فشل التصدير", "एक्सपोर्ट विफल", "导出失败")
+internal fun AppStrings.backupExportedMsg(): String = pick("backup exported", "бэкап сохранён")
+internal fun AppStrings.backupExportFailedMsg(): String = pick("export failed", "ошибка экспорта")
 internal fun AppStrings.backupRestoredMsg(applied: Int, skipped: Int): String = pick(
     if (skipped > 0) "restored $applied settings · $skipped skipped" else "restored $applied settings",
-    if (skipped > 0) "восстановлено $applied настроек · пропущено $skipped" else "восстановлено $applied настроек",
-    if (skipped > 0) "відновлено $applied налаштувань · пропущено $skipped" else "відновлено $applied налаштувань",
-    if (skipped > 0) "restaurados $applied ajustes · $skipped omitidos" else "restaurados $applied ajustes",
-    if (skipped > 0) "$applied réglages restaurés · $skipped ignorés" else "$applied réglages restaurés",
-    if (skipped > 0) "$applied einstellungen wiederhergestellt · $skipped übersprungen" else "$applied einstellungen wiederhergestellt",
-    if (skipped > 0) "$applied ajustes restaurados · $skipped ignorados" else "$applied ajustes restaurados",
-    if (skipped > 0) "$applied impostazioni ripristinate · $skipped saltate" else "$applied impostazioni ripristinate",
-    if (skipped > 0) "تمت استعادة $applied إعداداً · تخطي $skipped" else "تمت استعادة $applied إعداداً",
-    if (skipped > 0) "$applied सेटिंग्स बहाल · $skipped छोड़ी गईं" else "$applied सेटिंग्स बहाल",
-    if (skipped > 0) "已恢复 $applied 项设置 · 跳过 $skipped 项" else "已恢复 $applied 项设置"
+    if (skipped > 0) "восстановлено $applied настроек · пропущено $skipped" else "восстановлено $applied настроек"
 )
-internal fun AppStrings.backupInvalidMsg(): String = pick("invalid backup file", "неверный файл бэкапа", "невірний файл бекапу", "archivo de respaldo inválido", "fichier de sauvegarde invalide", "ungültige backup-datei", "arquivo de backup inválido", "file di backup non valido", "ملف نسخ احتياطي غير صالح", "अमान्य बैकअप फ़ाइल", "无效的备份文件")
-internal fun AppStrings.emojiFontDownloadFailedMsg(): String = pick("failed to download apple emoji font", "не удалось скачать шрифт apple emoji", "не вдалося завантажити шрифт apple emoji", "error al descargar fuente emoji", "échec du téléchargement emoji", "emoji-schrift download fehlgeschlagen", "falha ao baixar fonte emoji", "download font emoji fallito", "فشل تنزيل خط الإيموجي", "इमोजी फ़ॉन्ट डाउनलोड विफल", "apple 表情字体下载失败")
-internal fun AppStrings.dictDownloadFailedMsg(title: String): String = pick("failed to download $title dictionary", "не удалось скачать словарь: $title", "не вдалося завантажити словник: $title", "error al descargar diccionario: $title", "échec téléchargement dictionnaire : $title", "wörterbuch-download fehlgeschlagen: $title", "falha ao baixar dicionário: $title", "download dizionario fallito: $title", "فشل تنزيل قاموس: $title", "शब्दकोश डाउनलोड विफल: $title", "词库下载失败：$title")
+internal fun AppStrings.backupInvalidMsg(): String = pick("invalid backup file", "неверный файл бэкапа")
+internal fun AppStrings.emojiFontDownloadFailedMsg(): String = pick(
+    "failed to download apple emoji font",
+    "не удалось скачать шрифт apple emoji"
+)
+internal fun AppStrings.dictDownloadFailedMsg(title: String): String = pick(
+    "failed to download $title dictionary",
+    "не удалось скачать словарь: $title"
+)
 
-internal fun AppStrings.introDemoWord1(): String = pick("hello", "привет", "привіт", "hola", "salut", "hallo", "olá", "ciao", "مرحبا", "नमस्ते", "你好")
-internal fun AppStrings.introDemoWord2(): String = pick("world", "мир", "світ", "mundo", "monde", "welt", "mundo", "mondo", "عالم", "दुनिया", "世界")
-internal fun AppStrings.introDemoLangSwitch(): String = pick("en  ⇄  ru", "ru  ⇄  en", "uk  ⇄  en", "es  ⇄  en", "fr  ⇄  en", "de  ⇄  en", "pt  ⇄  en", "it  ⇄  en", "ar  ⇄  en", "hi  ⇄  en", "zh  ⇄  en")
-internal fun AppStrings.introDemoCursor(): String = pick("←  cursor  →", "←  курсор  →", "←  курсор  →", "←  cursor  →", "←  curseur  →", "←  cursor  →", "←  cursor  →", "←  cursore  →", "←  مؤشر  →", "←  कर्सर  →", "←  光标  →")
-internal fun AppStrings.introDemoSpaceLabel(): String = pick("space", "пробел", "пробіл", "espacio", "espace", "leerzeichen", "espaço", "spazio", "مسافة", "स्पेस", "空格")
-internal fun AppStrings.introDemoTapOpen(): String = pick("tap → open", "нажатие → открыть", "натиск → відкрити", "toque → abrir", "appui → ouvrir", "tipp → öffnen", "toque → abrir", "tocco → apri", "نقر → فتح", "टैप → खोलें", "轻点 → 打开")
-internal fun AppStrings.introDemoHoldPastePin(): String = pick("hold → paste / pin", "удержание → вставить / закрепить", "утримання → вставити / закріпити", "mantener → pegar / fijar", "maintenir → coller / épingler", "halten → einfügen / anheften", "segurar → colar / fixar", "tieni → incolla / fissa", "ضغط → لصق / تثبيت", "होल्ड → पेस्ट / पिन", "长按 → 粘贴 / 置顶")
+internal fun AppStrings.introDemoWord1(): String = pick("hello", "привет")
+internal fun AppStrings.introDemoWord2(): String = pick("world", "мир")
+internal fun AppStrings.introDemoLangSwitch(): String = pick("en  ⇄  ru", "ru  ⇄  en")
+internal fun AppStrings.introDemoCursor(): String = pick("←  cursor  →", "←  курсор  →")
+internal fun AppStrings.introDemoSpaceLabel(): String = pick("space", "пробел")
+internal fun AppStrings.introDemoTapOpen(): String = pick("tap → open", "нажатие → открыть")
+internal fun AppStrings.introDemoHoldPastePin(): String = pick("hold → paste / pin", "удержание → вставить / закрепить")
 
 internal fun AppStrings.searchSettingsPlaceholder(): String = pick(
-    "search settings or test typing...", "поиск по настройкам или тест ввода...", "пошук по налаштуваннях або тест вводу...",
-    "buscar ajustes o probar...", "rechercher réglages ou tester...", "einstellungen suchen oder tippen...",
-    "buscar ajustes ou testar...", "cerca impostazioni o prova...", "ابحث في الإعدادات أو جرب الكتابة...",
-    "सेटिंग्स खोजें या टाइपिंग जांचें...", "搜索设置或测试输入..."
+    "search settings or test typing...",
+    "поиск по настройкам или тест ввода..."
 )
-internal fun AppStrings.searchClearDesc(): String = pick("clear search", "очистить поиск", "очистити пошук", "limpiar búsqueda", "effacer recherche", "suche löschen", "limpar busca", "pulisci ricerca", "مسح البحث", "खोज साफ़ करें", "清除搜索")
+internal fun AppStrings.searchClearDesc(): String = pick("clear search", "очистить поиск")
 internal fun AppStrings.searchNoResults(query: String): String = pick(
-    "no settings found for \"$query\"", "по запросу «$query» настройки не найдены", "за запитом «$query» налаштування не знайдено",
-    "sin ajustes para \"$query\"", "aucun réglage pour « $query »", "keine einstellungen für „$query“",
-    "nenhum ajuste para \"$query\"", "nessuna impostazione per \"$query\"", "لا توجد نتائج لـ «$query»",
-    "\"$query\" के लिए कोई सेटिंग नहीं मिली", "未找到与“$query”相关的设置"
+    "no settings found for \"$query\"",
+    "по запросу «$query» настройки не найдены"
 )
 internal fun AppStrings.searchTryKeywordsHint(): String = pick(
-    "try: glass, cursor, otp, haptic, backdrop, backup", "попробуйте: стекло, курсор, otp, вибро, фон, бекап", "спробуйте: скло, курсор, otp, вібро, фон, бекап",
-    "prueba: cristal, cursor, otp, vibración, fondo", "essayez : verre, curseur, otp, haptique, fond", "versuche: glas, cursor, otp, vibration, hintergrund",
-    "tente: vidro, cursor, otp, vibração, fundo", "prova: vetro, cursore, otp, vibrazione, sfondo", "جرب: زجاج، مؤشر، otp، اهتزاز، خلفية",
-    "आज़माएँ: ग्लास, कर्सर, otp, कंपन, बैकअप", "试试：玻璃、光标、otp、振动、背景、备份"
+    "try: glass, cursor, otp, haptic, backdrop, backup",
+    "попробуйте: стекло, курсор, otp, вибро, фон, бекап"
 )
-internal fun AppStrings.searchBlacklistTitle(): String = pick("word blacklist", "чёрный список слов", "чорний список слів", "lista negra", "liste noire", "sperrliste", "lista negra", "lista nera", "القائمة السوداء", "शब्द ब्लैकलिस्ट", "词库黑名单")
-internal fun AppStrings.searchDictionariesTitle(): String = pick("dictionaries & learning", "словари и обучение", "словники та навчання", "diccionarios y aprendizaje", "dictionnaires et apprentissage", "wörterbücher & lernen", "dicionários e aprendizado", "dizionari e apprendimento", "القواميس والتعلم", "शब्दकोश और सीखना", "词库与学习")
+internal fun AppStrings.searchBlacklistTitle(): String = pick("word blacklist", "чёрный список слов")
+internal fun AppStrings.searchDictionariesTitle(): String = pick("dictionaries & learning", "словари и обучение")

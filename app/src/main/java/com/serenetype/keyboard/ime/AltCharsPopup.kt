@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -318,6 +319,8 @@ internal fun AltCharsPopup(
                         animationSpec = spring(dampingRatio = 0.85f, stiffness = 520f),
                         label = "AltCellScale"
                     )
+                    val latestOnSelectAlt by rememberUpdatedState(onSelectAlt)
+                    val latestOnDismiss by rememberUpdatedState(onDismiss)
                     Box(
                         modifier = Modifier
                             .size(40.dp)
@@ -325,8 +328,8 @@ internal fun AltCharsPopup(
                             .clip(RoundedCornerShape(10.dp))
                             .pointerInput(alt) {
                                 detectTapGestures(onTap = {
-                                    onSelectAlt(alt)
-                                    onDismiss()
+                                    latestOnSelectAlt(alt)
+                                    latestOnDismiss()
                                 })
                             },
                         contentAlignment = Alignment.Center

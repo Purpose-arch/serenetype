@@ -394,7 +394,7 @@ fun InteractiveSymbolEditor(
                             val clean = input.filter { !it.isWhitespace() }
                             dialogInput = if (allowMultiChar) clean else lastGrapheme(clean)
                         },
-                        label = if (allowMultiChar) when { str === AppStrings.RU -> "символ или короткий текст"; str === AppStrings.UK -> "символ або короткий текст"; else -> "symbol or short text" } else when { str === AppStrings.RU -> "один символ"; str === AppStrings.UK -> "один символ"; else -> "single symbol" },
+                        label = if (allowMultiChar) (if (str === AppStrings.RU) "символ или короткий текст" else "symbol or short text") else (if (str === AppStrings.RU) "один символ" else "single symbol"),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )

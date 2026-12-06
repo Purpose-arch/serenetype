@@ -97,6 +97,9 @@ internal fun Sym123KeyCap(
     val latestQuickSymbols by rememberUpdatedState(quickSymbols)
     val latestOnTapSwitch by rememberUpdatedState(onTapSwitch)
     val latestOnCommitSymbol by rememberUpdatedState(onCommitSymbol)
+    val latestOnHaptic by rememberUpdatedState(onHaptic)
+    val latestOnShowOverlayChange by rememberUpdatedState(onShowOverlayChange)
+    val latestOnSelectedIdxChange by rememberUpdatedState(onSelectedIdxChange)
 
     val padPx = with(density) { 6.dp.toPx() }
     val tapSlopPx = with(density) { 18.dp.toPx() }
@@ -182,7 +185,7 @@ internal fun Sym123KeyCap(
                             try {
                                 val up = waitForUpOrCancellation()
                                 if (up != null) {
-                                    onHaptic()
+                                    latestOnHaptic()
                                     latestOnTapSwitch()
                                 }
                             } finally {
@@ -190,19 +193,19 @@ internal fun Sym123KeyCap(
                             }
                         } else {
                             var overlayOpenedInGesture = false
-                            onShowOverlayChange(false)
-                            onSelectedIdxChange(-1)
+                            latestOnShowOverlayChange(false)
+                            latestOnSelectedIdxChange(-1)
                             val downRootPos = keyRootOrigin + down.position
                             lastTrackedRootPos = downRootPos
 
                             val holdJob = scope.launch {
                                 delay(latestDelayMs.toLong())
                                 overlayOpenedInGesture = true
-                                onHaptic()
-                                onShowOverlayChange(true)
+                                latestOnHaptic()
+                                latestOnShowOverlayChange(true)
                                 val newIdx = computeSelection(lastTrackedRootPos, latestOverlayBounds, syms)
                                 if (newIdx != latestSelectedIdx) {
-                                    onSelectedIdxChange(newIdx)
+                                    latestOnSelectedIdxChange(newIdx)
                                 }
                             }
 
@@ -215,8 +218,8 @@ internal fun Sym123KeyCap(
                                     if (latestShowOverlay) {
                                         val newIdx = computeSelection(lastTrackedRootPos, latestOverlayBounds, syms)
                                         if (newIdx != latestSelectedIdx) {
-                                            onSelectedIdxChange(newIdx)
-                                            if (newIdx >= 0) onHaptic()
+                                            latestOnSelectedIdxChange(newIdx)
+                                            if (newIdx >= 0) latestOnHaptic()
                                         }
                                     }
                                 }
@@ -224,7 +227,7 @@ internal fun Sym123KeyCap(
                                 val chosenIdx = latestSelectedIdx
                                 val chosen = if (wasOverlay && chosenIdx in syms.indices) syms[chosenIdx] else null
                                 if (!wasOverlay) {
-                                    onHaptic()
+                                    latestOnHaptic()
                                     latestOnTapSwitch()
                                 } else if (chosen != null) {
                                     latestOnCommitSymbol(chosen)
