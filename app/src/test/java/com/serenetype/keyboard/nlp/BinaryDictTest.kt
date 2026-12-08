@@ -83,4 +83,21 @@ class BinaryDictTest {
         val priors = dict.getNextCharPriors("ser")
         assertTrue((priors['e'] ?: 0f) > (priors['v'] ?: 0f))
     }
+
+    @Test
+    fun collectWordsByStartEnd_filtersCorrectly() {
+        val file = tempFolder.newFile("glide_corpus.sdict")
+        val words = mapOf(
+            "hello" to 10000,
+            "hero" to 5000,
+            "help" to 8000,
+            "world" to 9000,
+            "привет" to 12000
+        )
+        assertTrue(BinaryDict.buildFromWordFreqs(words, file))
+        val dict = BinaryDict.open(file)!!
+
+        val res = dict.collectWordsByStartEnd(setOf('h', 'g'), setOf('o', 'p'))
+        assertEquals(listOf("hello" to 10000, "help" to 8000, "hero" to 5000), res)
+    }
 }

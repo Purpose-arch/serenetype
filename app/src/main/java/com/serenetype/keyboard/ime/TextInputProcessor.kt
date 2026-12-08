@@ -3,18 +3,25 @@ package com.serenetype.keyboard.ime
 import android.icu.text.BreakIterator
 import android.os.SystemClock
 import android.text.InputType
+import android.content.Intent
 import android.view.KeyEvent
+import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import com.serenetype.keyboard.data.CandidateBarMode
 import com.serenetype.keyboard.data.DictionaryEngine
+import com.serenetype.keyboard.data.EmojiSearchIndex
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SmartTapMode
 import com.serenetype.keyboard.input.ComposingSession
 import com.serenetype.keyboard.input.EditorWindowCache
 import com.serenetype.keyboard.input.LastCorrection
+import com.serenetype.keyboard.input.InlineMathEvaluator
+import com.serenetype.keyboard.input.TextCaseHelper
 import com.serenetype.keyboard.input.TouchBiasStore
+import com.serenetype.keyboard.gesture.GlidePoint
+import com.serenetype.keyboard.gesture.KeyGeometry
 import com.serenetype.keyboard.nlp.PinyinEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +58,8 @@ internal class TextInputProcessor(
     private val graphemeIterator by lazy { BreakIterator.getCharacterInstance() }
     private var pendingSmartSpace = false
     private var autoInsertedSpaceAfterPunct = false
+    private var lastGlideWord: String? = null
+    private var lastGlideFullCommitted: String? = null
 
     private var lastSelfEditUptimeMs: Long = 0L
     private var lastSpaceTime = 0L
@@ -110,6 +119,8 @@ internal class TextInputProcessor(
         session.resetAll()
         pendingSmartSpace = false
         autoInsertedSpaceAfterPunct = false
+        lastGlideWord = null
+        lastGlideFullCommitted = null
         if (clearUndo) {
             editorCache.invalidate()
             undoStack.clear()
@@ -171,6 +182,8 @@ internal class TextInputProcessor(
     fun onWordFinishedByExternal(commitEmoji: String? = null) {
         pendingSmartSpace = false
         autoInsertedSpaceAfterPunct = false
+        lastGlideWord = null
+        lastGlideFullCommitted = null
         val hadWord = session.currentWord.isNotEmpty()
         session.finishWord(null)
         session.lastCorrection = null
@@ -194,6 +207,8 @@ internal class TextInputProcessor(
         session.resetAll()
         pendingSmartSpace = false
         autoInsertedSpaceAfterPunct = false
+        lastGlideWord = null
+        lastGlideFullCommitted = null
         clearCandidates()
         icProvider()?.let { ic ->
             markSelfEdit()
@@ -248,6 +263,15 @@ internal class TextInputProcessor(
         val p2 = session.prevWord2
         val lang = cfg.activeLanguage
         if (word.isEmpty()) {
+            val ic = icProvider()
+            val beforeCursor = if (ic != null) editorCache.getBefore(40, ic) else ""
+            val mathEval = InlineMathEvaluator.evaluateBeforeCursor(beforeCursor)
+            if (mathEval != null) {
+                val mathChip = InlineMathEvaluator.formatCandidateChip(mathEval.second)
+                hasCandidates = true
+                onCandidatesChanged(listOf(mathChip))
+                return
+            }
             if (cfg.candidateBarMode == CandidateBarMode.DYNAMIC) {
                 if (hasCandidates) {
                     hasCandidates = false
@@ -289,7 +313,7 @@ internal class TextInputProcessor(
                 val secLang = if (cfg.bilingualSuggestionsEnabled && cfg.enabledLanguages.size >= 2) {
                     cfg.enabledLanguages.firstOrNull { it != lang }
                 } else null
-                dictionary.suggestCandidates(
+                val base = dictionary.suggestCandidates(
                     word = word,
                     lang = lang,
                     prevWord1 = p1,
@@ -300,6 +324,10 @@ internal class TextInputProcessor(
                     maxResults = 3,
                     secondaryLang = secLang
                 )
+                val emoji = if (word.length >= 3) EmojiSearchIndex.matchExactKeyword(word) else null
+                if (emoji != null && emoji !in base) {
+                    (base.take(2) + emoji)
+                } else base
             }
             if (gen == candidateGen) {
                 hasCandidates = res.isNotEmpty()
@@ -308,11 +336,53 @@ internal class TextInputProcessor(
         }
     }
 
+    fun tryCycleSelectedCase(): Boolean {
+        val ic = icProvider() ?: return false
+        val selected = runCatching { ic.getSelectedText(0)?.toString() }.getOrNull()
+        if (selected.isNullOrEmpty()) return false
+        val cycled = TextCaseHelper.cycleCase(selected)
+        if (cycled == selected) return false
+        val extracted = runCatching { ic.getExtractedText(ExtractedTextRequest(), 0) }.getOrNull()
+        val selStart = if (extracted != null && extracted.selectionStart >= 0 && extracted.selectionEnd >= 0) {
+            minOf(extracted.selectionStart, extracted.selectionEnd)
+        } else -1
+        markSelfEdit()
+        ic.beginBatchEdit()
+        ic.commitText(cycled, 1)
+        if (selStart >= 0) {
+            ic.setSelection(selStart, selStart + cycled.length)
+        }
+        ic.endBatchEdit()
+        editorCache.invalidate()
+        pushUndo(selected, cycled)
+        return true
+    }
+
     fun handleCandidateClick(cand: String) {
         val cfg = configProvider()
         hapticHelper.perform(cfg)
         val ic = icProvider() ?: return
+        val mathResult = InlineMathEvaluator.parseCandidateResult(cand)
+        if (mathResult != null) {
+            val before = runCatching { ic.getTextBeforeCursor(40, 0)?.toString() }.getOrNull().orEmpty()
+            val eval = InlineMathEvaluator.evaluateBeforeCursor(before)
+            if (eval != null) {
+                markSelfEdit()
+                ic.beginBatchEdit()
+                ic.deleteSurroundingText(eval.first.length, 0)
+                ic.commitText(eval.second, 1)
+                ic.endBatchEdit()
+                editorCache.onDeleteSurrounding(eval.first.length)
+                editorCache.onCommitText(eval.second)
+                pushUndo(eval.first, eval.second)
+                clearCandidates()
+                return
+            }
+        }
         val cur = session.currentWord
+        val glideWord = lastGlideWord
+        lastGlideWord = null
+        lastGlideFullCommitted = null
         markSelfEdit()
         ic.beginBatchEdit()
         var deletedCur = ""
@@ -331,6 +401,12 @@ internal class TextInputProcessor(
             val before = runCatching { ic.getTextBeforeCursor(cur.length, 0)?.toString() }.getOrNull()
             if (before != null && before.equals(cur, ignoreCase = true)) {
                 ic.deleteSurroundingText(cur.length, 0)
+                deletedCur = before
+            }
+        } else if (!glideWord.isNullOrEmpty()) {
+            val before = runCatching { ic.getTextBeforeCursor(glideWord.length, 0)?.toString() }.getOrNull()
+            if (before != null && before == glideWord) {
+                ic.deleteSurroundingText(glideWord.length, 0)
                 deletedCur = before
             }
         }
@@ -356,6 +432,8 @@ internal class TextInputProcessor(
     }
 
     fun handleCharInput(ch: String, touchX: Float?, touchY: Float?) {
+        lastGlideWord = null
+        lastGlideFullCommitted = null
         val config = configProvider()
         hapticHelper.perform(config)
         val isPassword = isPasswordProvider()
@@ -518,10 +596,143 @@ internal class TextInputProcessor(
         }
     }
 
+
+
+    private fun applyRetroactiveFixIfNeeded(
+        ic: InputConnection,
+        prevWord: String?,
+        currentWord: String,
+        earlierWord: String?,
+        lang: String
+    ) {
+        if (prevWord.isNullOrBlank() || isPasswordProvider() || isNoSuggestionsProvider()) return
+        val fixedPrev = dictionary.checkRetroactiveCorrection(
+            prevWord = prevWord,
+            currentWord = currentWord,
+            earlierWord = earlierWord,
+            lang = lang
+        ) ?: return
+        if (fixedPrev == prevWord) return
+        val before = runCatching { ic.getTextBeforeCursor(80, 0)?.toString() }.getOrNull() ?: return
+        val expectedSuffix = "$prevWord $currentWord"
+        val idx = before.lastIndexOf(expectedSuffix, ignoreCase = true)
+        if (idx < 0) return
+        val tailAfter = before.substring(idx + expectedSuffix.length)
+        if (tailAfter.length > 2) return
+        val deleteCount = before.length - idx
+        val replacement = "$fixedPrev $currentWord$tailAfter"
+        markSelfEdit()
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(deleteCount, 0)
+        ic.commitText(replacement, 1)
+        ic.endBatchEdit()
+        editorCache.invalidate()
+    }
+
+    fun handleGlideSwipe(
+        points: List<GlidePoint>,
+        keyGeometries: Map<Char, KeyGeometry>,
+        avgKeyWidthPx: Float
+    ) {
+        if (isPasswordProvider() || isNoSuggestionsProvider()) return
+        if (points.size < 2 || keyGeometries.isEmpty() || avgKeyWidthPx <= 1f) return
+        val cfg = configProvider()
+        if (!cfg.glideTypingEnabled) return
+        val lang = cfg.activeLanguage
+        if (lang == "zh") return
+
+        if (session.currentWord.isNotEmpty()) {
+            onWordFinishedByExternal()
+        }
+        val shift = shiftStateProvider()
+        val p1 = session.prevWord1
+        val p2 = session.prevWord2
+
+        scope.launch {
+            val rawCands = withContext(Dispatchers.Default) {
+                dictionary.decodeGlide(
+                    rawPoints = points,
+                    keyGeometries = keyGeometries,
+                    avgKeyWidthPx = avgKeyWidthPx,
+                    lang = lang,
+                    prevWord1 = p1,
+                    prevWord2 = p2,
+                    secondaryLanguages = cfg.enabledLanguages,
+                    limit = 5
+                )
+            }
+            if (rawCands.isEmpty()) return@launch
+            val ic = icProvider() ?: return@launch
+            val autoCapNow = !isPasswordProvider() && cfg.autoCap && shouldAutoCap()
+            val casedCands = rawCands.map { w ->
+                when {
+                    shift == 2 -> w.uppercase()
+                    shift == 1 || autoCapNow -> w.lowercase().replaceFirstChar { it.uppercase() }
+                    else -> w
+                }
+            }
+            val topWord = casedCands.first()
+            val before = runCatching { ic.getTextBeforeCursor(2, 0)?.toString() }.getOrNull().orEmpty()
+            val needsLeadingSpace = before.isNotEmpty() &&
+                !before.last().isWhitespace() &&
+                before.last() !in charArrayOf('(', '\"', '«', '\n', '\'')
+            val committed = if (needsLeadingSpace) " $topWord" else topWord
+
+            markSelfEdit()
+            ic.beginBatchEdit()
+            ic.finishComposingText()
+            ic.commitText(committed, 1)
+            ic.endBatchEdit()
+            onClearSelection()
+            editorCache.onCommitText(committed)
+            pushUndo("", committed)
+            applyRetroactiveFixIfNeeded(ic, prevWord = p1, currentWord = topWord, earlierWord = p2, lang = lang)
+            lastGlideWord = topWord
+            lastGlideFullCommitted = committed
+            pendingSmartSpace = false
+            autoInsertedSpaceAfterPunct = false
+
+            if (!isPasswordProvider() && !isIncognitoProvider()) {
+                dictionary.learnWord(topWord, lang, prevWord1 = p1, prevWord2 = p2)
+            }
+            session.finishWord(topWord, "")
+            if (cfg.candidateBarMode != CandidateBarMode.OFF) {
+                val stripCands = casedCands.take(3)
+                hasCandidates = stripCands.isNotEmpty()
+                onCandidatesChanged(stripCands)
+            }
+            if (shift == 1) {
+                onShiftStateChange(0)
+            }
+            hapticHelper.perform(cfg, isLightTick = true)
+        }
+    }
+
     fun handleBackspace() {
         val config = configProvider()
         hapticHelper.perform(config)
         val ic = icProvider() ?: return
+
+        val glideFull = lastGlideFullCommitted
+        if (glideFull != null) {
+            lastGlideWord = null
+            lastGlideFullCommitted = null
+            val beforeGlide = runCatching { ic.getTextBeforeCursor(glideFull.length, 0)?.toString() }.getOrNull()
+            if (beforeGlide == glideFull) {
+                markSelfEdit()
+                ic.deleteSurroundingText(glideFull.length, 0)
+                editorCache.onDeleteSurrounding(glideFull.length)
+                if (undoStack.lastOrNull()?.committed == glideFull) {
+                    undoStack.removeLast()
+                }
+                session.resetAll()
+                clearCandidates()
+                if (!isPasswordProvider() && config.autoCap && shouldAutoCap() && shiftStateProvider() == 0) {
+                    onShiftStateChange(1)
+                }
+                return
+            }
+        }
 
         val lc = session.lastCorrection
         if (lc != null) {
@@ -615,6 +826,8 @@ internal class TextInputProcessor(
     }
 
     fun handleDeleteWord() {
+        lastGlideWord = null
+        lastGlideFullCommitted = null
         val config = configProvider()
         hapticHelper.perform(config)
         session.resetAll()
@@ -642,6 +855,8 @@ internal class TextInputProcessor(
     }
 
     fun handleSpaceInput() {
+        lastGlideWord = null
+        lastGlideFullCommitted = null
         pendingSmartSpace = false
         autoInsertedSpaceAfterPunct = false
         val config = configProvider()
@@ -751,6 +966,37 @@ internal class TextInputProcessor(
             ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER, 0, 0, -1, 0, flags))
             ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER, 0, 0, -1, 0, flags))
             editorCache.onCommitText("\n")
+        }
+    }
+
+
+    fun handleTextEditCommand(cmd: TextEditCommand, select: Boolean) {
+        val ic = icProvider() ?: return
+        val now = SystemClock.uptimeMillis()
+        val meta = if (select) KeyEvent.META_SHIFT_ON else 0
+        fun sendKey(keyCode: Int, extraMeta: Int = 0) {
+            val m = meta or extraMeta
+            markSelfEdit()
+            ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, m))
+            ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0, m))
+            editorCache.invalidate()
+        }
+        when (cmd) {
+            TextEditCommand.UP -> sendKey(KeyEvent.KEYCODE_DPAD_UP)
+            TextEditCommand.DOWN -> sendKey(KeyEvent.KEYCODE_DPAD_DOWN)
+            TextEditCommand.LEFT -> sendKey(KeyEvent.KEYCODE_DPAD_LEFT)
+            TextEditCommand.RIGHT -> sendKey(KeyEvent.KEYCODE_DPAD_RIGHT)
+            TextEditCommand.WORD_LEFT -> sendKey(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.META_CTRL_ON)
+            TextEditCommand.WORD_RIGHT -> sendKey(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.META_CTRL_ON)
+            TextEditCommand.HOME -> sendKey(KeyEvent.KEYCODE_MOVE_HOME)
+            TextEditCommand.END -> sendKey(KeyEvent.KEYCODE_MOVE_END)
+            TextEditCommand.SELECT_ALL -> handleTopAction("SELECT_ALL")
+            TextEditCommand.COPY -> handleTopAction("COPY")
+            TextEditCommand.CUT -> handleTopAction("CUT")
+            TextEditCommand.PASTE -> handleTopAction("PASTE")
+            TextEditCommand.UNDO -> handleTopAction("UNDO")
+            TextEditCommand.REDO -> handleTopAction("REDO")
+            TextEditCommand.BACKSPACE -> handleBackspace()
         }
     }
 
@@ -1060,7 +1306,10 @@ internal class TextInputProcessor(
                 touchPoints = touches,
                 keyCenters = keyCentersMap,
                 avgKeyWidthPx = avgKeyWidthPx,
-                autocorrectMode = config.autocorrectMode
+                autocorrectMode = config.autocorrectMode,
+                wrongLayoutTargetLang = if (config.bilingualSuggestionsEnabled && config.enabledLanguages.size >= 2) {
+                    config.enabledLanguages.firstOrNull { it != config.activeLanguage }
+                } else null
             )
             if (suggestion != null && suggestion != word) {
                 markSelfEdit()

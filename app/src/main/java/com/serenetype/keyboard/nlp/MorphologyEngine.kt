@@ -132,13 +132,14 @@ internal object MorphologyEngine {
         for (suf in RU_VERB_ENDINGS_CONJ1) {
             if (word.length - suf.length < 2 || !word.endsWith(suf)) continue
             val stem = word.substring(0, word.length - suf.length)
-            if (hasBase(stem, RU_VERB_BASE_CONJ1, dict, minFreq = 50)) return true
+            val reqFreq = if (stem.length <= 3) 350 else 140
+            if (hasBase(stem, RU_VERB_BASE_CONJ1, dict, minFreq = reqFreq)) return true
             // -ова-/-ева- -> -у-/-ю- (e.g. пользуюсь -> пользоваться, рисую -> рисовать)
             if (stem.endsWith("у") || stem.endsWith("ю")) {
                 val ovaBase = stem.dropLast(1) + "ова"
                 val evaBase = stem.dropLast(1) + "ева"
-                if (hasBase(ovaBase, RU_VERB_BASE_CONJ1, dict, 50) ||
-                    hasBase(evaBase, RU_VERB_BASE_CONJ1, dict, 50)
+                if (hasBase(ovaBase, RU_VERB_BASE_CONJ1, dict, 140) ||
+                    hasBase(evaBase, RU_VERB_BASE_CONJ1, dict, 140)
                 ) return true
             }
             // Consonant alternations in present/future stem (пишу -> писать, скажу -> сказать)
@@ -147,7 +148,8 @@ internal object MorphologyEngine {
         for (suf in RU_VERB_ENDINGS_CONJ2) {
             if (word.length - suf.length < 2 || !word.endsWith(suf)) continue
             val stem = word.substring(0, word.length - suf.length)
-            if (hasBase(stem, RU_VERB_BASE_CONJ2, dict, minFreq = 50)) return true
+            val reqFreq = if (stem.length <= 3) 350 else 140
+            if (hasBase(stem, RU_VERB_BASE_CONJ2, dict, minFreq = reqFreq)) return true
             if (checkAlternationBase(stem, RU_VERB_BASE_CONJ2, dict)) return true
         }
 
@@ -155,24 +157,27 @@ internal object MorphologyEngine {
         for (suf in RU_ADJ_ENDINGS) {
             if (word.length - suf.length < 3 || !word.endsWith(suf)) continue
             val stem = word.substring(0, word.length - suf.length)
-            if (hasBase(stem, RU_ADJ_BASES, dict, minFreq = 50)) return true
+            val reqFreq = if (stem.length <= 3) 350 else 140
+            if (hasBase(stem, RU_ADJ_BASES, dict, minFreq = reqFreq)) return true
         }
 
         // 3. Nouns (including fleeting vowel stems: дня -> день, сна -> сон, окон -> окно)
         for (suf in RU_NOUN_ENDINGS) {
             if (word.length - suf.length < 2 || !word.endsWith(suf)) continue
             val stem = word.substring(0, word.length - suf.length)
-            if (stem.length >= 3 && hasBase(stem, RU_NOUN_BASES, dict, minFreq = 50)) return true
+            val reqFreq = if (stem.length <= 3) 400 else 160
+            if (stem.length >= 3 && hasBase(stem, RU_NOUN_BASES, dict, minFreq = reqFreq)) return true
             if (stem.length >= 2) {
+                val fleetFreq = if (stem.length <= 2) 220 else 140
                 val last = stem.last()
                 val beforeLast = stem.dropLast(1)
-                if (dict.getWordFrequency(beforeLast + "е" + last) >= 60 ||
-                    dict.getWordFrequency(beforeLast + "о" + last) >= 60 ||
-                    dict.getWordFrequency(beforeLast + "ё" + last) >= 60 ||
-                    dict.getWordFrequency(beforeLast + "е" + last + "ь") >= 60 ||
-                    dict.getWordFrequency(beforeLast + "о" + last + "ь") >= 60 ||
-                    dict.getWordFrequency(beforeLast + "е" + last + "а") >= 60 ||
-                    dict.getWordFrequency(beforeLast + "о" + last + "а") >= 60
+                if (dict.getWordFrequency(beforeLast + "е" + last) >= fleetFreq ||
+                    dict.getWordFrequency(beforeLast + "о" + last) >= fleetFreq ||
+                    dict.getWordFrequency(beforeLast + "ё" + last) >= fleetFreq ||
+                    dict.getWordFrequency(beforeLast + "е" + last + "ь") >= fleetFreq ||
+                    dict.getWordFrequency(beforeLast + "о" + last + "ь") >= fleetFreq ||
+                    dict.getWordFrequency(beforeLast + "е" + last + "а") >= fleetFreq ||
+                    dict.getWordFrequency(beforeLast + "о" + last + "а") >= fleetFreq
                 ) return true
             }
         }

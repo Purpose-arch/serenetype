@@ -20,3 +20,13 @@
     public static void checkExpressionValueIsNotNull(...);
     public static void checkReturnedValueIsNotNull(...);
 }
+
+# Vosk & JNA offline speech engine
+-keep class com.sun.jna.** { *; }
+-keep class * implements com.sun.jna.** { *; }
+-keep class org.vosk.** { *; }
+-dontwarn com.sun.jna.**
+-dontwarn java.awt.**
+-dontwarn javax.swing.**
+
+-assumenosideeffects class kotlinx.coroutines.internal.DebugProbesKt { *; }

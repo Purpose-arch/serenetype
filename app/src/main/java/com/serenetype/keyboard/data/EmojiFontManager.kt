@@ -60,7 +60,7 @@ object EmojiFontManager {
     }
 
     fun isDownloaded(context: Context): Boolean {
-        if (BuildConfig.IS_OFFLINE_BUILD) return true
+        if (BuildConfig.HAS_BUNDLED_APPLE_EMOJI) return true
         val f = fontFile(context)
         if (f.exists() && f.length() >= MIN_VALID_BYTES) return true
         return runCatching {

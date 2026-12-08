@@ -17,6 +17,8 @@ import com.serenetype.keyboard.data.EmojiSearchIndex
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.data.LanguageLayout
+import com.serenetype.keyboard.gesture.GlidePoint
+import com.serenetype.keyboard.gesture.KeyGeometry
 import com.serenetype.keyboard.input.TypingTimeRecorder
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
@@ -88,12 +90,16 @@ internal fun KeyboardLayersContent(
     onTogglePinClip: (String) -> Unit,
     onRemovePinnedClip: (String) -> Unit,
     onClearPinnedClips: () -> Unit,
+    onTextEditCommand: (TextEditCommand, Boolean) -> Unit = { _, _ -> },
+    glideAvailable: Boolean = false,
+    onGlideSwipe: (List<GlidePoint>, Map<Char, KeyGeometry>, Float) -> Unit = { _, _, _ -> },
     onHaptic: () -> Unit,
     onLightHaptic: () -> Unit
 ) {
     val panelGroup = when (layer) {
         KeyboardLayer.EMOJI -> PanelGroup.EMOJI
         KeyboardLayer.CLIPBOARD -> PanelGroup.CLIPBOARD
+        KeyboardLayer.TEXT_EDIT -> PanelGroup.TEXT_EDIT
         else -> PanelGroup.KEYS
     }
     AnimatedContent(
@@ -118,6 +124,15 @@ internal fun KeyboardLayersContent(
                     onEmojiClick = onEmoji,
                     onBackspace = onBackspace,
                     onDeleteWord = onDeleteWord,
+                    onBackToLetters = { onHaptic(); onSwitchLayer(KeyboardLayer.LETTERS) }
+                )
+            }
+
+            PanelGroup.TEXT_EDIT -> {
+                TextEditPanel(
+                    config = config,
+                    palette = palette,
+                    onCommand = onTextEditCommand,
                     onBackToLetters = { onHaptic(); onSwitchLayer(KeyboardLayer.LETTERS) }
                 )
             }
@@ -312,6 +327,8 @@ internal fun KeyboardLayersContent(
                                 val latestCb by rememberUpdatedState(onSwipeRestoreStep)
                                 remember { { if (!latestEmojiSearchActive) latestCb() } }
                             },
+                            glideAvailable = glideAvailable && !isEmojiSearchActive,
+                            onGlideSwipe = onGlideSwipe,
                             onShiftTap = onShiftTap,
                             onSwitchLayer = onSwitchLayer,
                             onHaptic = onHaptic

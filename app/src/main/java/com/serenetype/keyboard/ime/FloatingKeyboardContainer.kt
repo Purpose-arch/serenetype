@@ -51,10 +51,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.os.Build
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEventPass
+import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropModifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -71,6 +77,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.AnimationPreset
+import com.serenetype.keyboard.data.BottomBackdropType
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.OneHandedMode
@@ -112,6 +119,7 @@ internal fun FloatingKeyboardContainer(
     onUpdateFloatingPosition: (Float, Float) -> Unit,
     onFloatingDraggingChanged: (Boolean) -> Unit,
     onFloatingCardBoundsChanged: (Rect?) -> Unit,
+    onBackdropLightSample: ((BackdropLightSample) -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
     val densityForFloat = LocalDensity.current
@@ -253,7 +261,7 @@ internal fun FloatingKeyboardContainer(
         Modifier.fillMaxWidth()
     })
         .then(if (!isFloating && cardRadiusDp > 0f) Modifier.clip(cardShape) else Modifier)
-        .background(palette.trayBackground, cardShape)
+        .then(if (config.cardBackdropType == BottomBackdropType.NONE) Modifier.background(palette.trayBackground, cardShape) else Modifier)
         .then(
             if (cardRimBrush != null) {
                 if (showBottomStrip || isFloating) {
@@ -300,7 +308,72 @@ internal fun FloatingKeyboardContainer(
             } else Modifier
         )
 
-    Box(modifier = cardModifier) {
+    var backdropSize by remember { mutableStateOf(Size.Zero) }
+    var glassTouchPos by remember { mutableStateOf(Offset(-1f, -1f)) }
+    var glassTouchActive by remember { mutableStateOf(false) }
+    val glassTouchStrength by animateFloatAsState(
+        targetValue = if (glassTouchActive) 1f else 0f,
+        animationSpec = if (animEnabled) tween(if (glassTouchActive) 90 else 280, easing = SereneMotion.AppleEase) else tween(0),
+        label = "GlassTouchStrength"
+    )
+    val passiveGlassTouchMod = if (
+        config.realLiquidGlassEnabled &&
+        config.cardBackdropType != BottomBackdropType.NONE &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    ) {
+        Modifier.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val activeChange = event.changes.firstOrNull { it.pressed }
+                    if (activeChange != null) {
+                        val pos = activeChange.position
+                        if (!glassTouchActive || (pos - glassTouchPos).getDistanceSquared() >= 784f) {
+                            glassTouchPos = pos
+                        }
+                        if (!glassTouchActive) glassTouchActive = true
+                    } else if (glassTouchActive) {
+                        glassTouchActive = false
+                    }
+                }
+            }
+        }
+    } else Modifier
+
+    Box(modifier = cardModifier.then(passiveGlassTouchMod)) {
+        if (config.cardBackdropType != BottomBackdropType.NONE) {
+            val isGlassDark = palette.trayBackground.luminance() < 0.45f || palette.keyText.luminance() > 0.55f
+            val glassMod = rememberLiquidGlassBackdropModifier(
+                enabled = config.realLiquidGlassEnabled,
+                size = backdropSize,
+                cornerRadiusPx = cardRadiusPx,
+                blurDp = config.cardBackdropBlurDp.dp,
+                shape = cardShape,
+                isDark = isGlassDark,
+                touchPos = glassTouchPos,
+                touchStrength = glassTouchStrength,
+                thickness = 1.08f,
+            )
+            BackdropLayer(
+                backdropType = config.cardBackdropType,
+                colorArgb = config.cardBackdropColorArgb,
+                path = config.cardBackdropPath,
+                palette = palette,
+                smoothVideoLoop = config.smoothVideoLoop,
+                onLightSample = onBackdropLightSample,
+                modifier = Modifier
+                    .matchParentSize()
+                    .onSizeChanged { backdropSize = Size(it.width.toFloat(), it.height.toFloat()) }
+                    .then(glassMod)
+            )
+            if (config.cardBackdropDimAlpha > 0.01f) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(palette.trayBackground.copy(alpha = config.cardBackdropDimAlpha.coerceIn(0f, 0.85f)))
+                )
+            }
+        }
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 content()

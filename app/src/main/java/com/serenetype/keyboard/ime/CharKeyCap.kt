@@ -144,10 +144,14 @@ internal fun CharKeyCap(
         animationSpec = if (animEnabled && !externalTouchEnabled) tween(70) else tween(0),
         label = "CharPressBg"
     )
-    val rimBrush = remember(palette.glassRimTop, palette.glassRimBottom, palette.keyBorder) {
-        val top = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
-        val bot = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
-        Brush.verticalGradient(listOf(top, bot))
+    val rimBrush = remember(
+        palette.glassRimTop, palette.glassRimBottom, palette.keyBorder,
+        palette.glassIridescentTint, palette.glassBottomCaustic,
+    ) {
+        buildLiquidGlassRimBrush(palette)
+    }
+    val sheenBrush = remember(palette.keyInnerHighlight, palette.glassBottomCaustic) {
+        buildLiquidGlassSheenBrush(palette)
     }
 
     Box(
@@ -191,6 +195,12 @@ internal fun CharKeyCap(
                                     )
                                 }
                                 drawOutline(outline = outline, color = bg)
+                                drawLiquidGlassKeySheenOutline(
+                                    sheenBrush = sheenBrush,
+                                    innerHighlightColor = palette.keyInnerHighlight,
+                                    outline = outline,
+                                    isPressed = effectivePressed,
+                                )
                                 if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
                                     drawOutline(outline = outline, brush = rimBrush, style = borderStroke)
                                 }
@@ -212,6 +222,14 @@ internal fun CharKeyCap(
                                     topLeft = Offset.Zero,
                                     size = size,
                                     cornerRadius = cr
+                                )
+                                drawLiquidGlassKeySheenRoundRect(
+                                    sheenBrush = sheenBrush,
+                                    innerHighlightColor = palette.keyInnerHighlight,
+                                    topLeft = Offset.Zero,
+                                    size = size,
+                                    cornerRadius = cr,
+                                    isPressed = effectivePressed,
                                 )
                                 if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
                                     drawRoundRect(

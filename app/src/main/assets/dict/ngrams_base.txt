@@ -81,3 +81,37 @@ uk|не|знаю|можу|хочу|буду|треба
 uk|як у|тебе|вас
 uk|у мене|все|є|немає|теж
 uk|я не|знаю|можу|хочу|буду
+ru|с днём|рождения
+ru|с днем|рождения
+ru|привет как|дела|ты|жизнь
+ru|всего|хорошего|доброго|наилучшего
+ru|большое|спасибо|дело|количество
+ru|огромное|спасибо
+ru|будь|добр|добра|готов|аккуратен
+ru|не|переживай|волнуйся|забудь|спеши
+ru|через|час|минуту|неделю|пару
+ru|завтра|утром|днём|вечером|посмотрим
+ru|сегодня|вечером|утром|буду|не
+en|how's|it|your|everything
+en|good|morning|night|luck|afternoon|evening
+en|no|problem|worries|way|thanks
+en|sounds|good|great|like
+en|on my|way|own|phone
+en|be right|back|there
+en|take|care|a|it
+en|happy|birthday|new|to
+es|buenos|días
+es|buenas|tardes|noches
+es|muchas|gracias
+es|por|favor|eso|qué|supuesto
+es|cómo|estás|te|va
+es|hasta|luego|pronto|mañana
+de|guten|morgen|tag|abend
+de|vielen|dank
+de|wie|geht|geht's|spät
+de|bis|bald|morgen|später
+fr|bonjour|tout|le
+fr|merci|beaucoup|pour
+fr|s'il|vous|te
+fr|à|bientôt|demain|tout
+fr|comment|ça|vas

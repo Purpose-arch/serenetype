@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +27,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -53,7 +58,10 @@ import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.data.SymEnterAnim
 import com.serenetype.keyboard.data.SymReturnAnim
 import com.serenetype.keyboard.data.SymSwitchAnim
+import com.serenetype.keyboard.gesture.GlidePoint
+import com.serenetype.keyboard.gesture.KeyGeometry
 import com.serenetype.keyboard.input.ActivePointer
+import kotlin.math.hypot
 import com.serenetype.keyboard.input.KeyDetector
 import com.serenetype.keyboard.input.PointerTrackerQueue
 import com.serenetype.keyboard.input.TypingTimeRecorder
@@ -97,6 +105,8 @@ internal fun KeyRowsGrid(
     onSwipeDeleteStart: () -> Unit = {},
     onSwipeDeleteStep: () -> Unit = {},
     onSwipeRestoreStep: () -> Unit = {},
+    glideAvailable: Boolean = false,
+    onGlideSwipe: (List<GlidePoint>, Map<Char, KeyGeometry>, Float) -> Unit = { _, _, _ -> },
     onShiftTap: () -> Unit,
     onSwitchLayer: (KeyboardLayer) -> Unit,
     onHaptic: () -> Unit
@@ -117,6 +127,14 @@ internal fun KeyRowsGrid(
     var gridAltsKey by remember { mutableStateOf<String?>(null) }
     var gridAltsSelectedIdx by remember { mutableIntStateOf(0) }
     var gridAltsTouchRootX by remember { mutableFloatStateOf(Float.NaN) }
+    val glidePoints = remember(keyDetector) { ArrayList<Offset>(64) }
+    val glideTimestamps = remember(keyDetector) { ArrayList<Long>(64) }
+    var glidePointerId by remember(keyDetector) { mutableStateOf<PointerId?>(null) }
+    var isGliding by remember(keyDetector) { mutableStateOf(false) }
+    var glideTrailVersion by remember(keyDetector) { mutableIntStateOf(0) }
+    var glideStartKeyId by remember(keyDetector) { mutableStateOf("") }
+    var glideCrossedSecondKey by remember(keyDetector) { mutableStateOf(false) }
+    val glideTrailPath = remember { Path() }
 
     val altCellPx = remember(density) { with(density) { 40.dp.toPx() } }
     val altGapPx = remember(density) { with(density) { 4.dp.toPx() } }
@@ -128,7 +146,13 @@ internal fun KeyRowsGrid(
     val textMeasurer = rememberTextMeasurer(cacheSize = 96)
     val rimTopColor = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
     val rimBotColor = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
-    val rowRimBrushes = remember(rimTopColor, rimBotColor) { HashMap<Long, Brush>(8) }
+    val glassIridescent = palette.glassIridescentTint
+    val glassCaustic = palette.glassBottomCaustic
+    val usePrismaticRim = glassIridescent != Color.Transparent && glassCaustic != Color.Transparent
+    val rowRimBrushes = remember(rimTopColor, rimBotColor, glassIridescent, glassCaustic) { HashMap<Long, Brush>(8) }
+    val keyRimBrushes = remember(rimTopColor, rimBotColor, glassIridescent, glassCaustic, gridRootOrigin, keyDetector.boundsVersion) { HashMap<String, Brush>(48) }
+    val innerHighlight = palette.keyInnerHighlight
+    val rowSheenBrushes = remember(innerHighlight, glassCaustic) { HashMap<Long, Brush>(8) }
     val altHintMap = remember(rowMeta) {
         buildMap<String, String> {
             rowMeta.forEach { row ->
@@ -198,6 +222,8 @@ internal fun KeyRowsGrid(
     val latestOnCharWithPos by rememberUpdatedState(onCharWithPos)
     val latestOnActivePointersChanged by rememberUpdatedState(onActivePointersChanged)
     val latestOnHaptic by rememberUpdatedState(onHaptic)
+    val latestGlideActive by rememberUpdatedState(useUnifiedGrid && glideAvailable && config.glideTypingEnabled && config.activeLanguage != "zh")
+    val latestOnGlideSwipe by rememberUpdatedState(onGlideSwipe)
 
     DisposableEffect(keyDetector) {
         onDispose {
@@ -205,6 +231,10 @@ internal fun KeyRowsGrid(
             latestOnActivePointersChanged(0)
             pressedKeyCounts.clear()
             gridAltsKey = null
+            isGliding = false
+            glidePoints.clear()
+            glideTimestamps.clear()
+            glidePointerId = null
         }
     }
 
@@ -293,14 +323,54 @@ internal fun KeyRowsGrid(
                                     size = sz,
                                     cornerRadius = cr
                                 )
+                                if (innerHighlight != Color.Transparent) {
+                                    val sheenKey = (top.toBits().toLong() shl 32) or (sz.height.toBits().toLong() and 0xFFFFFFFFL)
+                                    val keySheenBrush = rowSheenBrushes.getOrPut(sheenKey) {
+                                        if (glassCaustic != Color.Transparent) {
+                                            Brush.verticalGradient(
+                                                0.0f to innerHighlight.copy(alpha = (innerHighlight.alpha * 1.25f).coerceAtMost(0.55f)),
+                                                0.28f to innerHighlight.copy(alpha = innerHighlight.alpha * 0.42f),
+                                                0.58f to Color.Transparent,
+                                                1.0f to glassCaustic,
+                                                startY = top,
+                                                endY = top + sz.height
+                                            )
+                                        } else {
+                                            Brush.verticalGradient(
+                                                colors = listOf(innerHighlight, Color.Transparent),
+                                                startY = top,
+                                                endY = top + sz.height
+                                            )
+                                        }
+                                    }
+                                    drawRoundRect(
+                                        brush = keySheenBrush,
+                                        topLeft = Offset(left, top),
+                                        size = sz,
+                                        cornerRadius = cr
+                                    )
+                                }
                                 if (showBorder) {
-                                    val cacheKey = (top.toBits().toLong() shl 32) or (sz.height.toBits().toLong() and 0xFFFFFFFFL)
-                                    val keyRimBrush = rowRimBrushes.getOrPut(cacheKey) {
-                                        Brush.verticalGradient(
-                                            colors = listOf(rimTopColor, rimBotColor),
-                                            startY = top,
-                                            endY = top + sz.height
-                                        )
+                                    val keyRimBrush = if (usePrismaticRim) {
+                                        keyRimBrushes.getOrPut(keyId) {
+                                            Brush.linearGradient(
+                                                0.0f to rimTopColor,
+                                                0.34f to glassIridescent,
+                                                0.68f to rimBotColor,
+                                                1.0f to glassCaustic,
+                                                start = Offset(left, top),
+                                                end = Offset(left + sz.width, top + sz.height)
+                                            )
+                                        }
+                                    } else {
+                                        val cacheKey = (top.toBits().toLong() shl 32) or (sz.height.toBits().toLong() and 0xFFFFFFFFL)
+                                        rowRimBrushes.getOrPut(cacheKey) {
+                                            Brush.verticalGradient(
+                                                colors = listOf(rimTopColor, rimBotColor),
+                                                startY = top,
+                                                endY = top + sz.height
+                                            )
+                                        }
                                     }
                                     drawRoundRect(
                                         brush = keyRimBrush,
@@ -346,9 +416,21 @@ internal fun KeyRowsGrid(
                                     size = sz,
                                     cornerRadius = cr
                                 )
+                                if (innerHighlight != Color.Transparent) {
+                                    drawRoundRect(
+                                        color = innerHighlight.copy(alpha = (innerHighlight.alpha * 1.35f).coerceAtMost(0.45f)),
+                                        topLeft = Offset(left, top),
+                                        size = sz,
+                                        cornerRadius = cr
+                                    )
+                                }
                                 if (showBorder) {
-                                    val cacheKey = (top.toBits().toLong() shl 32) or (sz.height.toBits().toLong() and 0xFFFFFFFFL)
-                                    val keyRimBrush = rowRimBrushes[cacheKey]
+                                    val keyRimBrush = if (usePrismaticRim) {
+                                        keyRimBrushes[e.key]
+                                    } else {
+                                        val cacheKey = (top.toBits().toLong() shl 32) or (sz.height.toBits().toLong() and 0xFFFFFFFFL)
+                                        rowRimBrushes[cacheKey]
+                                    }
                                     if (keyRimBrush != null) {
                                         drawRoundRect(
                                             brush = keyRimBrush,
@@ -372,6 +454,68 @@ internal fun KeyRowsGrid(
                                         drawText(hintLayout, topLeft = Offset(hx, hy))
                                     }
                                 }
+                            }
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            if (isGliding && glideTrailVersion >= 0 && glidePoints.size >= 2) {
+                                val startIdx = (glidePoints.size - 28).coerceAtLeast(0)
+                                val trailPath = glideTrailPath
+                                trailPath.rewind()
+                                val ox = gridRootOrigin.x
+                                val oy = gridRootOrigin.y
+                                val p0 = glidePoints[startIdx]
+                                trailPath.moveTo(p0.x - ox, p0.y - oy)
+                                for (i in (startIdx + 1) until glidePoints.size) {
+                                    val prev = glidePoints[i - 1]
+                                    val cur = glidePoints[i]
+                                    val mx = (prev.x + cur.x) * 0.5f - ox
+                                    val my = (prev.y + cur.y) * 0.5f - oy
+                                    trailPath.quadraticTo(prev.x - ox, prev.y - oy, mx, my)
+                                }
+                                val last = glidePoints.last()
+                                trailPath.lineTo(last.x - ox, last.y - oy)
+
+                                val tipX = last.x - ox
+                                val tipY = last.y - oy
+                                val specularTint = androidx.compose.ui.graphics.lerp(palette.accent, Color.White, 0.45f)
+                                drawPath(
+                                    path = trailPath,
+                                    color = palette.accent.copy(alpha = 0.16f),
+                                    style = Stroke(
+                                        width = 14.dp.toPx(),
+                                        cap = StrokeCap.Round,
+                                        join = StrokeJoin.Round
+                                    )
+                                )
+                                drawPath(
+                                    path = trailPath,
+                                    color = palette.accent.copy(alpha = 0.48f),
+                                    style = Stroke(
+                                        width = 6.5.dp.toPx(),
+                                        cap = StrokeCap.Round,
+                                        join = StrokeJoin.Round
+                                    )
+                                )
+                                drawPath(
+                                    path = trailPath,
+                                    color = specularTint.copy(alpha = 0.92f),
+                                    style = Stroke(
+                                        width = 2.6.dp.toPx(),
+                                        cap = StrokeCap.Round,
+                                        join = StrokeJoin.Round
+                                    )
+                                )
+                                drawCircle(
+                                    color = palette.accent.copy(alpha = 0.28f),
+                                    radius = 8.dp.toPx(),
+                                    center = Offset(tipX, tipY)
+                                )
+                                drawCircle(
+                                    color = specularTint.copy(alpha = 0.95f),
+                                    radius = 3.2.dp.toPx(),
+                                    center = Offset(tipX, tipY)
+                                )
                             }
                         }
                 } else Modifier
@@ -420,8 +564,27 @@ internal fun KeyRowsGrid(
                                             downPos = rootPos,
                                             lastPos = rootPos
                                         )
+                                        val wasEmpty = pointerQueue.activeCount == 0
                                         pointerQueue.add(ptr)
                                         latestOnActivePointersChanged(pointerQueue.activeCount)
+                                        if (latestGlideActive && wasEmpty && !instant) {
+                                            glidePointerId = change.id
+                                            isGliding = false
+                                            glideStartKeyId = bestKey
+                                            glideCrossedSecondKey = false
+                                            glidePoints.clear()
+                                            glidePoints.add(rootPos)
+                                            glideTimestamps.clear()
+                                            glideTimestamps.add(nowMs)
+                                        } else {
+                                            if (isGliding) glideTrailVersion++
+                                            isGliding = false
+                                            glideStartKeyId = ""
+                                            glideCrossedSecondKey = false
+                                            glidePoints.clear()
+                                            glideTimestamps.clear()
+                                            glidePointerId = null
+                                        }
 
                                         if (instant) {
                                             commitPointerKey(ptr, rootPos)
@@ -502,6 +665,46 @@ internal fun KeyRowsGrid(
                                                 continue
                                             }
                                         }
+                                        if (latestGlideActive && pointerQueue.activeCount == 1 && change.id == glidePointerId) {
+                                            val lastPt = glidePoints.lastOrNull()
+                                            if (lastPt == null || hypot(rootPos.x - lastPt.x, rootPos.y - lastPt.y) >= 4f) {
+                                                glidePoints.add(rootPos)
+                                                glideTimestamps.add(nowMs)
+                                                if (isGliding) glideTrailVersion++
+                                            }
+                                            val travel = hypot(rootPos.x - ptr.downPos.x, rootPos.y - ptr.downPos.y)
+                                            val minThreshold = (keyDetector.avgKeyWidthPx * 1.12f).coerceAtLeast(36f)
+                                            if (!glideCrossedSecondKey && travel > keyDetector.avgKeyWidthPx * 0.55f) {
+                                                val curHover = keyDetector.detectKey(
+                                                    rootPos = rootPos,
+                                                    priors = emptyMap(),
+                                                    alphaWeight = 0f,
+                                                    biasXProvider = { 0f },
+                                                    biasYProvider = { 0f }
+                                                )
+                                                if (curHover != null && curHover.first != glideStartKeyId) {
+                                                    glideCrossedSecondKey = true
+                                                }
+                                            }
+                                            val strongTravel = (keyDetector.avgKeyWidthPx * 1.45f).coerceAtLeast(48f)
+                                            if (!isGliding && travel > minThreshold && (glideCrossedSecondKey || travel > strongTravel)) {
+                                                isGliding = true
+                                                glideTrailVersion++
+                                                ptr.holdJob?.cancel()
+                                                releaseVisualForPointer(ptr)
+                                            }
+                                        } else if (isGliding) {
+                                            isGliding = false
+                                            glideTrailVersion++
+                                            glideStartKeyId = ""
+                                            glideCrossedSecondKey = false
+                                            glidePoints.clear()
+                                            glideTimestamps.clear()
+                                            glidePointerId = null
+                                        }
+                                        if (isGliding && change.id == glidePointerId) {
+                                            continue
+                                        }
                                         if (keyDetector.isMajorEnoughMove(ptr.rect, rootPos)) {
                                             val moved = keyDetector.detectKey(
                                                 rootPos = rootPos,
@@ -580,6 +783,12 @@ internal fun KeyRowsGrid(
                                         if (ptr != null) {
                                             releaseVisualForPointer(ptr)
                                             if (!notCancelled) {
+                                                if (change.id == glidePointerId) {
+                                                    isGliding = false
+                                                    glidePoints.clear()
+                                                    glideTimestamps.clear()
+                                                    glidePointerId = null
+                                                }
                                                 if (gridAltsKey == ptr.keyId) gridAltsKey = null
                                             } else if (ptr.altsTriggered) {
                                                 val alts = KeyboardLayouts.altChars[ptr.keyId.lowercase()].orEmpty()
@@ -589,6 +798,40 @@ internal fun KeyRowsGrid(
                                                     latestOnCharWithPos(outAlt, null, null)
                                                 }
                                                 gridAltsKey = null
+                                            } else if (isGliding && change.id == glidePointerId) {
+                                                val totalTravel = hypot(rootPos.x - ptr.downPos.x, rootPos.y - ptr.downPos.y)
+                                                if (!glideCrossedSecondKey && totalTravel < keyDetector.avgKeyWidthPx * 1.55f) {
+                                                    commitPointerKey(ptr, ptr.downPos)
+                                                } else {
+                                                    ptr.committed = true
+                                                    val lastPt = glidePoints.lastOrNull()
+                                                    if (lastPt == null || hypot(rootPos.x - lastPt.x, rootPos.y - lastPt.y) >= 1f) {
+                                                        glidePoints.add(rootPos)
+                                                        glideTimestamps.add(nowMs)
+                                                    }
+                                                    if (glidePoints.size >= 2) {
+                                                        val pts = glidePoints.mapIndexed { idx, off ->
+                                                            GlidePoint(off.x, off.y, glideTimestamps.getOrElse(idx) { nowMs })
+                                                        }
+                                                        val geomMap = HashMap<Char, KeyGeometry>(40)
+                                                        keyDetector.getAllBounds().forEach { (k, r) ->
+                                                            if (k.length == 1 && k[0].isLetter()) {
+                                                                val ch = k[0].lowercaseChar()
+                                                                val bx = latestBiasXProvider(ch).coerceIn(-r.width * 0.25f, r.width * 0.25f)
+                                                                val by = latestBiasYProvider(ch).coerceIn(-r.height * 0.25f, r.height * 0.25f)
+                                                                geomMap[ch] = KeyGeometry(ch, r.center.x + bx, r.center.y + by, r.width, r.height)
+                                                            }
+                                                        }
+                                                        latestOnGlideSwipe(pts, geomMap, keyDetector.avgKeyWidthPx)
+                                                    }
+                                                }
+                                                isGliding = false
+                                                glideTrailVersion++
+                                                glideStartKeyId = ""
+                                                glideCrossedSecondKey = false
+                                                glidePoints.clear()
+                                                glideTimestamps.clear()
+                                                glidePointerId = null
                                             } else if (!ptr.committed) {
                                                 val w = ptr.rect.width.coerceAtLeast(1f)
                                                 val h = ptr.rect.height.coerceAtLeast(1f)

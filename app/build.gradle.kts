@@ -32,13 +32,20 @@ android {
     namespace = "com.serenetype.keyboard"
     compileSdk = 35
 
+    val devTestSuffix = (project.findProperty("devTestSuffix") as String?)?.trim()?.takeIf { it.isNotEmpty() }
+    val devTestTag = (project.findProperty("devTestTag") as String?)?.trim()?.takeIf { it.isNotEmpty() }
+
     defaultConfig {
         applicationId = "com.serenetype.keyboard"
         minSdk = 26
         targetSdk = 35
         versionCode = (project.findProperty("versionCodeOverride") as String?)?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("versionNameOverride") as String?) ?: "1.0"
+        versionName = (project.findProperty("versionNameOverride") as String?) ?: "1.2.1"
         resourceConfigurations += listOf("en", "ru")
+        manifestPlaceholders["appLabel"] = "@string/app_name"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     signingConfigs {
@@ -56,12 +63,30 @@ android {
     productFlavors {
         create("online") {
             dimension = "distribution"
+            if (devTestSuffix != null) applicationIdSuffix = devTestSuffix
+            if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST Online $devTestTag"
             buildConfigField("boolean", "IS_OFFLINE_BUILD", "false")
+            buildConfigField("String", "BUILD_TIER", "\"online\"")
+            buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "false")
+            buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "false")
         }
-        create("offline") {
+        create("offlineLite") {
             dimension = "distribution"
-            applicationIdSuffix = ".offline"
+            applicationIdSuffix = (devTestSuffix ?: "") + ".offlinelite"
+            if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST Lite $devTestTag"
             buildConfigField("boolean", "IS_OFFLINE_BUILD", "true")
+            buildConfigField("String", "BUILD_TIER", "\"offline_lite\"")
+            buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "true")
+            buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "false")
+        }
+        create("offlineFull") {
+            dimension = "distribution"
+            applicationIdSuffix = (devTestSuffix ?: "") + ".offlinefull"
+            if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST Full $devTestTag"
+            buildConfigField("boolean", "IS_OFFLINE_BUILD", "true")
+            buildConfigField("String", "BUILD_TIER", "\"offline_full\"")
+            buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "true")
+            buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "true")
         }
     }
 
@@ -74,6 +99,9 @@ android {
             }
             isMinifyEnabled = true
             isShrinkResources = true
+            vcsInfo {
+                include = false
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -98,7 +126,21 @@ android {
         buildConfig = true
     }
 
+    sourceSets {
+        getByName("offlineLite").apply {
+            java.srcDir("src/offline/java")
+            assets.srcDir("src/offlineLite/assets")
+        }
+        getByName("offlineFull").apply {
+            java.srcDir("src/offline/java")
+            assets.srcDir("src/offline/assets")
+        }
+    }
+
     packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             excludes += setOf(
                 "/META-INF/{AL2.0,LGPL2.1}",
@@ -106,6 +148,13 @@ android {
                 "META-INF/LICENSE*",
                 "META-INF/NOTICE*",
                 "kotlin/**/*.kotlin_builtins",
+                "kotlin-tooling-metadata.json",
+                "META-INF/*.kotlin_module",
+                "META-INF/INDEX.LIST",
+                "META-INF/DEPENDENCIES",
+                "META-INF/androidx.*",
+                "META-INF/com.google.*",
+                "**/*.proto",
                 "DebugProbesKt.bin"
             )
         }
@@ -124,6 +173,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+
 
     testImplementation("junit:junit:4.13.2")
 }

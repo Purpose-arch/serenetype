@@ -140,7 +140,7 @@ object KeyboardLayouts {
                 listOf("SHIFT", "z", "x", "c", "v", "b", "n", "m", "BACK")
             )
         )
-    )
+    ) + ExtendedLanguageLayouts.all
 
     val numberRow = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0")
 

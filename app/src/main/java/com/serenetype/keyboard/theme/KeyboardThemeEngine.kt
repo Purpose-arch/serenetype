@@ -36,7 +36,9 @@ data class KeyboardPalette(
     val enterText: Color = accentText,
     val glassRimTop: Color = Color.Transparent,
     val glassRimBottom: Color = Color.Transparent,
-    val keyInnerHighlight: Color = Color.Transparent
+    val keyInnerHighlight: Color = Color.Transparent,
+    val glassIridescentTint: Color = Color.Transparent,
+    val glassBottomCaustic: Color = Color.Transparent,
 )
 
 object KeyboardThemeEngine {
@@ -51,9 +53,13 @@ object KeyboardThemeEngine {
         context: Context,
         config: KeyboardConfig,
         isSystemDark: Boolean,
+        backdropTint: Color = Color.Transparent,
+        backdropLuminance: Float = 0.5f,
+        hasBackdropSample: Boolean = false,
+        preResolvedBase: KeyboardPalette? = null,
     ): KeyboardPalette {
         val effectiveDark = resolveIsDark(config, isSystemDark)
-        val base = when (config.themeMode) {
+        val base = preResolvedBase ?: when (config.themeMode) {
             ThemeMode.IOS_CLASSIC -> iosClassic(effectiveDark)
             ThemeMode.IOS_26_GLASS -> ios26Glass(effectiveDark)
             ThemeMode.GRAPHITE_SCREENSHOT -> graphiteScreenshot()
@@ -98,13 +104,99 @@ object KeyboardThemeEngine {
             Color.Transparent
         }
 
-        val resolved = base.copy(
+        var resolved = base.copy(
             keyBorder = appliedKeyBorder,
             topSpecularHighlight = appliedSpecular,
             glassRimTop = rimTop,
             glassRimBottom = rimBottom,
             keyInnerHighlight = innerHighlight
         )
+
+        val opacity = config.keyOpacity.coerceIn(0.12f, 1.0f)
+        if (config.realLiquidGlassEnabled) {
+            val glassAlpha = if (opacity < 0.99f) opacity else 0.34f
+            val funcAlpha = (glassAlpha + 0.12f).coerceAtMost(0.92f)
+            val pressedAlpha = (glassAlpha + 0.24f).coerceAtMost(0.96f)
+            val glassTone = if (hasBackdropSample) backdropTint else resolved.keyBackground
+            val keyBase = if (hasBackdropSample) lerp(resolved.keyBackground, glassTone, 0.32f) else resolved.keyBackground
+            val funcBase = if (hasBackdropSample) lerp(resolved.funcKeyBackground, glassTone, 0.38f) else resolved.funcKeyBackground
+            val effectiveBgLum = if (hasBackdropSample) backdropLuminance else resolved.trayBackground.luminance()
+            val glassIsDark = effectiveBgLum < 0.46f
+            val adaptiveText = if (hasBackdropSample) {
+                val targetText = if (glassIsDark) Color.White else Color(0xFF111318)
+                ensureReadableContrast(targetText, glassTone, minRatio = 4.6f)
+            } else {
+                resolved.keyText
+            }
+            val adaptiveRimTop = if (hasBackdropSample) {
+                lerp(Color.White, glassTone, 0.18f).copy(alpha = if (glassIsDark) 0.54f else 0.88f)
+            } else {
+                Color.White.copy(alpha = if (isDark) 0.44f else 0.84f)
+            }
+            val adaptiveRimBot = if (hasBackdropSample) {
+                lerp(if (glassIsDark) Color.White else Color.Black, glassTone, 0.28f).copy(alpha = 0.18f)
+            } else {
+                resolved.glassRimBottom
+            }
+            val adaptiveInner = if (hasBackdropSample) {
+                lerp(Color.White, glassTone, 0.14f).copy(alpha = if (glassIsDark) 0.24f else 0.46f)
+            } else {
+                Color.White.copy(alpha = if (isDark) 0.18f else 0.40f)
+            }
+            val iridescentTint = lerp(
+                Color(0xFF8BE8FF),
+                glassTone,
+                if (hasBackdropSample) 0.22f else 0.15f
+            ).copy(alpha = if (glassIsDark) 0.38f else 0.56f)
+            val bottomCaustic = lerp(
+                Color(0xFFD6C2FF),
+                Color.White,
+                0.42f
+            ).copy(alpha = if (glassIsDark) 0.18f else 0.30f)
+
+            val enterAlpha = (funcAlpha + 0.16f).coerceIn(0.46f, 0.80f)
+            val enterBase = if (hasBackdropSample) {
+                lerp(resolved.accent, glassTone, 0.20f)
+            } else {
+                resolved.accent
+            }
+            val effectiveEnterBg = if (hasBackdropSample) {
+                lerp(glassTone, enterBase, enterAlpha)
+            } else {
+                lerp(resolved.trayBackground, enterBase, enterAlpha)
+            }
+            val adaptiveEnterText = ensureReadableContrast(resolved.accentText, effectiveEnterBg, minRatio = 4.5f)
+
+            val hasMediaBg = config.cardBackdropType != com.serenetype.keyboard.data.BottomBackdropType.NONE
+            resolved = resolved.copy(
+                trayBackground = if (hasMediaBg) Color.Transparent else resolved.trayBackground.copy(alpha = 0.72f),
+                topBarBackground = funcBase.copy(alpha = (funcAlpha * 0.9f).coerceIn(0.16f, 0.90f)),
+                keyBackground = keyBase.copy(alpha = glassAlpha),
+                keyPressedBackground = lerp(keyBase, Color.White, if (glassIsDark) 0.22f else 0.35f).copy(alpha = pressedAlpha),
+                funcKeyBackground = funcBase.copy(alpha = funcAlpha),
+                funcKeyPressedBackground = lerp(funcBase, Color.White, if (glassIsDark) 0.20f else 0.30f).copy(alpha = pressedAlpha),
+                keyText = adaptiveText,
+                secondaryText = adaptiveText.copy(alpha = 0.72f),
+                keyBorder = adaptiveRimTop.copy(alpha = adaptiveRimTop.alpha * 0.78f),
+                topSpecularHighlight = adaptiveRimTop,
+                enterBackground = enterBase.copy(alpha = enterAlpha),
+                enterText = adaptiveEnterText,
+                glassRimTop = adaptiveRimTop,
+                glassRimBottom = adaptiveRimBot,
+                keyInnerHighlight = adaptiveInner,
+                glassIridescentTint = iridescentTint,
+                glassBottomCaustic = bottomCaustic,
+            )
+        } else if (opacity < 0.99f) {
+            resolved = resolved.copy(
+                keyBackground = resolved.keyBackground.copy(alpha = resolved.keyBackground.alpha * opacity),
+                keyPressedBackground = resolved.keyPressedBackground.copy(alpha = (resolved.keyPressedBackground.alpha * (opacity + 0.14f)).coerceAtMost(1f)),
+                funcKeyBackground = resolved.funcKeyBackground.copy(alpha = resolved.funcKeyBackground.alpha * (opacity + 0.06f).coerceAtMost(1f)),
+                funcKeyPressedBackground = resolved.funcKeyPressedBackground.copy(alpha = (resolved.funcKeyPressedBackground.alpha * (opacity + 0.18f)).coerceAtMost(1f)),
+                enterBackground = resolved.enterBackground.copy(alpha = (resolved.enterBackground.alpha * (opacity + 0.16f)).coerceAtMost(1f)),
+                topBarBackground = resolved.topBarBackground.copy(alpha = resolved.topBarBackground.alpha * opacity)
+            )
+        }
         return resolved
     }
 

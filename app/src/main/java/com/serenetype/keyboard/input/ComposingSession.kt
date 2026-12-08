@@ -59,8 +59,17 @@ class ComposingSession {
 
     fun finishWord(committedWord: String?, separator: String = " ") {
         if (!committedWord.isNullOrEmpty()) {
-            prevWord2 = prevWord1
-            prevWord1 = committedWord.lowercase()
+            if (' ' in committedWord) {
+                for (part in committedWord.split(' ')) {
+                    if (part.isNotEmpty()) {
+                        prevWord2 = prevWord1
+                        prevWord1 = part.lowercase()
+                    }
+                }
+            } else {
+                prevWord2 = prevWord1
+                prevWord1 = committedWord.lowercase()
+            }
             atSentenceStart = false
         }
         if (separator == "." || separator == "!" || separator == "?" || separator == "\n") {

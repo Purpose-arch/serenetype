@@ -96,6 +96,7 @@ class SettingsRepository(private val context: Context) {
         val AUTO_CAP = booleanPreferencesKey("auto_cap")
         val DOUBLE_SPACE_DOT = booleanPreferencesKey("double_space_dot")
         val AUTOCORRECT = booleanPreferencesKey("autocorrect")
+        val GLIDE_TYPING = booleanPreferencesKey("glide_typing")
         val AUTOCORRECT_MODE = stringPreferencesKey("autocorrect_mode")
         val SMART_TAP_MODE = stringPreferencesKey("smart_tap_mode")
         val CANDIDATE_BAR_MODE = stringPreferencesKey("candidate_bar_mode")
@@ -161,6 +162,13 @@ class SettingsRepository(private val context: Context) {
         val TOP_BACKDROP_TYPE = stringPreferencesKey("top_backdrop_type")
         val TOP_BACKDROP_COLOR = longPreferencesKey("top_backdrop_color")
         val TOP_BACKDROP_PATH = stringPreferencesKey("top_backdrop_path")
+        val CARD_BACKDROP_TYPE = stringPreferencesKey("card_backdrop_type")
+        val CARD_BACKDROP_COLOR = longPreferencesKey("card_backdrop_color")
+        val CARD_BACKDROP_PATH = stringPreferencesKey("card_backdrop_path")
+        val CARD_BACKDROP_DIM = floatPreferencesKey("card_backdrop_dim")
+        val CARD_BACKDROP_BLUR = floatPreferencesKey("card_backdrop_blur")
+        val KEY_OPACITY = floatPreferencesKey("key_opacity")
+        val REAL_LIQUID_GLASS = booleanPreferencesKey("real_liquid_glass")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val SMOOTH_VIDEO_LOOP = booleanPreferencesKey("smooth_video_loop")
         val FLOATING_MODE_ENABLED = booleanPreferencesKey("floating_mode_enabled")
@@ -255,6 +263,7 @@ class SettingsRepository(private val context: Context) {
                 autoCap = prefs[Keys.AUTO_CAP] ?: default.autoCap,
                 doubleSpacePeriod = prefs[Keys.DOUBLE_SPACE_DOT] ?: default.doubleSpacePeriod,
                 autocorrectEnabled = prefs[Keys.AUTOCORRECT] ?: default.autocorrectEnabled,
+                glideTypingEnabled = prefs[Keys.GLIDE_TYPING] ?: default.glideTypingEnabled,
                 autocorrectMode = AutocorrectMode.fromId(prefs[Keys.AUTOCORRECT_MODE] ?: default.autocorrectMode.id),
                 smartTapMode = runCatching {
                     SmartTapMode.valueOf(prefs[Keys.SMART_TAP_MODE] ?: default.smartTapMode.name)
@@ -318,6 +327,13 @@ class SettingsRepository(private val context: Context) {
                 topBackdropType = BottomBackdropType.fromId(prefs[Keys.TOP_BACKDROP_TYPE] ?: default.topBackdropType.id),
                 topBackdropColorArgb = prefs[Keys.TOP_BACKDROP_COLOR] ?: default.topBackdropColorArgb,
                 topBackdropPath = prefs[Keys.TOP_BACKDROP_PATH] ?: default.topBackdropPath,
+                cardBackdropType = BottomBackdropType.fromId(prefs[Keys.CARD_BACKDROP_TYPE] ?: default.cardBackdropType.id),
+                cardBackdropColorArgb = prefs[Keys.CARD_BACKDROP_COLOR] ?: default.cardBackdropColorArgb,
+                cardBackdropPath = prefs[Keys.CARD_BACKDROP_PATH] ?: default.cardBackdropPath,
+                cardBackdropDimAlpha = (prefs[Keys.CARD_BACKDROP_DIM] ?: default.cardBackdropDimAlpha).coerceIn(0f, 0.85f),
+                cardBackdropBlurDp = (prefs[Keys.CARD_BACKDROP_BLUR] ?: default.cardBackdropBlurDp).coerceIn(0f, 24f),
+                keyOpacity = (prefs[Keys.KEY_OPACITY] ?: default.keyOpacity).coerceIn(0.12f, 1.0f),
+                realLiquidGlassEnabled = prefs[Keys.REAL_LIQUID_GLASS] ?: default.realLiquidGlassEnabled,
                 appLanguage = prefs[Keys.APP_LANGUAGE] ?: default.appLanguage,
                 smoothVideoLoop = prefs[Keys.SMOOTH_VIDEO_LOOP] ?: default.smoothVideoLoop,
                 floatingModeEnabled = prefs[Keys.FLOATING_MODE_ENABLED] ?: default.floatingModeEnabled,
@@ -523,6 +539,7 @@ class SettingsRepository(private val context: Context) {
             "autoCap" -> prefs[Keys.AUTO_CAP] = value
             "doubleSpaceDot" -> prefs[Keys.DOUBLE_SPACE_DOT] = value
             "autocorrect" -> prefs[Keys.AUTOCORRECT] = value
+            "glideTyping" -> prefs[Keys.GLIDE_TYPING] = value
             "instantKeyCommit" -> prefs[Keys.INSTANT_KEY_COMMIT] = value
             "hapticEnabled" -> prefs[Keys.HAPTIC_ENABLED] = value
             "quickSymEnabled" -> prefs[Keys.QUICK_SYM_ENABLED] = value
@@ -594,6 +611,38 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.TOP_BACKDROP_TYPE] = type.id
             if (colorArgb != null) prefs[Keys.TOP_BACKDROP_COLOR] = colorArgb
             if (path != null) prefs[Keys.TOP_BACKDROP_PATH] = path
+        }
+    }
+
+    suspend fun setCardBackdrop(type: BottomBackdropType, colorArgb: Long? = null, path: String? = null) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.CARD_BACKDROP_TYPE] = type.id
+            if (colorArgb != null) prefs[Keys.CARD_BACKDROP_COLOR] = colorArgb
+            if (path != null) prefs[Keys.CARD_BACKDROP_PATH] = path
+        }
+    }
+
+    suspend fun setCardBackdropDimAlpha(alpha: Float) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.CARD_BACKDROP_DIM] = alpha.coerceIn(0f, 0.85f)
+        }
+    }
+
+    suspend fun setCardBackdropBlurDp(blurDp: Float) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.CARD_BACKDROP_BLUR] = blurDp.coerceIn(0f, 24f)
+        }
+    }
+
+    suspend fun setKeyOpacity(opacity: Float) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.KEY_OPACITY] = opacity.coerceIn(0.12f, 1.0f)
+        }
+    }
+
+    suspend fun setRealLiquidGlass(enabled: Boolean) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.REAL_LIQUID_GLASS] = enabled
         }
     }
 

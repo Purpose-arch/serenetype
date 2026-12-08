@@ -40,7 +40,9 @@ import com.serenetype.keyboard.data.CandidateBarMode
 import com.serenetype.keyboard.data.DictionaryEngine
 import com.serenetype.keyboard.data.IncognitoMode
 import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.allLanguagesToggleLabel
 import com.serenetype.keyboard.data.labelFor
+import com.serenetype.keyboard.data.moreDictionariesToggleLabel
 import com.serenetype.keyboard.data.languageDisplayName
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SpacebarLongPressAction
@@ -84,12 +86,19 @@ internal fun TypingSettingsScreen(
             )
             Spacer(modifier = Modifier.height(6.dp))
             val langs = KeyboardLayouts.languages.values.toList()
+            val enabledLangs = remember(langs, config.enabledLanguages) {
+                langs.filter { it.code in config.enabledLanguages }
+            }
+            val otherLangs = remember(langs, config.enabledLanguages) {
+                langs.filter { it.code !in config.enabledLanguages }
+            }
+            var allLangsExpanded by remember { mutableStateOf(false) }
+
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                langs.forEachIndexed { idx, lang ->
-                    val checked = lang.code in config.enabledLanguages
+                enabledLangs.forEachIndexed { idx, lang ->
                     Surface(
                         onClick = { scope.launch { repository.toggleLanguage(lang.code) } },
-                        shape = expressiveShape(idx, langs.size),
+                        shape = expressiveShape(idx, enabledLangs.size),
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {
                         Row(
@@ -101,9 +110,42 @@ internal fun TypingSettingsScreen(
                         ) {
                             Text(s.languageDisplayName(lang.code), fontWeight = FontWeight.Medium)
                             LiquidGlassCheckbox(
-                                checked = checked,
+                                checked = true,
                                 onCheckedChange = { scope.launch { repository.toggleLanguage(lang.code) } },
                             )
+                        }
+                    }
+                }
+            }
+            if (otherLangs.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                ExpandableGlassSection(
+                    title = s.allLanguagesToggleLabel(otherLangs.size),
+                    summary = "${config.enabledLanguages.size}/${langs.size}",
+                    expanded = allLangsExpanded,
+                    onToggle = { allLangsExpanded = !allLangsExpanded },
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        otherLangs.forEachIndexed { idx, lang ->
+                            Surface(
+                                onClick = { scope.launch { repository.toggleLanguage(lang.code) } },
+                                shape = expressiveShape(idx, otherLangs.size),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(s.languageDisplayName(lang.code), fontWeight = FontWeight.Medium)
+                                    LiquidGlassCheckbox(
+                                        checked = false,
+                                        onCheckedChange = { scope.launch { repository.toggleLanguage(lang.code) } },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -132,16 +174,19 @@ internal fun TypingSettingsScreen(
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                ExpressiveSwitchRow(s.t9Autocorrect, config.autocorrectEnabled, expressiveShape(0, 4)) {
+                ExpressiveSwitchRow(s.t9Autocorrect, config.autocorrectEnabled, expressiveShape(0, 5)) {
                     scope.launch { repository.setBool("autocorrect", it) }
                 }
-                ExpressiveSwitchRow(s.autoCaps, config.autoCap, expressiveShape(1, 4)) {
+                ExpressiveSwitchRow(s.glideTyping, config.glideTypingEnabled, expressiveShape(1, 5)) {
+                    scope.launch { repository.setBool("glideTyping", it) }
+                }
+                ExpressiveSwitchRow(s.autoCaps, config.autoCap, expressiveShape(2, 5)) {
                     scope.launch { repository.setBool("autoCap", it) }
                 }
-                ExpressiveSwitchRow(s.doubleSpacePeriod, config.doubleSpacePeriod, expressiveShape(2, 4)) {
+                ExpressiveSwitchRow(s.doubleSpacePeriod, config.doubleSpacePeriod, expressiveShape(3, 5)) {
                     scope.launch { repository.setBool("doubleSpaceDot", it) }
                 }
-                ExpressiveSwitchRow(s.smartPunctuation, config.smartPunctuation, expressiveShape(3, 4)) {
+                ExpressiveSwitchRow(s.smartPunctuation, config.smartPunctuation, expressiveShape(4, 5)) {
                     scope.launch { repository.setBool("smartPunctuation", it) }
                 }
             }
@@ -353,11 +398,19 @@ internal fun TypingSettingsScreen(
                 color = MaterialTheme.colorScheme.primary,
             )
             Spacer(modifier = Modifier.height(6.dp))
+            val dictEntries = KeyboardLayouts.languages.keys.map { code ->
+                Triple(code, s.languageDisplayName(code), extDictDownloaded[code] == true)
+            }
+            val primaryDicts = dictEntries.filter { (code, _, downloaded) ->
+                downloaded || code in config.enabledLanguages
+            }
+            val otherDicts = dictEntries.filter { (code, _, downloaded) ->
+                !downloaded && code !in config.enabledLanguages
+            }
+            var moreDictsExpanded by remember { mutableStateOf(false) }
+
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                val dictEntries = KeyboardLayouts.languages.keys.map { code ->
-                    Triple(code, s.languageDisplayName(code), extDictDownloaded[code] == true)
-                }
-                dictEntries.forEachIndexed { idx, (code, title, downloaded) ->
+                primaryDicts.forEachIndexed { idx, (code, title, downloaded) ->
                     val isDictEnabled = code !in config.disabledExtendedDicts
                     DictDownloadRow(
                         title = title,
@@ -365,7 +418,7 @@ internal fun TypingSettingsScreen(
                         isEnabled = isDictEnabled,
                         isLoading = downloadingLang == code,
                         progress = if (downloadingLang == code) dictProgress else null,
-                        shape = expressiveShape(idx, dictEntries.size),
+                        shape = expressiveShape(idx, primaryDicts.size),
                         onDownload = { onDownloadDict(code, title) },
                         onToggleEnabled = { enabled ->
                             scope.launch {
@@ -375,6 +428,37 @@ internal fun TypingSettingsScreen(
                         },
                         onDelete = { onDeleteDict(code) },
                     )
+                }
+            }
+            if (otherDicts.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                ExpandableGlassSection(
+                    title = s.moreDictionariesToggleLabel(otherDicts.size),
+                    summary = "${primaryDicts.size}/${dictEntries.size}",
+                    expanded = moreDictsExpanded,
+                    onToggle = { moreDictsExpanded = !moreDictsExpanded },
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        otherDicts.forEachIndexed { idx, (code, title, downloaded) ->
+                            val isDictEnabled = code !in config.disabledExtendedDicts
+                            DictDownloadRow(
+                                title = title,
+                                isDownloaded = downloaded,
+                                isEnabled = isDictEnabled,
+                                isLoading = downloadingLang == code,
+                                progress = if (downloadingLang == code) dictProgress else null,
+                                shape = expressiveShape(idx, otherDicts.size),
+                                onDownload = { onDownloadDict(code, title) },
+                                onToggleEnabled = { enabled ->
+                                    scope.launch {
+                                        repository.setExtendedDictDisabled(code, !enabled)
+                                        dictionary.setExtendedDictEnabled(code, enabled)
+                                    }
+                                },
+                                onDelete = { onDeleteDict(code) },
+                            )
+                        }
+                    }
                 }
             }
         }

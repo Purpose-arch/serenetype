@@ -35,6 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -61,6 +65,48 @@ internal fun BottomBackdropLayer(
     )
 }
 
+@Immutable
+internal data class BackdropLightSample(
+    val tint: Color,
+    val luminance: Float,
+    val isActive: Boolean
+) {
+    companion object {
+        val Empty = BackdropLightSample(Color.Transparent, 0.5f, false)
+    }
+}
+
+private fun sampleBitmapAverage(bmp: Bitmap): BackdropLightSample {
+    val w = bmp.width.coerceAtLeast(1)
+    val h = bmp.height.coerceAtLeast(1)
+    val stepX = (w / 8).coerceAtLeast(1)
+    val stepY = (h / 6).coerceAtLeast(1)
+    var rSum = 0L
+    var gSum = 0L
+    var bSum = 0L
+    var count = 0L
+    var y = stepY / 2
+    while (y < h) {
+        var x = stepX / 2
+        while (x < w) {
+            val px = bmp.getPixel(x, y)
+            rSum += (px shr 16) and 0xFF
+            gSum += (px shr 8) and 0xFF
+            bSum += px and 0xFF
+            count++
+            x += stepX
+        }
+        y += stepY
+    }
+    if (count == 0L) return BackdropLightSample.Empty
+    val c = Color(
+        red = (rSum / count).toInt().coerceIn(0, 255),
+        green = (gSum / count).toInt().coerceIn(0, 255),
+        blue = (bSum / count).toInt().coerceIn(0, 255)
+    )
+    return BackdropLightSample(tint = c, luminance = c.luminance(), isActive = true)
+}
+
 @Composable
 internal fun BackdropLayer(
     backdropType: BottomBackdropType,
@@ -68,28 +114,39 @@ internal fun BackdropLayer(
     path: String,
     palette: KeyboardPalette,
     smoothVideoLoop: Boolean = true,
+    onLightSample: ((BackdropLightSample) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val clippedModifier = modifier.clipToBounds()
+    val latestOnSample by rememberUpdatedState(onLightSample)
     when (backdropType) {
         BottomBackdropType.NONE -> {
+            LaunchedEffect(backdropType) { latestOnSample?.invoke(BackdropLightSample.Empty) }
             Box(modifier = clippedModifier.background(palette.trayBackground))
         }
         BottomBackdropType.COLOR -> {
-            Box(modifier = clippedModifier.background(Color(colorArgb)))
+            val c = Color(colorArgb)
+            LaunchedEffect(colorArgb) {
+                latestOnSample?.invoke(BackdropLightSample(tint = c, luminance = c.luminance(), isActive = true))
+            }
+            Box(modifier = clippedModifier.background(c))
         }
         BottomBackdropType.IMAGE -> {
             val targetWidthPx = context.resources.displayMetrics.widthPixels.coerceAtLeast(720)
-            val bitmap by produceState<Bitmap?>(initialValue = null, path, targetWidthPx) {
+            val decoded by produceState<Pair<Bitmap, BackdropLightSample>?>(initialValue = null, path, targetWidthPx) {
                 value = if (path.isNotBlank()) {
                     withContext(Dispatchers.IO) {
-                        decodeSampledBitmap(path, targetWidthPx)
+                        val bmp = decodeSampledBitmap(path, targetWidthPx) ?: return@withContext null
+                        bmp to sampleBitmapAverage(bmp)
                     }
                 } else null
             }
+            LaunchedEffect(decoded) {
+                latestOnSample?.invoke(decoded?.second ?: BackdropLightSample.Empty)
+            }
             Box(modifier = clippedModifier.background(palette.trayBackground)) {
-                val bmp = bitmap
+                val bmp = decoded?.first
                 if (bmp != null) {
                     Image(
                         bitmap = bmp.asImageBitmap(),
@@ -103,12 +160,20 @@ internal fun BackdropLayer(
         }
         BottomBackdropType.VIDEO -> {
             val fileExists = remember(path) { path.isNotBlank() && File(path).exists() }
+            LaunchedEffect(fileExists, path) {
+                if (!fileExists) latestOnSample?.invoke(BackdropLightSample.Empty)
+            }
             Box(modifier = clippedModifier.background(palette.trayBackground)) {
                 if (fileExists) {
                     if (path.endsWith(".gif", ignoreCase = true)) {
-                        CenterCroppedGifView(path = path, modifier = Modifier.fillMaxSize())
+                        CenterCroppedGifView(path = path, onLightSample = onLightSample, modifier = Modifier.fillMaxSize())
                     } else {
-                        CenterCroppedVideoView(path = path, smoothLoop = smoothVideoLoop, modifier = Modifier.fillMaxSize())
+                        CenterCroppedVideoView(
+                            path = path,
+                            smoothLoop = smoothVideoLoop,
+                            onLightSample = onLightSample,
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                 }
             }
@@ -119,18 +184,46 @@ internal fun BackdropLayer(
 private fun decodeSampledBitmap(path: String, reqWidth: Int): Bitmap? = runCatching {
     val file = File(path)
     if (!file.exists()) return null
-    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(file.absolutePath, opts)
-    var sample = 1
-    while (opts.outWidth / sample > reqWidth * 2) {
-        sample *= 2
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val source = ImageDecoder.createSource(file)
+        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            val srcW = info.size.width.coerceAtLeast(1)
+            if (srcW > reqWidth) {
+                val scale = reqWidth.toFloat() / srcW.toFloat()
+                decoder.setTargetSize(reqWidth, (info.size.height * scale).toInt().coerceAtLeast(1))
+            }
+        }
+    } else {
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, opts)
+        var sample = 1
+        while (opts.outWidth / sample > reqWidth * 2) {
+            sample *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
     }
-    val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
-    BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
 }.getOrNull()
 
 @Composable
-private fun CenterCroppedGifView(path: String, modifier: Modifier = Modifier) {
+private fun CenterCroppedGifView(
+    path: String,
+    onLightSample: ((BackdropLightSample) -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    val latestOnSample by rememberUpdatedState(onLightSample)
+    LaunchedEffect(path) {
+        if (latestOnSample != null && path.isNotBlank()) {
+            val sample = withContext(Dispatchers.IO) {
+                decodeSampledBitmap(path, 128)?.let { sampleBitmapAverage(it) } ?: BackdropLightSample.Empty
+            }
+            latestOnSample?.invoke(sample)
+        }
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         AndroidView(
             modifier = modifier,
@@ -206,17 +299,20 @@ private class LegacyGifView(context: Context) : View(context) {
 private fun CenterCroppedVideoView(
     path: String,
     smoothLoop: Boolean,
+    onLightSample: ((BackdropLightSample) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
             SmoothLoopingVideoContainer(ctx).apply {
+                setLightSampleListener(onLightSample)
                 setSmoothLoopEnabled(smoothLoop)
                 setVideoPath(path)
             }
         },
         update = { view ->
+            view.setLightSampleListener(onLightSample)
             view.setSmoothLoopEnabled(smoothLoop)
             view.setVideoPath(path)
         },
@@ -246,6 +342,62 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
     private var videoW: Int = 0
     private var videoH: Int = 0
     private var pendingFadeRunnable: Runnable? = null
+    private var lightSampleListener: ((BackdropLightSample) -> Unit)? = null
+    private var sampleBitmap: Bitmap? = null
+    private val samplePixels = IntArray(48)
+    private var lastSampleR: Int = -999
+    private var lastSampleG: Int = -999
+    private var lastSampleB: Int = -999
+    private val sampleRunnable = object : Runnable {
+        override fun run() {
+            val listener = lightSampleListener
+            if (listener != null && isAttachedToWindow && visibility == VISIBLE) {
+                sampleActiveFrame(listener)
+                mainHandler.postDelayed(this, 240L)
+            }
+        }
+    }
+
+    fun setLightSampleListener(listener: ((BackdropLightSample) -> Unit)?) {
+        val hadListener = lightSampleListener != null
+        lightSampleListener = listener
+        if (listener != null && !hadListener && isAttachedToWindow && visibility == VISIBLE) {
+            lastSampleR = -999
+            mainHandler.removeCallbacks(sampleRunnable)
+            mainHandler.postDelayed(sampleRunnable, 80L)
+        } else if (listener == null) {
+            mainHandler.removeCallbacks(sampleRunnable)
+        }
+    }
+
+    private fun sampleActiveFrame(listener: (BackdropLightSample) -> Unit) {
+        val tv = slots[activeIndex].view
+        if (!tv.isAvailable || tv.width <= 0 || tv.height <= 0) return
+        val bmp = sampleBitmap ?: Bitmap.createBitmap(8, 6, Bitmap.Config.ARGB_8888).also { sampleBitmap = it }
+        val captured = runCatching { tv.getBitmap(bmp) }.getOrNull() ?: return
+        captured.getPixels(samplePixels, 0, 8, 0, 0, 8, 6)
+        var rSum = 0L
+        var gSum = 0L
+        var bSum = 0L
+        for (px in samplePixels) {
+            rSum += (px shr 16) and 0xFF
+            gSum += (px shr 8) and 0xFF
+            bSum += px and 0xFF
+        }
+        val r = (rSum / 48L).toInt().coerceIn(0, 255)
+        val g = (gSum / 48L).toInt().coerceIn(0, 255)
+        val b = (bSum / 48L).toInt().coerceIn(0, 255)
+        if (lastSampleR >= 0 &&
+            kotlin.math.abs(r - lastSampleR) + kotlin.math.abs(g - lastSampleG) + kotlin.math.abs(b - lastSampleB) < 10
+        ) {
+            return
+        }
+        lastSampleR = r
+        lastSampleG = g
+        lastSampleB = b
+        val c = Color(red = r, green = g, blue = b)
+        listener(BackdropLightSample(tint = c, luminance = c.luminance(), isActive = true))
+    }
 
     private val pollRunnable = object : Runnable {
         override fun run() {
@@ -299,6 +451,8 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
 
     override fun onDetachedFromWindow() {
         stopPolling()
+        cancelPendingFade()
+        slots[1].view.animate().cancel()
         super.onDetachedFromWindow()
     }
 
@@ -328,10 +482,15 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         if (isAttachedToWindow && visibility == VISIBLE && !singlePlayerFallback) {
             mainHandler.postDelayed(pollRunnable, 32L)
         }
+        if (lightSampleListener != null && isAttachedToWindow && visibility == VISIBLE) {
+            mainHandler.removeCallbacks(sampleRunnable)
+            mainHandler.postDelayed(sampleRunnable, 80L)
+        }
     }
 
     private fun stopPolling() {
         mainHandler.removeCallbacks(pollRunnable)
+        mainHandler.removeCallbacks(sampleRunnable)
     }
 
     private fun cancelPendingFade() {
@@ -450,6 +609,9 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         isPreRolling = false
         isCrossfading = false
         slots[1].view.animate().cancel()
+        sampleBitmap?.let { if (!it.isRecycled) it.recycle() }
+        sampleBitmap = null
+        lastSampleR = -999
         slots.forEach { slot ->
             slot.release()
         }

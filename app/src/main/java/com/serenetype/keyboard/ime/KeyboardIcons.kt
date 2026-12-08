@@ -1,10 +1,13 @@
 package com.serenetype.keyboard.ime
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -305,9 +308,11 @@ object KeyboardIcons {
         "PASTE" -> Paste
         "CUT" -> Icons.Rounded.ContentCut
         "UNDO" -> Icons.AutoMirrored.Rounded.Undo
+        "REDO" -> Icons.AutoMirrored.Rounded.Redo
         "FLOATING" -> FloatingWindow
         "SPLIT" -> SplitKeyboard
         "ONE_HANDED" -> OneHanded
+        "TEXT_EDIT" -> Icons.Rounded.OpenWith
         else -> Icons.Rounded.MoreHoriz
     }
 }

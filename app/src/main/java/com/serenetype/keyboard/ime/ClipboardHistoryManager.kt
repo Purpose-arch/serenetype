@@ -159,6 +159,25 @@ internal class ClipboardHistoryManager(
                 history.removeAt(history.lastIndex)
             }
         }
+        if (sensitiveOneTimeEnabled && fromListener) {
+            extractOtpCode(text)?.let { otp ->
+                lastSensitiveClipTs = timestamp
+                oneTimeSensitiveClip = otp
+            }
+        }
+    }
+
+    companion object {
+        private val OTP_KEYWORD_REGEX = Regex("""(?iu)\b(code|otp|pin|passcode|verification|confirm|код|пароль|подтверждения|смс|sms)\b""")
+        private val OTP_DIGITS_REGEX = Regex("""(?<!\d)(\d{4,8})(?!\d)""")
+
+        fun extractOtpCode(text: String): String? {
+            val trimmed = text.trim()
+            if (trimmed.isEmpty() || trimmed.length > 180) return null
+            if (trimmed.matches(Regex("""^\d{4,8}$"""))) return trimmed
+            if (!OTP_KEYWORD_REGEX.containsMatchIn(trimmed)) return null
+            return OTP_DIGITS_REGEX.find(trimmed)?.groupValues?.getOrNull(1)
+        }
     }
 
     private fun recordDismissed(text: String) {

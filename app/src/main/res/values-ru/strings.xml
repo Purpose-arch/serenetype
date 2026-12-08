@@ -6,6 +6,7 @@
     <string name="route_layout">раскладка</string>
     <string name="route_animations">анимации</string>
     <string name="route_typing">ввод</string>
+    <string name="route_plugins">плагины</string>
     <string name="route_about">о приложении</string>
 
     <string name="action_back">назад</string>
@@ -19,6 +20,7 @@
 
     <string name="home_layout_sub">отступ %d dp · верхняя панель</string>
     <string name="home_animations_sub">пресет: %s</string>
+    <string name="home_plugins_sub">языки и ввод свайпом</string>
     <string name="home_about_sub">версия, бэкап и ссылки</string>
 
     <string name="about_tagline">минималистичная клавиатура для android с оффлайн-предиктивным вводом, liquid glass и нулевой телеметрией.</string>

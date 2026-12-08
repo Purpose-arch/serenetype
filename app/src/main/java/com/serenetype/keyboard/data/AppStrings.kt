@@ -159,6 +159,7 @@ internal data class AppStrings(
     val typingSection: String,
     val disableAll: String,
     val t9Autocorrect: String,
+    val glideTyping: String,
     val autoCaps: String,
     val doubleSpacePeriod: String,
     val smartPunctuation: String,
@@ -363,6 +364,7 @@ internal data class AppStrings(
             typingSection = "typing & t9",
             disableAll = "disable all",
             t9Autocorrect = "t9 autocorrect",
+            glideTyping = "glide typing (swipe)",
             autoCaps = "auto-caps",
             doubleSpacePeriod = "double-space period",
             smartPunctuation = "smart punctuation",
@@ -565,6 +567,7 @@ internal data class AppStrings(
             typingSection = "ввод и t9",
             disableAll = "отключить всё",
             t9Autocorrect = "автокоррекция t9",
+            glideTyping = "непрерывный ввод (свайп)",
             autoCaps = "авто-заглавные",
             doubleSpacePeriod = "точка двойным пробелом",
             smartPunctuation = "умная пунктуация",
@@ -633,7 +636,7 @@ internal data class AppStrings(
     }
 }
 
-private inline fun AppStrings.pick(en: String, ru: String): String =
+private fun AppStrings.pick(en: String, ru: String): String =
     if (this === AppStrings.RU) ru else en
 
 internal fun AppStrings.dictDisabledLabel(): String = pick(
@@ -689,9 +692,11 @@ internal fun AppStrings.labelFor(btn: TopBarButton): String = when (btn) {
     TopBarButton.PASTE -> pick("paste", "вставить")
     TopBarButton.CUT -> pick("cut", "вырезать")
     TopBarButton.UNDO -> pick("undo", "отменить")
+    TopBarButton.REDO -> pick("redo", "повторить")
     TopBarButton.FLOATING -> pick("floating", "плавающая")
     TopBarButton.SPLIT -> pick("split", "разделение")
     TopBarButton.ONE_HANDED -> pick("one-handed", "одной рукой")
+    TopBarButton.TEXT_EDIT -> pick("cursor", "курсор")
 }
 
 internal fun AppStrings.labelFor(action: SpacebarLongPressAction): String = when (action) {
@@ -800,6 +805,16 @@ internal fun AppStrings.statusOffLabel(): String = pick(
 internal fun AppStrings.cornerRadiusHintLabel(stripDp: Int, cornerDp: Int): String = pick(
     "$stripDp dp + $cornerDp dp corner radius",
     "$stripDp dp + $cornerDp dp скругление углов"
+)
+
+internal fun AppStrings.allLanguagesToggleLabel(count: Int): String = pick(
+    "all languages ($count)",
+    "все языки ($count)"
+)
+
+internal fun AppStrings.moreDictionariesToggleLabel(count: Int): String = pick(
+    "more dictionaries ($count)",
+    "другие словари ($count)"
 )
 
 internal fun AppStrings.collapseLabel(): String = pick(
@@ -1100,3 +1115,58 @@ internal fun AppStrings.searchTryKeywordsHint(): String = pick(
 )
 internal fun AppStrings.searchBlacklistTitle(): String = pick("word blacklist", "чёрный список слов")
 internal fun AppStrings.searchDictionariesTitle(): String = pick("dictionaries & learning", "словари и обучение")
+
+internal fun AppStrings.voiceListeningLabel(): String = pick(
+    "listening...",
+    "слушаю..."
+)
+
+internal fun AppStrings.voiceDeleteWordDesc(): String = pick(
+    "delete word",
+    "удалить слово"
+)
+
+internal fun AppStrings.voiceStopDesc(): String = pick(
+    "stop voice",
+    "остановить диктовку"
+)
+
+internal fun AppStrings.cardBackdropTitle(): String = pick(
+    "keyboard wallpaper",
+    "обои клавиатуры"
+)
+
+internal fun AppStrings.cardBackdropMediaTitle(): String = pick(
+    "keyboard background",
+    "задний фон клавиатуры"
+)
+
+internal fun AppStrings.cardBackdropDimLabel(): String = pick(
+    "background dim",
+    "затемнение фона"
+)
+
+internal fun AppStrings.cardBackdropStretchHint(): String = pick(
+    "stretches to the bottom edge when bottom strip is off, or clips cleanly to the rounded card when on",
+    "тянется до самого низа при выключенной нижней ленте или обрезается по скруглённой границе при включённой"
+)
+
+internal fun AppStrings.keyOpacityLabel(): String = pick(
+    "key transparency",
+    "прозрачность клавиш"
+)
+
+internal fun AppStrings.realLiquidGlassTitle(): String = pick(
+    "real liquid glass",
+    "реальный liquid glass"
+)
+
+internal fun AppStrings.realLiquidGlassSub(): String = pick(
+    "keys refract and adapt live to photo or animated video background",
+    "клавиши реагируют на фото и анимированный видео-фон в реальном времени"
+)
+
+internal fun AppStrings.cardBackdropBlurLabel(): String = pick(
+    "wallpaper blur",
+    "размытие обоев"
+)

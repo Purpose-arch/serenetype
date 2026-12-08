@@ -4,9 +4,14 @@ import android.content.Context
 import com.serenetype.keyboard.BuildConfig
 import android.net.Uri
 import android.os.UserManager
+import com.serenetype.keyboard.gesture.GlideDecoder
+import com.serenetype.keyboard.gesture.GlidePoint
+import com.serenetype.keyboard.gesture.KeyGeometry
+import com.serenetype.keyboard.gesture.WordCorpusProvider
 import com.serenetype.keyboard.nlp.BinaryDict
 import com.serenetype.keyboard.nlp.GrammarContextScorer
 import com.serenetype.keyboard.nlp.MorphologyEngine
+import com.serenetype.keyboard.nlp.NeuralContextEngine
 import com.serenetype.keyboard.nlp.PinyinEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -32,8 +37,12 @@ import kotlin.math.ln
 class DictionaryEngine private constructor(private val context: Context) {
 
     companion object {
-        private val SUPPORTED_LANGS = listOf("en", "ru", "uk", "es", "fr", "de", "pt", "it", "ar", "hi", "zh")
-        private const val MAX_EXT_WORDS = 150_000
+        private val SUPPORTED_LANGS = listOf(
+            "en", "ru", "uk", "es", "fr", "de", "pt", "it", "ar", "hi", "zh",
+            "pl", "cs", "sk", "bg", "sr", "nl", "sv", "no", "da", "fi",
+            "tr", "ro", "hu", "he", "fa", "id", "ms", "vi", "el"
+        )
+        private const val MAX_EXT_WORDS = 25_000
         private const val STAGING_PROMOTE_THRESHOLD = 3
         private val SPACE_ADJACENT_CHARS = setOf('v', 'b', 'n', 'm', 'c', 'с', 'м', 'и', 'т', 'ь', 'ю')
 
@@ -156,7 +165,19 @@ class DictionaryEngine private constructor(private val context: Context) {
             "fr" to setOf("à", "y", "a"),
             "pt" to setOf("e", "o", "a", "é"),
             "it" to setOf("e", "è", "o", "a", "i"),
-            "ar" to setOf("و", "ف", "ب", "ل", "ك")
+            "pl" to setOf("i", "w", "z", "o", "a", "u"),
+            "cs" to setOf("v", "z", "k", "s", "u", "o", "i", "a"),
+            "sk" to setOf("v", "z", "k", "s", "u", "o", "i", "a"),
+            "ro" to setOf("o", "a", "e", "i"),
+            "hu" to setOf("a"),
+            "nl" to setOf("u"),
+            "sv" to setOf("i", "ö", "å"),
+            "no" to setOf("i", "å"),
+            "da" to setOf("i", "å"),
+            "tr" to setOf("o"),
+            "ar" to setOf("و", "ف", "ب", "ل", "ك"),
+            "he" to setOf("ו", "ב", "ל", "מ", "כ", "ה", "ש"),
+            "fa" to setOf("و", "ب", "ز")
         )
 
         private val LANGUAGE_DIACRITIC_FIXES: Map<String, Map<String, String>> = mapOf(
@@ -194,8 +215,65 @@ class DictionaryEngine private constructor(private val context: Context) {
                 "citta" to "città", "universita" to "università", "caffe" to "caffè",
                 "lunedi" to "lunedì", "martedi" to "martedì", "mercoledi" to "mercoledì",
                 "giovedi" to "giovedì", "venerdi" to "venerdì"
+            ),
+            "pl" to hashMapOf(
+                "tez" to "też", "juz" to "już", "moze" to "może", "wlasnie" to "właśnie",
+                "dzieki" to "dzięki", "dziekuje" to "dziękuję", "prosze" to "proszę",
+                "czesc" to "cześć", "dzisiaj" to "dzisiaj", "zolty" to "żółty",
+                "zrobic" to "zrobić", "miec" to "mieć", "byc" to "być", "ktory" to "który"
+            ),
+            "tr" to hashMapOf(
+                "tesekkur" to "teşekkür", "simdi" to "şimdi", "guzel" to "güzel",
+                "degil" to "değil", "cunku" to "çünkü", "cok" to "çok",
+                "gorusuruz" to "görüşürüz", "nasilsin" to "nasılsın", "iyiyim" to "iyiyim",
+                "turkiye" to "türkiye", "istanbul" to "istanbul", "lutfen" to "lütfen"
+            ),
+            "cs" to hashMapOf(
+                "protoze" to "protože", "kdyz" to "když", "uz" to "už", "muzu" to "můžu",
+                "dekuju" to "děkuju", "dekuji" to "děkuji", "prosim" to "prosím",
+                "dobry" to "dobrý", "vitej" to "vítej", "spatne" to "špatně", "dobre" to "dobře"
+            ),
+            "ro" to hashMapOf(
+                "multumesc" to "mulțumesc", "buna" to "bună", "maine" to "mâine",
+                "astazi" to "astăzi", "romania" to "românia", "pentru" to "pentru",
+                "si" to "și", "ca" to "că", "sa" to "să"
             )
         )
+
+        private val EN_TO_RU_LAYOUT: Map<Char, Char> = hashMapOf(
+            'q' to 'й', 'w' to 'ц', 'e' to 'у', 'r' to 'к', 't' to 'е', 'y' to 'н',
+            'u' to 'г', 'i' to 'ш', 'o' to 'щ', 'p' to 'з', '[' to 'х', ']' to 'ъ',
+            'a' to 'ф', 's' to 'ы', 'd' to 'в', 'f' to 'а', 'g' to 'п', 'h' to 'р',
+            'j' to 'о', 'k' to 'л', 'l' to 'д', ';' to 'ж', '\'' to 'э',
+            'z' to 'я', 'x' to 'ч', 'c' to 'с', 'v' to 'м', 'b' to 'и', 'n' to 'т',
+            'm' to 'ь', ',' to 'б', '.' to 'ю'
+        )
+        private val RU_TO_EN_LAYOUT: Map<Char, Char> = HashMap<Char, Char>(40).apply {
+            EN_TO_RU_LAYOUT.forEach { (en, ru) -> put(ru, en) }
+        }
+
+        internal fun translitWrongLayout(lowerWord: String, sourceLang: String): Pair<String, String>? {
+            if (lowerWord.length < 3) return null
+            return when (sourceLang) {
+                "en" -> {
+                    val sb = StringBuilder(lowerWord.length)
+                    for (c in lowerWord) {
+                        val mapped = EN_TO_RU_LAYOUT[c] ?: return null
+                        sb.append(mapped)
+                    }
+                    sb.toString() to "ru"
+                }
+                "ru" -> {
+                    val sb = StringBuilder(lowerWord.length)
+                    for (c in lowerWord) {
+                        val mapped = RU_TO_EN_LAYOUT[c] ?: return null
+                        sb.append(mapped)
+                    }
+                    sb.toString() to "en"
+                }
+                else -> null
+            }
+        }
 
         private fun isWordChar(c: Char): Boolean {
             if (c.isLetter()) return true
@@ -392,6 +470,7 @@ class DictionaryEngine private constructor(private val context: Context) {
         context.getSystemService(UserManager::class.java)?.isUserUnlocked != false
 
     private val loadMutex = Mutex()
+    private val glideDecoder = GlideDecoder()
     private val saveLock = Any()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var saveJob: Job? = null
@@ -427,29 +506,57 @@ class DictionaryEngine private constructor(private val context: Context) {
         }
     }
 
-    suspend fun ensureLoaded() = withContext(Dispatchers.IO) {
-        if (loaded) return@withContext
+    suspend fun ensureLoaded(initialLangs: Collection<String> = listOf("en", "ru", "uk")) = withContext(Dispatchers.IO) {
+        val targetLangs = initialLangs.filter { it in SUPPORTED_LANGS }.ifEmpty { listOf("en", "ru", "uk") }.distinct()
         loadMutex.withLock {
-            if (loaded) return@withLock
-            if (isUserUnlocked()) {
-                loadUserDict()
-                loadUserBigrams()
-                loadUserTrigrams()
+            if (!loaded) {
+                if (isUserUnlocked()) {
+                    loadUserDict()
+                    loadUserBigrams()
+                    loadUserTrigrams()
+                }
+                loadPrecalculatedNgrams()
+                loaded = true
             }
-            loadPrecalculatedNgrams()
-            coroutineScope {
-                SUPPORTED_LANGS.map { lang ->
-                    async(Dispatchers.IO) { ensureBinaryDict(lang, forceRebuild = false) }
-                }.awaitAll()
+            for (lang in targetLangs) {
+                if (!binaryDicts.containsKey(lang)) {
+                    ensureBinaryDict(lang, forceRebuild = false)
+                }
             }
-            loaded = true
         }
     }
 
+    fun ensureLanguageLoadedAsync(lang: String) {
+        if (lang !in SUPPORTED_LANGS || binaryDicts.containsKey(lang)) return
+        ioScope.launch {
+            loadMutex.withLock {
+                if (!binaryDicts.containsKey(lang)) {
+                    ensureBinaryDict(lang, forceRebuild = false)
+                }
+            }
+        }
+    }
+
+    private fun getOrLoadBinaryDict(lang: String): BinaryDict? {
+        binaryDicts[lang]?.let { return it }
+        if (lang !in SUPPORTED_LANGS) return null
+        val sdictFile = File(downloadedDir, "${lang}_v5.sdict")
+        if (sdictFile.exists()) {
+            val opened = BinaryDict.open(sdictFile)
+            if (opened != null) {
+                opened.warmUp()
+                binaryDicts[lang] = opened
+                return opened
+            }
+        }
+        ensureLanguageLoadedAsync(lang)
+        return binaryDicts[lang]
+    }
+
     private fun ensureBinaryDict(lang: String, forceRebuild: Boolean) {
-        val legacyFile = File(downloadedDir, "${lang}_v3.sdict")
-        if (legacyFile.exists()) legacyFile.delete()
-        val sdictFile = File(downloadedDir, "${lang}_v4.sdict")
+        File(downloadedDir, "${lang}_v3.sdict").delete()
+        File(downloadedDir, "${lang}_v4.sdict").delete()
+        val sdictFile = File(downloadedDir, "${lang}_v5.sdict")
         val extFile = File(downloadedDir, "${lang}_ext.txt")
         val needsBuild = forceRebuild ||
             !sdictFile.exists() ||
@@ -459,7 +566,7 @@ class DictionaryEngine private constructor(private val context: Context) {
             val map = HashMap<String, Int>(8192)
             runCatching {
                 context.assets.open("dict/${lang}_base.txt").bufferedReader().useLines { lines ->
-                    var rank = 12000
+                    var wordIdx = 0
                     lines.forEach { line ->
                         var start = -1
                         for (i in 0..line.length) {
@@ -471,8 +578,9 @@ class DictionaryEngine private constructor(private val context: Context) {
                                 start = -1
                                 val minLen = if (lang == "zh") 1 else 2
                                 if (w.length >= minLen && !map.containsKey(w)) {
-                                    map[w] = rank.coerceAtLeast(25)
-                                    if (rank > 200) rank -= 3
+                                    val rank = (22000.0 / (1.0 + kotlin.math.ln(1.0 + wordIdx * 0.08))).toInt().coerceAtLeast(25)
+                                    map[w] = rank
+                                    wordIdx++
                                 }
                             }
                         }
@@ -707,7 +815,7 @@ class DictionaryEngine private constructor(private val context: Context) {
         }
         if (isBlocked(w)) return
 
-        val knownInBase = binaryDicts[lang]?.isKnown(w) == true
+        val knownInBase = getOrLoadBinaryDict(lang)?.isKnown(w) == true
         if (!knownInBase) {
             val langMap = userWordsByLang.getOrPut(lang) { ConcurrentHashMap() }
             val fcMap = userWordsByFirstChar.getOrPut(lang) { ConcurrentHashMap() }
@@ -814,12 +922,20 @@ class DictionaryEngine private constructor(private val context: Context) {
         }
     }
 
+    fun getWordFreq(word: String, lang: String): Int {
+        if (!loaded || word.isBlank()) return 0
+        val lower = word.lowercase()
+        val userFreq = userWordsByLang[lang]?.get(lower) ?: 0
+        val dictFreq = getOrLoadBinaryDict(lang)?.getWordFrequency(lower) ?: 0
+        return maxOf(userFreq, dictFreq)
+    }
+
     fun isKnown(word: String, lang: String): Boolean {
         val lower = word.lowercase()
         if (lower in blacklistedWords) return false
         if (lang == "en" && lower in ENGLISH_CONTRACTION_FORMS) return true
         if (userWordsByLang[lang]?.containsKey(lower) == true) return true
-        val dict = binaryDicts[lang] ?: return false
+        val dict = getOrLoadBinaryDict(lang) ?: return false
         if (dict.isKnown(lower)) return true
         return MorphologyEngine.isKnownInflection(lower, lang, dict)
     }
@@ -827,7 +943,7 @@ class DictionaryEngine private constructor(private val context: Context) {
     fun getNextCharPriors(prefix: String, lang: String): Map<Char, Float> {
         if (!loaded || prefix.isEmpty()) return emptyMap()
         val lower = prefix.lowercase()
-        val dictPriors = binaryDicts[lang]?.getNextCharPriors(lower)
+        val dictPriors = getOrLoadBinaryDict(lang)?.getNextCharPriors(lower)
         val bucket = userWordsByFirstChar[lang]?.get(lower[0])
         if (bucket == null || bucket.isEmpty()) {
             return dictPriors ?: emptyMap()
@@ -871,66 +987,358 @@ class DictionaryEngine private constructor(private val context: Context) {
         return bonus
     }
 
-    private fun trySplitMissedSpace(lower: String, lang: String): String? {
-        if (lower.length < 3) return null
-        val dict = binaryDicts[lang] ?: return null
-        var bestSplit: String? = null
-        var bestScore = Long.MIN_VALUE
-
-        // 0. 1-letter common word split: "уменя" -> "у меня", "iam" -> "I am", "alot" -> "a lot"
-        val singleSet = ONE_LETTER_WORDS[lang]
-        if (singleSet != null) {
-            val firstCh = lower.substring(0, 1)
-            if (firstCh in singleSet) {
-                val right = lower.substring(1)
-                val rf = dict.getWordFrequency(right)
-                if (rf >= 280) {
-                    val outLeft = if (lang == "en" && firstCh == "i") "I" else firstCh
-                    val bgBoost = contextBonus(right, lang, firstCh, null).toLong() * 400L
-                    bestScore = rf.toLong() * 800L + bgBoost
-                    bestSplit = "$outLeft $right"
-                }
-            }
-        }
-        if (lower.length < 4) return bestSplit
-
-        // 1. Direct split: "goodmorning" -> "good morning" (pick highest joint frequency)
+    internal fun trySplitMissedSpace(
+        lower: String,
+        lang: String,
+        prevWord1: String? = null,
+        prevWord2: String? = null,
+        touchPoints: List<Pair<Float, Float>?> = emptyList(),
+        keyCenters: Map<Char, Pair<Float, Float>> = emptyMap(),
+        avgKeyWidthPx: Float = 0f
+    ): Pair<String, Int>? {
+        val len = lower.length
+        if (len < 3) return null
+        val dict = getOrLoadBinaryDict(lang) ?: return null
         val userMap = userWordsByLang[lang]
-        for (i in 2..(lower.length - 2)) {
+        val singleSet = ONE_LETTER_WORDS[lang]
+        val p1 = prevWord1?.trim()?.lowercase()?.ifEmpty { null }
+        val p2 = prevWord2?.trim()?.lowercase()?.ifEmpty { null }
+
+        fun partFreq(part: String): Int {
+            if (part.length == 1) {
+                return if (singleSet != null && part in singleSet) {
+                    maxOf(dict.getWordFrequency(part), 3200)
+                } else 0
+            }
+            return maxOf(dict.getWordFrequency(part), (userMap?.get(part) ?: 0) * 180)
+        }
+
+        fun formatPart(part: String): String =
+            if (lang == "en" && part == "i") "I" else part
+
+        var bestSplit: String? = null
+        var bestScore = Int.MIN_VALUE
+
+        // 1. 2-word direct split (supports 1-letter words at start OR end: "уменя", "iam", "ктоя")
+        for (i in 1..(len - 1)) {
             val left = lower.substring(0, i)
             val right = lower.substring(i)
-            val lf = maxOf(dict.getWordFrequency(left), (userMap?.get(left) ?: 0) * 180)
-            val rf = maxOf(dict.getWordFrequency(right), (userMap?.get(right) ?: 0) * 180)
-            if (lf >= 120 && rf >= 120) {
-                val score = lf.toLong() * rf.toLong()
+            if (left.length == 1 && right.length == 1) continue
+            val lf = partFreq(left)
+            val rf = partFreq(right)
+            val minL = if (right.length == 1) (if (len == 3) 500 else 260) else 120
+            val minR = if (left.length == 1) (if (len == 3) 500 else 260) else 120
+            if (lf >= minL && rf >= minR) {
+                val avgLog = (ln(lf + 1.0) + ln(rf + 1.0)) * 0.5
+                val ctx = (contextBonus(left, lang, p1, p2) + (contextBonus(right, lang, left, p1) / 2)).coerceAtMost(3200)
+                val singlePenalty = if (left.length == 1 || right.length == 1) 250 else 0
+                val score = (avgLog * 680.0).toInt() + 650 + ctx - singlePenalty
                 if (score > bestScore) {
                     bestScore = score
-                    bestSplit = "$left $right"
+                    bestSplit = "${formatPart(left)} ${formatPart(right)}"
                 }
             }
         }
-        if (bestSplit != null) return bestSplit
 
-        // 2. Accidental bottom-row char instead of space: "goodbmorning" -> "good morning"
-        if (lower.length >= 6) {
-            for (i in 2..(lower.length - 3)) {
-                if (lower[i] !in SPACE_ADJACENT_CHARS) continue
-                val left = lower.substring(0, i)
-                val right = lower.substring(i + 1)
-                val lf = dict.getWordFrequency(left)
-                val rf = dict.getWordFrequency(right)
-                if (lf >= 250 && rf >= 250) {
-                    val score = lf.toLong() * rf.toLong()
+        // 2. 3-word direct split ("кактытут" -> "как ты тут", "iloveyou" -> "I love you")
+        if (len in 5..18) {
+            for (i in 1..(len - 3)) {
+                val w1 = lower.substring(0, i)
+                val f1 = partFreq(w1)
+                if (f1 < 220) continue
+                for (j in (i + 1)..(len - 1)) {
+                    val w2 = lower.substring(i, j)
+                    val w3 = lower.substring(j)
+                    if (w1.length == 1 && w2.length == 1 && w3.length == 1) continue
+                    val f2 = partFreq(w2)
+                    if (f2 < 220) continue
+                    val f3 = partFreq(w3)
+                    if (f3 < 220) continue
+                    val avgLog = (ln(f1 + 1.0) + ln(f2 + 1.0) + ln(f3 + 1.0)) / 3.0
+                    val ctx = (
+                        contextBonus(w1, lang, p1, p2) +
+                            (contextBonus(w2, lang, w1, p1) / 2) +
+                            (contextBonus(w3, lang, w2, w1) / 2)
+                        ).coerceAtMost(3600)
+                    val score = (avgLog * 680.0).toInt() + 450 + ctx
                     if (score > bestScore) {
                         bestScore = score
-                        bestSplit = "$left $right"
+                        bestSplit = "${formatPart(w1)} ${formatPart(w2)} ${formatPart(w3)}"
                     }
                 }
             }
         }
-        return bestSplit
+
+        // 3. Accidental bottom-row char instead of space: "goodbmorning" -> "good morning"
+        if (len >= 5) {
+            for (i in 2..(len - 2)) {
+                if (lower[i] !in SPACE_ADJACENT_CHARS) continue
+                val left = lower.substring(0, i)
+                val right = lower.substring(i + 1)
+                if (left.length < 2 || right.length < 2) continue
+                val lf = partFreq(left)
+                val rf = partFreq(right)
+                if (lf >= 250 && rf >= 250) {
+                    val avgLog = (ln(lf + 1.0) + ln(rf + 1.0)) * 0.5
+                    val ctx = (contextBonus(left, lang, p1, p2) + (contextBonus(right, lang, left, p1) / 2)).coerceAtMost(3000)
+                    val score = (avgLog * 660.0).toInt() + 150 + ctx
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestSplit = "${formatPart(left)} ${formatPart(right)}"
+                    }
+                }
+            }
+        }
+
+        // 4A. Typo inside one half of a 2-word split (supports 1-letter words & spatial touch points):
+        // e.g. "hellowrold" -> "hello world", "нужночтоьы" -> "нужно чтобы", "ямодет" -> "я может"
+        val hasFullTouches = touchPoints.size >= len
+        if (bestSplit == null && len in 4..18) {
+            for (i in 1..(len - 1)) {
+                val left = lower.substring(0, i)
+                val right = lower.substring(i)
+                if (left.length == 1 && right.length == 1) continue
+                val lf = partFreq(left)
+                val rf = partFreq(right)
+                val minExact = 280
+                if (lf >= minExact && right.length >= 3) {
+                    val rightTouches = if (hasFullTouches) touchPoints.subList(i, len) else emptyList()
+                    val fixedRight = dict.findTopCandidates(
+                        lowerWord = right,
+                        touchPoints = rightTouches,
+                        keyCenters = keyCenters,
+                        avgKeyWidthPx = avgKeyWidthPx,
+                        maxResults = 1,
+                        maxEditsOverride = if (right.length >= 5) 2 else 1,
+                        maxVisitsOverride = 650
+                    ).firstOrNull()?.first
+                    if (fixedRight != null) {
+                        val cf = dict.getWordFrequency(fixedRight)
+                        if (cf >= 320) {
+                            val avgLog = (ln(lf + 1.0) + ln(cf + 1.0)) * 0.5
+                            val ctx = (contextBonus(left, lang, p1, p2) + (contextBonus(fixedRight, lang, left, p1) / 2)).coerceAtMost(2400)
+                            val singlePenalty = if (left.length == 1) 200 else 0
+                            val score = (avgLog * 640.0).toInt() - 300 - singlePenalty + ctx
+                            if (score > bestScore) {
+                                bestScore = score
+                                bestSplit = "${formatPart(left)} ${formatPart(fixedRight)}"
+                            }
+                        }
+                    }
+                }
+                if (rf >= minExact && left.length >= 3) {
+                    val leftTouches = if (hasFullTouches) touchPoints.subList(0, i) else emptyList()
+                    val fixedLeft = dict.findTopCandidates(
+                        lowerWord = left,
+                        touchPoints = leftTouches,
+                        keyCenters = keyCenters,
+                        avgKeyWidthPx = avgKeyWidthPx,
+                        maxResults = 1,
+                        maxEditsOverride = if (left.length >= 5) 2 else 1,
+                        maxVisitsOverride = 650
+                    ).firstOrNull()?.first
+                    if (fixedLeft != null) {
+                        val cf = dict.getWordFrequency(fixedLeft)
+                        if (cf >= 320) {
+                            val avgLog = (ln(cf + 1.0) + ln(rf + 1.0)) * 0.5
+                            val ctx = (contextBonus(fixedLeft, lang, p1, p2) + (contextBonus(right, lang, fixedLeft, p1) / 2)).coerceAtMost(2400)
+                            val singlePenalty = if (right.length == 1) 200 else 0
+                            val score = (avgLog * 640.0).toInt() - 300 - singlePenalty + ctx
+                            if (score > bestScore) {
+                                bestScore = score
+                                bestSplit = "${formatPart(fixedLeft)} ${formatPart(right)}"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4B. 1-edit typo in BOTH halves of a concatenated pair: "модетчтоьы" -> "может чтобы"
+        if (bestSplit == null && len in 6..16) {
+            for (i in 3..(len - 3)) {
+                val left = lower.substring(0, i)
+                val right = lower.substring(i)
+                val leftTouches = if (hasFullTouches) touchPoints.subList(0, i) else emptyList()
+                val rightTouches = if (hasFullTouches) touchPoints.subList(i, len) else emptyList()
+                val fixedLeft = dict.findTopCandidates(
+                    lowerWord = left,
+                    touchPoints = leftTouches,
+                    keyCenters = keyCenters,
+                    avgKeyWidthPx = avgKeyWidthPx,
+                    maxResults = 1,
+                    maxEditsOverride = 1,
+                    maxVisitsOverride = 300
+                ).firstOrNull()?.first ?: continue
+                val cfL = dict.getWordFrequency(fixedLeft)
+                if (cfL < 500) continue
+                val fixedRight = dict.findTopCandidates(
+                    lowerWord = right,
+                    touchPoints = rightTouches,
+                    keyCenters = keyCenters,
+                    avgKeyWidthPx = avgKeyWidthPx,
+                    maxResults = 1,
+                    maxEditsOverride = 1,
+                    maxVisitsOverride = 300
+                ).firstOrNull()?.first ?: continue
+                val cfR = dict.getWordFrequency(fixedRight)
+                if (cfR < 500) continue
+                val avgLog = (ln(cfL + 1.0) + ln(cfR + 1.0)) * 0.5
+                val ctx = (contextBonus(fixedLeft, lang, p1, p2) + (contextBonus(fixedRight, lang, fixedLeft, p1) / 2)).coerceAtMost(2200)
+                val score = (avgLog * 620.0).toInt() - 750 + ctx
+                if (score > bestScore) {
+                    bestScore = score
+                    bestSplit = "${formatPart(fixedLeft)} ${formatPart(fixedRight)}"
+                }
+            }
+        }
+
+        val finalSplit = bestSplit ?: return null
+        return finalSplit to bestScore
     }
 
+
+
+    fun checkRetroactiveCorrection(
+        prevWord: String,
+        currentWord: String,
+        earlierWord: String?,
+        lang: String
+    ): String? {
+        if (!loaded) return null
+        val dict = getOrLoadBinaryDict(lang)
+        return NeuralContextEngine.checkRetroactiveCorrection(
+            prevWord = prevWord,
+            currentWord = currentWord,
+            earlierWord = earlierWord,
+            lang = lang
+        ) { w1, w2 ->
+            val userBi = wordBigramsByLang[lang]?.get(w1)?.get(w2) ?: 0
+            val hasSeeded = SEEDED_BIGRAMS[lang]?.get(w1)?.contains(w2) == true ||
+                precalcBigrams[lang]?.get(w1)?.contains(w2) == true
+            userBi * 120 + if (hasSeeded) 250 else 0
+        }
+    }
+
+    fun buildGlideCorpus(lang: String): WordCorpusProvider {
+        val dict = getOrLoadBinaryDict(lang)
+        val userMap = userWordsByLang[lang]
+        return object : WordCorpusProvider {
+            override fun wordsForStartEnd(startChars: Set<Char>, endChars: Set<Char>): Sequence<Pair<String, Int>> =
+                wordsForStartEnd(startChars, endChars, allowedChars = null)
+
+            override fun wordsForStartEnd(
+                startChars: Set<Char>,
+                endChars: Set<Char>,
+                allowedChars: Set<Char>?
+            ): Sequence<Pair<String, Int>> {
+                val out = LinkedHashMap<String, Int>(256)
+                dict?.collectWordsByStartEnd(
+                    startChars = startChars,
+                    endChars = endChars,
+                    maxResults = 1800,
+                    allowedChars = allowedChars
+                )?.forEach { (w, f) ->
+                    if (!isBlocked(w)) out[w] = f
+                }
+                if (lang == "en") {
+                    ENGLISH_CONTRACTIONS.forEach { (plain, contracted) ->
+                        if (plain.length >= 2 && plain.first() in startChars && plain.last() in endChars && !isBlocked(contracted)) {
+                            val prev = out[contracted] ?: 0
+                            if (14_000 > prev) out[contracted] = 14_000
+                        }
+                    }
+                } else if (lang == "ru") {
+                    RUSSIAN_HYPHENATED.forEach { (plain, hyphenated) ->
+                        if (plain.length >= 2 && plain.first() in startChars && plain.last() in endChars && !isBlocked(hyphenated)) {
+                            val prev = out[hyphenated] ?: 0
+                            if (12_000 > prev) out[hyphenated] = 12_000
+                        }
+                    }
+                }
+                userMap?.forEach { (w, cnt) ->
+                    if (w.length >= 2 && w.first() in startChars && w.last() in endChars && !isBlocked(w)) {
+                        val boosted = (cnt * 600).coerceIn(200, 65000)
+                        val prev = out[w] ?: 0
+                        if (boosted > prev) out[w] = boosted
+                    }
+                }
+                return out.asSequence().map { it.key to it.value }
+            }
+        }
+    }
+
+    fun decodeGlide(
+        rawPoints: List<GlidePoint>,
+        keyGeometries: Map<Char, KeyGeometry>,
+        avgKeyWidthPx: Float,
+        lang: String,
+        prevWord1: String? = null,
+        prevWord2: String? = null,
+        secondaryLanguages: Collection<String> = emptyList(),
+        limit: Int = 5
+    ): List<String> {
+        if (!loaded || rawPoints.size < 2 || keyGeometries.isEmpty() || avgKeyWidthPx <= 1f) return emptyList()
+        val corpus = buildGlideCorpus(lang)
+        var rawCands = glideDecoder.decode(
+            rawPoints = rawPoints,
+            keys = keyGeometries,
+            corpus = corpus,
+            avgKeyWidthPx = avgKeyWidthPx,
+            limit = (limit * 2).coerceAtLeast(8)
+        )
+        val primTopCost = rawCands.firstOrNull()?.spatialCost ?: Float.POSITIVE_INFINITY
+        if (secondaryLanguages.isNotEmpty() && (rawCands.isEmpty() || primTopCost > 1.85f)) {
+            for (secLang in secondaryLanguages) {
+                val sl = secLang.lowercase()
+                if (sl == lang || sl == "zh") continue
+                val secCands = glideDecoder.decode(
+                    rawPoints = rawPoints,
+                    keys = keyGeometries,
+                    corpus = buildGlideCorpus(sl),
+                    avgKeyWidthPx = avgKeyWidthPx,
+                    limit = limit
+                )
+                val secTop = secCands.firstOrNull() ?: continue
+                if (rawCands.isEmpty() || secTop.spatialCost + 0.35f < primTopCost) {
+                    rawCands = (secCands + rawCands).sortedByDescending { it.score }
+                    break
+                }
+            }
+        }
+        if (rawCands.isEmpty()) return emptyList()
+        val p1 = prevWord1?.trim()?.lowercase()?.ifEmpty { null }
+        val p2 = prevWord2?.trim()?.lowercase()?.ifEmpty { null }
+        val ranked = rawCands
+            .asSequence()
+            .map { cand ->
+                val mappedWord = when (lang) {
+                    "en" -> ENGLISH_CONTRACTIONS[cand.word.lowercase()] ?: cand.word
+                    "ru" -> RUSSIAN_HYPHENATED[cand.word.lowercase()] ?: cand.word
+                    else -> cand.word
+                }
+                cand to mappedWord
+            }
+            .filter { (_, w) -> !isBlocked(w) }
+            .sortedByDescending { (cand, w) ->
+                val neuralCtx = if (p1 != null) {
+                    val hist = if (p2 != null) listOf(p2, p1) else listOf(p1)
+                    NeuralContextEngine.scoreLongContext(w, hist, lang) * 0.55f
+                } else 0f
+                cand.score + contextBonus(w, lang, p1, p2) * 0.0045f + neuralCtx
+            }
+            .map { (_, w) -> w }
+            .distinct()
+            .toMutableList()
+
+        if (lang == "en" && ranked.isNotEmpty()) {
+            val extra = ENGLISH_AMBIGUOUS_CONTRACTIONS[ranked.first().lowercase()]
+            if (extra != null && !isBlocked(extra) && extra !in ranked) {
+                ranked.add(1.coerceAtMost(ranked.size), extra)
+            }
+        }
+        return ranked.take(limit)
+    }
 
     fun suggestPinyin(rawPinyin: String, maxResults: Int = 8): List<String> =
         PinyinEngine.suggest(context, rawPinyin, maxResults)
@@ -1043,12 +1451,15 @@ class DictionaryEngine private constructor(private val context: Context) {
 
         if (lower.length == 1) {
             val scored1 = LinkedHashMap<String, Int>(12)
+            if (lang == "en" && lower == "i") {
+                scored1["I"] = 35000
+            }
             userWordsByFirstChar[lang]?.get(lower[0])?.forEach { (cand, count) ->
                 if (!isBlocked(cand) && cand.startsWith(lower)) {
                     scored1[cand] = 10000 + (ln((count + 1).toDouble()) * 800.0).toInt() + contextBonus(cand, lang, p1, p2)
                 }
             }
-            binaryDicts[lang]?.findPrefixCompletions(lower, maxResults = maxResults * 2)?.forEach { (cand, baseScore) ->
+            getOrLoadBinaryDict(lang)?.findPrefixCompletions(lower, maxResults = maxResults * 2)?.forEach { (cand, baseScore) ->
                 if (!isBlocked(cand)) {
                     val sc = baseScore + contextBonus(cand, lang, p1, p2)
                     val prev = scored1[cand]
@@ -1112,13 +1523,13 @@ class DictionaryEngine private constructor(private val context: Context) {
             }
         }
         val rejectedForLower = rejectedCorrectionPairs[lower]
-        val topCands = binaryDicts[lang]?.findTopCandidates(
+        val topCands = getOrLoadBinaryDict(lang)?.findTopCandidates(
             lowerWord = lower,
             touchPoints = touchPoints,
             keyCenters = keyCenters,
             avgKeyWidthPx = avgKeyWidthPx,
             maxResults = 12,
-            maxEditsOverride = 1,
+            maxEditsOverride = if (lower.length >= 5) null else 1,
             maxVisitsOverride = 1400
         ).orEmpty()
         for ((cand, baseScore) in topCands) {
@@ -1128,7 +1539,7 @@ class DictionaryEngine private constructor(private val context: Context) {
             val prev = scored[cand]
             if (prev == null || sc > prev) scored[cand] = sc
         }
-        val prefixCands = binaryDicts[lang]?.findPrefixCompletions(lower, maxResults = 12).orEmpty()
+        val prefixCands = getOrLoadBinaryDict(lang)?.findPrefixCompletions(lower, maxResults = 12).orEmpty()
         for ((cand, baseScore) in prefixCands) {
             if (isBlocked(cand)) continue
             val sc = baseScore + contextBonus(cand, lang, p1, p2)
@@ -1136,7 +1547,7 @@ class DictionaryEngine private constructor(private val context: Context) {
             if (prev == null || sc > prev) scored[cand] = sc
         }
         if (!exactKnown) {
-            binaryDicts[lang]?.let { dict ->
+            getOrLoadBinaryDict(lang)?.let { dict ->
                 val infList = MorphologyEngine.suggestInflectedCorrections(lower, lang, dict, ::isBlocked, maxResults = 6)
                 for ((inf, infBaseScore) in infList) {
                     if (rejectedForLower != null && inf in rejectedForLower) continue
@@ -1146,9 +1557,18 @@ class DictionaryEngine private constructor(private val context: Context) {
                 }
             }
         }
-        if (lower.length >= 5 && !exactKnown) {
-            trySplitMissedSpace(lower, lang)?.let { split ->
-                scored[split] = 14000
+        if (lower.length >= 3 && !exactKnown) {
+            trySplitMissedSpace(lower, lang, p1, p2, touchPoints, keyCenters, avgKeyWidthPx)?.let { (split, splitScore) ->
+                val boosted = (splitScore + 6500).coerceAtLeast(12000)
+                val prev = scored[split]
+                if (prev == null || boosted > prev) scored[split] = boosted
+            }
+        }
+        if (lower.length >= 3 && !exactKnown && secondaryLang != null) {
+            translitWrongLayout(lower, lang)?.let { (mapped, targetLang) ->
+                if (targetLang == secondaryLang && !isBlocked(mapped) && isKnown(mapped, targetLang)) {
+                    scored[mapped] = 23500
+                }
             }
         }
         val primary = scored.entries
@@ -1191,7 +1611,8 @@ class DictionaryEngine private constructor(private val context: Context) {
         touchPoints: List<Pair<Float, Float>?> = emptyList(),
         keyCenters: Map<Char, Pair<Float, Float>> = emptyMap(),
         avgKeyWidthPx: Float = 0f,
-        autocorrectMode: AutocorrectMode = AutocorrectMode.BALANCED
+        autocorrectMode: AutocorrectMode = AutocorrectMode.BALANCED,
+        wrongLayoutTargetLang: String? = null
     ): String? {
         if (!loaded) return null
         if (lang == "en" && word == "i") return "I"
@@ -1248,7 +1669,7 @@ class DictionaryEngine private constructor(private val context: Context) {
         }
 
         // 2. Rescore top-K spatial candidates from binary Trie using phrase & sentence context
-        val topCandidates = binaryDicts[lang]?.findTopCandidates(
+        val topCandidates = getOrLoadBinaryDict(lang)?.findTopCandidates(
             lowerWord = lower,
             touchPoints = touchPoints,
             keyCenters = keyCenters,
@@ -1267,7 +1688,7 @@ class DictionaryEngine private constructor(private val context: Context) {
         }
 
         // 3. POS-consistent inflected ending correction (declensions & conjugations) competes by score
-        binaryDicts[lang]?.let { dict ->
+        getOrLoadBinaryDict(lang)?.let { dict ->
             val infList = MorphologyEngine.suggestInflectedCorrections(lower, lang, dict, ::isBlocked, maxResults = 6)
             for ((inf, infBaseScore) in infList) {
                 if (rejectedForLower != null && inf in rejectedForLower) continue
@@ -1279,14 +1700,20 @@ class DictionaryEngine private constructor(private val context: Context) {
             }
         }
 
-        // 4. Missed-space split competes by score against weak single-word edits
-        if (bestWord == null || bestScore < 4300) {
-            trySplitMissedSpace(lower, lang)?.let { split ->
-                val firstPart = split.substringBefore(' ')
-                val splitScore = 4300 + contextBonus(firstPart, lang, p1, p2)
+        // 4. Missed-space split competes directly by joint frequency & context score
+        if (len >= 3) {
+            trySplitMissedSpace(lower, lang, p1, p2, touchPoints, keyCenters, avgKeyWidthPx)?.let { (split, splitScore) ->
                 if (splitScore > bestScore) {
                     bestScore = splitScore
                     bestWord = split
+                }
+            }
+        }
+
+        if (wrongLayoutTargetLang != null && len >= 3 && (bestWord == null || bestScore < 5000)) {
+            translitWrongLayout(lower, lang)?.let { (mapped, targetLang) ->
+                if (targetLang == wrongLayoutTargetLang && !isBlocked(mapped) && isKnown(mapped, targetLang)) {
+                    return preserveCase(word, mapped)
                 }
             }
         }
@@ -1309,11 +1736,17 @@ class DictionaryEngine private constructor(private val context: Context) {
         if (original.length > 1 && original.all { !it.isLetter() || it.isUpperCase() } && original.any { it.isLetter() }) {
             return corrected.uppercase()
         }
-        return if (original.firstOrNull()?.isUpperCase() == true) {
+        val base = if (original.firstOrNull()?.isUpperCase() == true) {
             corrected.lowercase().replaceFirstChar { it.uppercase() }
         } else {
             corrected.lowercase()
         }
+        if (' ' in base && corrected.any { it == 'I' }) {
+            return base.split(' ').joinToString(" ") { token ->
+                if (token == "i") "I" else token
+            }
+        }
+        return base
     }
 
     private fun isEditDistanceOne(a: String, b: String): Boolean {
@@ -1429,7 +1862,7 @@ class DictionaryEngine private constructor(private val context: Context) {
     ): Boolean = withContext(Dispatchers.IO) {
         if (BuildConfig.IS_OFFLINE_BUILD) return@withContext false
         val remoteCode = if (lang == "zh") "zh_cn" else lang
-        val urls = if (lang in SUPPORTED_LANGS) {
+        val urls = if (lang in SUPPORTED_LANGS || lang in KeyboardLayouts.languages) {
             listOf(
                 "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/$remoteCode/${remoteCode}_full.txt",
                 "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/$remoteCode/${remoteCode}_50k.txt"

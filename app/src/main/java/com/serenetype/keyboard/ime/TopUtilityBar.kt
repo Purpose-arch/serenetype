@@ -111,13 +111,14 @@ internal fun TopUtilityBar(
             val isLast = idx == buttons.lastIndex
             val selected = (id == "EMOJI" && activeLayer == KeyboardLayer.EMOJI) ||
                 (id == "CLIPBOARD" && activeLayer == KeyboardLayer.CLIPBOARD) ||
+                (id == "TEXT_EDIT" && activeLayer == KeyboardLayer.TEXT_EDIT) ||
                 (id == "FLOATING" && config.floatingModeEnabled) ||
                 (id == "SPLIT" && isSplitActive) ||
                 (id == "ONE_HANDED" && isOneHandedActive)
             val isConfirmed = confirmedId == id
             val isPulsing = pulseId == id
             val supportsConfirm = id == "COPY" || id == "PASTE" || id == "CUT"
-            val supportsPulse = id == "UNDO" || id == "SELECT_ALL"
+            val supportsPulse = id == "UNDO" || id == "REDO" || id == "SELECT_ALL"
 
             val icon: ImageVector = KeyboardIcons.topBarIcon(id)
 
@@ -162,7 +163,7 @@ internal fun TopUtilityBar(
                 label = "TopBtnIconScale"
             )
             val iconRotation by animateFloatAsState(
-                targetValue = if (isPulsing && id == "UNDO") -28f else 0f,
+                targetValue = when { isPulsing && id == "UNDO" -> -28f; isPulsing && id == "REDO" -> 28f; else -> 0f },
                 animationSpec = spring(dampingRatio = 0.60f, stiffness = Spring.StiffnessMedium),
                 label = "TopBtnIconRot"
             )
@@ -178,6 +179,9 @@ internal fun TopUtilityBar(
 
             val shadowOffsetPx = with(LocalDensity.current) { 1.5.dp.toPx() }
             val shadowScratchPath = remember { Path() }
+            val sheenBrush = remember(palette.keyInnerHighlight, palette.glassBottomCaustic) {
+                buildLiquidGlassSheenBrush(palette)
+            }
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -199,12 +203,22 @@ internal fun TopUtilityBar(
                                 )
                             }
                             drawOutline(outline = outline, color = bg)
+                            drawLiquidGlassKeySheenOutline(
+                                sheenBrush = sheenBrush,
+                                innerHighlightColor = palette.keyInnerHighlight,
+                                outline = outline,
+                                isPressed = pressed,
+                            )
                         }
                         .then(
                             if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
-                                val topRim = if (config.glassSpecularRim && palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
-                                val botRim = if (config.glassSpecularRim && palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
-                                val rimBrush = remember(topRim, botRim) { Brush.verticalGradient(listOf(topRim, botRim)) }
+                                val rimBrush = remember(
+                                    config.glassSpecularRim, palette.glassRimTop, palette.glassRimBottom,
+                                    palette.keyBorder, palette.glassIridescentTint, palette.glassBottomCaustic,
+                                ) {
+                                    if (config.glassSpecularRim) buildLiquidGlassRimBrush(palette)
+                                    else Brush.verticalGradient(listOf(palette.keyBorder, palette.keyBorder))
+                                }
                                 Modifier.border(0.85.dp, rimBrush, shape)
                             } else Modifier
                         )

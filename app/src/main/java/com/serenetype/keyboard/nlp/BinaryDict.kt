@@ -302,12 +302,12 @@ class BinaryDict private constructor(
         val len = lowerWord.length
         if (len < 2 || len > 18) return emptyList()
 
-        val maxEdits = maxEditsOverride ?: if (len >= 5) 2 else 1
+        val maxEdits = maxEditsOverride ?: if (len >= 4) 2 else 1
         val candidates = HashMap<String, Int>(16)
         val hasGeom = avgKeyWidthPx > 1f && keyCenters.isNotEmpty()
         val pathBuf = CharArray(len + 3)
         var dfsVisits = 0
-        val maxDfsVisits = maxVisitsOverride ?: 3500
+        val maxDfsVisits = maxVisitsOverride ?: 5000
 
         // Flatten keyCenters into primitive arrays to avoid Char boxing in DFS inner loop
         val asciiValid = BooleanArray(26)
@@ -387,7 +387,7 @@ class BinaryDict private constructor(
         }
 
         val invWidthSq = if (hasGeom) 1f / (avgKeyWidthPx * avgKeyWidthPx) else 0f
-        val maxSubDistSq = if (hasGeom) 1.85f * 1.85f * avgKeyWidthPx * avgKeyWidthPx else 0f
+        val maxSubDistSq = if (hasGeom) 2.15f * 2.15f * avgKeyWidthPx * avgKeyWidthPx else 0f
         val maxNeighborDistSq = if (hasGeom) 1.45f * 1.45f * avgKeyWidthPx * avgKeyWidthPx else 0f
 
         val touchValid = BooleanArray(len)
@@ -411,10 +411,34 @@ class BinaryDict private constructor(
             }
         }
 
-        fun continuousSpatialScore(idx: Int, candCh: Char): Int {
+        fun foldBaseLatinOrCyr(ch: Char): Char = when (ch) {
+            'á', 'à', 'â', 'ä', 'ã', 'å', 'ą', 'ă' -> 'a'
+            'é', 'è', 'ê', 'ë', 'ę', 'ě' -> 'e'
+            'í', 'ì', 'î', 'ï', 'ı' -> 'i'
+            'ó', 'ò', 'ô', 'ö', 'õ', 'ø', 'ő' -> 'o'
+            'ú', 'ù', 'û', 'ü', 'ű', 'ů' -> 'u'
+            'ç', 'ć', 'č' -> 'c'
+            'ñ', 'ń', 'ň' -> 'n'
+            'ś', 'š', 'ş', 'ß' -> 's'
+            'ź', 'ż', 'ž' -> 'z'
+            'ł', 'ľ' -> 'l'
+            'ř' -> 'r'
+            'ď', 'đ' -> 'd'
+            'ť', 'ț' -> 't'
+            'ğ' -> 'g'
+            'ý', 'ÿ' -> 'y'
+            'ё' -> 'е'
+            'ґ' -> 'г'
+            'є' -> 'е'
+            'і', 'ї' -> 'и'
+            else -> ch
+        }
+
+        fun continuousSpatialScore(idx: Int, candCh: Char, allowFar: Boolean): Int {
             val origCh = lowerWord[idx]
             if ((origCh == 'е' && candCh == 'ё') || (origCh == 'ё' && candCh == 'е')) return 3100
             if ((origCh == 'ь' && candCh == 'ъ') || (origCh == 'ъ' && candCh == 'ь')) return 2850
+            if (foldBaseLatinOrCyr(origCh) == foldBaseLatinOrCyr(candCh) && origCh != candCh) return 2950
             if (!hasGeom) return 0
             val slot = centerIndex(candCh)
             if (slot < 0) return -350
@@ -422,7 +446,13 @@ class BinaryDict private constructor(
             val dx = touchX[idx] - centerX(slot)
             val dy = touchY[idx] - centerY(slot)
             val distSq = dx * dx + dy * dy
-            if (distSq > maxSubDistSq) return Int.MIN_VALUE // hard spatial prune (zero sqrt)
+            if (distSq > maxSubDistSq) {
+                return if (allowFar) {
+                    (3200f - distSq * invWidthSq * 1650f).toInt().coerceAtLeast(-2100)
+                } else {
+                    Int.MIN_VALUE
+                }
+            }
             return (3200f - distSq * invWidthSq * 1650f).toInt()
         }
 
@@ -437,25 +467,31 @@ class BinaryDict private constructor(
             return if (dx * dx + dy * dy <= maxNeighborDistSq) hitBonus else -600
         }
 
-        fun phoneticPairScore(a: Char, b: Char): Int = when {
-            (a == 'о' && b == 'а') || (a == 'а' && b == 'о') -> 1150
-            (a == 'е' && b == 'и') || (a == 'и' && b == 'е') -> 1100
-            (a == 'и' && b == 'я') || (a == 'я' && b == 'и') -> 950
-            (a == 'т' && b == 'д') || (a == 'д' && b == 'т') -> 1050
-            (a == 'п' && b == 'б') || (a == 'б' && b == 'п') -> 1050
-            (a == 'с' && b == 'з') || (a == 'з' && b == 'с') -> 1050
-            (a == 'ф' && b == 'в') || (a == 'в' && b == 'ф') -> 1000
-            (a == 'г' && b == 'к') || (a == 'к' && b == 'г') -> 1000
-            (a == 'е' && b == 'ё') || (a == 'ё' && b == 'е') -> 1400
-            (a == 'a' && b == 'e') || (a == 'e' && b == 'a') -> 1100
-            (a == 'e' && b == 'i') || (a == 'i' && b == 'e') -> 1050
-            (a == 'c' && b == 'k') || (a == 'k' && b == 'c') -> 1050
-            (a == 'c' && b == 's') || (a == 's' && b == 'c') -> 1050
-            else -> Int.MIN_VALUE
+        fun phoneticPairScore(a: Char, b: Char): Int {
+            val fa = foldBaseLatinOrCyr(a)
+            val fb = foldBaseLatinOrCyr(b)
+            if (fa == fb && a != b) return 2750
+            return when {
+                (fa == 'о' && fb == 'а') || (fa == 'а' && fb == 'о') -> 1250
+                (fa == 'е' && fb == 'и') || (fa == 'и' && fb == 'е') -> 1200
+                (fa == 'и' && fb == 'я') || (fa == 'я' && fb == 'и') -> 1050
+                (fa == 'т' && fb == 'д') || (fa == 'д' && fb == 'т') -> 1150
+                (fa == 'п' && fb == 'б') || (fa == 'б' && fb == 'п') -> 1150
+                (fa == 'с' && fb == 'з') || (fa == 'з' && fb == 'с') -> 1150
+                (fa == 'ф' && fb == 'в') || (fa == 'в' && fb == 'ф') -> 1100
+                (fa == 'г' && fb == 'к') || (fa == 'к' && fb == 'г') -> 1100
+                (fa == 'a' && fb == 'e') || (fa == 'e' && fb == 'a') -> 1150
+                (fa == 'e' && fb == 'i') || (fa == 'i' && fb == 'e') -> 1100
+                (fa == 'c' && fb == 'k') || (fa == 'k' && fb == 'c') -> 1100
+                (fa == 'c' && fb == 's') || (fa == 's' && fb == 'c') -> 1100
+                (fa == 'b' && fb == 'v') || (fa == 'v' && fb == 'b') -> 1050
+                else -> Int.MIN_VALUE
+            }
         }
 
         var currentVisitBudget = maxDfsVisits
         var minEditsToRecord = 0
+        var allowRootEdits = true
 
         fun dfs(nodeOff: Int, wordIdx: Int, depth: Int, editsLeft: Int, editsUsed: Int, scoreAcc: Int) {
             if (depth >= pathBuf.size || dfsVisits >= currentVisitBudget) return
@@ -463,9 +499,9 @@ class BinaryDict private constructor(
 
             if (wordIdx == len) {
                 val freq = buf.getShort(nodeOff).toInt() and 0xFFFF
-                if (freq > 0) {
+                if (freq > 0 && !(len == 4 && editsUsed >= 2 && freq < 120)) {
                     val langScore = LOG_SCORE_420[freq]
-                    val editPenalty = editsUsed * 1950
+                    val editPenalty = editsUsed * 1850
                     val total = langScore + scoreAcc - editPenalty
                     val candStr = String(pathBuf, 0, depth)
                     if (editsUsed >= minEditsToRecord) {
@@ -503,6 +539,7 @@ class BinaryDict private constructor(
             }
 
             if (editsLeft <= 0) return
+            if (wordIdx == 0 && !allowRootEdits) return
 
             // 2. Transposition (wordIdx and wordIdx + 1 swapped)
             if (wordIdx + 1 < len && lowerWord[wordIdx + 1] != targetCh) {
@@ -533,9 +570,13 @@ class BinaryDict private constructor(
                 val childOff = buf.getInt(entryOff + 2)
 
                 if (ch != targetCh) {
-                    // Substitution with continuous spatial score + phonetic fallback
-                    val spatialSub = continuousSpatialScore(wordIdx, ch)
-                    val subScore = if (spatialSub != Int.MIN_VALUE) spatialSub else phoneticPairScore(targetCh, ch)
+                    // Substitution with continuous spatial score + phonetic fallback (never hard-prune 1st edit)
+                    val spatialSub = continuousSpatialScore(wordIdx, ch, allowFar = (editsUsed == 0))
+                    val phonetic = phoneticPairScore(targetCh, ch)
+                    val subScore = when {
+                        phonetic != Int.MIN_VALUE -> maxOf(spatialSub, phonetic)
+                        else -> spatialSub
+                    }
                     if (subScore != Int.MIN_VALUE) {
                         pathBuf[depth] = ch
                         dfs(childOff, wordIdx + 1, depth + 1, editsLeft - 1, editsUsed + 1, scoreAcc + subScore)
@@ -558,15 +599,23 @@ class BinaryDict private constructor(
         }
 
         // Fast full-trie 1-edit pass so 2-edit branches never starve common 1-edit fixes
-        currentVisitBudget = if (maxEdits > 1) (maxDfsVisits / 3).coerceAtLeast(900) else maxDfsVisits
+        currentVisitBudget = if (maxEdits > 1) ((maxDfsVisits * 2) / 5).coerceAtLeast(1400) else maxDfsVisits
+        allowRootEdits = true
         dfs(ROOT_OFFSET, 0, 0, 1, 0, 0)
         val pass1Complete = dfsVisits < currentVisitBudget
         if (maxEdits >= 2) {
             val hasStrongOneEdit = candidates.values.any { it >= 5200 }
             if (!hasStrongOneEdit || candidates.size < minOf(maxResults, 4)) {
-                dfsVisits = 0
-                currentVisitBudget = maxDfsVisits
                 if (pass1Complete) minEditsToRecord = 2
+                // Pass 2A: exact first letter first (protects mid/tail 2-edit words from root-level budget exhaustion)
+                dfsVisits = 0
+                allowRootEdits = false
+                currentVisitBudget = (maxDfsVisits * 2) / 5
+                dfs(ROOT_OFFSET, 0, 0, maxEdits, 0, 0)
+                // Pass 2B: allow first-letter edits with remaining budget
+                dfsVisits = 0
+                allowRootEdits = true
+                currentVisitBudget = maxDfsVisits / 4
                 dfs(ROOT_OFFSET, 0, 0, maxEdits, 0, 0)
             }
         }
@@ -647,5 +696,57 @@ class BinaryDict private constructor(
         walk(off, 0)
         if (results.isEmpty()) return emptyList()
         return results.sortedByDescending { it.second }.take(maxResults)
+    }
+
+    /**
+     * Collects words whose first char is in [startChars] and last char is in [endChars],
+     * sorted by frequency descending (bounded by [maxResults]).
+     */
+    fun collectWordsByStartEnd(
+        startChars: Set<Char>,
+        endChars: Set<Char>,
+        maxResults: Int = 2500,
+        allowedChars: Set<Char>? = null
+    ): List<Pair<String, Int>> {
+        if (startChars.isEmpty() || endChars.isEmpty() || maxResults <= 0) return emptyList()
+        val collected = ArrayList<Pair<String, Int>>(minOf(maxResults, 512))
+        val sb = StringBuilder(24)
+        val maxNodesPerStart = if (allowedChars != null) 28000 else 36000
+
+        for (sc in startChars) {
+            val startOff = findChildOffset(ROOT_OFFSET, sc)
+            if (startOff < 0) continue
+            sb.setLength(0)
+            sb.append(sc)
+            var visited = 0
+
+            fun dfs(nodeOff: Int, depth: Int) {
+                if (visited >= maxNodesPerStart || depth > 20) return
+                visited++
+                val freq = buf.getShort(nodeOff).toInt() and 0xFFFF
+                if (freq > 0 && depth >= 2) {
+                    val lastCh = sb[sb.length - 1]
+                    if (lastCh in endChars) {
+                        collected.add(sb.toString() to freq)
+                    }
+                }
+                val childCount = buf.getShort(nodeOff + 6).toInt() and 0xFFFF
+                val base = nodeOff + 8
+                for (i in 0 until childCount) {
+                    val entryOff = base + i * 6
+                    val ch = buf.getChar(entryOff)
+                    if (allowedChars != null && ch !in allowedChars) continue
+                    sb.append(ch)
+                    dfs(buf.getInt(entryOff + 2), depth + 1)
+                    sb.setLength(sb.length - 1)
+                }
+            }
+
+            dfs(startOff, 1)
+        }
+
+        if (collected.size <= 1) return collected
+        collected.sortByDescending { it.second }
+        return if (collected.size > maxResults) collected.subList(0, maxResults) else collected
     }
 }

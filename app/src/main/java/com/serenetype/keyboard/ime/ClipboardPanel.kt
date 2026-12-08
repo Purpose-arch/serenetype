@@ -28,7 +28,12 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -81,7 +86,17 @@ internal fun ClipboardPanel(
     val density = LocalDensity.current
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
     val pinnedSet = remember(pinnedClips) { pinnedClips.toHashSet() }
-    val recentClips = remember(clips, pinnedSet) { clips.filter { it !in pinnedSet } }
+    var searchActive by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    val baseRecentClips = remember(clips, pinnedSet) { clips.filter { it !in pinnedSet } }
+    val recentClips = remember(baseRecentClips, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isEmpty()) baseRecentClips else baseRecentClips.filter { it.contains(q, ignoreCase = true) }
+    }
+    val visiblePinnedClips = remember(pinnedClips, searchQuery) {
+        val q = searchQuery.trim()
+        if (q.isEmpty()) pinnedClips else pinnedClips.filter { it.contains(q, ignoreCase = true) }
+    }
     val playedWavePages = remember { BooleanArray(2) }
     val haptic = LocalHapticFeedback.current
     val deleteThresholdPx = with(density) { 96.dp.toPx() }
@@ -135,6 +150,24 @@ internal fun ClipboardPanel(
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                FuncKeyCap(
+                    modifier = Modifier.width(34.dp),
+                    height = 32.dp,
+                    radius = 16.dp,
+                    config = config,
+                    palette = palette,
+                    onClick = {
+                        searchActive = !searchActive
+                        if (!searchActive) searchQuery = ""
+                    }
+                ) {
+                    Icon(
+                        imageVector = if (searchActive) Icons.Rounded.Close else Icons.Rounded.Search,
+                        contentDescription = "Search",
+                        tint = if (searchActive) palette.accent else palette.keyText,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
                 val activeHasItems = if (pagerState.targetPage == 0) recentClips.isNotEmpty() else pinnedClips.isNotEmpty()
                 val clearAlpha by animateFloatAsState(
                     targetValue = if (activeHasItems) 1f else 0.35f,
@@ -188,6 +221,36 @@ internal fun ClipboardPanel(
                         softWrap = false
                     )
                 }
+            }
+        }
+
+        if (searchActive) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(palette.keyBackground.copy(alpha = 0.72f))
+                    .border(0.75.dp, palette.keyBorder, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (searchQuery.isEmpty()) {
+                    Text(
+                        text = "Search clipboard...",
+                        color = palette.secondaryText.copy(alpha = 0.7f),
+                        fontSize = 12.5.sp
+                    )
+                }
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    singleLine = true,
+                    textStyle = TextStyle(color = palette.keyText, fontSize = 12.5.sp),
+                    cursorBrush = SolidColor(palette.accent),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
 

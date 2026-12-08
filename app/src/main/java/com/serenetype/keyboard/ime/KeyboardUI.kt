@@ -1,7 +1,10 @@
 package com.serenetype.keyboard.ime
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +47,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -51,21 +55,25 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.serenetype.keyboard.data.AppLocaleManager
 import com.serenetype.keyboard.data.AppStrings
+import com.serenetype.keyboard.data.BottomBackdropType
 import com.serenetype.keyboard.data.CardBorderMode
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.OneHandedMode
 import com.serenetype.keyboard.data.SplitKeyboardMode
+import com.serenetype.keyboard.gesture.GlidePoint
+import com.serenetype.keyboard.gesture.KeyGeometry
 import com.serenetype.keyboard.input.TypingTimeRecorder
 import com.serenetype.keyboard.data.floatingDockLabel
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.KeyboardThemeEngine
 import com.serenetype.keyboard.theme.SereneMotion
 
 private val WHITESPACE_REGEX = Regex("\\s+")
 
-enum class KeyboardLayer { LETTERS, SYM1, SYM2, NUMPAD, EMOJI, CLIPBOARD }
-enum class PanelGroup { KEYS, EMOJI, CLIPBOARD }
+enum class KeyboardLayer { LETTERS, SYM1, SYM2, NUMPAD, EMOJI, CLIPBOARD, TEXT_EDIT }
+enum class PanelGroup { KEYS, EMOJI, CLIPBOARD, TEXT_EDIT }
 
 @Composable
 fun KeyboardUI(
@@ -121,6 +129,9 @@ fun KeyboardUI(
     onToggleFloating: () -> Unit = {},
     onUpdateFloatingPosition: (Float, Float) -> Unit = { _, _ -> },
     onFloatingDraggingChanged: (Boolean) -> Unit = {},
+    glideAvailable: Boolean = false,
+    onGlideSwipe: (List<GlidePoint>, Map<Char, KeyGeometry>, Float) -> Unit = { _, _, _ -> },
+    onTextEditCommand: (TextEditCommand, Boolean) -> Unit = { _, _ -> },
     onFloatingCardBoundsChanged: (Rect?) -> Unit = {}
 ) {
     var layer by remember { mutableStateOf(KeyboardLayer.LETTERS) }
@@ -231,32 +242,7 @@ fun KeyboardUI(
             )
         }
     }
-    val cardRimBrush = remember(
-        config.cardBorderMode,
-        palette.topSpecularHighlight,
-        palette.glassRimTop,
-        palette.glassRimBottom
-    ) {
-        if (config.cardBorderMode == CardBorderMode.GLASS_RIM) {
-            val topRim = when {
-                palette.topSpecularHighlight != Color.Transparent -> palette.topSpecularHighlight
-                palette.glassRimTop != Color.Transparent -> palette.glassRimTop
-                else -> Color.White.copy(alpha = 0.28f)
-            }
-            val bottomRim = if (palette.glassRimBottom != Color.Transparent) {
-                palette.glassRimBottom
-            } else {
-                Color.White.copy(alpha = 0.14f)
-            }
-            val midRim = topRim.copy(alpha = topRim.alpha * 0.22f)
-            Brush.verticalGradient(
-                0.0f to topRim,
-                0.28f to midRim,
-                0.72f to midRim,
-                1.0f to bottomRim
-            )
-        } else null
-    }
+
     val topPadDp = when {
         cardRadiusDp <= 0f -> 6f
         isFloating -> maxOf(effectiveConfig.sidePaddingDp, 7f)
@@ -341,6 +327,76 @@ fun KeyboardUI(
 
     val resolvedLang = remember(config.appLanguage) { AppLocaleManager.resolveCode(config.appLanguage) }
     val appStrings = remember(resolvedLang) { AppStrings.forCode(resolvedLang) }
+    val uiContext = LocalContext.current
+    val systemDark = isSystemInDarkTheme()
+    var backdropSample by remember { mutableStateOf(BackdropLightSample.Empty) }
+    LaunchedEffect(config.cardBackdropType) {
+        if (config.cardBackdropType == BottomBackdropType.NONE) {
+            backdropSample = BackdropLightSample.Empty
+        }
+    }
+    val animBackdropTint by animateColorAsState(
+        targetValue = if (backdropSample.isActive) backdropSample.tint else palette.keyBackground,
+        animationSpec = tween(360),
+        label = "BackdropTint"
+    )
+    val animBackdropLum by animateFloatAsState(
+        targetValue = if (backdropSample.isActive) backdropSample.luminance else 0.5f,
+        animationSpec = tween(360),
+        label = "BackdropLum"
+    )
+    val livePalette = if (config.realLiquidGlassEnabled || config.keyOpacity < 0.99f) {
+        remember(config, systemDark, palette, animBackdropTint, animBackdropLum, backdropSample.isActive) {
+            KeyboardThemeEngine.resolve(
+                context = uiContext,
+                config = config,
+                isSystemDark = systemDark,
+                backdropTint = animBackdropTint,
+                backdropLuminance = animBackdropLum,
+                hasBackdropSample = backdropSample.isActive,
+                preResolvedBase = palette
+            )
+        }
+    } else {
+        palette
+    }
+    val cardRimBrush = remember(
+        config.cardBorderMode,
+        livePalette.topSpecularHighlight,
+        livePalette.glassRimTop,
+        livePalette.glassRimBottom,
+        livePalette.glassIridescentTint,
+        livePalette.glassBottomCaustic,
+    ) {
+        if (config.cardBorderMode == CardBorderMode.GLASS_RIM) {
+            val topRim = when {
+                livePalette.topSpecularHighlight != Color.Transparent -> livePalette.topSpecularHighlight
+                livePalette.glassRimTop != Color.Transparent -> livePalette.glassRimTop
+                else -> Color.White.copy(alpha = 0.28f)
+            }
+            val bottomRim = if (livePalette.glassRimBottom != Color.Transparent) {
+                livePalette.glassRimBottom
+            } else {
+                Color.White.copy(alpha = 0.14f)
+            }
+            if (livePalette.glassIridescentTint != Color.Transparent && livePalette.glassBottomCaustic != Color.Transparent) {
+                Brush.linearGradient(
+                    0.0f to topRim,
+                    0.32f to livePalette.glassIridescentTint,
+                    0.68f to bottomRim,
+                    1.0f to livePalette.glassBottomCaustic,
+                )
+            } else {
+                val midRim = topRim.copy(alpha = topRim.alpha * 0.22f)
+                Brush.verticalGradient(
+                    0.0f to topRim,
+                    0.28f to midRim,
+                    0.72f to midRim,
+                    1.0f to bottomRim
+                )
+            }
+        } else null
+    }
 
     CompositionLocalProvider(LocalAppStrings provides appStrings) {
         var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -356,7 +412,7 @@ fun KeyboardUI(
                     backdropType = config.topBackdropType,
                     colorArgb = config.topBackdropColorArgb,
                     path = config.topBackdropPath,
-                    palette = palette,
+                    palette = livePalette,
                     smoothVideoLoop = config.smoothVideoLoop,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
@@ -370,7 +426,7 @@ fun KeyboardUI(
             if (showBottomStrip) {
                 BottomBackdropLayer(
                     config = config,
-                    palette = palette,
+                    palette = livePalette,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
@@ -406,7 +462,7 @@ fun KeyboardUI(
                     cardShape = cardShape,
                     cardRimBrush = cardRimBrush,
                     config = config,
-                    palette = palette,
+                    palette = livePalette,
                     rootCoords = rootCoords,
                     uiScope = uiScope,
                     dragOffsetYDp = dragOffsetYDp,
@@ -419,7 +475,8 @@ fun KeyboardUI(
                         isFloatingDraggingLocal = dragging
                         onFloatingDraggingChanged(dragging || showQuickSymOverlay || showLangMenu)
                     },
-                    onFloatingCardBoundsChanged = onFloatingCardBoundsChanged
+                    onFloatingCardBoundsChanged = onFloatingCardBoundsChanged,
+                    onBackdropLightSample = { backdropSample = it }
                 ) {
                     Row(
                         modifier = Modifier
@@ -435,7 +492,7 @@ fun KeyboardUI(
                         if (effectiveOneHandedMode == OneHandedMode.RIGHT) {
                             OneHandedSideHandle(
                                 mode = effectiveOneHandedMode,
-                                palette = palette,
+                                palette = livePalette,
                                 onExpand = { onHaptic(); onSetOneHandedMode(OneHandedMode.OFF) },
                                 onFlipSide = { onHaptic(); onSetOneHandedMode(OneHandedMode.LEFT) },
                                 modifier = Modifier.weight(0.14f)
@@ -466,6 +523,11 @@ fun KeyboardUI(
                                             latestOnHaptic()
                                             isEmojiSearchActive = false
                                             latestSwitchLayer(if (latestLayer == KeyboardLayer.CLIPBOARD) KeyboardLayer.LETTERS else KeyboardLayer.CLIPBOARD)
+                                        }
+                                        "TEXT_EDIT" -> {
+                                            latestOnHaptic()
+                                            isEmojiSearchActive = false
+                                            latestSwitchLayer(if (latestLayer == KeyboardLayer.TEXT_EDIT) KeyboardLayer.LETTERS else KeyboardLayer.TEXT_EDIT)
                                         }
                                         "HIDE_KEYBOARD" -> {
                                             latestOnHaptic()
@@ -502,7 +564,7 @@ fun KeyboardUI(
                                 emojiFontFamily = emojiFontFamily,
                                 fontFamily = fontFamily,
                                 config = effectiveConfig,
-                                palette = palette,
+                                palette = livePalette,
                                 topBarExtraSideDp = topBarExtraSideDp,
                                 concentricTopOuterDp = concentricTopOuterDp,
                                 canTriggerUtilityTap = canTriggerUtilityTap,
@@ -534,7 +596,7 @@ fun KeyboardUI(
                                 emojiSearchQuery = emojiSearchQuery,
                                 shiftState = shiftState,
                                 config = effectiveConfig,
-                                palette = palette,
+                                palette = livePalette,
                                 fontFamily = fontFamily,
                                 emojiFontFamily = emojiFontFamily,
                                 recentEmojis = recentEmojis,
@@ -594,6 +656,9 @@ fun KeyboardUI(
                                 onTogglePinClip = onTogglePinClip,
                                 onRemovePinnedClip = onRemovePinnedClip,
                                 onClearPinnedClips = onClearPinnedClips,
+                                onTextEditCommand = onTextEditCommand,
+                                glideAvailable = glideAvailable,
+                                onGlideSwipe = onGlideSwipe,
                                 onHaptic = onHaptic,
                                 onLightHaptic = onLightHaptic
                             )
@@ -602,7 +667,7 @@ fun KeyboardUI(
                         if (effectiveOneHandedMode == OneHandedMode.LEFT) {
                             OneHandedSideHandle(
                                 mode = effectiveOneHandedMode,
-                                palette = palette,
+                                palette = livePalette,
                                 onExpand = { onHaptic(); onSetOneHandedMode(OneHandedMode.OFF) },
                                 onFlipSide = { onHaptic(); onSetOneHandedMode(OneHandedMode.RIGHT) },
                                 modifier = Modifier.weight(0.14f)
@@ -633,7 +698,7 @@ fun KeyboardUI(
                             Row(
                                 modifier = Modifier
                                     .clip(androidx.compose.foundation.shape.CircleShape)
-                                    .background(if (inDock) palette.accent else palette.funcKeyBackground.copy(alpha = 0.86f))
+                                    .background(if (inDock) livePalette.accent else livePalette.funcKeyBackground.copy(alpha = 0.86f))
                                     .padding(horizontal = 14.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -641,12 +706,12 @@ fun KeyboardUI(
                                 androidx.compose.material3.Icon(
                                     imageVector = androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown,
                                     contentDescription = null,
-                                    tint = if (inDock) palette.accentText else palette.secondaryText,
+                                    tint = if (inDock) livePalette.accentText else livePalette.secondaryText,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 androidx.compose.material3.Text(
                                     text = appStrings.floatingDockLabel(),
-                                    color = if (inDock) palette.accentText else palette.secondaryText,
+                                    color = if (inDock) livePalette.accentText else livePalette.secondaryText,
                                     fontSize = 12.sp,
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
                                 )
@@ -659,7 +724,7 @@ fun KeyboardUI(
             if (config.showKeyPopup) {
                 KeyPreviewOverlay(
                     controller = previewController,
-                    palette = palette,
+                    palette = livePalette,
                     fontFamily = fontFamily,
                     containerWidthPx = rootWidthPx,
                     glassRimEnabled = config.glassSpecularRim,
@@ -678,7 +743,7 @@ fun KeyboardUI(
                 anchorX = quickSymAnchorX,
                 rootWidthPx = rootWidthPx,
                 config = effectiveConfig,
-                palette = palette,
+                palette = livePalette,
                 fontFamily = fontFamily,
                 onBoundsChange = { quickSymOverlayBounds = it },
                 bottomClearanceDp = (if (isFloating) cardBottomPadDp + FLOATING_HANDLE_HEIGHT_DP + floatingBottomRestDp + dragOffsetYDp.coerceAtLeast(0f) else effectiveBottomDp.value) + effectiveConfig.keyHeightDp + effectiveConfig.verticalGapDp + 8f,

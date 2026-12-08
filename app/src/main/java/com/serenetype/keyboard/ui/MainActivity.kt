@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -75,6 +77,8 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.serenetype.keyboard.R
@@ -97,6 +101,7 @@ import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SettingsBackupManager
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.theme.SereneMotion
+import com.serenetype.keyboard.plugins.PluginManager
 import com.serenetype.keyboard.theme.KeyboardThemeEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -112,6 +117,7 @@ internal enum class SettingsRoute(val titleRes: Int) {
     LAYOUT(R.string.route_layout),
     ANIMATIONS(R.string.route_animations),
     TYPING(R.string.route_typing),
+    PLUGINS(R.string.route_plugins),
     ABOUT(R.string.route_about),
 }
 
@@ -121,6 +127,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val repository = SettingsRepository(applicationContext)
         val dictionary = DictionaryEngine.getInstance(applicationContext)
+        val pluginManager = PluginManager.getInstance(applicationContext)
 
         setContent {
             val dark = isSystemInDarkTheme()
@@ -148,7 +155,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    SereneSettingsApp(repository = repository, dictionary = dictionary)
+                    SereneSettingsApp(repository = repository, dictionary = dictionary, pluginManager = pluginManager)
                 }
             }
         }
@@ -160,9 +167,10 @@ class MainActivity : ComponentActivity() {
 private fun SereneSettingsApp(
     repository: SettingsRepository,
     dictionary: DictionaryEngine,
+    pluginManager: PluginManager,
 ) {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val config by repository.configFlow.collectAsState(initial = KeyboardConfig())
     val resolvedAppLang = remember(config.appLanguage) { AppLocaleManager.resolveCode(config.appLanguage) }
@@ -501,6 +509,11 @@ private fun SereneSettingsApp(
                     },
                     onOpenTextExpander = { showTextExpander = true },
                     onOpenBlacklist = { showBlacklist = true },
+                )
+
+                SettingsRoute.PLUGINS -> PluginsSettingsScreen(
+                    config = config,
+                    pluginManager = pluginManager,
                 )
 
                 SettingsRoute.ABOUT -> AboutSettingsScreen(

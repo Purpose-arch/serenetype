@@ -50,7 +50,14 @@ import com.serenetype.keyboard.data.IncognitoMode
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.OneHandedMode
 import com.serenetype.keyboard.data.SettingsRepository
+import com.serenetype.keyboard.gesture.GlidePoint
+import com.serenetype.keyboard.gesture.KeyGeometry
 import com.serenetype.keyboard.input.TouchBiasStore
+import android.content.Intent
+import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
+import com.serenetype.keyboard.plugins.PluginManager
+import com.serenetype.keyboard.ui.MainActivity
 import com.serenetype.keyboard.data.SplitKeyboardMode
 import com.serenetype.keyboard.theme.KeyboardThemeEngine
 import kotlin.math.roundToInt
@@ -177,7 +184,7 @@ class SereneInputMethodService : InputMethodService(),
             dictionary.syncBlacklist(cfg.wordBlacklist)
             isIncognitoActive = resolveIncognito(cfg.incognitoMode)
             clipboardHistoryManager.setIncognito(isIncognitoActive)
-            launch(Dispatchers.IO) { dictionary.ensureLoaded() }
+            launch(Dispatchers.IO) { dictionary.ensureLoaded(cfg.enabledLanguages) }
             launch(Dispatchers.IO) { EmojiFontManager.ensureLoaded(applicationContext, cfg.appleEmojiFontEnabled) }
         }
 
@@ -215,6 +222,9 @@ class SereneInputMethodService : InputMethodService(),
                 val recentEmojis by repository.recentEmojisFlow.collectAsState(initial = defaultRecentEmojis)
                 val pinnedClips by repository.pinnedClipsFlow.collectAsState(initial = emptyList())
                 val emojiFontFamily by EmojiFontManager.fontFamilyFlow.collectAsState()
+                val pluginManager = remember { PluginManager.getInstance(applicationContext) }
+                val pluginStates by pluginManager.states.collectAsState()
+                val isGlideAvailable = remember(pluginStates) { pluginManager.isGlideAvailable() }
                 val activeLang = instantActiveLanguage?.takeIf { it in storedConfig.enabledLanguages } ?: storedConfig.activeLanguage
                 val config = remember(storedConfig, activeLang) {
                     if (storedConfig.activeLanguage == activeLang) storedConfig else storedConfig.copy(activeLanguage = activeLang)
@@ -333,6 +343,9 @@ class SereneInputMethodService : InputMethodService(),
                 val onShiftTapCb = remember {
                     {
                         hapticHelper.perform(latestConfig)
+                        if (inputProcessor.tryCycleSelectedCase()) {
+                            return@remember
+                        }
                         val now = android.os.SystemClock.uptimeMillis()
                         shiftState = when {
                             shiftState == 1 && now - lastShiftTap < 350 -> 2
@@ -354,6 +367,7 @@ class SereneInputMethodService : InputMethodService(),
                             val next = list[(idx + delta + list.size) % list.size]
                             instantActiveLanguage = next
                             latestConfig = latestConfig.copy(activeLanguage = next)
+                            dictionary.ensureLanguageLoadedAsync(next)
                             serviceScope.launch(Dispatchers.IO) { repository.setActiveLanguage(next) }
                         }
                     }
@@ -364,6 +378,7 @@ class SereneInputMethodService : InputMethodService(),
                         inputProcessor.resetSession(clearUndo = false)
                         instantActiveLanguage = lang
                         latestConfig = latestConfig.copy(activeLanguage = lang)
+                        dictionary.ensureLanguageLoadedAsync(lang)
                         serviceScope.launch(Dispatchers.IO) { repository.setActiveLanguage(lang) }
                         Unit
                     }
@@ -466,6 +481,16 @@ class SereneInputMethodService : InputMethodService(),
                     onCandidateLongPress = onCandidateLongPressCb,
                     inlineAutofillChips = inlineAutofillChips,
                     forceNumpad = forceNumpad,
+                    onTextEditCommand = { cmd, sel ->
+                        hapticHelper.perform(latestConfig)
+                        inputProcessor.handleTextEditCommand(cmd, sel)
+                    },
+                    glideAvailable = isGlideAvailable,
+                    onGlideSwipe = remember {
+                        { pts: List<GlidePoint>, geom: Map<Char, KeyGeometry>, avgW: Float ->
+                            inputProcessor.handleGlideSwipe(pts, geom, avgW)
+                        }
+                    },
                     onSetOneHandedMode = remember {
                         { mode ->
                             if (mode != OneHandedMode.OFF && latestConfig.floatingModeEnabled) {
@@ -537,6 +562,15 @@ class SereneInputMethodService : InputMethodService(),
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                val win = window?.window ?: return@runCatching
+                val blurPx = if (latestConfig.themeMode == com.serenetype.keyboard.data.ThemeMode.IOS_26_GLASS && !latestConfig.floatingModeEnabled) {
+                    (28 * resources.displayMetrics.density).toInt().coerceIn(0, 64)
+                } else 0
+                win.setBackgroundBlurRadius(blurPx)
+            }
+        }
         if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED) {
             if (lifecycleRegistry.currentState == Lifecycle.State.CREATED) {
                 lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)

@@ -76,7 +76,8 @@ internal fun FuncKeyCap(
     )
     val bgState = animateColorAsState(
         targetValue = when {
-            isActive && pressed -> palette.funcKeyPressedBackground
+            isActive && pressed -> androidx.compose.ui.graphics.lerp(activeColor, Color.White, 0.24f)
+                .copy(alpha = (activeColor.alpha + 0.18f).coerceAtMost(0.95f))
             isActive -> activeColor
             pressed -> palette.funcKeyPressedBackground
             else -> palette.funcKeyBackground
@@ -97,10 +98,14 @@ internal fun FuncKeyCap(
     val latestOnClick by rememberUpdatedState(onClick)
     val latestOnLongClick by rememberUpdatedState(onLongClick)
     val latestCanTrigger by rememberUpdatedState(canTrigger)
-    val rimBrush = remember(palette.glassRimTop, palette.glassRimBottom, palette.keyBorder) {
-        val top = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
-        val bot = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
-        Brush.verticalGradient(listOf(top, bot))
+    val rimBrush = remember(
+        palette.glassRimTop, palette.glassRimBottom, palette.keyBorder,
+        palette.glassIridescentTint, palette.glassBottomCaustic,
+    ) {
+        buildLiquidGlassRimBrush(palette)
+    }
+    val sheenBrush = remember(palette.keyInnerHighlight, palette.glassBottomCaustic) {
+        buildLiquidGlassSheenBrush(palette)
     }
 
     val shadowOffsetPx = with(LocalDensity.current) { 1.5.dp.toPx() }
@@ -136,6 +141,12 @@ internal fun FuncKeyCap(
                     drawOutline(
                         outline = outline,
                         color = bgColor
+                    )
+                    drawLiquidGlassKeySheenOutline(
+                        sheenBrush = sheenBrush,
+                        innerHighlightColor = palette.keyInnerHighlight,
+                        outline = outline,
+                        isPressed = pressed,
                     )
                 }
                 .then(

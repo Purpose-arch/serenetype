@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.data
 
+import com.serenetype.keyboard.BuildConfig
+
 import androidx.compose.runtime.Immutable
 
 enum class ThemeMode(val label: String, val subtitle: String) {
@@ -40,9 +42,9 @@ enum class AutocorrectMode(
     val marginDelta: Int,
     val minUnknownScore: Int
 ) {
-    LIGHT("light", "light", 1100, 3400),
-    BALANCED("balanced", "balanced", 550, 2600),
-    AGGRESSIVE("aggressive", "aggressive", 150, 2100);
+    LIGHT("light", "light", 1100, 2900),
+    BALANCED("balanced", "balanced", 520, 2150),
+    AGGRESSIVE("aggressive", "aggressive", 150, 1700);
 
     companion object {
         fun fromId(id: String?): AutocorrectMode = entries.find { it.id == id } ?: BALANCED
@@ -170,9 +172,11 @@ enum class TopBarButton(val id: String, val label: String) {
     PASTE("PASTE", "paste"),
     CUT("CUT", "cut"),
     UNDO("UNDO", "undo"),
+    REDO("REDO", "redo"),
     FLOATING("FLOATING", "floating"),
     SPLIT("SPLIT", "split"),
-    ONE_HANDED("ONE_HANDED", "one-handed")
+    ONE_HANDED("ONE_HANDED", "one-handed"),
+    TEXT_EDIT("TEXT_EDIT", "cursor")
 }
 
 enum class TopBarSecondaryAction(val id: String, val label: String) {
@@ -282,6 +286,7 @@ data class KeyboardConfig(
     val autoCap: Boolean = false,
     val doubleSpacePeriod: Boolean = false,
     val autocorrectEnabled: Boolean = true,
+    val glideTypingEnabled: Boolean = BuildConfig.HAS_BUNDLED_GLIDE,
     val autocorrectMode: AutocorrectMode = AutocorrectMode.BALANCED,
     val smartTapMode: SmartTapMode = SmartTapMode.BALANCED,
     val candidateBarMode: CandidateBarMode = CandidateBarMode.OFF,
@@ -307,7 +312,7 @@ data class KeyboardConfig(
     val textExpanderEnabled: Boolean = true,
     val textSnippets: List<TextSnippet> = emptyList(),
 
-    val appleEmojiFontEnabled: Boolean = true,
+    val appleEmojiFontEnabled: Boolean = BuildConfig.HAS_BUNDLED_APPLE_EMOJI,
     val disabledExtendedDicts: Set<String> = emptySet(),
 
     val animPreset: AnimationPreset = AnimationPreset.CUSTOM,
@@ -346,6 +351,13 @@ data class KeyboardConfig(
     val topBackdropType: BottomBackdropType = BottomBackdropType.NONE,
     val topBackdropColorArgb: Long = 0xFF10131AL,
     val topBackdropPath: String = "",
+    val cardBackdropType: BottomBackdropType = BottomBackdropType.NONE,
+    val cardBackdropColorArgb: Long = 0xFF10131AL,
+    val cardBackdropPath: String = "",
+    val cardBackdropDimAlpha: Float = 0.28f,
+    val cardBackdropBlurDp: Float = 0f,
+    val keyOpacity: Float = 1.0f,
+    val realLiquidGlassEnabled: Boolean = false,
     val appLanguage: String = AppLocaleManager.SYSTEM_CODE,
     val smoothVideoLoop: Boolean = true,
     val floatingModeEnabled: Boolean = false,

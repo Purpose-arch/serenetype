@@ -14,7 +14,6 @@ class KeyboardSettingsTest {
         assertTrue(cfg.sensitiveOneTimePaste)
         assertTrue(cfg.bilingualSuggestionsEnabled)
         assertTrue(cfg.inlineAutofillEnabled)
-        assertFalse(cfg.topBarButtons.contains("VOICE"))
         assertEquals(ThemeMode.IOS_26_GLASS, cfg.themeMode)
     }
 

@@ -243,6 +243,7 @@ internal fun KeyboardTopSection(
                                                 id = id,
                                                 selected = (id == "EMOJI" && layer == KeyboardLayer.EMOJI) ||
                                                     (id == "CLIPBOARD" && layer == KeyboardLayer.CLIPBOARD) ||
+                                                    (id == "TEXT_EDIT" && layer == KeyboardLayer.TEXT_EDIT) ||
                                                     (id == "FLOATING" && isFloating) ||
                                                     (id == "SPLIT" && isSplitActive) ||
                                                     (id == "ONE_HANDED" && isOneHandedActive),

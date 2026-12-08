@@ -106,6 +106,8 @@ object SereneMotion {
         if (to == PanelGroup.CLIPBOARD) return panelTransition(config.clipboardPanelAnim)
         if (from == PanelGroup.EMOJI) return panelExitTransition(config.emojiPanelAnim)
         if (from == PanelGroup.CLIPBOARD) return panelExitTransition(config.clipboardPanelAnim)
+        if (to == PanelGroup.TEXT_EDIT) return panelTransition(config.clipboardPanelAnim)
+        if (from == PanelGroup.TEXT_EDIT) return panelExitTransition(config.clipboardPanelAnim)
 
         return EnterTransition.None togetherWith ExitTransition.None
     }

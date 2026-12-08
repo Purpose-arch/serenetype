@@ -330,6 +330,14 @@ internal fun AppearanceSettingsScreen(
         }
 
         item {
+            CardBackdropSettingsSection(
+                context = context,
+                config = config,
+                repository = repository,
+            )
+        }
+
+        item {
             BottomStripSettingsSection(
                 context = context,
                 config = config,
@@ -436,7 +444,8 @@ internal fun AppearanceSettingsScreen(
                                 downloadingEmojiFont && emojiFontProgress != null ->
                                     String.format(s.emojiDownloadingPct, (emojiFontProgress * 100).toInt())
                                 downloadingEmojiFont -> s.emojiDownloading
-                                BuildConfig.IS_OFFLINE_BUILD && config.appleEmojiFontEnabled -> s.emojiOfflineActive
+                                BuildConfig.HAS_BUNDLED_APPLE_EMOJI && config.appleEmojiFontEnabled -> s.emojiOfflineActive
+                                BuildConfig.HAS_BUNDLED_APPLE_EMOJI -> s.emojiOfflineDisabled
                                 BuildConfig.IS_OFFLINE_BUILD -> s.emojiOfflineDisabled
                                 hasEmojiFont && config.appleEmojiFontEnabled -> s.emojiIosActive
                                 hasEmojiFont -> s.emojiDownloadedDisabled
@@ -489,6 +498,7 @@ internal fun AppearanceSettingsScreen(
                                 }
                             }
                         }
+                        BuildConfig.IS_OFFLINE_BUILD -> Unit
                         else -> Icon(
                             imageVector = Icons.Rounded.Download,
                             contentDescription = s.emojiDownloadDesc,

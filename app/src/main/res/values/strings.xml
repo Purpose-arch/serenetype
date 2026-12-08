@@ -6,6 +6,7 @@
     <string name="route_layout">layout</string>
     <string name="route_animations">animations</string>
     <string name="route_typing">typing</string>
+    <string name="route_plugins">plugins</string>
     <string name="route_about">about</string>
 
     <string name="action_back">back</string>
@@ -19,6 +20,7 @@
 
     <string name="home_layout_sub">bottom %d dp · top bar</string>
     <string name="home_animations_sub">preset: %s</string>
+    <string name="home_plugins_sub">languages &amp; glide</string>
     <string name="home_about_sub">version, backup &amp; links</string>
 
     <string name="about_tagline">minimalist ios-inspired android keyboard with offline spatial t9, liquid glass settings and zero tracking.</string>

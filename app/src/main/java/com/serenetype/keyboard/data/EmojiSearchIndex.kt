@@ -92,6 +92,23 @@ internal object EmojiSearchIndex {
         Triple(tags, tags.split(' '), emojis)
     }
 
+    private val EXACT_KEYWORD_EMOJI: Map<String, String> by lazy {
+        HashMap<String, String>(256).apply {
+            for ((_, words, emojis) in KEYWORD_ENTRIES) {
+                val top = emojis.firstOrNull() ?: continue
+                for (w in words) {
+                    if (w.length >= 3 && !containsKey(w)) put(w, top)
+                }
+            }
+        }
+    }
+
+    fun matchExactKeyword(word: String): String? {
+        val norm = word.trim().lowercase()
+        if (norm.length < 3) return null
+        return EXACT_KEYWORD_EMOJI[norm]
+    }
+
     private val unicodeNameIndex: List<Pair<String, String>> by lazy {
         val out = ArrayList<Pair<String, String>>(512)
         val seen = HashSet<String>(512)

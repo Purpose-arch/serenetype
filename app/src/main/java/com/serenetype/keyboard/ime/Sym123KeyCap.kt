@@ -137,10 +137,14 @@ internal fun Sym123KeyCap(
         animationSpec = if (animEnabled) tween(75) else tween(0),
         label = "Sym123PressBg"
     )
-    val rimBrush = remember(palette.glassRimTop, palette.glassRimBottom, palette.keyBorder) {
-        val top = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
-        val bot = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
-        Brush.verticalGradient(listOf(top, bot))
+    val rimBrush = remember(
+        palette.glassRimTop, palette.glassRimBottom, palette.keyBorder,
+        palette.glassIridescentTint, palette.glassBottomCaustic,
+    ) {
+        buildLiquidGlassRimBrush(palette)
+    }
+    val sheenBrush = remember(palette.keyInnerHighlight, palette.glassBottomCaustic) {
+        buildLiquidGlassSheenBrush(palette)
     }
 
     val shadowOffsetPx = with(LocalDensity.current) { 1.5.dp.toPx() }
@@ -169,6 +173,12 @@ internal fun Sym123KeyCap(
                         )
                     }
                     drawOutline(outline = outline, color = bg)
+                    drawLiquidGlassKeySheenOutline(
+                        sheenBrush = sheenBrush,
+                        innerHighlightColor = palette.keyInnerHighlight,
+                        outline = outline,
+                        isPressed = pressed,
+                    )
                 }
                 .then(
                     if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {

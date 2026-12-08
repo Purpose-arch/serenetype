@@ -32,9 +32,9 @@ class PointerTrackerQueue {
 
     fun isNoiseTap(rootPos: Offset, nowMs: Long, avgKeyWidthPx: Float): Boolean {
         val dt = nowMs - lastUpTimeMs
-        if (dt in 0L..42L && avgKeyWidthPx > 1f) {
+        if (dt in 0L..24L && avgKeyWidthPx > 1f) {
             val d = hypot(rootPos.x - lastUpPos.x, rootPos.y - lastUpPos.y)
-            if (d < avgKeyWidthPx * 0.28f) return true
+            if (d < avgKeyWidthPx * 0.18f) return true
         }
         return false
     }

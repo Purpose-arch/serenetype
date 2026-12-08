@@ -1,6 +1,7 @@
 package com.serenetype.keyboard.nlp
 
 import com.serenetype.keyboard.data.AutocorrectMode
+import com.serenetype.keyboard.data.DictionaryEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -119,5 +120,83 @@ class AutocorrectRegressionTest {
         assertTrue(AutocorrectMode.LIGHT.marginDelta > AutocorrectMode.BALANCED.marginDelta)
         assertTrue(AutocorrectMode.BALANCED.marginDelta > AutocorrectMode.AGGRESSIVE.marginDelta)
         assertEquals(AutocorrectMode.BALANCED, AutocorrectMode.fromId("unknown"))
+    }
+
+    @Test
+    fun `translitWrongLayout recovers RU and EN words`() {
+        assertEquals("привет" to "ru", DictionaryEngine.translitWrongLayout("ghbdtn", "en"))
+        assertEquals("hello" to "en", DictionaryEngine.translitWrongLayout("руддщ", "ru"))
+        assertEquals("world" to "en", DictionaryEngine.translitWrongLayout("цщкдв", "ru"))
+        assertEquals(null, DictionaryEngine.translitWrongLayout("ab", "en"))
+    }
+
+    @Test
+    fun `handles 2-edit phonetic errors and universal diacritic folding`() {
+        val file = tempFolder.newFile("t9_diacritic_2edit.sdict")
+        val words = mapOf(
+            "хорошо" to 12000,
+            "привет" to 12000,
+            "love" to 11000,
+            "world" to 10000,
+            "también" to 9000,
+            "für" to 9500,
+            "très" to 9000,
+            "dziękuję" to 8000
+        )
+        assertTrue(BinaryDict.buildFromWordFreqs(words, file))
+        val dict = BinaryDict.open(file)!!
+
+        assertEquals(
+            "хорошо",
+            dict.findTopCandidates("харашо", emptyList(), emptyMap(), 0f, maxResults = 3).firstOrNull()?.first
+        )
+        assertEquals(
+            "también",
+            dict.findTopCandidates("tambien", emptyList(), emptyMap(), 0f, maxResults = 3).firstOrNull()?.first
+        )
+        assertEquals(
+            "für",
+            dict.findTopCandidates("fur", emptyList(), emptyMap(), 0f, maxResults = 3).firstOrNull()?.first
+        )
+        assertEquals(
+            "très",
+            dict.findTopCandidates("tres", emptyList(), emptyMap(), 0f, maxResults = 3).firstOrNull()?.first
+        )
+        assertEquals(
+            "dziękuję",
+            dict.findTopCandidates("dziekuje", emptyList(), emptyMap(), 0f, maxResults = 3).firstOrNull()?.first
+        )
+    }
+
+    @Test
+    fun `corrects common russian adjacent typos and ignores rare 3-letter noise stems`() {
+        val file = tempFolder.newFile("t9_ru_basic_typos.sdict")
+        val words = mapOf(
+            "может" to 12000,
+            "чтобы" to 12000,
+            "тоже" to 12000,
+            "нужно" to 10000,
+            "модель" to 3000,
+            "тод" to 80
+        )
+        assertTrue(BinaryDict.buildFromWordFreqs(words, file))
+        val dict = BinaryDict.open(file)!!
+
+        assertFalse(MorphologyEngine.isKnownInflection("тоде", "ru", dict))
+        assertFalse(MorphologyEngine.isKnownInflection("модет", "ru", dict))
+        assertFalse(MorphologyEngine.isKnownInflection("чтоьы", "ru", dict))
+
+        assertEquals(
+            "может",
+            dict.findTopCandidates("модет", emptyList(), emptyMap(), 0f, maxResults = 3).firstOrNull()?.first
+        )
+        assertEquals(
+            "чтобы",
+            dict.findTopCandidates("чтоьы", emptyList(), emptyMap(), 0f, maxResults = 3).firstOrNull()?.first
+        )
+        assertEquals(
+            "тоже",
+            dict.findTopCandidates("тоде", emptyList(), emptyMap(), 0f, maxResults = 3).firstOrNull()?.first
+        )
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
@@ -13,11 +14,50 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import com.serenetype.keyboard.theme.KeyboardPalette
+
+/**
+ * Builds the specular / prismatic rim brush for Liquid Glass keycaps.
+ * When [KeyboardPalette.glassIridescentTint] is active, produces a diagonal
+ * iridescent gradient (crisp top-left specular -> ice-cyan shimmer -> subtle mid-tone -> bottom-right caustic).
+ */
+internal fun buildLiquidGlassRimBrush(palette: KeyboardPalette): Brush {
+    val top = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
+    val bot = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
+    return if (palette.glassIridescentTint != Color.Transparent && palette.glassBottomCaustic != Color.Transparent) {
+        Brush.linearGradient(
+            0.0f to top,
+            0.34f to palette.glassIridescentTint,
+            0.68f to bot,
+            1.0f to palette.glassBottomCaustic,
+        )
+    } else {
+        Brush.verticalGradient(listOf(top, bot))
+    }
+}
+
+/**
+ * Builds a multi-stop meniscus dome + bottom caustic sheen brush for Liquid Glass keycaps.
+ */
+internal fun buildLiquidGlassSheenBrush(palette: KeyboardPalette): Brush? {
+    val inner = palette.keyInnerHighlight
+    if (inner == Color.Transparent) return null
+    return if (palette.glassBottomCaustic != Color.Transparent) {
+        Brush.verticalGradient(
+            0.0f to inner.copy(alpha = (inner.alpha * 1.25f).coerceAtMost(0.55f)),
+            0.28f to inner.copy(alpha = inner.alpha * 0.42f),
+            0.58f to Color.Transparent,
+            1.0f to palette.glassBottomCaustic,
+        )
+    } else {
+        Brush.verticalGradient(listOf(inner, Color.Transparent))
+    }
+}
 
 /**
  * Draws a crisp 3D keycap shadow lip at [offsetPx] below the key.
- * When [isTranslucent] is true (e.g. alpha < 1f), clips out the key body
- * using [scratchPath] so the shadow never bleeds through or muddies translucent keycaps.
+ * When [keyBgAlpha] < 0.99f, clips out the key body using [scratchPath]
+ * so the shadow never bleeds through or muddies translucent keycaps.
  */
 internal fun DrawScope.drawKeyShadowRoundRect(
     shadowColor: Color,
@@ -79,5 +119,55 @@ internal fun DrawScope.drawKeyShadowOutline(
                 drawOutline(outline = outline, color = shadowColor)
             }
         }
+    }
+}
+
+/**
+ * Draws iOS 26 Liquid Glass internal specular sheen + touch-reactive optical bloom
+ * for rounded-rect keycaps without allocating per-frame objects.
+ */
+internal fun DrawScope.drawLiquidGlassKeySheenRoundRect(
+    sheenBrush: Brush?,
+    innerHighlightColor: Color,
+    topLeft: Offset,
+    size: Size,
+    cornerRadius: CornerRadius,
+    isPressed: Boolean = false,
+) {
+    if (sheenBrush != null) {
+        drawRoundRect(
+            brush = sheenBrush,
+            topLeft = topLeft,
+            size = size,
+            cornerRadius = cornerRadius,
+        )
+    }
+    if (isPressed && innerHighlightColor != Color.Transparent) {
+        drawRoundRect(
+            color = innerHighlightColor.copy(alpha = (innerHighlightColor.alpha * 1.45f).coerceAtMost(0.50f)),
+            topLeft = topLeft,
+            size = size,
+            cornerRadius = cornerRadius,
+        )
+    }
+}
+
+/**
+ * Draws iOS 26 Liquid Glass internal specular sheen + optional press bloom for arbitrary [Outline].
+ */
+internal fun DrawScope.drawLiquidGlassKeySheenOutline(
+    sheenBrush: Brush?,
+    innerHighlightColor: Color,
+    outline: Outline,
+    isPressed: Boolean = false,
+) {
+    if (sheenBrush != null) {
+        drawOutline(outline = outline, brush = sheenBrush)
+    }
+    if (isPressed && innerHighlightColor != Color.Transparent) {
+        drawOutline(
+            outline = outline,
+            color = innerHighlightColor.copy(alpha = (innerHighlightColor.alpha * 1.45f).coerceAtMost(0.50f)),
+        )
     }
 }

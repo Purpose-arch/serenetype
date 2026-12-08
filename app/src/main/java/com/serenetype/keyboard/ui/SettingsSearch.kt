@@ -2,7 +2,9 @@ package com.serenetype.keyboard.ui
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.Palette
@@ -15,6 +17,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import com.serenetype.keyboard.data.AppStrings
 import com.serenetype.keyboard.data.bottomStripSectionTitle
+import com.serenetype.keyboard.data.cardBackdropTitle
+import com.serenetype.keyboard.data.keyOpacityLabel
+import com.serenetype.keyboard.data.realLiquidGlassTitle
 import com.serenetype.keyboard.data.formFactorTitle
 import com.serenetype.keyboard.data.introReplayTitle
 import com.serenetype.keyboard.data.oneHandedModeTitle
@@ -79,6 +84,9 @@ internal fun buildSettingsSearchIndex(
     SettingsSearchItem("bottom_keys", s.bottomKeys, SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "bottom row comma period emoji globe нижний ряд запятая точка глобус"),
     SettingsSearchItem("top_bar", s.topBar, SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "top utility bar clipboard undo redo верхняя панель кнопки буфер"),
     SettingsSearchItem("symbols_editor", s.symbolsSection, SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "symbols 123 quick popup alt chars символы редактор знаки"),
+    SettingsSearchItem("real_liquid_glass", s.realLiquidGlassTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "real liquid glass transparent keys opacity blur прозрачные клавиши прозрачность размытие живые обои"),
+    SettingsSearchItem("key_opacity", s.keyOpacityLabel(), SettingsRoute.APPEARANCE, Icons.Rounded.Tune, "key transparency opacity alpha glass прозрачность клавиш стекло"),
+    SettingsSearchItem("card_backdrop", s.cardBackdropTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.Tune, "keyboard wallpaper live background photo image video gif color dim обои клавиатуры живые обои фон фото видео гиф"),
     SettingsSearchItem("bottom_strip", s.bottomStripSectionTitle(), SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "bottom strip backdrop wallpaper photo image video gif color нижняя область фон фото видео гиф цвет"),
     SettingsSearchItem("top_strip", s.topStripSectionTitle(), SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "top strip backdrop wallpaper photo image video gif color верхняя область фон фото видео гиф цвет"),
 
@@ -95,6 +103,7 @@ internal fun buildSettingsSearchIndex(
     // Typing
     SettingsSearchItem("typing_langs", s.typingLanguages, SettingsRoute.TYPING, Icons.Rounded.Language, "input languages english russian ukrainian qwerty йцукен языки ввода раскладки"),
     SettingsSearchItem("autocorrect", s.t9Autocorrect, SettingsRoute.TYPING, Icons.Rounded.Language, "autocorrect t9 spelling check автоисправление автозамена т9 орфография"),
+    SettingsSearchItem("glide_typing", s.glideTyping, SettingsRoute.TYPING, Icons.Rounded.Gesture, "glide swipe typing continuous input свайп непрерывный ввод"),
     SettingsSearchItem("autocorrect_str", s.autocorrectStrength, SettingsRoute.TYPING, Icons.Rounded.Language, "autocorrect strength light balanced aggressive сила автозамены"),
     SettingsSearchItem("auto_caps", s.autoCaps, SettingsRoute.TYPING, Icons.Rounded.Language, "auto capitalization shift заглавные автокапитализация"),
     SettingsSearchItem("double_space", s.doubleSpacePeriod, SettingsRoute.TYPING, Icons.Rounded.Language, "double space period dot двойной пробел точка"),
@@ -117,6 +126,10 @@ internal fun buildSettingsSearchIndex(
     SettingsSearchItem("haptics", s.hapticsTitle, SettingsRoute.TYPING, Icons.Rounded.Language, "haptic vibration feedback отклик вибрация вибро"),
     SettingsSearchItem("space_hold", s.spacebarLongPressTitle, SettingsRoute.TYPING, Icons.Rounded.Language, "spacebar long press cursor scrub удержание пробела курсор"),
     SettingsSearchItem("haptic_str", s.hapticStrength, SettingsRoute.TYPING, Icons.Rounded.Language, "haptic strength light medium crisp сила отклика вибрации"),
+
+    // Plugins
+    SettingsSearchItem("plugins_glide", "glide typing swipe plugin", SettingsRoute.PLUGINS, Icons.Rounded.Extension, "glide swipe typing gesture plugin свайп жесты плагин"),
+    SettingsSearchItem("plugins_langs", "language packs plugins", SettingsRoute.PLUGINS, Icons.Rounded.Extension, "language packs download slavic cjk indic плагины языки паки"),
 
     // About
     SettingsSearchItem("backup", backupTitle, SettingsRoute.ABOUT, Icons.Rounded.Info, "backup export import json settings restore резервная копия экспорт импорт бекап"),

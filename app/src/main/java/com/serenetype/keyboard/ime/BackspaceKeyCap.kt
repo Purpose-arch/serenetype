@@ -113,10 +113,14 @@ internal fun BackspaceKeyCap(
         }
     }
 
-    val rimBrush = remember(palette.glassRimTop, palette.glassRimBottom, palette.keyBorder) {
-        val top = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
-        val bot = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
-        Brush.verticalGradient(listOf(top, bot))
+    val rimBrush = remember(
+        palette.glassRimTop, palette.glassRimBottom, palette.keyBorder,
+        palette.glassIridescentTint, palette.glassBottomCaustic,
+    ) {
+        buildLiquidGlassRimBrush(palette)
+    }
+    val sheenBrush = remember(palette.keyInnerHighlight, palette.glassBottomCaustic) {
+        buildLiquidGlassSheenBrush(palette)
     }
 
     val shadowOffsetPx = with(LocalDensity.current) { 1.5.dp.toPx() }
@@ -152,6 +156,12 @@ internal fun BackspaceKeyCap(
                     drawOutline(
                         outline = outline,
                         color = bgColor
+                    )
+                    drawLiquidGlassKeySheenOutline(
+                        sheenBrush = sheenBrush,
+                        innerHighlightColor = palette.keyInnerHighlight,
+                        outline = outline,
+                        isPressed = pressed,
                     )
                 }
                 .then(

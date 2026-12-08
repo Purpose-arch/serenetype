@@ -354,7 +354,18 @@ internal fun CandidateStrip(
                     .fillMaxHeight()
                     .graphicsLayer { scaleX = chipScale; scaleY = chipScale }
                     .clip(chipShape)
-                    .background(if (isPrimary) palette.funcKeyBackground else Color.Transparent)
+                    .background(
+                        if (isPrimary) {
+                            Brush.verticalGradient(
+                                listOf(
+                                    androidx.compose.ui.graphics.lerp(palette.funcKeyBackground, Color.White, 0.10f).copy(alpha = 0.94f),
+                                    palette.funcKeyBackground.copy(alpha = 0.88f)
+                                )
+                            )
+                        } else {
+                            Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                        }
+                    )
                     .then(
                         when {
                             isPrimary && palette.accent != Color.Transparent ->

@@ -116,6 +116,11 @@ jobs:
             echo "SERENETYPE_KEYSTORE_PATH=$PWD/release.keystore" >> "$GITHUB_ENV"
           fi
 
+      - name: Prepare offlineLite assets (dictionaries only)
+        run: |
+          mkdir -p app/src/offlineLite/assets/dict
+          cp -f app/src/offline/assets/dict/*.txt app/src/offlineLite/assets/dict/
+
       - name: Build release APKs
         env:
           SERENETYPE_KEYSTORE_PASSWORD: ${{ secrets.SERENETYPE_KEYSTORE_PASSWORD }}
@@ -124,17 +129,19 @@ jobs:
         run: |
           VER="${{ steps.version.outputs.name }}"
           CODE="${{ steps.version.outputs.code }}"
-          ./gradlew assembleOnlineRelease assembleOfflineRelease \
+          ./gradlew assembleOnlineRelease assembleOfflineLiteRelease assembleOfflineFullRelease \
             -PversionNameOverride="$VER" \
             -PversionCodeOverride="$CODE" \
             --no-daemon
           mkdir -p dist
           if [ "${{ steps.version.outputs.is_release }}" = "true" ]; then
             cp app/build/outputs/apk/online/release/app-online-release.apk dist/SereneType-online.apk
-            cp app/build/outputs/apk/offline/release/app-offline-release.apk dist/SereneType-offline.apk
+            cp app/build/outputs/apk/offlineLite/release/app-offlineLite-release.apk dist/SereneType-offline-lite.apk
+            cp app/build/outputs/apk/offlineFull/release/app-offlineFull-release.apk dist/SereneType-offline-full.apk
           else
             cp app/build/outputs/apk/online/release/app-online-release.apk "dist/SereneType-${VER}-online.apk"
-            cp app/build/outputs/apk/offline/release/app-offline-release.apk "dist/SereneType-${VER}-offline.apk"
+            cp app/build/outputs/apk/offlineLite/release/app-offlineLite-release.apk "dist/SereneType-${VER}-offline-lite.apk"
+            cp app/build/outputs/apk/offlineFull/release/app-offlineFull-release.apk "dist/SereneType-${VER}-offline-full.apk"
           fi
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
 
