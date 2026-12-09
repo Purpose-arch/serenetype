@@ -116,11 +116,15 @@ jobs:
             echo "SERENETYPE_KEYSTORE_PATH=$PWD/release.keystore" >> "$GITHUB_ENV"
           fi
 
-      - name: Prepare offlineLite assets (dictionaries only)
+      - name: Prepare offlineLite assets (dictionaries + models)
         run: |
-          mkdir -p app/src/offlineLite/assets/dict app/src/offlineLite/assets/models
+          mkdir -p app/src/offline/assets/models app/src/offlineLite/assets/dict app/src/offlineLite/assets/models
           cp -f app/src/offline/assets/dict/*.txt app/src/offlineLite/assets/dict/
-          cp -f app/src/offline/assets/models/* app/src/offlineLite/assets/models/
+          if compgen -G "app/src/offline/assets/models/*" > /dev/null; then
+            cp -f app/src/offline/assets/models/* app/src/offlineLite/assets/models/
+          elif compgen -G "app/src/offlineLite/assets/models/*" > /dev/null; then
+            cp -f app/src/offlineLite/assets/models/* app/src/offline/assets/models/
+          fi
 
       - name: Build release APKs
         env:

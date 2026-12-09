@@ -8,6 +8,8 @@ dist/
 .idea/
 *.jks
 *.keystore
-app/src/offline/assets/
+app/src/offline/assets/dict/
+app/src/offline/assets/fonts/
+app/src/offlineLite/assets/dict/
 *.apk
 keystore.properties
