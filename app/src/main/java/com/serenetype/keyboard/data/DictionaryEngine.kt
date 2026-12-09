@@ -1782,6 +1782,34 @@ class DictionaryEngine private constructor(private val context: Context) {
         )
     }
 
+    private fun isPhoneticOrHomophone1Edit(a: String, b: String): Boolean {
+        if (a.length != b.length) return false
+        var diffIdx = -1
+        for (i in a.indices) {
+            if (a[i] != b[i]) {
+                if (diffIdx >= 0) return false
+                diffIdx = i
+            }
+        }
+        if (diffIdx < 0) return false
+        val c1 = a[diffIdx]
+        val c2 = b[diffIdx]
+        return (c1 == 'з' && c2 == 'с') || (c1 == 'с' && c2 == 'з') ||
+            (c1 == 'у' && c2 == 'ю') || (c1 == 'ю' && c2 == 'у') ||
+            (c1 == 'а' && c2 == 'я') || (c1 == 'я' && c2 == 'а') ||
+            (c1 == 'о' && c2 == 'а') || (c1 == 'а' && c2 == 'о') ||
+            (c1 == 'е' && c2 == 'и') || (c1 == 'и' && c2 == 'е') ||
+            (c1 == 'е' && c2 == 'ё') || (c1 == 'ё' && c2 == 'е') ||
+            (c1 == 'д' && c2 == 'т') || (c1 == 'т' && c2 == 'д') ||
+            (c1 == 'б' && c2 == 'п') || (c1 == 'п' && c2 == 'б') ||
+            (c1 == 'в' && c2 == 'ф') || (c1 == 'ф' && c2 == 'в') ||
+            (c1 == 'г' && c2 == 'к') || (c1 == 'к' && c2 == 'г') ||
+            (c1 == 'ж' && c2 == 'ш') || (c1 == 'ш' && c2 == 'ж') ||
+            (c1 == 'o' && c2 == 'a') || (c1 == 'a' && c2 == 'o') ||
+            (c1 == 'e' && c2 == 'i') || (c1 == 'i' && c2 == 'e') ||
+            (c1 == 'c' && c2 == 's') || (c1 == 's' && c2 == 'c')
+    }
+
     fun suggestCorrection(
         word: String,
         lang: String,
@@ -1883,7 +1911,8 @@ class DictionaryEngine private constructor(private val context: Context) {
                             origTotal
                         }
                         val effectiveMargin = if (ctxDelta >= 1600) (realMargin - 1100).coerceAtLeast(300) else realMargin
-                        val candTotal = baseScore + candCtx
+                        val phoneticRestore = if (ctxDelta >= 1400 && isPhoneticOrHomophone1Edit(lower, cand)) 2200 else 0
+                        val candTotal = baseScore + phoneticRestore + candCtx
                         val gain = candTotal - (effectiveOrigTotal + effectiveMargin)
                         if (gain > bestRealGain) {
                             bestRealGain = gain

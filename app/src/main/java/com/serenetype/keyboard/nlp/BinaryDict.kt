@@ -789,14 +789,25 @@ class BinaryDict private constructor(
                 onlyNearEdits = false
             }
         }
-        // Pass 3: 3-edit adjacent-key/phonetic recovery for longer words (e.g. "ацстынносу" -> "пустынному")
-        if (maxEditsOverride == null && len >= 7 && candidates.values.none { it >= 5600 }) {
+        // Pass 3: 3-edit adjacent-key/phonetic recovery for medium/long words (e.g. "ацстынносу" -> "пустынному")
+        if (maxEditsOverride == null && len >= 5 && candidates.values.none { it >= 5600 }) {
             dfsVisits = 0
             minEditsToRecord = 3
             allowRootEdits = true
             onlyNearEdits = true
-            currentVisitBudget = 1600
+            currentVisitBudget = 3200
             dfs(ROOT_OFFSET, 0, 0, 3, 0, 0)
+            onlyNearEdits = false
+        }
+        // Pass 4: 4-to-5-edit heavy-typo recovery for long words when Pass 1-3 found no strong match
+        if (maxEditsOverride == null && len >= 8 && candidates.values.none { it >= 4200 }) {
+            val heavyEdits = (len / 2).coerceIn(4, 5)
+            dfsVisits = 0
+            minEditsToRecord = 4
+            allowRootEdits = true
+            onlyNearEdits = true
+            currentVisitBudget = 5500
+            dfs(ROOT_OFFSET, 0, 0, heavyEdits, 0, 0)
             onlyNearEdits = false
         }
         if (candidates.isEmpty()) return emptyList()

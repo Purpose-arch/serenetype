@@ -145,7 +145,19 @@ internal object GrammarContextScorer {
             "de" -> scoreGerman(candLower, prevWord1, prevWord2)
             "pt" -> scorePortuguese(candLower, prevWord1, prevWord2)
             "it" -> scoreItalian(candLower, prevWord1, prevWord2)
-            else -> 0
+            else -> {
+                // Noun subject heuristic (e.g. "программист проверил" vs "проверить")
+                if (p1.length >= 4 && !isRussianPreposition(p1) && !isRussianAgreeingModifier(p1) &&
+                    p1 !in RU_INFINITIVE_TRIGGERS && p1 !in RU_SKIP_ADVERBS &&
+                    p1.last() in "бвгджзклмнпрстфхцчшщ"
+                ) {
+                    when {
+                        isPastM || is3sg -> 950
+                        isInf -> -850
+                        else -> 0
+                    }
+                } else 0
+            }
         }
     }
 
@@ -177,8 +189,9 @@ internal object GrammarContextScorer {
             !p2.isNullOrEmpty() && isRussianPreposition(p2) && isRussianAgreeingModifier(p1) -> p2
             else -> ""
         }
-        if (effectivePrep.isNotEmpty() && isRussianPreposition(cand)) {
-            return -2500
+        if (effectivePrep.isNotEmpty()) {
+            if (isRussianPreposition(cand)) return -2500
+            if (cand in setOf("лез", "нёс", "вёз", "плёл", "сел", "лёг", "мог", "был", "стал")) return -1450
         }
         when (effectivePrep) {
             in RU_PREP_PREPOSITIONAL -> {
@@ -192,6 +205,12 @@ internal object GrammarContextScorer {
             in RU_PREP_LOC_ACC -> {
                 if (cand in HOISTED_SET_2) return 1850
                 if (cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ами") || cand.endsWith("ями")) return -700
+                val femPrepAdj = p1.endsWith("ей") || p1.endsWith("ой")
+                val femAccAdj = p1.endsWith("ую") || p1.endsWith("юю")
+                if (femPrepAdj && (cand.endsWith("у") || cand.endsWith("ю"))) return -450
+                if (femAccAdj && (cand.endsWith("е") || cand.endsWith("и"))) return -350
+                if (femPrepAdj && (cand.endsWith("е") || cand.endsWith("и") || cand.endsWith("ии"))) return 1450
+                if (femAccAdj && (cand.endsWith("у") || cand.endsWith("ю"))) return 1450
                 if (cand.endsWith("е") || cand.endsWith("и") || cand.endsWith("ии") ||
                     cand.endsWith("ах") || cand.endsWith("ях") || cand.endsWith("ом") || cand.endsWith("ем") ||
                     cand.endsWith("ой") || cand.endsWith("ей") || cand.endsWith("ую") || cand.endsWith("юю") ||
@@ -201,9 +220,12 @@ internal object GrammarContextScorer {
             in RU_PREP_GENITIVE -> {
                 if (cand in HOISTED_SET_3) return 2100
                 if (cand.endsWith("ом") || cand.endsWith("ем") || cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ами") || cand.endsWith("ями")) return -750
+                val pluralGenAdj = p1.endsWith("ых") || p1.endsWith("их")
+                if (pluralGenAdj && (cand.endsWith("а") || cand.endsWith("я"))) return -350
                 if (cand.endsWith("ого") || cand.endsWith("его") || cand.endsWith("ов") || cand.endsWith("ев") || cand.endsWith("ёв") ||
                     cand.endsWith("ых") || cand.endsWith("их") || cand.endsWith("ей") || cand.endsWith("ой") ||
-                    cand.endsWith("а") || cand.endsWith("я") || cand.endsWith("ы") || cand.endsWith("и")
+                    (!pluralGenAdj && (cand.endsWith("а") || cand.endsWith("я"))) ||
+                    cand.endsWith("ы") || cand.endsWith("и")
                 ) return 1350
             }
             in RU_PREP_DATIVE -> {
@@ -232,6 +254,18 @@ internal object GrammarContextScorer {
         if (p1 in RU_INFINITIVE_TRIGGERS) {
             if (endsWithAny(cand, RU_INF_ENDINGS, minStem = 2)) return 2100
             if (endsWithAny(cand, RU_2SG_ENDINGS) || endsWithAny(cand, RU_3SG_ENDINGS) || endsWithAny(cand, RU_3PL_ENDINGS)) return -1050
+        }
+
+        // 2b. Transitive verbs -> accusative object (-у/-ю/-ию/-о/-е/-ы/-и), penalize nominative -а/-я
+        if (p1 in setOf("проверил", "настроил", "открыл", "закрыл", "купил", "взял", "получил", "отправил", "увидел", "нашёл", "нашел", "создал", "удалил", "изменил", "забыл", "написал", "прочитал", "прислал", "заказал", "положил", "сделал")) {
+            if (cand.endsWith("ию") || cand.endsWith("ую") || cand.endsWith("юю") || cand.endsWith("у") || cand.endsWith("ю")) return 1450
+            if (cand.endsWith("ия") || cand.endsWith("а") || cand.endsWith("я")) return -850
+        }
+
+        // 2c. Verbal/process nouns -> genitive complement (-ия/-а/-я/-ов/-ев/-ей), penalize nominative -ие
+        if (p1 in setOf("подключение", "настройка", "удаление", "обновление", "проверка", "запуск", "остановка", "установка", "использование", "создание", "ремонт", "замена", "доставка", "оплата")) {
+            if (cand.endsWith("ия") || cand.endsWith("ов") || cand.endsWith("ев") || cand.endsWith("ей") || cand.endsWith("а") || cand.endsWith("я") || cand.endsWith("и") || cand.endsWith("ы")) return 1350
+            if (cand.endsWith("ие") || cand.endsWith("ое")) return -700
         }
 
         // 3. Subject pronoun -> verb person/number/gender agreement
@@ -383,6 +417,17 @@ internal object GrammarContextScorer {
     }
 
     private fun scoreEnglish(cand: String, p1: String, p2: String?): Int {
+        if (cand == "from" || cand == "form") {
+            if (p1 in setOf("since", "away", "back", "far", "different", "come", "came", "coming", "get", "got", "return", "returned", "heard", "learned", "started", "made", "built", "taken")) {
+                return if (cand == "from") 1850 else -850
+            }
+            if (p1 in setOf("fill", "contact")) {
+                return if (cand == "form") 950 else -950
+            }
+            if (p1 in setOf("a", "the", "this", "that", "short", "long", "new", "good", "best", "same", "other")) {
+                return if (cand == "form") 200 else -950
+            }
+        }
         val subj = if (p1 in HOISTED_SET_11 && !p2.isNullOrEmpty()) p2 else p1
         return when (subj) {
             "i" -> when (cand) {

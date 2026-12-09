@@ -495,71 +495,74 @@ internal fun TypingSettingsScreen(
         }
 
         item {
-            Text(
-                text = String.format(s.dictionariesCount, userWordCount),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Spacer(modifier = Modifier.height(6.dp))
             val dictEntries = KeyboardLayouts.languages.keys.map { code ->
                 Triple(code, s.languageDisplayName(code), extDictDownloaded[code] == true)
             }
+            val downloadedCount = dictEntries.count { it.third }
             val primaryDicts = dictEntries.filter { (code, _, downloaded) ->
                 downloaded || code in config.enabledLanguages
             }
             val otherDicts = dictEntries.filter { (code, _, downloaded) ->
                 !downloaded && code !in config.enabledLanguages
             }
+            var dictsExpanded by remember { mutableStateOf(false) }
             var moreDictsExpanded by remember { mutableStateOf(false) }
 
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                primaryDicts.forEachIndexed { idx, (code, title, downloaded) ->
-                    val isDictEnabled = code !in config.disabledExtendedDicts
-                    DictDownloadRow(
-                        title = title,
-                        isDownloaded = downloaded,
-                        isEnabled = isDictEnabled,
-                        isLoading = downloadingLang == code,
-                        progress = if (downloadingLang == code) dictProgress else null,
-                        shape = expressiveShape(idx, primaryDicts.size),
-                        onDownload = { onDownloadDict(code, title) },
-                        onToggleEnabled = { enabled ->
-                            scope.launch {
-                                repository.setExtendedDictDisabled(code, !enabled)
-                                dictionary.setExtendedDictEnabled(code, enabled)
+            ExpandableGlassSection(
+                title = String.format(s.dictionariesCount, userWordCount),
+                summary = "$downloadedCount/${dictEntries.size}",
+                expanded = dictsExpanded,
+                onToggle = { dictsExpanded = !dictsExpanded },
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    primaryDicts.forEachIndexed { idx, (code, title, downloaded) ->
+                        val isDictEnabled = code !in config.disabledExtendedDicts
+                        DictDownloadRow(
+                            title = title,
+                            isDownloaded = downloaded,
+                            isEnabled = isDictEnabled,
+                            isLoading = downloadingLang == code,
+                            progress = if (downloadingLang == code) dictProgress else null,
+                            shape = expressiveShape(idx, primaryDicts.size),
+                            onDownload = { onDownloadDict(code, title) },
+                            onToggleEnabled = { enabled ->
+                                scope.launch {
+                                    repository.setExtendedDictDisabled(code, !enabled)
+                                    dictionary.setExtendedDictEnabled(code, enabled)
+                                }
+                            },
+                            onDelete = { onDeleteDict(code) },
+                        )
+                    }
+                    if (otherDicts.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        ExpandableGlassSection(
+                            title = s.moreDictionariesToggleLabel(otherDicts.size),
+                            summary = "${primaryDicts.size}/${dictEntries.size}",
+                            expanded = moreDictsExpanded,
+                            onToggle = { moreDictsExpanded = !moreDictsExpanded },
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                otherDicts.forEachIndexed { idx, (code, title, downloaded) ->
+                                    val isDictEnabled = code !in config.disabledExtendedDicts
+                                    DictDownloadRow(
+                                        title = title,
+                                        isDownloaded = downloaded,
+                                        isEnabled = isDictEnabled,
+                                        isLoading = downloadingLang == code,
+                                        progress = if (downloadingLang == code) dictProgress else null,
+                                        shape = expressiveShape(idx, otherDicts.size),
+                                        onDownload = { onDownloadDict(code, title) },
+                                        onToggleEnabled = { enabled ->
+                                            scope.launch {
+                                                repository.setExtendedDictDisabled(code, !enabled)
+                                                dictionary.setExtendedDictEnabled(code, enabled)
+                                            }
+                                        },
+                                        onDelete = { onDeleteDict(code) },
+                                    )
+                                }
                             }
-                        },
-                        onDelete = { onDeleteDict(code) },
-                    )
-                }
-            }
-            if (otherDicts.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                ExpandableGlassSection(
-                    title = s.moreDictionariesToggleLabel(otherDicts.size),
-                    summary = "${primaryDicts.size}/${dictEntries.size}",
-                    expanded = moreDictsExpanded,
-                    onToggle = { moreDictsExpanded = !moreDictsExpanded },
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        otherDicts.forEachIndexed { idx, (code, title, downloaded) ->
-                            val isDictEnabled = code !in config.disabledExtendedDicts
-                            DictDownloadRow(
-                                title = title,
-                                isDownloaded = downloaded,
-                                isEnabled = isDictEnabled,
-                                isLoading = downloadingLang == code,
-                                progress = if (downloadingLang == code) dictProgress else null,
-                                shape = expressiveShape(idx, otherDicts.size),
-                                onDownload = { onDownloadDict(code, title) },
-                                onToggleEnabled = { enabled ->
-                                    scope.launch {
-                                        repository.setExtendedDictDisabled(code, !enabled)
-                                        dictionary.setExtendedDictEnabled(code, enabled)
-                                    }
-                                },
-                                onDelete = { onDeleteDict(code) },
-                            )
                         }
                     }
                 }

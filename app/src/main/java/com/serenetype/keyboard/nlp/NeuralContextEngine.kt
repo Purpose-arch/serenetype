@@ -46,6 +46,12 @@ object NeuralContextEngine {
         "be", "do", "go", "get", "make", "take", "see", "know", "have", "find", "give", "tell", "work", "say", "help"
     )
 
+    private val RU_PREP_MOTION_NOUN_CUES = setOf("в", "во", "на", "из", "под", "через", "около", "возле")
+    private val RU_LUK_FOOD_CUES = setOf("зелёный", "зеленый", "свежий", "жареный", "репчатый", "красный", "горький", "суп", "салат", "нарезать")
+    private val RU_LYUK_TECH_CUES = setOf("тёмный", "темный", "открытый", "закрытый", "подземный", "металлический", "открыл", "открыть", "закрыл", "закрыть", "посмотреть", "упал")
+    private val EN_FROM_LEFT_CUES = setOf("since", "away", "back", "far", "different", "come", "came", "coming", "get", "got", "return", "returned", "heard", "learned", "started", "made", "built", "taken")
+    private val EN_FORM_LEFT_CUES = setOf("a", "the", "this", "that", "fill", "contact", "short", "long", "new", "good", "best", "same", "other")
+
     private val CONFUSABLES_RU = mapOf(
         "пищу" to listOf("пишу"),
         "стад" to listOf("стал"),
@@ -56,10 +62,32 @@ object NeuralContextEngine {
         "бил" to listOf("был"),
         "но" to listOf("не"),
         "не" to listOf("на"),
+        "лез" to listOf("лес"),
+        "лес" to listOf("лез"),
+        "люк" to listOf("лук"),
+        "лук" to listOf("люк"),
+        "код" to listOf("кот"),
+        "кот" to listOf("код"),
+        "род" to listOf("рот"),
+        "рот" to listOf("род"),
+        "пруд" to listOf("прут"),
+        "прут" to listOf("пруд"),
+        "плод" to listOf("плот"),
+        "плот" to listOf("плод"),
+        "порог" to listOf("порок"),
+        "порок" to listOf("порог"),
     )
 
     private val CONFUSABLES_EN = mapOf(
         "form" to listOf("from"),
+        "quite" to listOf("quiet"),
+        "quiet" to listOf("quite"),
+        "peace" to listOf("piece"),
+        "piece" to listOf("peace"),
+        "loose" to listOf("lose"),
+        "lose" to listOf("loose"),
+        "write" to listOf("right"),
+        "right" to listOf("write"),
         "of" to listOf("to"),
         "cant" to listOf("can't"),
         "wont" to listOf("won't"),
@@ -104,6 +132,30 @@ object NeuralContextEngine {
                 if (cand == "пищу" && prev1 in RU_PISHU_LEFT_CUES && prev1 !in RU_PISCHU_FOOD_CUES) {
                     h1 -= 1.35f
                 }
+                if (prev1 in RU_PREP_MOTION_NOUN_CUES) {
+                    if (cand == "лес") h1 += 1.35f
+                    if (cand == "лез") h1 -= 1.45f
+                }
+                if (prev1 in RU_LUK_FOOD_CUES) {
+                    if (cand == "лук") h1 += 1.65f
+                    if (cand == "люк") h1 -= 1.35f
+                }
+                if (prev1 in RU_LYUK_TECH_CUES) {
+                    if (cand == "люк") h1 += 1.65f
+                    if (cand == "лук") h1 -= 1.35f
+                }
+                if (cand == "будет" && prev1 in setOf("он", "она", "оно", "это", "всё", "все", "завтра", "скоро", "тут", "там", "отлично", "хорошо", "плохо")) {
+                    h1 += 1.60f
+                }
+                if (cand == "будит" && prev1 in setOf("он", "она", "оно", "это", "всё", "все", "завтра", "скоро", "тут", "там", "отлично", "хорошо", "плохо")) {
+                    h1 -= 1.25f
+                }
+                if (cand == "стал" && prev1 in setOf("он", "я", "ты", "кто", "который")) {
+                    h1 += 1.65f
+                }
+                if (cand == "стад" && prev1 in setOf("он", "я", "ты", "кто", "который")) {
+                    h1 -= 1.40f
+                }
                 val hasQuestionCue = history.any {
                     it.lowercase() in setOf("кто", "что", "где", "когда", "почему", "как", "ли", "хто", "що", "де", "коли", "чому", "як", "чи")
                 }
@@ -122,6 +174,40 @@ object NeuralContextEngine {
                 }
             }
             "en" -> {
+                if (prev1 in EN_FROM_LEFT_CUES) {
+                    if (cand == "from") h1 += 1.70f
+                    if (cand == "form") h1 -= 1.30f
+                }
+                if (prev1 in EN_FORM_LEFT_CUES) {
+                    if (cand == "form") h1 += 0.35f
+                    if (cand == "from") h1 -= 1.35f
+                }
+                if (cand == "quiet" || cand == "quite") {
+                    if (prev1 in setOf("a", "an", "very", "so") && prev2 != "it") {
+                        if (cand == "quiet") h1 += 1.55f else h1 -= 1.20f
+                    } else if (prev1 in setOf("is", "was", "are", "were", "seems", "looks", "feels")) {
+                        if (cand == "quite") h1 += 1.55f else h1 -= 1.20f
+                    }
+                }
+                if (cand == "piece" || cand == "peace") {
+                    if (prev1 in setOf("a", "one", "this", "that", "every", "another", "small", "big")) {
+                        if (cand == "piece") h1 += 1.60f else h1 -= 1.25f
+                    }
+                }
+                if (cand == "lose" || cand == "loose") {
+                    if (prev1 in setOf("to", "not", "dont", "don't", "will", "would", "can", "could", "should", "might", "never")) {
+                        if (cand == "lose") h1 += 1.65f else h1 -= 1.35f
+                    } else if (prev1 in setOf("a", "the", "too", "very")) {
+                        if (cand == "loose") h1 += 1.55f else h1 -= 1.25f
+                    }
+                }
+                if (cand == "write" || cand == "right") {
+                    if (prev1 in setOf("will", "would", "can", "could", "should", "must", "to", "please", "did")) {
+                        if (cand == "write") h1 += 1.55f else h1 -= 1.15f
+                    } else if (prev1 in setOf("the", "your", "my", "our", "their", "is", "are", "was", "were")) {
+                        if (cand == "right") h1 += 1.55f else h1 -= 1.15f
+                    }
+                }
                 if (prev1 == "to" && cand in EN_TO_FOLLOWERS) h1 += 1.25f
                 if (prev1 == "from" && cand in EN_FROM_FOLLOWERS) h1 += 1.15f
                 if (prev1 == "i" && cand in setOf("am", "have", "will", "would", "can", "could", "think", "know", "want", "need", "was")) {
