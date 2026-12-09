@@ -145,19 +145,7 @@ internal object GrammarContextScorer {
             "de" -> scoreGerman(candLower, prevWord1, prevWord2)
             "pt" -> scorePortuguese(candLower, prevWord1, prevWord2)
             "it" -> scoreItalian(candLower, prevWord1, prevWord2)
-            else -> {
-                // Noun subject heuristic (e.g. "программист проверил" vs "проверить")
-                if (p1.length >= 4 && !isRussianPreposition(p1) && !isRussianAgreeingModifier(p1) &&
-                    p1 !in RU_INFINITIVE_TRIGGERS && p1 !in RU_SKIP_ADVERBS &&
-                    p1.last() in "бвгджзклмнпрстфхцчшщ"
-                ) {
-                    when {
-                        isPastM || is3sg -> 950
-                        isInf -> -850
-                        else -> 0
-                    }
-                } else 0
-            }
+            else -> 0
         }
     }
 
@@ -330,7 +318,18 @@ internal object GrammarContextScorer {
                 isInf && p1 == "они" -> -700
                 else -> 0
             }
-            else -> 0
+            else -> {
+                if (p1.length >= 4 && !isRussianPreposition(p1) && !isRussianAgreeingModifier(p1) &&
+                    p1 !in RU_INFINITIVE_TRIGGERS && p1 !in RU_SKIP_ADVERBS &&
+                    "бвгджзклмнпрстфхцчшщ".indexOf(p1.last()) >= 0
+                ) {
+                    when {
+                        isPastM || is3sg -> 950
+                        isInf -> -850
+                        else -> 0
+                    }
+                } else 0
+            }
         }
     }
 
