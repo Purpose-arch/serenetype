@@ -392,4 +392,53 @@ class GlideDecoderTest {
         val delaCands = GlideDecoder().decode(delaPts, keys, corpus, avgKeyWidthPx = 90f)
         assertEquals("дела", delaCands.first().word)
     }
+
+    @Test
+    fun `pass-through and coverage penalties prevent боты from beating бы and кому from beating клавиатуру`() {
+        val keys = buildRussianJcukenKeys()
+        val corpus = object : WordCorpusProvider {
+            private val words = listOf(
+                "бы" to 42000,
+                "боты" to 600,
+                "клавиатуру" to 8500,
+                "кому" to 28000,
+            )
+            override fun wordsForStartEnd(startChars: Set<Char>, endChars: Set<Char>): Sequence<Pair<String, Int>> {
+                return words.asSequence().filter { it.first.first() in startChars && it.first.last() in endChars }
+            }
+        }
+        val b = keys['б']!!
+        val y = keys['ы']!!
+        val bySwipe = listOf(
+            GlidePoint(b.cx, b.cy, 0L),
+            GlidePoint((b.cx + y.cx) * 0.5f, (b.cy + y.cy) * 0.5f, 35L),
+            GlidePoint(y.cx, y.cy, 70L)
+        )
+        val byCands = GlideDecoder().decode(bySwipe, keys, corpus, avgKeyWidthPx = 90f)
+        assertEquals("бы", byCands.firstOrNull()?.word)
+
+        val klavPts = "клавиатуру".mapIndexed { idx, ch ->
+            val k = keys[ch]!!
+            GlidePoint(k.cx, k.cy, idx * 45L)
+        }
+        val klavCands = GlideDecoder().decode(klavPts, keys, corpus, avgKeyWidthPx = 90f)
+        assertEquals("клавиатуру", klavCands.firstOrNull()?.word)
+    }
+
+    @Test
+    fun `common how beats rare howe on qwerty swipe`() {
+        val keys = buildQwertyKeys()
+        val corpus = object : WordCorpusProvider {
+            private val words = listOf("how" to 45000, "howe" to 220)
+            override fun wordsForStartEnd(startChars: Set<Char>, endChars: Set<Char>): Sequence<Pair<String, Int>> {
+                return words.asSequence().filter { it.first.first() in startChars && it.first.last() in endChars }
+            }
+        }
+        val pts = listOf('h', 'o', 'w').mapIndexed { idx, ch ->
+            val k = keys[ch]!!
+            GlidePoint(k.cx, k.cy, idx * 55L)
+        }
+        val cands = GlideDecoder().decode(pts, keys, corpus, avgKeyWidthPx = 100f)
+        assertEquals("how", cands.firstOrNull()?.word)
+    }
 }

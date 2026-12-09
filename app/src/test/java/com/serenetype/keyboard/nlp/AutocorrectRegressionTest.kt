@@ -296,4 +296,46 @@ class AutocorrectRegressionTest {
         val ukCands = MorphologyEngine.suggestInflectedCorrections("нориальні", "uk", ukDict, { false }, maxResults = 4)
         assertTrue(ukCands.any { it.first == "нормальні" })
     }
+
+    @Test
+    fun `russian user-reported 1-edit, 2-edit, and 3-edit adjacent typos recover accurately`() {
+        val rows = listOf("йцукенгшщзх", "фывапролджэ", "ячсмитьбю")
+        val centers = HashMap<Char, Pair<Float, Float>>()
+        rows.forEachIndexed { r, row ->
+            val xOff = if (r == 2) 90f else 0f
+            row.forEachIndexed { c, ch -> centers[ch] = (xOff + c * 90f + 45f) to (r * 120f + 60f) }
+        }
+        val words = mapOf(
+            "пустынному" to 1200, "исправляется" to 3500, "замениться" to 2800,
+            "здесь" to 25000, "должно" to 18000, "это" to 55000,
+            "почему" to 22000, "включил" to 9000, "качественными" to 2200, "хочешь" to 16000
+        )
+        val file = tempFolder.newFile("ru_user_regressions.sdict")
+        assertTrue(BinaryDict.buildFromWordFreqs(words, file))
+        val dict = BinaryDict.open(file)!!
+        val cases = listOf(
+            "ацстынносу" to "пустынному",
+            "исправляетчя" to "исправляется",
+            "заменитьчя" to "замениться",
+            "щдесь" to "здесь",
+            "доджно" to "должно",
+            "жто" to "это",
+            "почеиу" to "почему",
+            "вклбчил" to "включил",
+            "качественными".replace("ч", "я") to "качественными",
+            "зочешь" to "хочешь",
+        )
+        for ((typo, expected) in cases) {
+            val touches = typo.map { ch -> centers[ch] }
+            val cands = dict.findTopCandidates(typo, touches, centers, avgKeyWidthPx = 90f, maxResults = 4)
+            assertEquals("Failed for $typo", expected, cands.firstOrNull()?.first)
+        }
+    }
+
+    @Test
+    fun `grammar context scorer prefers infinitive купить over купит after решил`() {
+        val infScore = GrammarContextScorer.scoreCandidate("купить", "ru", "решил", null)
+        val finScore = GrammarContextScorer.scoreCandidate("купит", "ru", "решил", null)
+        assertTrue("Expected купить ($infScore) > купит ($finScore)", infScore > finScore + 2000)
+    }
 }

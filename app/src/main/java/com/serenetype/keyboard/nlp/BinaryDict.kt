@@ -344,7 +344,7 @@ class BinaryDict private constructor(
         val hasGeom = avgKeyWidthPx > 1f && keyCenters.isNotEmpty()
         val pathBuf = CharArray(len + 3)
         var dfsVisits = 0
-        val maxDfsVisits = maxVisitsOverride ?: 5000
+        val maxDfsVisits = maxVisitsOverride ?: 9000
 
         // Flatten keyCenters into primitive arrays to avoid Char boxing in DFS inner loop
         val asciiValid = BooleanArray(26)
@@ -590,14 +590,19 @@ class BinaryDict private constructor(
                 (fa == 'и' && fb == 'я') || (fa == 'я' && fb == 'и') -> 1050
                 (fa == 'т' && fb == 'д') || (fa == 'д' && fb == 'т') -> 1150
                 (fa == 'п' && fb == 'б') || (fa == 'б' && fb == 'п') -> 1150
-                (fa == 'с' && fb == 'з') || (fa == 'з' && fb == 'с') -> 1150
+                (fa == 'с' && fb == 'з') || (fa == 'з' && fb == 'с') -> 1650
                 (fa == 'ф' && fb == 'в') || (fa == 'в' && fb == 'ф') -> 1100
                 (fa == 'г' && fb == 'к') || (fa == 'к' && fb == 'г') -> 1100
                 (fa == 'a' && fb == 'e') || (fa == 'e' && fb == 'a') -> 1150
-                (fa == 'e' && fb == 'i') || (fa == 'i' && fb == 'e') -> 1100
+                (fa == 'e' && fb == 'i') || (fa == 'i' && fb == 'e') -> 1250
+                (fa == 'o' && fb == 'a') || (fa == 'a' && fb == 'o') -> 1350
+                (fa == 'i' && fb == 'a') || (fa == 'a' && fb == 'i') -> 1150
                 (fa == 'c' && fb == 'k') || (fa == 'k' && fb == 'c') -> 1100
-                (fa == 'c' && fb == 's') || (fa == 's' && fb == 'c') -> 1100
+                (fa == 'c' && fb == 's') || (fa == 's' && fb == 'c') -> 1550
                 (fa == 'b' && fb == 'v') || (fa == 'v' && fb == 'b') -> 1050
+                (fa == 'g' && fb == 'j') || (fa == 'j' && fb == 'g') -> 1150
+                (fa == 'f' && fb == 'g') || (fa == 'g' && fb == 'f') -> 1450
+                (fa == 'u' && fb == 'o') || (fa == 'o' && fb == 'u') -> 1050
                 else -> Int.MIN_VALUE
             }
         }
@@ -605,6 +610,31 @@ class BinaryDict private constructor(
         var currentVisitBudget = maxDfsVisits
         var minEditsToRecord = 0
         var allowRootEdits = true
+        var onlyNearEdits = false
+
+        fun isNearEditChar(idx: Int, ch: Char, targetCh: Char): Boolean {
+            if (isStaticAdjacent(targetCh, ch)) return true
+            if (phoneticPairScore(targetCh, ch) != Int.MIN_VALUE) return true
+            if (foldBaseLatinOrCyr(targetCh) == foldBaseLatinOrCyr(ch)) return true
+            if (hasGeom) {
+                val slot = centerIndex(ch)
+                if (slot >= 0) {
+                    if (touchValid[idx]) {
+                        val dx = touchX[idx] - centerX(slot)
+                        val dy = touchY[idx] - centerY(slot)
+                        if (dx * dx + dy * dy <= maxNeighborDistSq * 1.15f) return true
+                    } else {
+                        val tSlot = centerIndex(targetCh)
+                        if (tSlot >= 0) {
+                            val dx = centerX(tSlot) - centerX(slot)
+                            val dy = centerY(tSlot) - centerY(slot)
+                            if (dx * dx + dy * dy <= maxNeighborDistSq * 1.25f) return true
+                        }
+                    }
+                }
+            }
+            return false
+        }
 
         fun dfs(nodeOff: Int, wordIdx: Int, depth: Int, editsLeft: Int, editsUsed: Int, scoreAcc: Int) {
             if (depth >= pathBuf.size || dfsVisits >= currentVisitBudget) return
@@ -624,7 +654,7 @@ class BinaryDict private constructor(
                         }
                     }
                 }
-                if (editsLeft > 0 && (editsUsed == 0 || len >= 6)) {
+                if (editsLeft > 0 && (editsUsed == 0 || len >= 4)) {
                     val childCount = buf.getShort(nodeOff + 6).toInt() and 0xFFFF
                     val base = nodeOff + 8
                     val lastOrig = lowerWord[len - 1]
@@ -632,7 +662,12 @@ class BinaryDict private constructor(
                         val entryOff = base + i * 6
                         val ch = buf.getChar(entryOff)
                         val childOff = buf.getInt(entryOff + 2)
-                        val tailBonus = if (neighborProximityBonus(ch, lastOrig, 700) > 0) 650 else 150
+                        val isVowelTail = ch in "aeiouyаеиоуыэюяіїє"
+                        val tailBonus = when {
+                            neighborProximityBonus(ch, lastOrig, 700) > 0 -> if (editsUsed == 0) 1450 else 650
+                            isVowelTail || ch == lastOrig -> if (editsUsed == 0) 1250 else 450
+                            else -> 250
+                        }
                         pathBuf[depth] = ch
                         dfs(childOff, wordIdx, depth + 1, editsLeft - 1, editsUsed + 1, scoreAcc + tailBonus)
                     }
@@ -671,49 +706,69 @@ class BinaryDict private constructor(
             // 3. Deletion (skip accidental double-tap or adjacent extra tap at wordIdx)
             val delBonus = when {
                 wordIdx > 0 && targetCh == lowerWord[wordIdx - 1] -> 2050
-                wordIdx > 0 -> neighborProximityBonus(targetCh, lowerWord[wordIdx - 1], 1800)
-                else -> 0
+                wordIdx > 0 -> neighborProximityBonus(targetCh, lowerWord[wordIdx - 1], 1600)
+                else -> -500
             }
             dfs(nodeOff, wordIdx + 1, depth, editsLeft - 1, editsUsed + 1, scoreAcc + delBonus)
 
-            // 4. Substitution & Insertion across children
-            for (i in 0 until childCount) {
-                val entryOff = base + i * 6
-                val ch = buf.getChar(entryOff)
-                val childOff = buf.getInt(entryOff + 2)
+            // 4. Substitution & Insertion across children (Tier 1 near/adjacent/phonetic first so Pass 1 never starves)
+            for (tier in 0..1) {
+                if (tier == 1 && onlyNearEdits) break
+                for (i in 0 until childCount) {
+                    if (dfsVisits >= currentVisitBudget) return
+                    val entryOff = base + i * 6
+                    val ch = buf.getChar(entryOff)
+                    val isNear = isNearEditChar(wordIdx, ch, targetCh) ||
+                        (wordIdx > 0 && ch == lowerWord[wordIdx - 1]) ||
+                        ch == targetCh
+                    if ((tier == 0) != isNear) continue
+                    val childOff = buf.getInt(entryOff + 2)
 
-                if (ch != targetCh) {
-                    // Substitution with continuous spatial score + phonetic fallback (never hard-prune 1st edit)
-                    val spatialSub = continuousSpatialScore(wordIdx, ch, allowFar = (editsUsed == 0))
-                    val phonetic = phoneticPairScore(targetCh, ch)
-                    val subScore = when {
-                        phonetic != Int.MIN_VALUE -> maxOf(spatialSub, phonetic)
-                        else -> spatialSub
+                    if (ch != targetCh) {
+                        // Substitution with continuous spatial score + phonetic fallback (never hard-prune 1st edit)
+                        val spatialSub = continuousSpatialScore(wordIdx, ch, allowFar = (editsUsed == 0 && !onlyNearEdits))
+                        val phonetic = phoneticPairScore(targetCh, ch)
+                        val subScore = when {
+                            phonetic != Int.MIN_VALUE -> maxOf(spatialSub, phonetic)
+                            else -> spatialSub
+                        }
+                        if (subScore != Int.MIN_VALUE) {
+                            pathBuf[depth] = ch
+                            dfs(childOff, wordIdx + 1, depth + 1, editsLeft - 1, editsUsed + 1, scoreAcc + subScore)
+                        }
                     }
-                    if (subScore != Int.MIN_VALUE) {
-                        pathBuf[depth] = ch
-                        dfs(childOff, wordIdx + 1, depth + 1, editsLeft - 1, editsUsed + 1, scoreAcc + subScore)
-                    }
-                }
 
-                // Insertion (missed letter before targetCh; allow double-letters & any omitted key)
-                if (editsUsed == 0 || len >= 6) {
-                    val isDouble = ch == targetCh || (wordIdx > 0 && ch == lowerWord[wordIdx - 1])
-                    val insBonus = if (isDouble) {
-                        1550
-                    } else {
-                        val prox = neighborProximityBonus(ch, targetCh, 1350)
-                        if (prox >= 0) prox else 250
+                    // Insertion (missed letter before targetCh; allow double-letters & omitted keys)
+                    val allowIns = (editsUsed == 0 || len >= 5) &&
+                        !(tier == 1 && wordIdx == 0 && len >= 5)
+                    if (allowIns) {
+                        val isDouble = ch == targetCh || (wordIdx > 0 && ch == lowerWord[wordIdx - 1])
+                        val isSilentH = ch == 'h' && wordIdx > 0 && lowerWord[wordIdx - 1] in "wcstgp"
+                        val isVowel = ch in "aeiouyаеиоуыэюяіїє"
+                        val insBonus = if (isDouble) {
+                            1550
+                        } else {
+                            val prox = neighborProximityBonus(ch, targetCh, 1350)
+                            when {
+                                prox > 0 -> prox
+                                isSilentH -> 1150
+                                isVowel -> 850
+                                else -> 250
+                            }
+                        }
+                        if (!onlyNearEdits || isDouble || insBonus >= 850) {
+                            pathBuf[depth] = ch
+                            dfs(childOff, wordIdx, depth + 1, editsLeft - 1, editsUsed + 1, scoreAcc + insBonus)
+                        }
                     }
-                    pathBuf[depth] = ch
-                    dfs(childOff, wordIdx, depth + 1, editsLeft - 1, editsUsed + 1, scoreAcc + insBonus)
                 }
             }
         }
 
-        // Fast full-trie 1-edit pass so 2-edit branches never starve common 1-edit fixes
-        currentVisitBudget = if (maxEdits > 1) ((maxDfsVisits * 2) / 5).coerceAtLeast(1400) else maxDfsVisits
+        // Fast full-trie 1-edit pass (adjacent/phonetic children explored first) so 2-edit branches never starve 1-edit fixes
+        currentVisitBudget = if (maxEdits > 1) ((maxDfsVisits * 45) / 100).coerceAtLeast(1800) else maxDfsVisits
         allowRootEdits = true
+        onlyNearEdits = false
         dfs(ROOT_OFFSET, 0, 0, 1, 0, 0)
         val pass1Complete = dfsVisits < currentVisitBudget
         if (maxEdits >= 2) {
@@ -723,14 +778,26 @@ class BinaryDict private constructor(
                 // Pass 2A: exact first letter first (protects mid/tail 2-edit words from root-level budget exhaustion)
                 dfsVisits = 0
                 allowRootEdits = false
-                currentVisitBudget = (maxDfsVisits * 2) / 5
+                currentVisitBudget = (maxDfsVisits * 35) / 100
                 dfs(ROOT_OFFSET, 0, 0, maxEdits, 0, 0)
-                // Pass 2B: allow first-letter edits with remaining budget
+                // Pass 2B: allow near-key/phonetic first-letter edits with remaining budget
                 dfsVisits = 0
                 allowRootEdits = true
-                currentVisitBudget = maxDfsVisits / 4
+                onlyNearEdits = true
+                currentVisitBudget = (maxDfsVisits * 25) / 100
                 dfs(ROOT_OFFSET, 0, 0, maxEdits, 0, 0)
+                onlyNearEdits = false
             }
+        }
+        // Pass 3: 3-edit adjacent-key/phonetic recovery for longer words (e.g. "ацстынносу" -> "пустынному")
+        if (maxEditsOverride == null && len >= 7 && candidates.values.none { it >= 5600 }) {
+            dfsVisits = 0
+            minEditsToRecord = 3
+            allowRootEdits = true
+            onlyNearEdits = true
+            currentVisitBudget = 1600
+            dfs(ROOT_OFFSET, 0, 0, 3, 0, 0)
+            onlyNearEdits = false
         }
         if (candidates.isEmpty()) return emptyList()
         return candidates.entries

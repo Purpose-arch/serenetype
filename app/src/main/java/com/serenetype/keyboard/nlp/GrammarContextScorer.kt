@@ -32,7 +32,14 @@ internal object GrammarContextScorer {
         "попробую", "попробуешь", "попробует", "постараюсь", "успею", "забыл", "забыла",
         "надо", "нужно", "можно", "нельзя", "пора", "готов", "готова", "готовы",
         "должен", "должна", "должно", "должны", "рад", "рада", "рады",
-        "хочется", "придется", "придётся", "стоит", "лучше", "нравится", "лень"
+        "хочется", "придется", "придётся", "стоит", "лучше", "нравится", "лень",
+        "решил", "решила", "решило", "решили", "решу", "решишь", "решит", "решим", "решат",
+        "пытался", "пыталась", "пытаюсь", "пытается", "старался", "старалась", "стараюсь", "старается",
+        "собирался", "собиралась", "собираюсь", "собирается", "планирую", "планирует", "планировал", "планировала",
+        "обещал", "обещала", "обещаю", "обещает", "успел", "успела", "успею", "успеет",
+        "умею", "умеешь", "умеет", "умел", "умела", "люблю", "любишь", "любит", "любил", "любила",
+        "привык", "привыкла", "учился", "училась", "просил", "просила", "предложил", "предложила",
+        "боюсь", "боится", "боялся", "мечтаю", "мечтает", "мечтал"
     )
 
     private val UK_INFINITIVE_TRIGGERS = setOf(
@@ -205,8 +212,8 @@ internal object GrammarContextScorer {
 
         // 2. Auxiliary / modal -> infinitive (only when no stronger subject overrides)
         if (p1 in RU_INFINITIVE_TRIGGERS) {
-            if (endsWithAny(cand, RU_INF_ENDINGS, minStem = 2)) return 1850
-            if (endsWithAny(cand, RU_2SG_ENDINGS) || endsWithAny(cand, RU_3SG_ENDINGS)) return -800
+            if (endsWithAny(cand, RU_INF_ENDINGS, minStem = 2)) return 2100
+            if (endsWithAny(cand, RU_2SG_ENDINGS) || endsWithAny(cand, RU_3SG_ENDINGS) || endsWithAny(cand, RU_3PL_ENDINGS)) return -1050
         }
 
         // 3. Subject pronoun -> verb person/number/gender agreement

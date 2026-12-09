@@ -35,6 +35,7 @@ import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.ln
+import kotlin.math.pow
 
 class DictionaryEngine private constructor(private val context: Context) {
 
@@ -552,7 +553,7 @@ class DictionaryEngine private constructor(private val context: Context) {
     private fun getOrLoadBinaryDict(lang: String): BinaryDict? {
         binaryDicts[lang]?.let { return it }
         if (lang !in SUPPORTED_LANGS) return null
-        val sdictFile = File(downloadedDir, "${lang}_v5.sdict")
+        val sdictFile = File(downloadedDir, "${lang}_v6.sdict")
         if (sdictFile.exists()) {
             val opened = BinaryDict.open(sdictFile)
             if (opened != null) {
@@ -568,7 +569,8 @@ class DictionaryEngine private constructor(private val context: Context) {
     private fun ensureBinaryDict(lang: String, forceRebuild: Boolean) {
         File(downloadedDir, "${lang}_v3.sdict").delete()
         File(downloadedDir, "${lang}_v4.sdict").delete()
-        val sdictFile = File(downloadedDir, "${lang}_v5.sdict")
+        File(downloadedDir, "${lang}_v5.sdict").delete()
+        val sdictFile = File(downloadedDir, "${lang}_v6.sdict")
         val extFile = File(downloadedDir, "${lang}_ext.txt")
         val needsBuild = forceRebuild ||
             !sdictFile.exists() ||
@@ -623,7 +625,7 @@ class DictionaryEngine private constructor(private val context: Context) {
                                 trimmed.substring(sepIdx + 1).trim().toLongOrNull() ?: 0L
                             } else 0L
                             val scaledFreq = if (rawFreq > 0L) {
-                                (ln((rawFreq + 1).toDouble()) * 3200.0).toInt().coerceIn(10, 60000)
+                                ((rawFreq + 1).toDouble().pow(0.42) * 35.0).toInt().coerceIn(10, 65000)
                             } else {
                                 fallbackFreq.coerceAtLeast(10).also { if (fallbackFreq > 10) fallbackFreq-- }
                             }
@@ -1340,7 +1342,7 @@ class DictionaryEngine private constructor(private val context: Context) {
             keys = effectiveKeys,
             corpus = corpus,
             avgKeyWidthPx = avgKeyWidthPx,
-            limit = (limit * 2).coerceAtLeast(8)
+            limit = (limit * 3).coerceAtLeast(16)
         )
         val primTopCost = rawCands.firstOrNull()?.spatialCost ?: Float.POSITIVE_INFINITY
         if (secondaryLanguages.isNotEmpty() && (rawCands.isEmpty() || primTopCost > 1.85f)) {
@@ -1364,8 +1366,7 @@ class DictionaryEngine private constructor(private val context: Context) {
         if (rawCands.isEmpty()) return emptyList()
         val p1 = prevWord1?.trim()?.lowercase()?.ifEmpty { null }
         val p2 = prevWord2?.trim()?.lowercase()?.ifEmpty { null }
-        val ranked = rawCands
-            .asSequence()
+        val mappedList = rawCands
             .map { cand ->
                 val mappedWord = when (lang) {
                     "en" -> ENGLISH_CONTRACTIONS[cand.word.lowercase()] ?: cand.word
@@ -1375,12 +1376,18 @@ class DictionaryEngine private constructor(private val context: Context) {
                 cand to mappedWord
             }
             .filter { (_, w) -> !isBlocked(w) }
+        if (p1 != null && NeuralOnnxEngine.isT9ProLoaded && mappedList.isNotEmpty()) {
+            val hist = if (p2 != null) listOf(p2, p1) else listOf(p1)
+            NeuralOnnxEngine.scoreT9ContextBatch(hist, mappedList.map { it.second })
+        }
+        val ranked = mappedList
             .sortedByDescending { (cand, w) ->
-                val neuralCtx = if (p1 != null) {
+                val rawNeuralCtx = if (p1 != null) {
                     val hist = if (p2 != null) listOf(p2, p1) else listOf(p1)
-                    NeuralContextEngine.scoreLongContext(w, hist, lang) * 0.55f
+                    NeuralContextEngine.scoreLongContext(w, hist, lang)
                 } else 0f
-                cand.score + contextBonus(w, lang, p1, p2) * 0.0045f + neuralCtx
+                val neuralCtx = (kotlin.math.tanh((rawNeuralCtx * 0.45f).toDouble()).toFloat()) * 0.45f
+                cand.score + contextBonus(w, lang, p1, p2) * 0.00075f + neuralCtx
             }
             .map { (_, w) -> w }
             .distinct()
@@ -1393,6 +1400,39 @@ class DictionaryEngine private constructor(private val context: Context) {
             }
         }
         return ranked.take(limit)
+    }
+
+    fun decodeGlideBeam(
+        rawPoints: List<GlidePoint>,
+        keyGeometries: Map<Char, KeyGeometry>,
+        avgKeyWidthPx: Float,
+        lang: String,
+        prevWord1: String? = null,
+        prevWord2: String? = null,
+        secondaryLanguages: Collection<String> = emptyList(),
+        limit: Int = 5,
+        keyBiasX: ((Char) -> Float)? = null,
+        keyBiasY: ((Char) -> Float)? = null,
+    ): Pair<List<String>, List<Pair<String, Int>>> {
+        val ranked = decodeGlide(
+            rawPoints = rawPoints,
+            keyGeometries = keyGeometries,
+            avgKeyWidthPx = avgKeyWidthPx,
+            lang = lang,
+            prevWord1 = prevWord1,
+            prevWord2 = prevWord2,
+            secondaryLanguages = secondaryLanguages,
+            limit = limit,
+            keyBiasX = keyBiasX,
+            keyBiasY = keyBiasY,
+        )
+        val beam = ranked.mapIndexed { idx, w ->
+            val clean = w.lowercase()
+            val freq = getOrLoadBinaryDict(lang)?.getWordFrequency(clean) ?: 100
+            val base = (ln((freq + 1).toDouble()) * 420.0).toInt() + clean.length * 900 - idx * 950
+            clean to base
+        }
+        return ranked to beam
     }
 
     fun suggestPinyin(rawPinyin: String, maxResults: Int = 8): List<String> =
@@ -1693,7 +1733,7 @@ class DictionaryEngine private constructor(private val context: Context) {
             avgKeyWidthPx = avgKeyWidthPx,
             maxResults = maxResults,
             maxEditsOverride = 1,
-            maxVisitsOverride = 420,
+            maxVisitsOverride = 1200,
             keyBiasX = keyBiasX,
             keyBiasY = keyBiasY,
         )
@@ -1760,7 +1800,7 @@ class DictionaryEngine private constructor(private val context: Context) {
         val len = word.length
         if (len < 2 || len > 18) return null
         if (!isValidWordToken(word)) return null
-        if (word.all { it.isUpperCase() } && len > 1) return null
+        if (word.all { it.isUpperCase() } && len > 1 && (len <= 3 || isKnown(word.lowercase(), lang))) return null
 
         val midUpper = hasAccidentalMidUpper(word)
         val lower = word.lowercase()
@@ -1814,25 +1854,39 @@ class DictionaryEngine private constructor(private val context: Context) {
                         touchPoints = touchPoints,
                         keyCenters = keyCenters,
                         avgKeyWidthPx = avgKeyWidthPx,
-                        maxResults = 4,
+                        maxResults = 6,
                         maxEditsOverride = 1,
-                        maxVisitsOverride = 420,
+                        maxVisitsOverride = 1200,
                         keyBiasX = keyBiasX,
                         keyBiasY = keyBiasY,
                     )
+                    if (p1 != null && NeuralOnnxEngine.isT9ProLoaded && neighbors.isNotEmpty()) {
+                        val histPre = if (p2 != null) listOf(p2, p1) else listOf(p1)
+                        NeuralOnnxEngine.scoreT9ContextBatch(histPre, listOf(lower) + neighbors.map { it.first })
+                    }
                     var bestReal: String? = null
-                    var bestRealTotal = origTotal + realMargin
+                    var bestRealGain = 0
                     for ((cand, baseScore) in neighbors) {
                         if (cand == lower || isBlocked(cand)) continue
                         if (rejectedForLower != null && cand in rejectedForLower) continue
                         val candCtx = contextBonus(cand, lang, p1, p2)
                         val candFreq = dict.getWordFrequency(cand)
-                        val strongCtxAdvantage = candCtx - origCtx >= 850
+                        val ctxDelta = candCtx - origCtx
+                        val strongCtxAdvantage = ctxDelta >= 850
                         val strongFreqAdvantage = candFreq >= maxOf(1400, origFreq * 5)
                         if (!strongCtxAdvantage && !strongFreqAdvantage) continue
+                        // When grammar/neural context strongly flags a mismatch (e.g. "решил купит" -> "купить"),
+                        // waive exact-tap bonus handicap so omitted-letter / 1-edit inflections win cleanly.
+                        val effectiveOrigTotal = if (ctxDelta >= 1600) {
+                            (ln((origFreq + 1).toDouble()) * 420.0).toInt() + len * 900 + origCtx
+                        } else {
+                            origTotal
+                        }
+                        val effectiveMargin = if (ctxDelta >= 1600) (realMargin - 1100).coerceAtLeast(300) else realMargin
                         val candTotal = baseScore + candCtx
-                        if (candTotal > bestRealTotal) {
-                            bestRealTotal = candTotal
+                        val gain = candTotal - (effectiveOrigTotal + effectiveMargin)
+                        if (gain > bestRealGain) {
+                            bestRealGain = gain
                             bestReal = cand
                         }
                     }
@@ -1876,6 +1930,10 @@ class DictionaryEngine private constructor(private val context: Context) {
             keyBiasY = keyBiasY,
         ).orEmpty()
 
+        if (p1 != null && NeuralOnnxEngine.isT9ProLoaded && topCandidates.isNotEmpty()) {
+            val histPre = if (p2 != null) listOf(p2, p1) else listOf(p1)
+            NeuralOnnxEngine.scoreT9ContextBatch(histPre, topCandidates.map { it.first })
+        }
         for ((cand, baseScore) in topCandidates) {
             if (isBlocked(cand)) continue
             if (rejectedForLower != null && cand in rejectedForLower) continue

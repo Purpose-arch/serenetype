@@ -262,7 +262,7 @@ object NeuralOnnxEngine {
                             val raw = results[0].value as? Array<*> ?: return@runCatching FloatArray(n)
                             FloatArray(n) { i ->
                                 val row = raw.getOrNull(i) as? FloatArray
-                                ((row?.firstOrNull() ?: 0f) * 0.22f).coerceIn(-1.8f, 2.2f)
+                                (row?.firstOrNull() ?: 0f).coerceIn(-30f, 30f)
                             }
                         }
                     }

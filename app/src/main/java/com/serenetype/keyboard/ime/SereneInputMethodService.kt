@@ -598,7 +598,7 @@ class SereneInputMethodService : InputMethodService(),
                 variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
                 variation == InputType.TYPE_TEXT_VARIATION_URI
             )
-        isNoSuggestions = isPasswordField || isNoSuggestVariation || (inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
+        isNoSuggestions = isPasswordField || isNoSuggestVariation
         isAppNoPersonalized = (info?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) ?: 0) != 0
         isIncognitoActive = resolveIncognito(latestConfig.incognitoMode)
         clipboardHistoryManager.setIncognito(isIncognitoActive)

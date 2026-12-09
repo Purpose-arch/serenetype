@@ -40,17 +40,18 @@ class GlideDecoder {
         val path = GlidePathProcessor.resample(rawPoints, stepPx)
         if (path.size < 2) return emptyList()
 
-        val searchRadius = max(avgKeyWidthPx, avgKeyHeightPx * 0.85f) * 1.15f
+        val searchRadius = max(avgKeyWidthPx, avgKeyHeightPx * 0.85f) * 1.55f
         val startChars = expandWithAccentedVariants(
             GlidePathProcessor.nearestKeys(path.first().x, path.first().y, keys, searchRadius)
         )
+        val endSearchRadius = max(avgKeyWidthPx, avgKeyHeightPx * 0.85f) * 1.65f
         val endChars = expandWithAccentedVariants(
-            GlidePathProcessor.nearestKeys(path.last().x, path.last().y, keys, searchRadius)
+            GlidePathProcessor.nearestKeys(path.last().x, path.last().y, keys, endSearchRadius)
         )
         if (startChars.isEmpty() || endChars.isEmpty()) return emptyList()
 
         val corridorChars = expandWithAccentedVariants(
-            GlidePathProcessor.extractCorridorChars(path, keys, avgKeyWidthPx * 1.72f)
+            GlidePathProcessor.extractCorridorChars(path, keys, avgKeyWidthPx * 2.65f)
         )
         val visitedSeq = GlidePathProcessor.extractVisitedKeySequence(path, keys, avgKeyWidthPx * 0.95f)
         val dwellChars = GlidePathProcessor.detectDwellChars(rawPoints, keys)
@@ -59,8 +60,8 @@ class GlideDecoder {
         val pathBounds = GlidePathProcessor.computeBounds(path)
         val pathWeights = GlidePathProcessor.computePointWeights(path)
         val pathShapeSig = GlidePathProcessor.computePathShapeSignature(path, SHAPE_SAMPLES)
-        val boundsTolX = avgKeyWidthPx * 1.65f
-        val boundsTolY = avgKeyHeightPx * 1.65f
+        val boundsTolX = avgKeyWidthPx * 2.45f
+        val boundsTolY = avgKeyHeightPx * 2.05f
         val pathLenPx = computePathLength(path)
         val results = ArrayList<GlideCandidate>(24)
 
@@ -74,7 +75,7 @@ class GlideDecoder {
             val idealLenPx = computeIdealLength(idealPoints)
             if (pathLenPx > 0f && idealLenPx > 0f) {
                 val lenRatio = idealLenPx / pathLenPx
-                if (lenRatio < 0.38f || lenRatio > 2.35f) continue
+                if (lenRatio < 0.40f || lenRatio > 2.20f) continue
             }
 
             // Channel 1: Letter-level coverage (anisotropic X/Y for 11-12 col narrow layouts)
@@ -83,39 +84,50 @@ class GlideDecoder {
 
             // Channel 2: Minimum-jerk weighted spatial DTW (anisotropic X/Y)
             val dtwDist = computeNormalizedDtw(path, idealPoints, avgKeyWidthPx, avgKeyHeightPx, pathWeights)
-            if (dtwDist > 2.15f) continue
+            if (dtwDist > 2.60f) continue
 
             // Channel 3: SHARK2 location-invariant tangent shape similarity + CTC/Viterbi Gaussian emission
             val idealShapeSig = GlidePathProcessor.computeShapeSignature(idealPoints, SHAPE_SAMPLES)
             val shapeCost = computeShapeCost(pathShapeSig, idealShapeSig)
             val shapeWeight = if (word.length <= 3) 0.55f else 1.20f
-            val ctcCost = NeuralGlideScorer.computeCtcViterbiCost(word, path, keys, avgKeyWidthPx)
+            val ctcCost = NeuralGlideScorer.computeCtcViterbiCost(word, path, keys, avgKeyWidthPx, pathWeights)
 
             // Channel 4: Endpoint precision & length consistency (anisotropic X/Y)
             val startDist = anisoDist(path.first().x - idealPoints.first().first, path.first().y - idealPoints.first().second, avgKeyWidthPx, avgKeyHeightPx)
             val endDist = anisoDist(path.last().x - idealPoints.last().first, path.last().y - idealPoints.last().second, avgKeyWidthPx, avgKeyHeightPx)
             val lenPenalty = if (pathLenPx > 0f && idealLenPx > 0f) {
-                abs(idealLenPx - pathLenPx) / max(pathLenPx, max(idealLenPx, avgKeyWidthPx)) * 1.10f
+                if (idealLenPx > pathLenPx) {
+                    // Human corner-cutting naturally shortens actual swipe by up to ~32%
+                    val excess = (idealLenPx - pathLenPx * 1.32f).coerceAtLeast(0f)
+                    excess / max(idealLenPx, avgKeyWidthPx) * 1.45f
+                } else {
+                    (pathLenPx - idealLenPx) / max(pathLenPx, avgKeyWidthPx) * 1.85f
+                }
             } else 0f
 
-            // Channel 5: Monotonic key sequence, anchor order, inflection corners, dwell & frequency
+            // Channel 5: Monotonic key sequence, anchor order, inflection corners, pass-through suppression, dwell & frequency
             val seqScore = computeSequenceAlignmentScore(word, visitedSeq, keys, avgKeyWidthPx, avgKeyHeightPx)
             val doubleBonus = computeDoubleLetterBonus(word, dwellChars)
             val cornerBonus = computeInflectionBonus(word, inflectionKeys)
             val orderBonus = computeAnchorOrderScore(word, anchorSeq, keys, avgKeyWidthPx, avgKeyHeightPx)
-            val rawFreqBonus = ln((freq.coerceAtLeast(1) + 1).toFloat()) * 0.24f
+            val passThroughPenalty = computePassThroughPenalty(word, path, pathWeights, keys, avgKeyWidthPx, avgKeyHeightPx)
+            val rawFreqBonus = ln((freq.coerceAtLeast(1) + 1).toFloat()) * 0.42f
             val commonWordBoost = when {
-                freq >= 5000 -> 0.32f
-                freq in 1..450 -> -0.45f
+                freq >= 8000 -> 0.45f
+                freq in 1..600 -> -0.65f
                 else -> 0f
             }
             val freqBonus = rawFreqBonus + commonWordBoost
 
-            val spatialCost = dtwDist * 1.25f +
-                (startDist + endDist) * 1.45f +
+            val maxDevPenalty = computeMaxDeviationPenalty(path, idealPoints, avgKeyWidthPx, avgKeyHeightPx)
+            val endpointCost = (startDist + endDist) * 1.65f + (startDist * startDist + endDist * endDist) * 1.15f
+            val spatialCost = dtwDist * 1.18f +
+                endpointCost +
                 coveragePenalty +
+                passThroughPenalty +
+                maxDevPenalty +
                 shapeCost * shapeWeight +
-                ctcCost * 0.65f +
+                ctcCost * 0.60f +
                 lenPenalty
             val finalScore = freqBonus + doubleBonus + cornerBonus + orderBonus + seqScore - spatialCost
 
@@ -131,13 +143,13 @@ class GlideDecoder {
 
         results.sortByDescending { it.score }
         if (NeuralOnnxEngine.isGlideProLoaded && results.size >= 2) {
-            val rescoreCount = min(16, results.size)
+            val rescoreCount = min(48, results.size)
             val topWords = ArrayList<String>(rescoreCount)
             for (i in 0 until rescoreCount) topWords.add(results[i].word)
             val neuralScores = NeuralOnnxEngine.scoreGlideCandidates(rawPoints, topWords, keys)
             for (i in 0 until rescoreCount) {
                 val c = results[i]
-                results[i] = c.copy(score = c.score + neuralScores[i])
+                results[i] = c.copy(score = c.score + neuralScores[i] * 1.45f)
             }
             results.sortByDescending { it.score }
         }
@@ -338,6 +350,68 @@ class GlideDecoder {
         else -> ch
     }
 
+    /**
+     * Penalizes interior letters that only appear along fast straight-line transit
+     * (no corner/slowdown anchor nearby), preventing straight swipes like "б->ы" from
+     * hallucinating collinear pass-through words like "боты".
+     */
+    /**
+     * Reverse path coverage: every region the finger actually swiped must be within 1.20W
+     * of the candidate's ideal polyline, preventing short words like "кому" from beating "клавиатуру".
+     */
+    private fun computeMaxDeviationPenalty(
+        path: List<GlidePoint>,
+        ideal: List<Pair<Float, Float>>,
+        avgKeyWidthPx: Float,
+        avgKeyHeightPx: Float
+    ): Float {
+        if (path.isEmpty() || ideal.isEmpty()) return 0f
+        var maxDev = 0f
+        val step = if (path.size > 24) 2 else 1
+        var i = 0
+        while (i < path.size) {
+            val px = path[i].x
+            val py = path[i].y
+            var minD = Float.POSITIVE_INFINITY
+            for (j in ideal.indices) {
+                val d = anisoDist(px - ideal[j].first, py - ideal[j].second, avgKeyWidthPx, avgKeyHeightPx)
+                if (d < minD) minD = d
+            }
+            if (minD > maxDev) maxDev = minD
+            i += step
+        }
+        return if (maxDev > 1.20f) (maxDev - 1.20f) * 1.50f else 0f
+    }
+
+    private fun computePassThroughPenalty(
+        word: String,
+        path: List<GlidePoint>,
+        pathWeights: FloatArray,
+        keys: Map<Char, KeyGeometry>,
+        avgKeyWidthPx: Float,
+        avgKeyHeightPx: Float
+    ): Float {
+        if (word.length < 3 || path.size < 3) return 0f
+        var penalty = 0f
+        var prevCh = word[0]
+        for (i in 1 until word.length - 1) {
+            val ch = word[i]
+            if (isIgnoredGlideChar(ch) || ch == prevCh) continue
+            prevCh = ch
+            val geom = keys[ch] ?: keys[fallbackBaseChar(ch)] ?: continue
+            var minAnchorDist = Float.POSITIVE_INFINITY
+            for (pIdx in path.indices) {
+                if (pathWeights[pIdx] < 0.72f) continue
+                val d = anisoDist(path[pIdx].x - geom.cx, path[pIdx].y - geom.cy, avgKeyWidthPx, avgKeyHeightPx)
+                if (d < minAnchorDist) minAnchorDist = d
+            }
+            if (minAnchorDist > 1.05f) {
+                penalty += 0.34f
+            }
+        }
+        return penalty
+    }
+
     private fun computeInflectionBonus(word: String, inflectionKeys: Set<Char>): Float {
         if (inflectionKeys.isEmpty()) return 0f
         var bonus = 0f
@@ -486,6 +560,6 @@ class GlideDecoder {
 
     private companion object {
         const val SHAPE_SAMPLES = 12
-        const val MAX_LETTER_MISS_KW = 1.90f
+        const val MAX_LETTER_MISS_KW = 2.45f
     }
 }

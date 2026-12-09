@@ -689,8 +689,8 @@ internal class TextInputProcessor(
         val p2 = session.prevWord2
 
         scope.launch {
-            val rawCands = withContext(Dispatchers.Default) {
-                dictionary.decodeGlide(
+            val (rawCands, glideBeam) = withContext(Dispatchers.Default) {
+                dictionary.decodeGlideBeam(
                     rawPoints = points,
                     keyGeometries = keyGeometries,
                     avgKeyWidthPx = avgKeyWidthPx,
@@ -728,16 +728,31 @@ internal class TextInputProcessor(
             onClearSelection()
             editorCache.onCommitText(committed)
             pushUndo("", committed)
-            applyRetroactiveFixIfNeeded(ic, prevWord = p1, currentWord = topWord, earlierWord = p2, lang = lang)
-            lastGlideWord = topWord
-            lastGlideFullCommitted = committed
+            var finalTopWord = topWord
+            val jointFixed = applyJointPhraseFixIfNeeded(
+                ic = ic,
+                prevOriginalCase = session.prevWordOriginalCase,
+                prevCandidates = session.prevWordCandidates,
+                currWord = topWord,
+                currCandidates = glideBeam,
+                earlierWord = p2,
+                lang = lang,
+                autocorrectMode = cfg.autocorrectMode,
+            )
+            if (jointFixed != null) {
+                finalTopWord = jointFixed
+            } else {
+                applyRetroactiveFixIfNeeded(ic, prevWord = p1, currentWord = topWord, earlierWord = p2, lang = lang)
+            }
+            lastGlideWord = finalTopWord
+            lastGlideFullCommitted = if (needsLeadingSpace) " $finalTopWord" else finalTopWord
             pendingSmartSpace = false
             autoInsertedSpaceAfterPunct = false
 
             if (!isPasswordProvider() && !isIncognitoProvider()) {
-                dictionary.learnWord(topWord, lang, prevWord1 = p1, prevWord2 = p2)
+                dictionary.learnWord(finalTopWord, lang, prevWord1 = p1, prevWord2 = p2)
             }
-            session.finishWord(topWord, "")
+            session.finishWord(finalTopWord, "", beamCandidates = glideBeam)
             if (cfg.candidateBarMode != CandidateBarMode.OFF) {
                 val stripCands = casedCands.take(3)
                 hasCandidates = stripCands.isNotEmpty()
@@ -1334,7 +1349,8 @@ internal class TextInputProcessor(
             }
         }
 
-        val word = if (!isNoSugg && before.isNotEmpty()) extractTrailingWord(before) else ""
+        val extracted = if (!isNoSugg && before.isNotEmpty()) extractTrailingWord(before) else ""
+        val word = if (!isNoSugg) extracted.ifEmpty { session.currentWord } else ""
         val touches = if (session.touchPoints.isNotEmpty()) session.touchPoints else emptyList()
         val p1 = session.prevWord1
         val p2 = session.prevWord2
@@ -1445,7 +1461,7 @@ internal class TextInputProcessor(
         }
         if (idx > 0) {
             val prev = before[idx - 1]
-            if (!prev.isWhitespace() && prev != '(' && prev != '"' && prev != '«' && prev != '\n') {
+            if (prev.isLetterOrDigit() || prev == '@' || prev == '#' || prev == '/' || prev == '_') {
                 return ""
             }
         }

@@ -24,7 +24,7 @@ object NeuralModelManager {
     private const val GLIDE_PRO_FILENAME = "serene_glide_pro.onnx"
 
     private val LITE_URLS = listOf(
-        "https://raw.githubusercontent.com/Purpose-arch/serenetype/main/app/src/online/assets/models/$LITE_FILENAME",
+        "https://raw.githubusercontent.com/Purpose-arch/serenetype/main/app/src/offline/assets/models/$LITE_FILENAME",
         "https://github.com/Purpose-arch/serenetype/releases/latest/download/$LITE_FILENAME",
     )
     private val T9_PRO_URLS = listOf(
@@ -252,33 +252,40 @@ object NeuralModelManager {
 
             // Ensure Lite SNLM v2 is present if missing
             val liteTarget = modelFile(appCtx, LITE_FILENAME)
-            if (!hasAsset(appCtx, LITE_FILENAME)) {
-                downloadSingleFile(LITE_URLS, liteTarget, MIN_LITE_BYTES, 0f, 0.12f, onProgress)
+            val liteOk = if (hasAsset(appCtx, LITE_FILENAME)) {
+                true
+            } else if (liteTarget.exists() && liteTarget.length() >= MIN_LITE_BYTES) {
+                true
+            } else {
+                downloadSingleFile(LITE_URLS, liteTarget, MIN_LITE_BYTES, 0f, 0.85f, onProgress)
             }
 
-            // Download Pro T9 Transformer ONNX + Pro Glide Cross-Attention ONNX
-            val t9Target = modelFile(appCtx, T9_PRO_FILENAME)
-            val t9Downloaded = downloadSingleFile(T9_PRO_URLS, t9Target, MIN_T9_PRO_BYTES, 0.12f, 0.78f, onProgress)
-
-            val glideTarget = modelFile(appCtx, GLIDE_PRO_FILENAME)
-            val glideDownloaded = downloadSingleFile(GLIDE_PRO_URLS, glideTarget, MIN_GLIDE_PRO_BYTES, 0.90f, 0.10f, onProgress)
-
-            val t9Loaded = if (t9Downloaded) NeuralOnnxEngine.loadT9Pro(t9Target) else false
-            val glideLoaded = if (glideDownloaded) NeuralOnnxEngine.loadGlidePro(glideTarget) else false
-
-            if (liteTarget.exists() && liteTarget.length() >= MIN_LITE_BYTES && cachedModel == null) {
+            if (liteOk && liteTarget.exists() && liteTarget.length() >= MIN_LITE_BYTES && cachedModel == null) {
                 cachedModel = NeuralLanguageModel.loadFromFile(liteTarget)
                 loadedModel = cachedModel
             }
 
+            // Download Pro ONNX models only when native ONNX Runtime is available
+            val t9Target = modelFile(appCtx, T9_PRO_FILENAME)
+            val glideTarget = modelFile(appCtx, GLIDE_PRO_FILENAME)
+            var t9Loaded = false
+            var glideLoaded = false
+            if (BuildConfig.HAS_BUNDLED_PRO_NEURAL_MODELS || BuildConfig.IS_OFFLINE_BUILD) {
+                val t9Downloaded = downloadSingleFile(T9_PRO_URLS, t9Target, MIN_T9_PRO_BYTES, 0.12f, 0.78f, onProgress)
+                val glideDownloaded = downloadSingleFile(GLIDE_PRO_URLS, glideTarget, MIN_GLIDE_PRO_BYTES, 0.90f, 0.10f, onProgress)
+                t9Loaded = if (t9Downloaded) NeuralOnnxEngine.loadT9Pro(t9Target) else false
+                glideLoaded = if (glideDownloaded) NeuralOnnxEngine.loadGlidePro(glideTarget) else false
+            }
+
             val proOk = t9Loaded || glideLoaded
+            val anyOk = loadedModel != null || proOk
             _isProActiveFlow.value = proOk
-            _isActiveFlow.value = loadedModel != null || proOk
+            _isActiveFlow.value = anyOk
             initialized = true
-            if (proOk) {
+            if (anyOk) {
                 withContext(Dispatchers.Main) { onProgress(1f) }
             }
-            proOk
+            anyOk
         }
     }
 

@@ -18,7 +18,8 @@ object NeuralGlideScorer {
         word: String,
         path: List<GlidePoint>,
         keys: Map<Char, KeyGeometry>,
-        avgKeyWidthPx: Float
+        avgKeyWidthPx: Float,
+        pointWeights: FloatArray? = null
     ): Float {
         if (word.isEmpty() || path.size < 2 || avgKeyWidthPx <= 1f) return 0f
 
@@ -45,10 +46,21 @@ object NeuralGlideScorer {
             return min(9.0f, 0.5f * (dx * dx + dy * dy))
         }
 
-        prev[0] = emissionCost(path[0], chars[0])
+        fun frameWeight(i: Int): Float {
+            if (i == 0 || i == n - 1) return 1.0f
+            val w = pointWeights?.getOrNull(i) ?: 1.0f
+            // Downweight fast straight-line transit frames so short words aren't punished for crossing intermediate keys
+            return if (w < 0.6f) 0.22f else w
+        }
+
+        val w0 = frameWeight(0)
+        var totalWeight = w0
+        prev[0] = emissionCost(path[0], chars[0]) * w0
         for (i in 1 until n) {
             val p = path[i]
-            curr[0] = prev[0] + emissionCost(p, chars[0])
+            val wi = frameWeight(i)
+            totalWeight += wi
+            curr[0] = prev[0] + emissionCost(p, chars[0]) * wi
             for (j in 1 until m) {
                 val stay = prev[j]
                 val step = prev[j - 1]
@@ -56,7 +68,7 @@ object NeuralGlideScorer {
                 curr[j] = if (best.isInfinite()) {
                     Float.POSITIVE_INFINITY
                 } else {
-                    best + emissionCost(p, chars[j])
+                    best + emissionCost(p, chars[j]) * wi
                 }
             }
             val tmp = prev
@@ -66,7 +78,7 @@ object NeuralGlideScorer {
 
         val finalCost = prev[m - 1]
         if (finalCost.isInfinite()) return 5f
-        return (finalCost / max(1, n).toFloat()).coerceIn(0f, 5f)
+        return (finalCost / totalWeight.coerceAtLeast(1f)).coerceIn(0f, 5f)
     }
 
     private fun isIgnoredGlideChar(ch: Char): Boolean {
