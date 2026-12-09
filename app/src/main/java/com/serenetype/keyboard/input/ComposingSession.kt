@@ -8,7 +8,7 @@ data class LastCorrection(
 
 /**
  * Tracks the active word prefix, its exact (x, y) touch trajectory,
- * and a 2-word sentence context window (prevWord2, prevWord1) for phrase-aware T9.
+ * and a 2-word sentence context window (prevWord2, prevWord1) + beam candidates for joint phrase T9.
  */
 class ComposingSession {
     private val wordBuf = StringBuilder(24)
@@ -17,6 +17,10 @@ class ComposingSession {
     var prevWord2: String = ""
         private set
     var prevWord1: String = ""
+        private set
+    var prevWordOriginalCase: String = ""
+        private set
+    var prevWordCandidates: List<Pair<String, Int>> = emptyList()
         private set
     var atSentenceStart: Boolean = true
         private set
@@ -53,28 +57,48 @@ class ComposingSession {
         if (prevWord1.isEmpty() && p1.isNotEmpty()) {
             prevWord2 = p2.lowercase()
             prevWord1 = p1.lowercase()
+            prevWordOriginalCase = p1
+            prevWordCandidates = emptyList()
             atSentenceStart = false
         }
     }
 
-    fun finishWord(committedWord: String?, separator: String = " ") {
+    fun updatePrevBeam(originalCaseWord: String, candidates: List<Pair<String, Int>>) {
+        if (originalCaseWord.isNotEmpty()) {
+            prevWordOriginalCase = originalCaseWord
+            prevWord1 = originalCaseWord.lowercase()
+            prevWordCandidates = candidates
+        }
+    }
+
+    fun finishWord(
+        committedWord: String?,
+        separator: String = " ",
+        beamCandidates: List<Pair<String, Int>> = emptyList(),
+    ) {
         if (!committedWord.isNullOrEmpty()) {
             if (' ' in committedWord) {
                 for (part in committedWord.split(' ')) {
                     if (part.isNotEmpty()) {
                         prevWord2 = prevWord1
                         prevWord1 = part.lowercase()
+                        prevWordOriginalCase = part
                     }
                 }
+                prevWordCandidates = emptyList()
             } else {
                 prevWord2 = prevWord1
                 prevWord1 = committedWord.lowercase()
+                prevWordOriginalCase = committedWord
+                prevWordCandidates = beamCandidates
             }
             atSentenceStart = false
         }
         if (separator == "." || separator == "!" || separator == "?" || separator == "\n") {
             prevWord2 = ""
             prevWord1 = ""
+            prevWordOriginalCase = ""
+            prevWordCandidates = emptyList()
             atSentenceStart = true
         }
         wordBuf.clear()
@@ -86,6 +110,8 @@ class ComposingSession {
         touches.clear()
         prevWord2 = ""
         prevWord1 = ""
+        prevWordOriginalCase = ""
+        prevWordCandidates = emptyList()
         atSentenceStart = true
         lastCorrection = null
     }

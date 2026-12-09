@@ -143,16 +143,16 @@ object KeyboardThemeEngine {
             } else {
                 Color.White.copy(alpha = if (isDark) 0.18f else 0.40f)
             }
-            val iridescentTint = lerp(
-                Color(0xFF8BE8FF),
-                glassTone,
-                if (hasBackdropSample) 0.22f else 0.15f
-            ).copy(alpha = if (glassIsDark) 0.38f else 0.56f)
-            val bottomCaustic = lerp(
-                Color(0xFFD6C2FF),
-                Color.White,
-                0.42f
-            ).copy(alpha = if (glassIsDark) 0.18f else 0.30f)
+            val iridescentTint = if (hasBackdropSample) {
+                lerp(Color.White, glassTone, 0.14f).copy(alpha = if (glassIsDark) 0.24f else 0.52f)
+            } else {
+                Color.White.copy(alpha = if (glassIsDark) 0.22f else 0.48f)
+            }
+            val bottomCaustic = if (hasBackdropSample) {
+                lerp(Color.White, glassTone, 0.22f).copy(alpha = if (glassIsDark) 0.11f else 0.22f)
+            } else {
+                Color.White.copy(alpha = if (glassIsDark) 0.10f else 0.20f)
+            }
 
             val enterAlpha = (funcAlpha + 0.16f).coerceIn(0.46f, 0.80f)
             val enterBase = if (hasBackdropSample) {

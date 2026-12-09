@@ -17,8 +17,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.platform.LocalContext
+import com.serenetype.keyboard.BuildConfig
+import com.serenetype.keyboard.data.NeuralModelManager
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -63,11 +71,17 @@ internal fun TypingSettingsScreen(
     extDictDownloaded: Map<String, Boolean>,
     downloadingLang: String?,
     dictProgress: Float?,
+    hasNeuralModel: Boolean,
+    downloadingNeuralModel: Boolean,
+    neuralModelProgress: Float?,
+    onStartNeuralDownload: () -> Unit,
+    onNeuralDeleted: () -> Unit,
     onDownloadDict: (code: String, title: String) -> Unit,
     onDeleteDict: (code: String) -> Unit,
     onOpenTextExpander: () -> Unit,
     onOpenBlacklist: () -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val s = LocalAppStrings.current
 
@@ -216,6 +230,95 @@ internal fun TypingSettingsScreen(
                                 onSelect = { mode -> scope.launch { repository.setAutocorrectMode(mode) } },
                             )
                             Spacer(modifier = Modifier.height(8.dp))
+                            if (!BuildConfig.IS_OFFLINE_BUILD || BuildConfig.HAS_BUNDLED_PRO_NEURAL_MODELS) {
+                                Surface(
+                                    onClick = {
+                                        if (!hasNeuralModel && !downloadingNeuralModel && !BuildConfig.IS_OFFLINE_BUILD) {
+                                            onStartNeuralDownload()
+                                        }
+                                    },
+                                    enabled = !hasNeuralModel && !downloadingNeuralModel && !BuildConfig.IS_OFFLINE_BUILD,
+                                    shape = SereneTokens.InnerShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(s.neuralT9Title, fontWeight = FontWeight.Medium)
+                                            Text(
+                                                text = when {
+                                                    downloadingNeuralModel && neuralModelProgress != null ->
+                                                        String.format(s.neuralT9DownloadingPct, (neuralModelProgress * 100).toInt())
+                                                    downloadingNeuralModel -> s.neuralT9Downloading
+                                                    BuildConfig.HAS_BUNDLED_PRO_NEURAL_MODELS && config.neuralT9Enabled -> s.neuralT9BundledActive
+                                                    BuildConfig.HAS_BUNDLED_PRO_NEURAL_MODELS -> s.neuralT9BundledDisabled
+                                                    hasNeuralModel && config.neuralT9Enabled -> s.neuralT9Active
+                                                    hasNeuralModel -> s.neuralT9DownloadedDisabled
+                                                    else -> s.neuralT9OptionalDownload
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        when {
+                                            downloadingNeuralModel -> {
+                                                val p = neuralModelProgress
+                                                if (p != null) {
+                                                    CircularProgressIndicator(
+                                                        progress = { p },
+                                                        modifier = Modifier.size(22.dp),
+                                                        strokeWidth = 2.4.dp,
+                                                    )
+                                                } else {
+                                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.4.dp)
+                                                }
+                                            }
+                                            hasNeuralModel -> Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                LiquidGlassSwitch(
+                                                    checked = config.neuralT9Enabled,
+                                                    onCheckedChange = { enabled ->
+                                                        scope.launch {
+                                                            repository.setNeuralT9Enabled(enabled)
+                                                            NeuralModelManager.setEnabled(context, enabled)
+                                                        }
+                                                    },
+                                                )
+                                                if (!BuildConfig.IS_OFFLINE_BUILD) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            scope.launch {
+                                                                NeuralModelManager.deleteNeuralModel(context)
+                                                                onNeuralDeleted()
+                                                            }
+                                                        },
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.DeleteOutline,
+                                                            contentDescription = s.neuralT9RemoveDesc,
+                                                            modifier = Modifier.size(19.dp),
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            else -> Icon(
+                                                imageVector = Icons.Rounded.Download,
+                                                contentDescription = s.neuralT9DownloadDesc,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(6.dp))
+                            }
                         }
                     }
                     Text(s.smartTapZones, fontWeight = FontWeight.Medium)

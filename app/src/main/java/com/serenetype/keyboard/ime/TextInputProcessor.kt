@@ -322,7 +322,9 @@ internal class TextInputProcessor(
                     keyCenters = centers,
                     avgKeyWidthPx = avgW,
                     maxResults = 3,
-                    secondaryLang = secLang
+                    secondaryLang = secLang,
+                    keyBiasX = touchBiasStore::getX,
+                    keyBiasY = touchBiasStore::getY,
                 )
                 val emoji = if (word.length >= 3) EmojiSearchIndex.matchExactKeyword(word) else null
                 if (emoji != null && emoji !in base) {
@@ -598,6 +600,44 @@ internal class TextInputProcessor(
 
 
 
+    private fun applyJointPhraseFixIfNeeded(
+        ic: InputConnection,
+        prevOriginalCase: String,
+        prevCandidates: List<Pair<String, Int>>,
+        currWord: String,
+        currCandidates: List<Pair<String, Int>>,
+        earlierWord: String?,
+        lang: String,
+        autocorrectMode: com.serenetype.keyboard.data.AutocorrectMode,
+    ): String? {
+        if (prevOriginalCase.isBlank() || prevCandidates.isEmpty() || currCandidates.isEmpty()) return null
+        if (isPasswordProvider() || isNoSuggestionsProvider()) return null
+        val joint = dictionary.decodeJointPhrase(
+            prevWordCommitted = prevOriginalCase,
+            prevCandidates = prevCandidates,
+            currWordTyped = currWord,
+            currCandidates = currCandidates,
+            earlierWord = earlierWord,
+            lang = lang,
+            autocorrectMode = autocorrectMode,
+        ) ?: return null
+        val before = runCatching { ic.getTextBeforeCursor(80, 0)?.toString() }.getOrNull() ?: return null
+        val expectedSuffix = "$prevOriginalCase $currWord"
+        val idx = before.lastIndexOf(expectedSuffix, ignoreCase = true)
+        if (idx < 0) return null
+        val tailAfter = before.substring(idx + expectedSuffix.length)
+        if (tailAfter.length > 2) return null
+        val deleteCount = before.length - idx
+        val replacement = "${joint.prevWord} ${joint.currWord}$tailAfter"
+        markSelfEdit()
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(deleteCount, 0)
+        ic.commitText(replacement, 1)
+        ic.endBatchEdit()
+        editorCache.invalidate()
+        return joint.currWord
+    }
+
     private fun applyRetroactiveFixIfNeeded(
         ic: InputConnection,
         prevWord: String?,
@@ -658,7 +698,9 @@ internal class TextInputProcessor(
                     prevWord1 = p1,
                     prevWord2 = p2,
                     secondaryLanguages = cfg.enabledLanguages,
-                    limit = 5
+                    limit = 5,
+                    keyBiasX = touchBiasStore::getX,
+                    keyBiasY = touchBiasStore::getY,
                 )
             }
             if (rawCands.isEmpty()) return@launch
@@ -1297,6 +1339,19 @@ internal class TextInputProcessor(
         val p1 = session.prevWord1
         val p2 = session.prevWord2
 
+        val currBeam = if (!isNoSugg && word.length >= 2 && separator == " ") {
+            dictionary.getScoredBeamCandidates(
+                word = word,
+                lang = config.activeLanguage,
+                touchPoints = touches,
+                keyCenters = keyCentersMap,
+                avgKeyWidthPx = avgKeyWidthPx,
+                maxResults = 4,
+                keyBiasX = touchBiasStore::getX,
+                keyBiasY = touchBiasStore::getY,
+            )
+        } else emptyList()
+
         if (!isNoSugg && word.isNotEmpty() && config.autocorrectEnabled) {
             val suggestion = dictionary.suggestCorrection(
                 word = word,
@@ -1309,7 +1364,9 @@ internal class TextInputProcessor(
                 autocorrectMode = config.autocorrectMode,
                 wrongLayoutTargetLang = if (config.bilingualSuggestionsEnabled && config.enabledLanguages.size >= 2) {
                     config.enabledLanguages.firstOrNull { it != config.activeLanguage }
-                } else null
+                } else null,
+                keyBiasX = touchBiasStore::getX,
+                keyBiasY = touchBiasStore::getY,
             )
             if (suggestion != null && suggestion != word) {
                 markSelfEdit()
@@ -1320,9 +1377,27 @@ internal class TextInputProcessor(
                 editorCache.onDeleteSurrounding(word.length)
                 editorCache.onCommitText(suggestion + separator)
                 pushUndo(word, suggestion + separator)
-                session.finishWord(suggestion, separator)
+                var finalCurr = suggestion
+                if (separator == " ") {
+                    val jointFixed = applyJointPhraseFixIfNeeded(
+                        ic = ic,
+                        prevOriginalCase = session.prevWordOriginalCase,
+                        prevCandidates = session.prevWordCandidates,
+                        currWord = suggestion,
+                        currCandidates = currBeam,
+                        earlierWord = p2,
+                        lang = config.activeLanguage,
+                        autocorrectMode = config.autocorrectMode,
+                    )
+                    if (jointFixed != null) {
+                        finalCurr = jointFixed
+                    } else {
+                        applyRetroactiveFixIfNeeded(ic, prevWord = p1, currentWord = suggestion, earlierWord = p2, lang = config.activeLanguage)
+                    }
+                }
+                session.finishWord(finalCurr, separator, beamCandidates = currBeam)
                 clearCandidates()
-                session.lastCorrection = LastCorrection(word, suggestion, separator)
+                session.lastCorrection = LastCorrection(word, finalCurr, separator)
                 return
             }
         }
@@ -1330,13 +1405,31 @@ internal class TextInputProcessor(
         if (!isNoSugg && !isIncognitoProvider() && word.isNotEmpty()) {
             dictionary.learnWord(word, config.activeLanguage, prevWord1 = p1, prevWord2 = p2)
         }
-        session.finishWord(word.ifEmpty { null }, separator)
+        var finalUnchanged = word
         session.lastCorrection = null
         clearCandidates()
         markSelfEdit()
         ic.commitText(separator, 1)
         editorCache.onCommitText(separator)
         pushUndo("", separator)
+        if (!isNoSugg && word.isNotEmpty() && separator == " ") {
+            val jointFixed = applyJointPhraseFixIfNeeded(
+                ic = ic,
+                prevOriginalCase = session.prevWordOriginalCase,
+                prevCandidates = session.prevWordCandidates,
+                currWord = word,
+                currCandidates = currBeam,
+                earlierWord = p2,
+                lang = config.activeLanguage,
+                autocorrectMode = config.autocorrectMode,
+            )
+            if (jointFixed != null) {
+                finalUnchanged = jointFixed
+            } else {
+                applyRetroactiveFixIfNeeded(ic, prevWord = p1, currentWord = word, earlierWord = p2, lang = config.activeLanguage)
+            }
+        }
+        session.finishWord(finalUnchanged.ifEmpty { null }, separator, beamCandidates = currBeam)
     }
 
     private fun extractTrailingWord(before: String): String {

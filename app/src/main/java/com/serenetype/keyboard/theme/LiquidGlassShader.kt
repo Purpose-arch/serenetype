@@ -18,14 +18,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * True iOS 26 Liquid Glass AGSL shader (Android 13 / API 33+):
+ * Clean, authentic iOS 26 Liquid Glass AGSL shader (Android 13 / API 33+):
  * - Analytic rounded-rect signed distance field (sdRoundRect)
  * - Surface normal gradient with medial-axis fade (no hard center seam)
  * - Rim edge refraction / lensing along outward normal + edge guard
  * - Mirrored edge reflection echo
- * - Angle-dependent prismatic iridescence + chromatic dispersion (R/G/B split at rim)
- * - Dual-lobe specular highlights (top-left primary arc + bottom-right internal caustic bounce)
- * - Luma-preserving vibrancy boost + curved meniscus dome sheen + touch-reactive optical bulge
+ * - Subtle optical chromatic dispersion at the rim (achromatic, no artificial rainbow tint)
+ * - Dual-lobe neutral specular highlights (top-left primary arc + bottom-right internal bounce)
+ * - Luma-preserving vibrancy boost + curved meniscus sheen + touch-reactive optical bulge
  */
 internal const val IOS26_LIQUID_GLASS_AGSL = """
 uniform shader content;
@@ -61,32 +61,32 @@ half4 main(float2 fragCoord) {
     float2 normal = gradLen > 0.0001 ? (grad / gradLen) : float2(0.0);
     float medialFade = smoothstep(0.0, 0.45, gradLen / (2.0 * eps));
 
-    float rimWidth = clamp(min(safeRes.x, safeRes.y) * 0.20, 22.0, 64.0);
+    float rimWidth = clamp(min(safeRes.x, safeRes.y) * 0.18, 18.0, 56.0);
     float rimRamp = clamp(1.0 - edgeDist / rimWidth, 0.0, 1.0);
     float edgeGuard = smoothstep(0.0, 2.2, edgeDist);
 
     // Edge refraction (pulls sample inward along normal so rim magnifies/wraps)
-    float refractMag = pow(rimRamp, 2.2) * (18.0 * thickness) * edgeGuard * medialFade;
+    float refractMag = pow(rimRamp, 2.25) * (16.0 * thickness) * edgeGuard * medialFade;
     float2 sampleCoord = fragCoord - normal * refractMag;
 
-    // Touch-reactive fluid optical bulge + light shift
+    // Touch-reactive fluid optical bulge + subtle light shift
     float touchMask = 0.0;
     float2 touchBias = float2(0.0);
     if (touchStrength > 0.001 && touchPos.x >= 0.0 && touchPos.y >= 0.0) {
         float2 toTouch = fragCoord - touchPos;
         float distSq = dot(toTouch, toTouch);
-        float radiusSq = 148.0 * 148.0;
+        float radiusSq = 136.0 * 136.0;
         touchMask = exp(-distSq / (radiusSq * 0.44)) * touchStrength;
         float2 touchDir = distSq > 1.0 ? (toTouch / sqrt(distSq)) : float2(0.0);
-        sampleCoord -= touchDir * (touchMask * 14.0 * thickness);
-        touchBias = ((touchPos - halfSize) / max(halfSize, float2(1.0))) * (0.38 * touchStrength);
+        sampleCoord -= touchDir * (touchMask * 11.0 * thickness);
+        touchBias = ((touchPos - halfSize) / max(halfSize, float2(1.0))) * (0.28 * touchStrength);
     }
 
     float2 maxCoord = safeRes - float2(1.0);
     float2 baseCoord = clamp(sampleCoord, float2(1.0), maxCoord);
 
-    // Chromatic dispersion along rim normal + touch ripple
-    float dispScale = (pow(rimRamp, 1.9) * edgeGuard * medialFade + touchMask * 0.45) * dispersion * 26.0 * thickness;
+    // Subtle natural optical dispersion at rim (keeps colors clean, no artificial rainbow)
+    float dispScale = (pow(rimRamp, 2.2) * edgeGuard * medialFade + touchMask * 0.25) * dispersion * 14.0 * thickness;
     float2 dispOffset = normal * dispScale;
     float2 rCoord = clamp(baseCoord + dispOffset, float2(1.0), maxCoord);
     float2 bCoord = clamp(baseCoord - dispOffset, float2(1.0), maxCoord);
@@ -97,7 +97,7 @@ half4 main(float2 fragCoord) {
     float3 rgb = float3(rChan, gSample.g, bChan);
 
     // Mirrored edge reflection echo
-    float echoMask = pow(rimRamp, 2.6) * 0.24 * edgeGuard * medialFade * clamp(thickness, 0.0, 1.4);
+    float echoMask = pow(rimRamp, 2.7) * 0.20 * edgeGuard * medialFade * clamp(thickness, 0.0, 1.4);
     if (echoMask > 0.002) {
         float2 echoCoord = clamp(fragCoord + normal * (edgeDist * 0.85), float2(1.0), maxCoord);
         float3 echoRgb = content.eval(echoCoord).rgb;
@@ -108,32 +108,23 @@ half4 main(float2 fragCoord) {
     float luma = dot(rgb, float3(0.2126, 0.7152, 0.0722));
     rgb = clamp(mix(float3(luma), rgb, vibrancy), 0.0, 1.0);
 
-    // Dual-lobe directional specular highlights (top-left primary arc + bottom-right internal caustic)
+    // Clean, neutral dual-lobe specular highlights (top-left primary arc + bottom-right internal bounce)
     float2 lightDir = normalize(float2(-0.66, -0.75) + touchBias);
-    float primaryArc = pow(max(dot(normal, lightDir), 0.0), 2.8) * pow(rimRamp, 2.2) * edgeGuard * medialFade;
-    float causticBounce = pow(max(dot(normal, -lightDir), 0.0), 3.4) * pow(rimRamp, 2.6) * edgeGuard * medialFade;
-    float fresnel = pow(rimRamp, 3.2) * (isDark > 0.5 ? 0.18 : 0.32) * edgeGuard;
+    float primaryArc = pow(max(dot(normal, lightDir), 0.0), 3.0) * pow(rimRamp, 2.3) * edgeGuard * medialFade;
+    float bounceArc = pow(max(dot(normal, -lightDir), 0.0), 3.6) * pow(rimRamp, 2.8) * edgeGuard * medialFade;
+    float fresnel = pow(rimRamp, 3.3) * (isDark > 0.5 ? 0.16 : 0.28) * edgeGuard;
 
-    // Angle-dependent prismatic iridescence along the glass bevel
-    float angle = gradLen > 0.0001 ? atan(normal.y, normal.x) : 0.0;
-    float prismPhase = angle * 2.0 + (touchBias.x - touchBias.y) * 3.14159;
-    float3 prismTint = 0.5 + 0.5 * cos(prismPhase + float3(0.0, 2.094, 4.188));
-    // Bias toward cool ice-cyan, soft violet, and warm champagne highlights
-    prismTint = mix(float3(0.76, 0.92, 1.0), prismTint, 0.62);
-    float prismMask = pow(rimRamp, 2.5) * edgeGuard * medialFade * (isDark > 0.5 ? 0.16 : 0.22);
-
-    // Curved meniscus dome sheen + top-edge lens flare
+    // Curved meniscus dome sheen + top-lip highlight
     float diag = clamp(1.0 - (fragCoord.x / safeRes.x * 0.52 + fragCoord.y / safeRes.y * 0.88), 0.0, 1.0);
-    float sheen = pow(diag, 2.0) * (isDark > 0.5 ? 0.08 : 0.15);
-    float topLip = exp(-pow((fragCoord.y - 6.0) / 14.0, 2.0)) * (isDark > 0.5 ? 0.08 : 0.14);
-    float bloom = touchMask * (isDark > 0.5 ? 0.14 : 0.20);
+    float sheen = pow(diag, 2.2) * (isDark > 0.5 ? 0.06 : 0.11);
+    float topLip = exp(-pow((fragCoord.y - 5.0) / 12.0, 2.0)) * (isDark > 0.5 ? 0.06 : 0.11);
+    float bloom = touchMask * (isDark > 0.5 ? 0.09 : 0.13);
 
-    float specStrength = isDark > 0.5 ? 0.34 : 0.48;
-    float3 highlight = float3(fresnel + sheen + topLip + bloom)
-        + float3(primaryArc * specStrength)
-        + prismTint * (prismMask + causticBounce * (isDark > 0.5 ? 0.20 : 0.28));
+    float specStrength = isDark > 0.5 ? 0.28 : 0.40;
+    float bounceStrength = isDark > 0.5 ? 0.12 : 0.18;
+    float totalHighlight = fresnel + sheen + topLip + bloom + primaryArc * specStrength + bounceArc * bounceStrength;
 
-    rgb = clamp(rgb + highlight, 0.0, 1.0);
+    rgb = clamp(rgb + float3(totalHighlight), 0.0, 1.0);
 
     return half4(half3(rgb), gSample.a);
 }
@@ -160,7 +151,7 @@ internal class LiquidGlassShaderController {
         shader.setFloatUniform("resolution", size.width, size.height)
         shader.setFloatUniform("cornerRadius", cornerRadiusPx.coerceAtLeast(0f))
         shader.setFloatUniform("thickness", thickness.coerceIn(0f, 1.8f))
-        shader.setFloatUniform("dispersion", dispersion.coerceIn(0f, 0.05f))
+        shader.setFloatUniform("dispersion", dispersion.coerceIn(0f, 0.04f))
         shader.setFloatUniform("vibrancy", vibrancy.coerceIn(1.0f, 1.45f))
         shader.setFloatUniform("touchPos", touchPos.x, touchPos.y)
         shader.setFloatUniform("touchStrength", touchStrength.coerceIn(0f, 1f))
@@ -194,7 +185,7 @@ internal fun rememberLiquidGlassBackdropModifier(
     isDark: Boolean,
     touchPos: Offset,
     touchStrength: Float,
-    thickness: Float = 1.12f,
+    thickness: Float = 1.05f,
 ): Modifier {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && enabled) {
         val controller = remember { LiquidGlassShaderController() }
@@ -205,8 +196,8 @@ internal fun rememberLiquidGlassBackdropModifier(
                 cornerRadiusPx = cornerRadiusPx,
                 blurPx = blurPx,
                 thickness = thickness,
-                dispersion = 0.022f,
-                vibrancy = if (isDark) 1.20f else 1.24f,
+                dispersion = 0.008f,
+                vibrancy = if (isDark) 1.12f else 1.16f,
                 touchPos = touchPos,
                 touchStrength = touchStrength,
                 isDark = isDark,

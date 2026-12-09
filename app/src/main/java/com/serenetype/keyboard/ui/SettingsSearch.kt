@@ -19,6 +19,7 @@ import com.serenetype.keyboard.data.AppStrings
 import com.serenetype.keyboard.data.bottomStripSectionTitle
 import com.serenetype.keyboard.data.cardBackdropTitle
 import com.serenetype.keyboard.data.keyOpacityLabel
+import com.serenetype.keyboard.data.glideTrailAppearanceTitle
 import com.serenetype.keyboard.data.realLiquidGlassTitle
 import com.serenetype.keyboard.data.formFactorTitle
 import com.serenetype.keyboard.data.introReplayTitle
@@ -87,6 +88,7 @@ internal fun buildSettingsSearchIndex(
     SettingsSearchItem("real_liquid_glass", s.realLiquidGlassTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "real liquid glass transparent keys opacity blur прозрачные клавиши прозрачность размытие живые обои"),
     SettingsSearchItem("key_opacity", s.keyOpacityLabel(), SettingsRoute.APPEARANCE, Icons.Rounded.Tune, "key transparency opacity alpha glass прозрачность клавиш стекло"),
     SettingsSearchItem("card_backdrop", s.cardBackdropTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.Tune, "keyboard wallpaper live background photo image video gif color dim обои клавиатуры живые обои фон фото видео гиф"),
+    SettingsSearchItem("glide_trail", s.glideTrailAppearanceTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.Gesture, "glide trail swipe particles emoji symbols line след свайпа частицы эмодзи символы линия"),
     SettingsSearchItem("bottom_strip", s.bottomStripSectionTitle(), SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "bottom strip backdrop wallpaper photo image video gif color нижняя область фон фото видео гиф цвет"),
     SettingsSearchItem("top_strip", s.topStripSectionTitle(), SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "top strip backdrop wallpaper photo image video gif color верхняя область фон фото видео гиф цвет"),
 
@@ -102,6 +104,7 @@ internal fun buildSettingsSearchIndex(
 
     // Typing
     SettingsSearchItem("typing_langs", s.typingLanguages, SettingsRoute.TYPING, Icons.Rounded.Language, "input languages english russian ukrainian qwerty йцукен языки ввода раскладки"),
+    SettingsSearchItem("neural_t9", s.neuralT9Title, SettingsRoute.TYPING, Icons.Rounded.Keyboard, "neural t9 local model ai context download нейросеть т9 контекст скачать"),
     SettingsSearchItem("autocorrect", s.t9Autocorrect, SettingsRoute.TYPING, Icons.Rounded.Language, "autocorrect t9 spelling check автоисправление автозамена т9 орфография"),
     SettingsSearchItem("glide_typing", s.glideTyping, SettingsRoute.TYPING, Icons.Rounded.Gesture, "glide swipe typing continuous input свайп непрерывный ввод"),
     SettingsSearchItem("autocorrect_str", s.autocorrectStrength, SettingsRoute.TYPING, Icons.Rounded.Language, "autocorrect strength light balanced aggressive сила автозамены"),

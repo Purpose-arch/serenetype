@@ -194,7 +194,11 @@ fun KeyboardUI(
     var showQuickSymOverlay by remember { mutableStateOf(false) }
     var quickSymSelectedIdx by remember { mutableIntStateOf(-1) }
 
-    LaunchedEffect(inputSessionId, forceNumpad) {
+    var lastSessionId by remember { mutableIntStateOf(inputSessionId) }
+    var lastForceNumpad by remember { mutableStateOf(forceNumpad) }
+    if (lastSessionId != inputSessionId || lastForceNumpad != forceNumpad) {
+        lastSessionId = inputSessionId
+        lastForceNumpad = forceNumpad
         val initialLayer = if (forceNumpad) KeyboardLayer.NUMPAD else KeyboardLayer.LETTERS
         prevLayer = initialLayer
         layer = initialLayer
@@ -203,6 +207,8 @@ fun KeyboardUI(
         quickSymSelectedIdx = -1
         isEmojiSearchActive = false
         emojiSearchQuery = ""
+    }
+    LaunchedEffect(inputSessionId) {
         previewController.clear()
     }
     var isFloatingDraggingLocal by remember { mutableStateOf(false) }
@@ -587,6 +593,7 @@ fun KeyboardUI(
                             )
 
                             KeyboardLayersContent(
+                                inputSessionId = inputSessionId,
                                 layer = layer,
                                 prevLayer = prevLayer,
                                 langLayout = langLayout,

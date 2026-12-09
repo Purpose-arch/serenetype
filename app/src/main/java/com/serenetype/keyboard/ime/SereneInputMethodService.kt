@@ -46,6 +46,7 @@ import com.serenetype.keyboard.R
 import com.serenetype.keyboard.data.CandidateBarMode
 import com.serenetype.keyboard.data.DictionaryEngine
 import com.serenetype.keyboard.data.EmojiFontManager
+import com.serenetype.keyboard.data.NeuralModelManager
 import com.serenetype.keyboard.data.IncognitoMode
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.OneHandedMode
@@ -186,6 +187,7 @@ class SereneInputMethodService : InputMethodService(),
             clipboardHistoryManager.setIncognito(isIncognitoActive)
             launch(Dispatchers.IO) { dictionary.ensureLoaded(cfg.enabledLanguages) }
             launch(Dispatchers.IO) { EmojiFontManager.ensureLoaded(applicationContext, cfg.appleEmojiFontEnabled) }
+            launch(Dispatchers.IO) { NeuralModelManager.ensureLoaded(applicationContext, cfg.neuralT9Enabled) }
         }
 
         serviceScope.launch { touchBiasStore.loadAsync() }
@@ -247,6 +249,9 @@ class SereneInputMethodService : InputMethodService(),
                 }
                 LaunchedEffect(config.appleEmojiFontEnabled) {
                     EmojiFontManager.setEnabled(applicationContext, config.appleEmojiFontEnabled)
+                }
+                LaunchedEffect(config.neuralT9Enabled) {
+                    NeuralModelManager.setEnabled(applicationContext, config.neuralT9Enabled)
                 }
                 LaunchedEffect(config.disabledExtendedDicts) {
                     dictionary.syncDisabledExtendedLangs(config.disabledExtendedDicts)

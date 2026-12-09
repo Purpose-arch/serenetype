@@ -27,6 +27,7 @@ private val SYM_WHITESPACE_REGEX = Regex("\\s+")
 
 @Composable
 internal fun KeyboardLayersContent(
+    inputSessionId: Int = 0,
     layer: KeyboardLayer,
     prevLayer: KeyboardLayer,
     langLayout: LanguageLayout,
@@ -102,9 +103,20 @@ internal fun KeyboardLayersContent(
         KeyboardLayer.TEXT_EDIT -> PanelGroup.TEXT_EDIT
         else -> PanelGroup.KEYS
     }
+    var lastSessionForAnim by remember { mutableIntStateOf(inputSessionId) }
+    val snapForSession = lastSessionForAnim != inputSessionId
+    if (snapForSession) {
+        SideEffect { lastSessionForAnim = inputSessionId }
+    }
     AnimatedContent(
         targetState = panelGroup,
-        transitionSpec = { SereneMotion.panelGroupTransition(initialState, targetState, config) },
+        transitionSpec = {
+            if (snapForSession) {
+                androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+            } else {
+                SereneMotion.panelGroupTransition(initialState, targetState, config)
+            }
+        },
         label = "KeyboardPanelSwitch"
     ) { activeGroup ->
         when (activeGroup) {
@@ -184,7 +196,13 @@ internal fun KeyboardLayersContent(
                 ) {
                     AnimatedContent(
                         targetState = keysLayer,
-                        transitionSpec = { SereneMotion.keysLayerTransition(initialState, targetState, config) },
+                        transitionSpec = {
+                            if (snapForSession) {
+                                androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                            } else {
+                                SereneMotion.keysLayerTransition(initialState, targetState, config)
+                            }
+                        },
                         label = "KeyboardKeysLayerSwitch"
                     ) { currentLayer ->
                         val useShiftRows = shiftState > 0 && langLayout.shiftRows != null
@@ -222,6 +240,7 @@ internal fun KeyboardLayersContent(
 
                         KeyRowsGrid(
                             currentLayer = currentLayer,
+                            emojiFontFamily = emojiFontFamily,
                             prevLayer = prevLayer,
                             rowMeta = rowMeta,
                             maxRowLen = maxRowLen,

@@ -88,6 +88,7 @@ internal fun KeyRowsGrid(
     config: KeyboardConfig,
     palette: KeyboardPalette,
     fontFamily: FontFamily,
+    emojiFontFamily: FontFamily = FontFamily.Default,
     previewController: KeyPreviewController,
     rootWidthPx: Float,
     isSplit: Boolean = false,
@@ -135,6 +136,12 @@ internal fun KeyRowsGrid(
     var glideStartKeyId by remember(keyDetector) { mutableStateOf("") }
     var glideCrossedSecondKey by remember(keyDetector) { mutableStateOf(false) }
     val glideTrailPath = remember { Path() }
+    val glideTrailController = rememberGlideTrailController(
+        config = config,
+        palette = palette,
+        emojiFontFamily = emojiFontFamily,
+        density = density.density,
+    )
 
     val altCellPx = remember(density) { with(density) { 40.dp.toPx() } }
     val altGapPx = remember(density) { with(density) { 4.dp.toPx() } }
@@ -458,64 +465,17 @@ internal fun KeyRowsGrid(
                         }
                         .drawWithContent {
                             drawContent()
-                            if (isGliding && glideTrailVersion >= 0 && glidePoints.size >= 2) {
-                                val startIdx = (glidePoints.size - 28).coerceAtLeast(0)
-                                val trailPath = glideTrailPath
-                                trailPath.rewind()
-                                val ox = gridRootOrigin.x
-                                val oy = gridRootOrigin.y
-                                val p0 = glidePoints[startIdx]
-                                trailPath.moveTo(p0.x - ox, p0.y - oy)
-                                for (i in (startIdx + 1) until glidePoints.size) {
-                                    val prev = glidePoints[i - 1]
-                                    val cur = glidePoints[i]
-                                    val mx = (prev.x + cur.x) * 0.5f - ox
-                                    val my = (prev.y + cur.y) * 0.5f - oy
-                                    trailPath.quadraticTo(prev.x - ox, prev.y - oy, mx, my)
+                            if (glideTrailVersion >= 0) {
+                                with(glideTrailController) {
+                                    drawTrail(
+                                        isGliding = isGliding,
+                                        glidePoints = glidePoints,
+                                        glideTrailPath = glideTrailPath,
+                                        originX = gridRootOrigin.x,
+                                        originY = gridRootOrigin.y,
+                                        palette = palette,
+                                    )
                                 }
-                                val last = glidePoints.last()
-                                trailPath.lineTo(last.x - ox, last.y - oy)
-
-                                val tipX = last.x - ox
-                                val tipY = last.y - oy
-                                val specularTint = androidx.compose.ui.graphics.lerp(palette.accent, Color.White, 0.45f)
-                                drawPath(
-                                    path = trailPath,
-                                    color = palette.accent.copy(alpha = 0.16f),
-                                    style = Stroke(
-                                        width = 14.dp.toPx(),
-                                        cap = StrokeCap.Round,
-                                        join = StrokeJoin.Round
-                                    )
-                                )
-                                drawPath(
-                                    path = trailPath,
-                                    color = palette.accent.copy(alpha = 0.48f),
-                                    style = Stroke(
-                                        width = 6.5.dp.toPx(),
-                                        cap = StrokeCap.Round,
-                                        join = StrokeJoin.Round
-                                    )
-                                )
-                                drawPath(
-                                    path = trailPath,
-                                    color = specularTint.copy(alpha = 0.92f),
-                                    style = Stroke(
-                                        width = 2.6.dp.toPx(),
-                                        cap = StrokeCap.Round,
-                                        join = StrokeJoin.Round
-                                    )
-                                )
-                                drawCircle(
-                                    color = palette.accent.copy(alpha = 0.28f),
-                                    radius = 8.dp.toPx(),
-                                    center = Offset(tipX, tipY)
-                                )
-                                drawCircle(
-                                    color = specularTint.copy(alpha = 0.95f),
-                                    radius = 3.2.dp.toPx(),
-                                    center = Offset(tipX, tipY)
-                                )
                             }
                         }
                 } else Modifier
@@ -584,6 +544,7 @@ internal fun KeyRowsGrid(
                                             glidePoints.clear()
                                             glideTimestamps.clear()
                                             glidePointerId = null
+                                            glideTrailController.onEnd()
                                         }
 
                                         if (instant) {
@@ -670,7 +631,10 @@ internal fun KeyRowsGrid(
                                             if (lastPt == null || hypot(rootPos.x - lastPt.x, rootPos.y - lastPt.y) >= 4f) {
                                                 glidePoints.add(rootPos)
                                                 glideTimestamps.add(nowMs)
-                                                if (isGliding) glideTrailVersion++
+                                                if (isGliding) {
+                                                    glideTrailVersion++
+                                                    glideTrailController.onMove(rootPos.x, rootPos.y)
+                                                }
                                             }
                                             val travel = hypot(rootPos.x - ptr.downPos.x, rootPos.y - ptr.downPos.y)
                                             val minThreshold = (keyDetector.avgKeyWidthPx * 1.12f).coerceAtLeast(36f)
@@ -701,6 +665,7 @@ internal fun KeyRowsGrid(
                                             glidePoints.clear()
                                             glideTimestamps.clear()
                                             glidePointerId = null
+                                            glideTrailController.onEnd()
                                         }
                                         if (isGliding && change.id == glidePointerId) {
                                             continue
@@ -832,6 +797,7 @@ internal fun KeyRowsGrid(
                                                 glidePoints.clear()
                                                 glideTimestamps.clear()
                                                 glidePointerId = null
+                                                glideTrailController.onEnd()
                                             } else if (!ptr.committed) {
                                                 val w = ptr.rect.width.coerceAtLeast(1f)
                                                 val h = ptr.rect.height.coerceAtLeast(1f)

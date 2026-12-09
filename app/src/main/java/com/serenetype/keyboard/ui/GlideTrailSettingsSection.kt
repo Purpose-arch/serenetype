@@ -1,0 +1,291 @@
+package com.serenetype.keyboard.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.serenetype.keyboard.data.EmojiFontManager
+import com.serenetype.keyboard.data.GlideParticleBehavior
+import com.serenetype.keyboard.data.GlideTrailStyle
+import com.serenetype.keyboard.data.GlideTrailSymbol
+import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.SettingsRepository
+import com.serenetype.keyboard.data.glideBehaviorBurst
+import com.serenetype.keyboard.data.glideBehaviorFall
+import com.serenetype.keyboard.data.glideBehaviorFloat
+import com.serenetype.keyboard.data.glideBehaviorScatter
+import com.serenetype.keyboard.data.glideParticleBehaviorLabel
+import com.serenetype.keyboard.data.glideParticleCountLabel
+import com.serenetype.keyboard.data.glideTrailApplyAllSize
+import com.serenetype.keyboard.data.glideTrailAppearanceTitle
+import com.serenetype.keyboard.data.glideTrailEnabledSub
+import com.serenetype.keyboard.data.glideTrailEnabledTitle
+import com.serenetype.keyboard.data.glideTrailPerSymbolSizeLabel
+import com.serenetype.keyboard.data.glideTrailStyleLabel
+import com.serenetype.keyboard.data.glideTrailStyleLine
+import com.serenetype.keyboard.data.glideTrailStyleParticles
+import com.serenetype.keyboard.data.glideTrailSymbolsHint
+import com.serenetype.keyboard.data.glideTrailSymbolsLabel
+import com.serenetype.keyboard.data.glideTrailWidthLabel
+import com.serenetype.keyboard.data.splitGraphemeClusters
+import com.serenetype.keyboard.theme.SereneMotion
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun GlideTrailSettingsSection(
+    config: KeyboardConfig,
+    repository: SettingsRepository,
+) {
+    val s = LocalAppStrings.current
+    val scope = rememberCoroutineScope()
+    val emojiFontFamily by EmojiFontManager.fontFamilyFlow.collectAsState()
+
+    val symbols = remember(config.glideTrailSymbols) {
+        config.glideTrailSymbols.ifEmpty { KeyboardConfig.DEFAULT_GLIDE_TRAIL_SYMBOLS }
+    }
+    var symbolsInput by remember(symbols) {
+        mutableStateOf(symbols.joinToString(separator = "") { it.symbol })
+    }
+    var selectedIdx by remember(symbols.size) {
+        mutableIntStateOf(0.coerceIn(0, (symbols.size - 1).coerceAtLeast(0)))
+    }
+    val safeSelectedIdx = selectedIdx.coerceIn(0, (symbols.size - 1).coerceAtLeast(0))
+    val selectedSymbol = symbols.getOrNull(safeSelectedIdx) ?: GlideTrailSymbol("✨", 16f)
+
+    var lineWidthDraft by remember(config.glideTrailWidthDp) {
+        mutableFloatStateOf(config.glideTrailWidthDp)
+    }
+    var symbolSizeDraft by remember(safeSelectedIdx, selectedSymbol.sizeSp) {
+        mutableFloatStateOf(selectedSymbol.sizeSp)
+    }
+    var particleCountDraft by remember(config.glideParticleCount) {
+        mutableFloatStateOf(config.glideParticleCount.toFloat())
+    }
+
+    ExpressiveSection(s.glideTrailAppearanceTitle()) {
+        ExpressiveSwitchRow(
+            title = s.glideTrailEnabledTitle(),
+            subtitle = s.glideTrailEnabledSub(),
+            checked = config.glideTrailEnabled,
+            shape = if (config.glideTrailEnabled) expressiveShape(0, 2) else expressiveShape(0, 1),
+        ) { enabled ->
+            scope.launch { repository.setGlideTrailEnabled(enabled) }
+        }
+
+        AnimatedVisibility(
+            visible = config.glideTrailEnabled,
+            enter = expandVertically(SereneMotion.AppleEaseTween) + fadeIn(SereneMotion.AppleEaseTween),
+            exit = shrinkVertically(SereneMotion.AppleEaseTween) + fadeOut(SereneMotion.AppleEaseTween),
+        ) {
+            Surface(
+                shape = expressiveShape(1, 2),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = s.glideTrailStyleLabel(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    LiquidGlassSegmentedRow(
+                        options = GlideTrailStyle.entries,
+                        selected = config.glideTrailStyle,
+                        label = { style ->
+                            when (style) {
+                                GlideTrailStyle.LINE -> s.glideTrailStyleLine()
+                                GlideTrailStyle.PARTICLES -> s.glideTrailStyleParticles()
+                            }
+                        },
+                        onSelect = { style ->
+                            scope.launch { repository.setGlideTrailStyle(style) }
+                        },
+                    )
+
+                    if (config.glideTrailStyle == GlideTrailStyle.LINE) {
+                        LiquidGlassSlider(
+                            label = s.glideTrailWidthLabel(),
+                            valueText = "${(lineWidthDraft * 10f).roundToInt() / 10f} dp",
+                            value = lineWidthDraft,
+                            valueRange = 2.5f..14.0f,
+                            onValueChange = { lineWidthDraft = it },
+                            onValueChangeFinished = {
+                                scope.launch { repository.setGlideTrailWidth(lineWidthDraft) }
+                            },
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = symbolsInput,
+                            onValueChange = { newText ->
+                                symbolsInput = newText
+                                val clusters = splitGraphemeClusters(newText).take(16)
+                                if (clusters.isNotEmpty()) {
+                                    val sizeMap = symbols.associate { it.symbol to it.sizeSp }
+                                    val updated = clusters.map { ch ->
+                                        GlideTrailSymbol(ch, sizeMap[ch] ?: 16f)
+                                    }
+                                    scope.launch { repository.setGlideTrailSymbols(updated) }
+                                }
+                            },
+                            label = { Text(s.glideTrailSymbolsLabel()) },
+                            placeholder = { Text(s.glideTrailSymbolsHint()) },
+                            singleLine = true,
+                            textStyle = TextStyle(
+                                fontFamily = emojiFontFamily,
+                                fontSize = 18.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            shape = SereneTokens.InnerShape,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            symbols.forEachIndexed { idx, item ->
+                                val isSelected = idx == safeSelectedIdx
+                                val chipShape = RoundedCornerShape(12.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .clip(chipShape)
+                                        .background(
+                                            if (isSelected) MaterialTheme.colorScheme.primaryContainer
+                                            else MaterialTheme.colorScheme.surfaceContainerHigh
+                                        )
+                                        .border(
+                                            width = if (isSelected) 1.5.dp else 1.dp,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                            shape = chipShape,
+                                        )
+                                        .clickable { selectedIdx = idx }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = item.symbol,
+                                        fontFamily = emojiFontFamily,
+                                        fontSize = 18.sp,
+                                    )
+                                    Text(
+                                        text = "${item.sizeSp.roundToInt()}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                LiquidGlassSlider(
+                                    label = "${s.glideTrailPerSymbolSizeLabel()} (${selectedSymbol.symbol})",
+                                    valueText = "${symbolSizeDraft.roundToInt()} sp",
+                                    value = symbolSizeDraft,
+                                    valueRange = 10f..36f,
+                                    onValueChange = { symbolSizeDraft = it },
+                                    onValueChangeFinished = {
+                                        val updated = symbols.mapIndexed { idx, item ->
+                                            if (idx == safeSelectedIdx) item.copy(sizeSp = symbolSizeDraft) else item
+                                        }
+                                        scope.launch { repository.setGlideTrailSymbols(updated) }
+                                    },
+                                )
+                            }
+                            if (symbols.size > 1) {
+                                TextButton(
+                                    onClick = {
+                                        val updated = symbols.map { it.copy(sizeSp = symbolSizeDraft) }
+                                        scope.launch { repository.setGlideTrailSymbols(updated) }
+                                    },
+                                ) {
+                                    Text(s.glideTrailApplyAllSize())
+                                }
+                            }
+                        }
+
+                        LiquidGlassSlider(
+                            label = s.glideParticleCountLabel(),
+                            valueText = "${particleCountDraft.roundToInt()}",
+                            value = particleCountDraft,
+                            valueRange = 6f..48f,
+                            onValueChange = { particleCountDraft = it },
+                            onValueChangeFinished = {
+                                scope.launch { repository.setGlideParticleCount(particleCountDraft.roundToInt()) }
+                            },
+                        )
+
+                        Text(
+                            text = s.glideParticleBehaviorLabel(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LiquidGlassSegmentedRow(
+                            options = GlideParticleBehavior.entries,
+                            selected = config.glideParticleBehavior,
+                            label = { b ->
+                                when (b) {
+                                    GlideParticleBehavior.FALL -> s.glideBehaviorFall()
+                                    GlideParticleBehavior.SCATTER -> s.glideBehaviorScatter()
+                                    GlideParticleBehavior.FLOAT -> s.glideBehaviorFloat()
+                                    GlideParticleBehavior.BURST -> s.glideBehaviorBurst()
+                                }
+                            },
+                            onSelect = { b ->
+                                scope.launch { repository.setGlideParticleBehavior(b) }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

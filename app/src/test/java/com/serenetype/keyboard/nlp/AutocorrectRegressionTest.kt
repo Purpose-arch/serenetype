@@ -199,4 +199,101 @@ class AutocorrectRegressionTest {
             dict.findTopCandidates("тоде", emptyList(), emptyMap(), 0f, maxResults = 3).firstOrNull()?.first
         )
     }
+
+    @Test
+    fun `fixes user prompt adjacent typos and stem-inflected forms`() {
+        val file = tempFolder.newFile("t9_ru_prompt_typos.sdict")
+        val words = mapOf(
+            "проведи" to 6000,
+            "нормальный" to 9000,
+            "однозначный" to 4000,
+            "переделывание" to 3000,
+            "переделыванию" to 2500,
+            "онлайн" to 8000,
+            "также" to 12000,
+            "по" to 15000,
+            "оно" to 12000,
+            "так" to 15000
+        )
+        assertTrue(BinaryDict.buildFromWordFreqs(words, file))
+        val dict = BinaryDict.open(file)!!
+
+        assertEquals(
+            "проведи",
+            dict.findTopCandidates("пооведи", emptyList(), emptyMap(), 0f, maxResults = 3).firstOrNull()?.first
+        )
+        assertEquals(
+            "однозначный",
+            dict.findTopCandidates("однощначный", emptyList(), emptyMap(), 0f, maxResults = 3).firstOrNull()?.first
+        )
+        assertEquals(
+            "переделыванию",
+            dict.findTopCandidates("переделываниб", emptyList(), emptyMap(), 0f, maxResults = 3).firstOrNull()?.first
+        )
+        assertEquals(
+            "также",
+            dict.findTopCandidates("такюе", emptyList(), emptyMap(), 0f, maxResults = 3).firstOrNull()?.first
+        )
+        // Inflected words whose exact form is not in dict still recover via stem-typo morphology
+        val normCands = MorphologyEngine.suggestInflectedCorrections("нориальные", "ru", dict, { false }, maxResults = 4)
+        assertTrue(normCands.any { it.first == "нормальные" })
+        val onlineCands = MorphologyEngine.suggestInflectedCorrections("оноайне", "ru", dict, { false }, maxResults = 4)
+        assertTrue(onlineCands.any { it.first == "онлайне" })
+    }
+
+    @Test
+    fun `personalized touch bias shifts spatial scoring toward user drift`() {
+        val file = tempFolder.newFile("t9_touch_bias.sdict")
+        val words = mapOf("bat" to 8000, "cat" to 8000)
+        assertTrue(BinaryDict.buildFromWordFreqs(words, file))
+        val dict = BinaryDict.open(file)!!
+
+        val centers = mapOf(
+            'b' to (100f to 100f),
+            'c' to (200f to 100f),
+            'a' to (50f to 50f),
+            't' to (150f to 50f),
+        )
+        // Tap at x=142f (between b=100 and c=200), but user habitually drifts +38px on 'b'
+        val touches = listOf(142f to 100f, 50f to 50f, 150f to 50f)
+        val unbiased = dict.findTopCandidates("xat", touches, centers, avgKeyWidthPx = 100f, maxResults = 2)
+        val biased = dict.findTopCandidates(
+            "xat",
+            touches,
+            centers,
+            avgKeyWidthPx = 100f,
+            maxResults = 2,
+            keyBiasX = { ch -> if (ch == 'b') 38f else 0f },
+            keyBiasY = { 0f },
+        )
+        assertEquals("bat", biased.firstOrNull()?.first)
+        assertTrue(biased.first().second > unbiased.first().second)
+    }
+
+    @Test
+    fun `multilingual stem-typo morphology recovers inflected forms across EN, ES, DE, and UK`() {
+        val enFile = tempFolder.newFile("morph_en_stem.sdict")
+        assertTrue(BinaryDict.buildFromWordFreqs(mapOf("work" to 10000, "play" to 9000), enFile))
+        val enDict = BinaryDict.open(enFile)!!
+        val enCands = MorphologyEngine.suggestInflectedCorrections("wroking", "en", enDict, { false }, maxResults = 4)
+        assertTrue(enCands.any { it.first == "working" })
+
+        val esFile = tempFolder.newFile("morph_es_stem.sdict")
+        assertTrue(BinaryDict.buildFromWordFreqs(mapOf("hablar" to 9000), esFile))
+        val esDict = BinaryDict.open(esFile)!!
+        val esCands = MorphologyEngine.suggestInflectedCorrections("hablamis", "es", esDict, { false }, maxResults = 4)
+        assertTrue(esCands.any { it.first == "hablamos" })
+
+        val deFile = tempFolder.newFile("morph_de_stem.sdict")
+        assertTrue(BinaryDict.buildFromWordFreqs(mapOf("arbeiten" to 9000), deFile))
+        val deDict = BinaryDict.open(deFile)!!
+        val deCands = MorphologyEngine.suggestInflectedCorrections("arbwiten", "de", deDict, { false }, maxResults = 4)
+        assertTrue(deCands.any { it.first == "arbeiten" })
+
+        val ukFile = tempFolder.newFile("morph_uk_stem.sdict")
+        assertTrue(BinaryDict.buildFromWordFreqs(mapOf("нормальний" to 9000), ukFile))
+        val ukDict = BinaryDict.open(ukFile)!!
+        val ukCands = MorphologyEngine.suggestInflectedCorrections("нориальні", "uk", ukDict, { false }, maxResults = 4)
+        assertTrue(ukCands.any { it.first == "нормальні" })
+    }
 }

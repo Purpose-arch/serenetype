@@ -51,9 +51,12 @@ internal object MorphologyEngine {
     private val RU_ADJ_BASES = arrayOf("ый", "ий", "ой", "ая", "яя", "ое", "ее", "ые", "ие")
 
     private val RU_NOUN_ENDINGS = arrayOf(
-        "остью", "ости", "ость", "ением", "ения", "ению", "ении", "ение",
-        "иями", "иям", "иях", "ием", "ями", "ами", "ьем", "ьём", "ью",
-        "ов", "ев", "ёв", "ей", "ой", "ей", "ёй", "ом", "ем", "ём",
+        "остью", "ости", "ость",
+        "ением", "ения", "ению", "ении", "ение",
+        "анием", "ания", "анию", "ании", "ание",
+        "иями", "иям", "иях", "ием", "ии", "ию", "ия", "ие",
+        "ями", "ами", "ьем", "ьём", "ью",
+        "ов", "ев", "ёв", "ей", "ой", "ёй", "ом", "ем", "ём",
         "ам", "ям", "ах", "ях",
         "а", "я", "у", "ю", "е", "о", "ы", "и", "ь", "й"
     )
@@ -290,6 +293,50 @@ internal object MorphologyEngine {
         return best
     }
 
+    private fun tryStemFixInto(
+        lowerWord: String,
+        suffixes: Array<String>,
+        baseEndings: Array<String>,
+        dict: BinaryDict,
+        isBlocked: (String) -> Boolean,
+        out: MutableMap<String, Int>,
+    ) {
+        for (suf in suffixes) {
+            if (suf.isEmpty() || lowerWord.length - suf.length < 4 || !lowerWord.endsWith(suf)) continue
+            val stem = lowerWord.substring(0, lowerWord.length - suf.length)
+            for (baseEnd in baseEndings) {
+                val probe = if (baseEnd.isEmpty()) stem else stem + baseEnd
+                if (probe.length < 4) continue
+                val topBase = dict.findTopCandidates(
+                    lowerWord = probe,
+                    touchPoints = emptyList(),
+                    keyCenters = emptyMap(),
+                    avgKeyWidthPx = 0f,
+                    maxResults = 1,
+                    maxEditsOverride = 1,
+                    maxVisitsOverride = 420,
+                ).firstOrNull() ?: continue
+                val baseWord = topBase.first
+                if (baseEnd.isNotEmpty() && !baseWord.endsWith(baseEnd)) continue
+                val fixedStem = if (baseEnd.isEmpty()) baseWord else baseWord.dropLast(baseEnd.length)
+                if (fixedStem.length < 3 || fixedStem == stem) continue
+                val cand = fixedStem + suf
+                if (isBlocked(cand)) continue
+                val baseFreq = dict.getWordFrequency(baseWord)
+                if (baseFreq < 60) continue
+                val realFreq = dict.getWordFrequency(cand)
+                val score = if (realFreq > 0) {
+                    4300 + (kotlin.math.ln((realFreq + 1).toDouble()) * 400.0).toInt()
+                } else {
+                    3850 + (kotlin.math.ln((baseFreq + 1).toDouble()) * 220.0).toInt()
+                }
+                val prev = out[cand]
+                if (prev == null || score > prev) out[cand] = score
+                return
+            }
+        }
+    }
+
     private fun suggestRussianCorrections(
         lowerWord: String,
         dict: BinaryDict,
@@ -311,7 +358,7 @@ internal object MorphologyEngine {
             val isConj2Exception = RU_CONJ2_EXCEPTIONS.any { it.startsWith(stem) && it.length <= stem.length + 3 }
 
             fun collect(suffixes: Array<String>, baseFreq: Int, pos: Pos) {
-                if (baseFreq < 120) return
+                if (baseFreq < 40) return
                 for (suf in suffixes) {
                     if (kotlin.math.abs(suf.length - typedTail.length) > 1 || suf == typedTail) continue
                     if (pos == Pos.ADJ && stem.isNotEmpty() && stem.last() in RU_VELAR_SIBILANT && suf.startsWith("ы")) continue
@@ -319,21 +366,28 @@ internal object MorphologyEngine {
                     val cand = stem + suf
                     if (isBlocked(cand)) continue
                     val realFreq = dict.getWordFrequency(cand)
+                    if (realFreq == 0 && baseFreq < 60) continue
                     val score = if (realFreq > 0) {
-                        4300 + (kotlin.math.ln((realFreq + 1).toDouble()) * 420.0).toInt() + if (suf.length == typedTail.length) 250 else 0
+                        4350 + (kotlin.math.ln((realFreq + 1).toDouble()) * 420.0).toInt() + if (suf.length == typedTail.length) 250 else 0
                     } else {
-                        // Unverified synthetic inflection: useful in suggestion bar, too weak to override real words
-                        3100 + (kotlin.math.ln((baseFreq + 1).toDouble()) * 140.0).toInt() + if (suf.length == typedTail.length) 150 else 0
+                        3250 + (kotlin.math.ln((baseFreq + 1).toDouble()) * 160.0).toInt() + if (suf.length == typedTail.length) 150 else 0
                     }
                     val prev = out[cand]
                     if (prev == null || score > prev) out[cand] = score
                 }
             }
 
-            if (verb1Freq >= 120 && !isConj2Exception) collect(RU_VERB_ENDINGS_CONJ1, verb1Freq, Pos.VERB)
-            if (verb2Freq >= 120 || isConj2Exception) collect(RU_VERB_ENDINGS_CONJ2, maxOf(verb2Freq, verb1Freq), Pos.VERB)
-            if (adjFreq >= 120) collect(RU_ADJ_ENDINGS, adjFreq, Pos.ADJ)
-            if (nounFreq >= 120) collect(RU_NOUN_ENDINGS, nounFreq, Pos.NOUN)
+            if (verb1Freq >= 40 && !isConj2Exception) collect(RU_VERB_ENDINGS_CONJ1, verb1Freq, Pos.VERB)
+            if (verb2Freq >= 40 || isConj2Exception) collect(RU_VERB_ENDINGS_CONJ2, maxOf(verb2Freq, verb1Freq), Pos.VERB)
+            if (adjFreq >= 40) collect(RU_ADJ_ENDINGS, adjFreq, Pos.ADJ)
+            if (nounFreq >= 40) collect(RU_NOUN_ENDINGS, nounFreq, Pos.NOUN)
+        }
+
+        // Stem-typo inflection recovery: e.g. "нориальные" -> "нормальные", "оноайне" -> "онлайне"
+        if (out.isEmpty() && lowerWord.length >= 6) {
+            tryStemFixInto(lowerWord, RU_ADJ_ENDINGS, arrayOf("ый", "ий", "ой"), dict, isBlocked, out)
+            if (out.isEmpty()) tryStemFixInto(lowerWord, RU_NOUN_ENDINGS, arrayOf("", "а", "я", "о", "е", "ь"), dict, isBlocked, out)
+            if (out.isEmpty()) tryStemFixInto(lowerWord, RU_VERB_ENDINGS_CONJ1, RU_VERB_BASE_CONJ1, dict, isBlocked, out)
         }
         return out.entries
             .sortedByDescending { it.value }
@@ -378,6 +432,11 @@ internal object MorphologyEngine {
             collect(UK_ADJ_ENDINGS, adjFreq)
             collect(UK_NOUN_ENDINGS, nounFreq)
         }
+        if (out.isEmpty() && lowerWord.length >= 6) {
+            tryStemFixInto(lowerWord, UK_ADJ_ENDINGS, UK_ADJ_BASES, dict, isBlocked, out)
+            if (out.isEmpty()) tryStemFixInto(lowerWord, UK_NOUN_ENDINGS, UK_NOUN_BASES, dict, isBlocked, out)
+            if (out.isEmpty()) tryStemFixInto(lowerWord, UK_VERB_ENDINGS, UK_VERB_BASES, dict, isBlocked, out)
+        }
         return out.entries.sortedByDescending { it.value }.take(maxResults).map { it.key to it.value }
     }
 
@@ -408,6 +467,9 @@ internal object MorphologyEngine {
                 val prev = out[cand]
                 if (prev == null || score > prev) out[cand] = score
             }
+        }
+        if (out.isEmpty() && lowerWord.length >= 6) {
+            tryStemFixInto(lowerWord, EN_INFLECTION_SUFFIXES, arrayOf("", "e"), dict, isBlocked, out)
         }
         return out.entries.sortedByDescending { it.value }.take(maxResults).map { it.key to it.value }
     }
@@ -539,6 +601,9 @@ internal object MorphologyEngine {
                 val prev = out[cand]
                 if (prev == null || score > prev) out[cand] = score
             }
+        }
+        if (out.isEmpty() && lowerWord.length >= 6) {
+            tryStemFixInto(lowerWord, suffixes, baseEndings, dict, isBlocked, out)
         }
         return out.entries.sortedByDescending { it.value }.take(maxResults).map { it.key to it.value }
     }

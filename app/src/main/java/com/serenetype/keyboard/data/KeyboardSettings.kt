@@ -97,6 +97,12 @@ class SettingsRepository(private val context: Context) {
         val DOUBLE_SPACE_DOT = booleanPreferencesKey("double_space_dot")
         val AUTOCORRECT = booleanPreferencesKey("autocorrect")
         val GLIDE_TYPING = booleanPreferencesKey("glide_typing")
+        val GLIDE_TRAIL_ENABLED = booleanPreferencesKey("glide_trail_enabled")
+        val GLIDE_TRAIL_STYLE = stringPreferencesKey("glide_trail_style")
+        val GLIDE_TRAIL_WIDTH = floatPreferencesKey("glide_trail_width")
+        val GLIDE_TRAIL_SYMBOLS = stringPreferencesKey("glide_trail_symbols")
+        val GLIDE_PARTICLE_COUNT = intPreferencesKey("glide_particle_count")
+        val GLIDE_PARTICLE_BEHAVIOR = stringPreferencesKey("glide_particle_behavior")
         val AUTOCORRECT_MODE = stringPreferencesKey("autocorrect_mode")
         val SMART_TAP_MODE = stringPreferencesKey("smart_tap_mode")
         val CANDIDATE_BAR_MODE = stringPreferencesKey("candidate_bar_mode")
@@ -124,6 +130,7 @@ class SettingsRepository(private val context: Context) {
         val TEXT_SNIPPETS_JSON = stringPreferencesKey("text_snippets_json")
 
         val APPLE_EMOJI_ENABLED = booleanPreferencesKey("apple_emoji_font_enabled")
+        val NEURAL_T9_ENABLED = booleanPreferencesKey("neural_t9_enabled")
         val DISABLED_EXT_DICTS = stringPreferencesKey("disabled_ext_dicts")
 
         val ANIM_PRESET = stringPreferencesKey("anim_preset")
@@ -264,6 +271,16 @@ class SettingsRepository(private val context: Context) {
                 doubleSpacePeriod = prefs[Keys.DOUBLE_SPACE_DOT] ?: default.doubleSpacePeriod,
                 autocorrectEnabled = prefs[Keys.AUTOCORRECT] ?: default.autocorrectEnabled,
                 glideTypingEnabled = prefs[Keys.GLIDE_TYPING] ?: default.glideTypingEnabled,
+                glideTrailEnabled = prefs[Keys.GLIDE_TRAIL_ENABLED] ?: default.glideTrailEnabled,
+                glideTrailStyle = runCatching {
+                    GlideTrailStyle.valueOf(prefs[Keys.GLIDE_TRAIL_STYLE] ?: default.glideTrailStyle.name)
+                }.getOrDefault(default.glideTrailStyle),
+                glideTrailWidthDp = (prefs[Keys.GLIDE_TRAIL_WIDTH] ?: default.glideTrailWidthDp).coerceIn(2.5f, 14f),
+                glideTrailSymbols = decodeGlideTrailSymbols(prefs[Keys.GLIDE_TRAIL_SYMBOLS]) ?: default.glideTrailSymbols,
+                glideParticleCount = (prefs[Keys.GLIDE_PARTICLE_COUNT] ?: default.glideParticleCount).coerceIn(6, 48),
+                glideParticleBehavior = runCatching {
+                    GlideParticleBehavior.valueOf(prefs[Keys.GLIDE_PARTICLE_BEHAVIOR] ?: default.glideParticleBehavior.name)
+                }.getOrDefault(default.glideParticleBehavior),
                 autocorrectMode = AutocorrectMode.fromId(prefs[Keys.AUTOCORRECT_MODE] ?: default.autocorrectMode.id),
                 smartTapMode = runCatching {
                     SmartTapMode.valueOf(prefs[Keys.SMART_TAP_MODE] ?: default.smartTapMode.name)
@@ -288,6 +305,7 @@ class SettingsRepository(private val context: Context) {
                 textExpanderEnabled = prefs[Keys.TEXT_EXPANDER_ENABLED] ?: default.textExpanderEnabled,
                 textSnippets = prefs[Keys.TEXT_SNIPPETS_JSON]?.let(serializers::parseSnippets) ?: default.textSnippets,
                 appleEmojiFontEnabled = prefs[Keys.APPLE_EMOJI_ENABLED] ?: default.appleEmojiFontEnabled,
+                neuralT9Enabled = prefs[Keys.NEURAL_T9_ENABLED] ?: default.neuralT9Enabled,
                 disabledExtendedDicts = prefs[Keys.DISABLED_EXT_DICTS]
                     ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
                     ?: default.disabledExtendedDicts,
@@ -646,6 +664,42 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    suspend fun setGlideTrailEnabled(enabled: Boolean) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.GLIDE_TRAIL_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setGlideTrailStyle(style: GlideTrailStyle) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.GLIDE_TRAIL_STYLE] = style.name
+        }
+    }
+
+    suspend fun setGlideTrailWidth(widthDp: Float) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.GLIDE_TRAIL_WIDTH] = widthDp.coerceIn(2.5f, 14f)
+        }
+    }
+
+    suspend fun setGlideTrailSymbols(symbols: List<GlideTrailSymbol>) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.GLIDE_TRAIL_SYMBOLS] = encodeGlideTrailSymbols(symbols)
+        }
+    }
+
+    suspend fun setGlideParticleCount(count: Int) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.GLIDE_PARTICLE_COUNT] = count.coerceIn(6, 48)
+        }
+    }
+
+    suspend fun setGlideParticleBehavior(behavior: GlideParticleBehavior) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.GLIDE_PARTICLE_BEHAVIOR] = behavior.name
+        }
+    }
+
     suspend fun setSmoothVideoLoop(enabled: Boolean) {
         context.keyboardDataStore.edit { it[Keys.SMOOTH_VIDEO_LOOP] = enabled }
     }
@@ -835,6 +889,10 @@ class SettingsRepository(private val context: Context) {
         it[Keys.APPLE_EMOJI_ENABLED] = enabled
     }
 
+    suspend fun setNeuralT9Enabled(enabled: Boolean) = context.keyboardDataStore.edit {
+        it[Keys.NEURAL_T9_ENABLED] = enabled
+    }
+
     suspend fun setExtendedDictDisabled(lang: String, disabled: Boolean) = context.keyboardDataStore.edit { prefs ->
         val cur = (prefs[Keys.DISABLED_EXT_DICTS] ?: "")
             .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
@@ -909,4 +967,35 @@ class SettingsRepository(private val context: Context) {
         emojiScroll?.let { prefs[Keys.EMOJI_SCROLL_ANIM] = it.name }
         clipboardScroll?.let { prefs[Keys.CLIPBOARD_SCROLL_ANIM] = it.name }
     }
+}
+
+
+private fun encodeGlideTrailSymbols(symbols: List<GlideTrailSymbol>): String {
+    val arr = org.json.JSONArray()
+    symbols.take(16).forEach { item ->
+        if (item.symbol.isNotBlank()) {
+            arr.put(
+                org.json.JSONObject().apply {
+                    put("s", item.symbol)
+                    put("sz", item.sizeSp.coerceIn(10f, 36f).toDouble())
+                }
+            )
+        }
+    }
+    return arr.toString()
+}
+
+private fun decodeGlideTrailSymbols(raw: String?): List<GlideTrailSymbol>? {
+    if (raw.isNullOrBlank()) return null
+    return runCatching {
+        val arr = org.json.JSONArray(raw)
+        buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val sym = obj.optString("s", "")
+                val sz = obj.optDouble("sz", 16.0).toFloat().coerceIn(10f, 36f)
+                if (sym.isNotBlank()) add(GlideTrailSymbol(sym, sz))
+            }
+        }
+    }.getOrNull()
 }

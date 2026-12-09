@@ -90,13 +90,13 @@ jobs:
             done
             return 1
           }
-          fetch app/src/offline/assets/dict/en_ext.txt 50000 70000 \
+          fetch app/src/offline/assets/dict/en_ext.txt 50000 80000 \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_full.txt" \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt"
-          fetch app/src/offline/assets/dict/ru_ext.txt 50000 70000 \
+          fetch app/src/offline/assets/dict/ru_ext.txt 50000 80000 \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_full.txt" \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_50k.txt"
-          fetch app/src/offline/assets/dict/uk_ext.txt 50000 70000 \
+          fetch app/src/offline/assets/dict/uk_ext.txt 50000 80000 \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/uk/uk_full.txt" \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/uk/uk_50k.txt"
           fetch app/src/offline/assets/fonts/AppleColorEmoji.ttf 1000000 0 \
@@ -118,8 +118,9 @@ jobs:
 
       - name: Prepare offlineLite assets (dictionaries only)
         run: |
-          mkdir -p app/src/offlineLite/assets/dict
+          mkdir -p app/src/offlineLite/assets/dict app/src/offlineLite/assets/models
           cp -f app/src/offline/assets/dict/*.txt app/src/offlineLite/assets/dict/
+          cp -f app/src/offline/assets/models/* app/src/offlineLite/assets/models/
 
       - name: Build release APKs
         env:

@@ -97,6 +97,8 @@ import com.serenetype.keyboard.data.appStringRes
 import com.serenetype.keyboard.data.DictionaryEngine
 import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.data.EmojiFontManager
+import com.serenetype.keyboard.data.NeuralModelManager
+import com.serenetype.keyboard.data.neuralModelDownloadFailedMsg
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SettingsBackupManager
 import com.serenetype.keyboard.data.SettingsRepository
@@ -208,6 +210,9 @@ private fun SereneSettingsApp(
     var hasEmojiFont by remember { mutableStateOf(EmojiFontManager.isDownloaded(context)) }
     var downloadingEmojiFont by remember { mutableStateOf(false) }
     var emojiFontProgress by remember { mutableStateOf<Float?>(null) }
+    var hasNeuralModel by remember { mutableStateOf(NeuralModelManager.isDownloaded(context)) }
+    var downloadingNeuralModel by remember { mutableStateOf(false) }
+    var neuralModelProgress by remember { mutableStateOf<Float?>(null) }
     var userWordCount by remember { mutableIntStateOf(0) }
 
     fun setExtDownloaded(lang: String, downloaded: Boolean) {
@@ -483,6 +488,30 @@ private fun SereneSettingsApp(
                     extDictDownloaded = extDictDownloaded,
                     downloadingLang = downloadingLang,
                     dictProgress = dictProgress,
+                    hasNeuralModel = hasNeuralModel,
+                    downloadingNeuralModel = downloadingNeuralModel,
+                    neuralModelProgress = neuralModelProgress,
+                    onStartNeuralDownload = {
+                        if (!downloadingNeuralModel) {
+                            downloadingNeuralModel = true
+                            neuralModelProgress = 0f
+                            scope.launch {
+                                val ok = NeuralModelManager.downloadNeuralModel(context) { p ->
+                                    neuralModelProgress = p
+                                }
+                                hasNeuralModel = ok
+                                if (ok) {
+                                    repository.setNeuralT9Enabled(true)
+                                }
+                                downloadingNeuralModel = false
+                                neuralModelProgress = null
+                                if (!ok) {
+                                    snackbarHostState.showSnackbar(appStrings.neuralModelDownloadFailedMsg())
+                                }
+                            }
+                        }
+                    },
+                    onNeuralDeleted = { hasNeuralModel = false },
                     onDownloadDict = { code, title ->
                         if (downloadingLang == null) {
                             downloadingLang = code

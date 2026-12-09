@@ -1,23 +1,41 @@
 package com.serenetype.keyboard.nlp
 
+import com.serenetype.keyboard.data.NeuralModelManager
 import kotlin.math.tanh
 
 /**
- * Pure-Kotlin, zero-dependency Neural Context & Retroactive Correction Engine (<15 KB DEX):
- * - Evaluates 4-6 word syntactic & semantic context windows via compact hashed subword embeddings + MLP scoring.
- * - Performs Gboard/iOS-style retroactive correction of the previous committed word once the next word disambiguates it.
+ * Neural Context & Retroactive Disambiguation Engine:
+ * - Combines structural/morphological context features with the local quantized Int8
+ *   NeuralLanguageModel (bundled in offlineFull, downloadable in online).
+ * - Performs both forward real-word disambiguation (e.g. "я пищу" -> "я пишу") and
+ *   retroactive correction of the previous committed word once the next word arrives
+ *   (e.g. "пищу с ошибками" -> "пишу с ошибками").
  */
 object NeuralContextEngine {
 
     private val RU_NEGATABLE_VERBS_PREFIXES = arrayOf(
         "зна", "мог", "мож", "хоч", "хот", "буд", "бы", "надо", "нужн", "работ",
-        "поним", "помн", "вид", "слыш", "дум", "вер", "люб", "успе", "получа", "хват"
+        "поним", "помн", "вид", "слыш", "дум", "вер", "люб", "успе", "получа", "хват",
+        "исправля", "получ", "смотр", "чита", "пиш", "говор", "дела", "идет", "ид", "стал", "могл"
     )
 
     private val RU_PREP_NA_LOCATIONS = setOf(
         "работе", "работу", "улице", "улицу", "столе", "стол", "полу", "пол",
         "месте", "место", "связи", "телефоне", "диване", "кровати", "кухне", "кухню",
         "неделе", "неделю", "выходных", "почту", "почте", "сайте", "сайт"
+    )
+
+    private val RU_PISHU_LEFT_CUES = setOf(
+        "я", "сейчас", "тут", "тебе", "вам", "ему", "ей", "им", "нам", "пока", "вот", "просто", "уже"
+    )
+
+    private val RU_PISHU_RIGHT_CUES = setOf(
+        "с", "тебе", "вам", "ему", "ей", "им", "код", "текст", "сообщение", "письмо",
+        "ответ", "пост", "комментарий", "отчет", "отчёт", "ошибками", "сюда", "туда", "про", "о", "об", "в"
+    )
+
+    private val RU_PISCHU_FOOD_CUES = setOf(
+        "ем", "есть", "вкусную", "здоровую", "готовлю", "принимать", "принимает", "кушать", "переваривать", "про", "на"
     )
 
     private val EN_FROM_FOLLOWERS = setOf(
@@ -28,13 +46,37 @@ object NeuralContextEngine {
         "be", "do", "go", "get", "make", "take", "see", "know", "have", "find", "give", "tell", "work", "say", "help"
     )
 
+    private val CONFUSABLES_RU = mapOf(
+        "пищу" to listOf("пишу"),
+        "стад" to listOf("стал"),
+        "будит" to listOf("будет"),
+        "сем" to listOf("чем"),
+        "тв" to listOf("ты"),
+        "дед" to listOf("дел"),
+        "бил" to listOf("был"),
+        "но" to listOf("не"),
+        "не" to listOf("на"),
+    )
+
+    private val CONFUSABLES_EN = mapOf(
+        "form" to listOf("from"),
+        "of" to listOf("to"),
+        "cant" to listOf("can't"),
+        "wont" to listOf("won't"),
+        "ill" to listOf("I'll"),
+        "were" to listOf("we're"),
+        "lets" to listOf("let's"),
+        "its" to listOf("it's"),
+    )
+
     /**
-     * Computes a bounded neural context affinity score in [-1.5f, +2.5f] over up to 5 previous words.
+     * Computes a bounded neural context affinity score in [-3.0f, +4.0f] over up to 5 previous words.
      */
     fun scoreLongContext(
         candidate: String,
         history: List<String>,
-        lang: String
+        lang: String,
+        nextWord: String = "",
     ): Float {
         if (candidate.isBlank() || history.isEmpty()) return 0f
         val cand = candidate.lowercase()
@@ -51,19 +93,23 @@ object NeuralContextEngine {
                     h1 += 1.45f
                 }
                 if (prev1 == "но" && RU_NEGATABLE_VERBS_PREFIXES.any { cand.startsWith(it) }) {
-                    h1 -= 0.35f
+                    h1 -= 0.45f
                 }
                 if ((prev1 == "на" || prev2 == "на") && cand in RU_PREP_NA_LOCATIONS) {
                     h1 += 1.25f
                 }
-                // Long-range pronoun-verb / question agreement across 3-4 words
+                if (cand == "пишу" && prev1 in RU_PISHU_LEFT_CUES) {
+                    h1 += 1.60f
+                }
+                if (cand == "пищу" && prev1 in RU_PISHU_LEFT_CUES && prev1 !in RU_PISCHU_FOOD_CUES) {
+                    h1 -= 1.35f
+                }
                 val hasQuestionCue = history.any {
                     it.lowercase() in setOf("кто", "что", "где", "когда", "почему", "как", "ли", "хто", "що", "де", "коли", "чому", "як", "чи")
                 }
                 if (hasQuestionCue && cand in setOf("ли", "же", "это", "тут", "там", "надо", "можно")) {
                     h2 += 0.65f
                 }
-                // Subword suffix harmony between adjacent words (e.g. adjective-noun ending agreement)
                 if (prev1.length >= 4 && cand.length >= 4) {
                     val s1 = prev1.takeLast(2)
                     val s2 = cand.takeLast(2)
@@ -87,9 +133,65 @@ object NeuralContextEngine {
             }
         }
 
-        // Smooth 2-layer tanh activation
-        val out = 1.45f * tanh(h1) + 0.95f * tanh(h2)
-        return out.coerceIn(-1.5f, 2.5f)
+        val ruleScore = 1.45f * tanh(h1) + 0.95f * tanh(h2)
+        val model = NeuralModelManager.loadedModel
+        val snlmScore = model?.scoreContext(prev2 = prev2, prev1 = prev1, candidate = cand, nextWord = nextWord) ?: 0f
+        val onnxScore = if (NeuralOnnxEngine.isT9ProLoaded) {
+            NeuralOnnxEngine.scoreT9Context(history = history, candidate = cand, nextWord = nextWord)
+        } else 0f
+
+        return when {
+            NeuralOnnxEngine.isT9ProLoaded && model != null ->
+                (ruleScore * 0.40f + snlmScore * 0.45f + onnxScore * 0.75f).coerceIn(-3.5f, 4.5f)
+            NeuralOnnxEngine.isT9ProLoaded ->
+                (ruleScore * 0.45f + onnxScore * 0.85f).coerceIn(-3.5f, 4.5f)
+            model != null ->
+                (ruleScore * 0.55f + snlmScore * 0.75f).coerceIn(-3.0f, 4.0f)
+            else ->
+                ruleScore.coerceIn(-1.5f, 2.5f)
+        }
+    }
+
+    /**
+     * Checks if a known dictionary word should still be replaced by a confusable adjacent-key
+     * neighbor based on strong preceding context (e.g. "я пищу" -> "я пишу").
+     */
+    fun checkForwardRealWordCorrection(
+        word: String,
+        prevWord1: String?,
+        prevWord2: String?,
+        lang: String,
+        contextScorer: (candidate: String) -> Int,
+    ): String? {
+        val lower = word.lowercase()
+        val p1 = prevWord1?.trim()?.lowercase()?.ifEmpty { null } ?: return null
+        val p2 = prevWord2?.trim()?.lowercase()?.ifEmpty { null } ?: ""
+        val alts = when (lang) {
+            "ru", "uk" -> CONFUSABLES_RU[lower]
+            "en" -> CONFUSABLES_EN[lower]
+            else -> null
+        } ?: return null
+
+        val history = if (p2.isNotEmpty()) listOf(p2, p1) else listOf(p1)
+        val origNeural = scoreLongContext(lower, history, lang)
+        val origTotal = contextScorer(lower) + (origNeural * 900f).toInt()
+
+        var bestAlt: String? = null
+        var bestScore = origTotal
+        for (alt in alts) {
+            if (lower == "пищу" && alt == "пишу" && p1 in RU_PISCHU_FOOD_CUES) continue
+            if (lower == "но" && alt == "не") continue // handled retroactively when verb follows
+            if (lower == "не" && alt == "на") continue // handled retroactively when location follows
+            if (lower == "form" && alt == "from" && p1 in setOf("a", "the", "this", "fill", "out", "contact")) continue
+            if (lower in setOf("cant", "wont", "ill", "were", "lets", "its")) continue
+            val altNeural = scoreLongContext(alt, history, lang)
+            val altTotal = contextScorer(alt) + (altNeural * 900f).toInt()
+            if (altTotal - origTotal >= 1400 && altTotal > bestScore) {
+                bestScore = altTotal
+                bestAlt = alt
+            }
+        }
+        return bestAlt?.let { preserveCase(word, it) }
     }
 
     /**
@@ -101,15 +203,26 @@ object NeuralContextEngine {
         currentWord: String,
         earlierWord: String?,
         lang: String,
-        bigramScore: (String, String) -> Int
+        bigramScore: (String, String) -> Int,
     ): String? {
         if (prevWord.isBlank() || currentWord.isBlank()) return null
         val prevLower = prevWord.lowercase()
         val currLower = currentWord.lowercase()
         val earlierLower = earlierWord?.lowercase()
 
+        val model = NeuralModelManager.loadedModel
+
         val replacement: String? = when (lang) {
             "ru" -> when {
+                prevLower == "будит" && currLower in setOf("хорошо", "круто", "отлично", "нормально", "лучше", "проще", "быстрее", "удобно", "так") -> "будет"
+                prevLower == "сем" && earlierLower == "в" && currLower in setOf("дело", "проблема", "смысл", "разница", "причина") -> "чем"
+                prevLower == "стад" && earlierLower in setOf("он", "она", "и") -> "стал"
+                prevLower == "пищу" && (
+                    currLower in RU_PISHU_RIGHT_CUES ||
+                        (earlierLower != null && earlierLower in RU_PISHU_LEFT_CUES && earlierLower !in RU_PISCHU_FOOD_CUES)
+                    ) && earlierLower !in RU_PISCHU_FOOD_CUES -> {
+                    "пишу"
+                }
                 prevLower == "но" && RU_NEGATABLE_VERBS_PREFIXES.any { currLower.startsWith(it) } &&
                     earlierLower !in setOf("да", "а", "ну") -> {
                     val curBi = bigramScore("но", currLower)
@@ -121,14 +234,31 @@ object NeuralContextEngine {
                     val altBi = bigramScore("на", currLower)
                     if (altBi > curBi + 80) "на" else null
                 }
+                model != null && CONFUSABLES_RU.containsKey(prevLower) -> {
+                    val alts = CONFUSABLES_RU[prevLower].orEmpty()
+                    val e = earlierLower ?: ""
+                    val origS = model.scoreContext(prev2 = "", prev1 = e, candidate = prevLower, nextWord = currLower)
+                    alts.firstOrNull { alt ->
+                        if (prevLower == "пищу" && e in RU_PISCHU_FOOD_CUES) return@firstOrNull false
+                        val altS = model.scoreContext(prev2 = "", prev1 = e, candidate = alt, nextWord = currLower)
+                        altS - origS >= 1.8f && bigramScore(alt, currLower) >= bigramScore(prevLower, currLower)
+                    }
+                }
                 else -> null
             }
             "uk" -> when {
+                prevLower == "пищу" && (currLower in setOf("з", "тобі", "вам", "код", "текст") || earlierLower == "я") -> "пишу"
                 prevLower == "но" && currLower.length >= 3 -> "не"
                 else -> null
             }
             "en" -> when {
-                prevLower == "form" && currLower in EN_FROM_FOLLOWERS -> {
+                prevLower == "cant" && currLower in setOf("wait", "believe", "do", "be", "get", "find", "see", "help", "even", "stop") -> "can't"
+                prevLower == "wont" && currLower in setOf("work", "be", "do", "let", "have", "get", "happen") -> "won't"
+                prevLower == "ill" && currLower in setOf("be", "do", "go", "have", "see", "get", "make", "try", "send", "check") -> "I'll"
+                prevLower == "lets" && currLower in setOf("go", "see", "do", "try", "get", "make", "talk", "check", "start") -> "let's"
+                prevLower == "were" && currLower in setOf("going", "trying", "working", "doing", "getting", "here", "there") && earlierLower !in setOf("they", "you", "we", "who", "what") -> "we're"
+                prevLower == "its" && currLower in setOf("a", "the", "not", "so", "very", "good", "great", "ok", "fine", "true", "hard", "easy", "been", "going") -> "it's"
+                prevLower == "form" && currLower in EN_FROM_FOLLOWERS && earlierLower !in setOf("fill", "out", "the", "a") -> {
                     val curBi = bigramScore("form", currLower)
                     val altBi = bigramScore("from", currLower)
                     if (altBi >= curBi) "from" else null

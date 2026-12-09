@@ -30,3 +30,7 @@
 -dontwarn javax.swing.**
 
 -assumenosideeffects class kotlinx.coroutines.internal.DebugProbesKt { *; }
+
+# ONNX Runtime Mobile
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**

@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.max
+import com.serenetype.keyboard.nlp.NeuralOnnxEngine
 import kotlin.math.min
 
 /**
@@ -49,7 +50,7 @@ class GlideDecoder {
         if (startChars.isEmpty() || endChars.isEmpty()) return emptyList()
 
         val corridorChars = expandWithAccentedVariants(
-            GlidePathProcessor.extractCorridorChars(path, keys, avgKeyWidthPx * 1.48f)
+            GlidePathProcessor.extractCorridorChars(path, keys, avgKeyWidthPx * 1.72f)
         )
         val visitedSeq = GlidePathProcessor.extractVisitedKeySequence(path, keys, avgKeyWidthPx * 0.95f)
         val dwellChars = GlidePathProcessor.detectDwellChars(rawPoints, keys)
@@ -58,8 +59,8 @@ class GlideDecoder {
         val pathBounds = GlidePathProcessor.computeBounds(path)
         val pathWeights = GlidePathProcessor.computePointWeights(path)
         val pathShapeSig = GlidePathProcessor.computePathShapeSignature(path, SHAPE_SAMPLES)
-        val boundsTolX = avgKeyWidthPx * 1.45f
-        val boundsTolY = avgKeyHeightPx * 1.45f
+        val boundsTolX = avgKeyWidthPx * 1.65f
+        val boundsTolY = avgKeyHeightPx * 1.65f
         val pathLenPx = computePathLength(path)
         val results = ArrayList<GlideCandidate>(24)
 
@@ -73,7 +74,7 @@ class GlideDecoder {
             val idealLenPx = computeIdealLength(idealPoints)
             if (pathLenPx > 0f && idealLenPx > 0f) {
                 val lenRatio = idealLenPx / pathLenPx
-                if (lenRatio < 0.42f || lenRatio > 2.15f) continue
+                if (lenRatio < 0.38f || lenRatio > 2.35f) continue
             }
 
             // Channel 1: Letter-level coverage (anisotropic X/Y for 11-12 col narrow layouts)
@@ -82,7 +83,7 @@ class GlideDecoder {
 
             // Channel 2: Minimum-jerk weighted spatial DTW (anisotropic X/Y)
             val dtwDist = computeNormalizedDtw(path, idealPoints, avgKeyWidthPx, avgKeyHeightPx, pathWeights)
-            if (dtwDist > 1.90f) continue
+            if (dtwDist > 2.15f) continue
 
             // Channel 3: SHARK2 location-invariant tangent shape similarity + CTC/Viterbi Gaussian emission
             val idealShapeSig = GlidePathProcessor.computeShapeSignature(idealPoints, SHAPE_SAMPLES)
@@ -129,6 +130,17 @@ class GlideDecoder {
         }
 
         results.sortByDescending { it.score }
+        if (NeuralOnnxEngine.isGlideProLoaded && results.size >= 2) {
+            val rescoreCount = min(16, results.size)
+            val topWords = ArrayList<String>(rescoreCount)
+            for (i in 0 until rescoreCount) topWords.add(results[i].word)
+            val neuralScores = NeuralOnnxEngine.scoreGlideCandidates(rawPoints, topWords, keys)
+            for (i in 0 until rescoreCount) {
+                val c = results[i]
+                results[i] = c.copy(score = c.score + neuralScores[i])
+            }
+            results.sortByDescending { it.score }
+        }
         return if (results.size > limit) results.subList(0, limit) else results
     }
 

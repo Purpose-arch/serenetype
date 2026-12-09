@@ -77,6 +77,16 @@ internal data class AppStrings(
     val emojiDownloadedDisabled: String,
     val emojiOptionalDownload: String,
     val emojiRemoveDesc: String,
+    val neuralT9Title: String,
+    val neuralT9BundledActive: String,
+    val neuralT9BundledDisabled: String,
+    val neuralT9Active: String,
+    val neuralT9DownloadedDisabled: String,
+    val neuralT9OptionalDownload: String,
+    val neuralT9Downloading: String,
+    val neuralT9DownloadingPct: String,
+    val neuralT9DownloadDesc: String,
+    val neuralT9RemoveDesc: String,
     val emojiDownloadDesc: String,
 
     // Themes
@@ -290,6 +300,16 @@ internal data class AppStrings(
             emojiDownloadedDisabled = "downloaded · disabled",
             emojiOptionalDownload = "optional download · uses system font otherwise",
             emojiRemoveDesc = "remove emoji font",
+            neuralT9Title = "neural context t9",
+            neuralT9BundledActive = "local neural model · active",
+            neuralT9BundledDisabled = "local neural model · disabled",
+            neuralT9Active = "local neural model · active (~160 KB)",
+            neuralT9DownloadedDisabled = "downloaded · disabled",
+            neuralT9OptionalDownload = "optional download (~160 KB) · smarter context & typo fix",
+            neuralT9Downloading = "downloading neural model…",
+            neuralT9DownloadingPct = "downloading… %d%%",
+            neuralT9DownloadDesc = "download neural t9 model",
+            neuralT9RemoveDesc = "remove neural t9 model",
             emojiDownloadDesc = "download",
             customThemes = "custom themes",
             addTheme = "add theme",
@@ -493,6 +513,16 @@ internal data class AppStrings(
             emojiDownloadedDisabled = "загружен · выкл",
             emojiOptionalDownload = "необязательная загрузка · иначе системный шрифт",
             emojiRemoveDesc = "удалить шрифт эмодзи",
+            neuralT9Title = "нейросетевой т9",
+            neuralT9BundledActive = "локальная нейросеть · активна",
+            neuralT9BundledDisabled = "локальная нейросеть · отключена",
+            neuralT9Active = "локальная нейросеть · активна (~160 КБ)",
+            neuralT9DownloadedDisabled = "скачана · отключена",
+            neuralT9OptionalDownload = "можно скачать (~160 КБ) · умный контекст и исправление",
+            neuralT9Downloading = "загрузка нейросети…",
+            neuralT9DownloadingPct = "загрузка… %d%%",
+            neuralT9DownloadDesc = "скачать нейросеть т9",
+            neuralT9RemoveDesc = "удалить нейросеть т9",
             emojiDownloadDesc = "скачать",
             customThemes = "пользовательские темы",
             addTheme = "добавить тему",
@@ -1169,4 +1199,95 @@ internal fun AppStrings.realLiquidGlassSub(): String = pick(
 internal fun AppStrings.cardBackdropBlurLabel(): String = pick(
     "wallpaper blur",
     "размытие обоев"
+)
+
+internal fun AppStrings.glideTrailAppearanceTitle(): String = pick(
+    "glide typing trail",
+    "след при свайпе"
+)
+
+internal fun AppStrings.glideTrailEnabledTitle(): String = pick(
+    "show swipe trail",
+    "показывать след свайпа"
+)
+
+internal fun AppStrings.glideTrailEnabledSub(): String = pick(
+    "turn off for invisible gesture typing",
+    "выключите для скрытого ввода жестами"
+)
+
+internal fun AppStrings.glideTrailStyleLabel(): String = pick(
+    "trail style",
+    "стиль следа"
+)
+
+internal fun AppStrings.glideTrailStyleLine(): String = pick(
+    "line",
+    "линия"
+)
+
+internal fun AppStrings.glideTrailStyleParticles(): String = pick(
+    "custom symbols",
+    "свои символы"
+)
+
+internal fun AppStrings.glideTrailWidthLabel(): String = pick(
+    "line thickness",
+    "толщина линии"
+)
+
+internal fun AppStrings.glideTrailSymbolsLabel(): String = pick(
+    "letters, symbols or emojis",
+    "буквы, символы или эмодзи"
+)
+
+internal fun AppStrings.glideTrailSymbolsHint(): String = pick(
+    "type any letters, symbols or emojis (e.g. ✨❄️★a)",
+    "введите буквы, символы или эмодзи (например ✨❄️★a)"
+)
+
+internal fun AppStrings.glideTrailPerSymbolSizeLabel(): String = pick(
+    "selected symbol size",
+    "размер выбранного символа"
+)
+
+internal fun AppStrings.glideTrailApplyAllSize(): String = pick(
+    "all",
+    "всем"
+)
+
+internal fun AppStrings.glideParticleCountLabel(): String = pick(
+    "particle amount",
+    "количество частиц"
+)
+
+internal fun AppStrings.glideParticleBehaviorLabel(): String = pick(
+    "particle motion",
+    "поведение частиц"
+)
+
+internal fun AppStrings.glideBehaviorFall(): String = pick(
+    "fall",
+    "падают"
+)
+
+internal fun AppStrings.glideBehaviorScatter(): String = pick(
+    "scatter",
+    "распыление"
+)
+
+internal fun AppStrings.glideBehaviorFloat(): String = pick(
+    "float",
+    "парят"
+)
+
+internal fun AppStrings.glideBehaviorBurst(): String = pick(
+    "burst",
+    "вспышка"
+)
+
+
+internal fun AppStrings.neuralModelDownloadFailedMsg(): String = pick(
+    "could not download neural t9 model — check internet connection",
+    "не удалось скачать нейросеть т9 — проверьте интернет",
 )

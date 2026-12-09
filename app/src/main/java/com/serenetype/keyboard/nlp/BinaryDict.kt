@@ -290,6 +290,41 @@ class BinaryDict private constructor(
      * - Continuous Gaussian/quadratic spatial score using actual (x, y) touch trajectory.
      * - Log-frequency language prior so high-frequency inflections & case forms rank accurately.
      */
+
+    /**
+     * Computes exact-tap spatial confidence bonus for a word that is already in the dictionary,
+     * used by real-word noisy-channel disambiguation (Gboard-style).
+     */
+    fun computeExactTapScore(
+        lowerWord: String,
+        touchPoints: List<Pair<Float, Float>?>,
+        keyCenters: Map<Char, Pair<Float, Float>>,
+        avgKeyWidthPx: Float,
+        keyBiasX: ((Char) -> Float)? = null,
+        keyBiasY: ((Char) -> Float)? = null,
+    ): Int {
+        val freq = getWordFrequency(lowerWord)
+        if (freq <= 0) return Int.MIN_VALUE
+        var score = LOG_SCORE_420[freq] + lowerWord.length * 900
+        if (avgKeyWidthPx > 1f && keyCenters.isNotEmpty() && touchPoints.isNotEmpty()) {
+            val invW2 = 1f / (avgKeyWidthPx * avgKeyWidthPx)
+            val n = minOf(lowerWord.length, touchPoints.size)
+            for (i in 0 until n) {
+                val tp = touchPoints[i] ?: continue
+                val ch = lowerWord[i]
+                val kc = keyCenters[ch] ?: continue
+                val bx = keyBiasX?.invoke(ch) ?: 0f
+                val by = keyBiasY?.invoke(ch) ?: 0f
+                val dx = tp.first - (kc.first + bx)
+                val dy = tp.second - (kc.second + by)
+                val norm = (dx * dx + dy * dy) * invW2
+                if (norm <= 0.16f) score += 260
+                else if (norm >= 0.45f) score -= (norm * 420f).toInt().coerceAtMost(900)
+            }
+        }
+        return score
+    }
+
     fun findTopCandidates(
         lowerWord: String,
         touchPoints: List<Pair<Float, Float>?>,
@@ -297,7 +332,9 @@ class BinaryDict private constructor(
         avgKeyWidthPx: Float,
         maxResults: Int = 6,
         maxEditsOverride: Int? = null,
-        maxVisitsOverride: Int? = null
+        maxVisitsOverride: Int? = null,
+        keyBiasX: ((Char) -> Float)? = null,
+        keyBiasY: ((Char) -> Float)? = null,
     ): List<Pair<String, Int>> {
         val len = lowerWord.length
         if (len < 2 || len > 18) return emptyList()
@@ -324,20 +361,24 @@ class BinaryDict private constructor(
         if (hasGeom) {
             var extras: ArrayList<Triple<Char, Float, Float>>? = null
             for ((ch, pos) in keyCenters) {
+                val bx = keyBiasX?.invoke(ch) ?: 0f
+                val by = keyBiasY?.invoke(ch) ?: 0f
+                val px = pos.first + bx
+                val py = pos.second + by
                 val c = ch.code
                 if (c in 'a'.code..'z'.code) {
                     val idx = c - 'a'.code
                     asciiValid[idx] = true
-                    asciiX[idx] = pos.first
-                    asciiY[idx] = pos.second
+                    asciiX[idx] = px
+                    asciiY[idx] = py
                 } else if (c in 'а'.code..'я'.code) {
                     val idx = c - 'а'.code
                     cyrValid[idx] = true
-                    cyrX[idx] = pos.first
-                    cyrY[idx] = pos.second
+                    cyrX[idx] = px
+                    cyrY[idx] = py
                 } else {
                     (extras ?: ArrayList<Triple<Char, Float, Float>>(6).also { extras = it })
-                        .add(Triple(ch, pos.first, pos.second))
+                        .add(Triple(ch, px, py))
                 }
             }
             val extList = extras
@@ -434,30 +475,102 @@ class BinaryDict private constructor(
             else -> ch
         }
 
+        fun isStaticAdjacent(a: Char, b: Char): Boolean {
+            val fa = foldBaseLatinOrCyr(a)
+            val fb = foldBaseLatinOrCyr(b)
+            return when (fa) {
+                'й' -> fb in "цуф"
+                'ц' -> fb in "йуфыв"
+                'у' -> fb in "цквыа"
+                'к' -> fb in "уеавп"
+                'е' -> fb in "кнпапр"
+                'н' -> fb in "егпро"
+                'г' -> fb in "ншрол"
+                'ш' -> fb in "гщлдо"
+                'щ' -> fb in "шзджл"
+                'з' -> fb in "щхжэд"
+                'х' -> fb in "зъэж"
+                'ъ' -> fb in "хэ"
+                'ф' -> fb in "йцычя"
+                'ы' -> fb in "цчсвф"
+                'в' -> fb in "уысмика"
+                'а' -> fb in "квмитп"
+                'п' -> fb in "еаитьр"
+                'р' -> fb in "нптьбо"
+                'о' -> fb in "грбьл"
+                'л' -> fb in "шоджбю"
+                'д' -> fb in "щлжэюб"
+                'ж' -> fb in "здхэю"
+                'э' -> fb in "зхъж"
+                'я' -> fb in "фыч"
+                'ч' -> fb in "яывс"
+                'с' -> fb in "чвам"
+                'м' -> fb in "сапи"
+                'и' -> fb in "мпрт"
+                'т' -> fb in "ироь"
+                'ь' -> fb in "толб"
+                'б' -> fb in "ьоджю"
+                'ю' -> fb in "блджэ"
+                'ё' -> fb in "йц"
+                'q' -> fb in "wa"
+                'w' -> fb in "qesad"
+                'e' -> fb in "wrsdf"
+                'r' -> fb in "etdfg"
+                't' -> fb in "ryfgh"
+                'y' -> fb in "tughj"
+                'u' -> fb in "yihjk"
+                'i' -> fb in "uojkl"
+                'o' -> fb in "ipkl"
+                'p' -> fb in "ol"
+                'a' -> fb in "qwsz"
+                's' -> fb in "qwedxz"
+                'd' -> fb in "wersfxc"
+                'f' -> fb in "ertdgcv"
+                'g' -> fb in "rtyfhvb"
+                'h' -> fb in "tyugjbn"
+                'j' -> fb in "yuihknm"
+                'k' -> fb in "uiojlm"
+                'l' -> fb in "iopk"
+                'z' -> fb in "asx"
+                'x' -> fb in "zsdc"
+                'c' -> fb in "xdfv"
+                'v' -> fb in "cfgb"
+                'b' -> fb in "vghn"
+                'n' -> fb in "bhjm"
+                'm' -> fb in "njk"
+                else -> false
+            }
+        }
+
         fun continuousSpatialScore(idx: Int, candCh: Char, allowFar: Boolean): Int {
             val origCh = lowerWord[idx]
             if ((origCh == 'е' && candCh == 'ё') || (origCh == 'ё' && candCh == 'е')) return 3100
             if ((origCh == 'ь' && candCh == 'ъ') || (origCh == 'ъ' && candCh == 'ь')) return 2850
             if (foldBaseLatinOrCyr(origCh) == foldBaseLatinOrCyr(candCh) && origCh != candCh) return 2950
-            if (!hasGeom) return 0
+            val staticAdjBonus = if (isStaticAdjacent(origCh, candCh)) 1450 else 0
+            if (!hasGeom) return staticAdjBonus
             val slot = centerIndex(candCh)
-            if (slot < 0) return -350
-            if (!touchValid[idx]) return -1500
+            if (slot < 0) return if (staticAdjBonus > 0) staticAdjBonus else -350
+            if (!touchValid[idx]) return if (staticAdjBonus > 0) staticAdjBonus else -450
             val dx = touchX[idx] - centerX(slot)
             val dy = touchY[idx] - centerY(slot)
             val distSq = dx * dx + dy * dy
+            // Anisotropic 2D Gaussian log-likelihood (sigmaX=0.55W, sigmaY=0.62W)
+            val normGauss = (dx * dx) * invWidthSq / (2f * 0.55f * 0.55f) +
+                (dy * dy) * invWidthSq / (2f * 0.62f * 0.62f)
+            val gaussScore = (3400f - normGauss * 950f).toInt()
             if (distSq > maxSubDistSq) {
                 return if (allowFar) {
-                    (3200f - distSq * invWidthSq * 1650f).toInt().coerceAtLeast(-2100)
+                    gaussScore.coerceAtLeast(-2100)
                 } else {
                     Int.MIN_VALUE
                 }
             }
-            return (3200f - distSq * invWidthSq * 1650f).toInt()
+            return gaussScore
         }
 
         fun neighborProximityBonus(chA: Char, chB: Char, hitBonus: Int): Int {
-            if (!hasGeom) return 0
+            if (!hasGeom) return if (isStaticAdjacent(chA, chB)) hitBonus else 0
             val sA = centerIndex(chA)
             if (sA < 0) return 0
             val sB = centerIndex(chB)

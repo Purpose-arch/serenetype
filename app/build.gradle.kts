@@ -69,6 +69,8 @@ android {
             buildConfigField("String", "BUILD_TIER", "\"online\"")
             buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "false")
             buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "false")
+            buildConfigField("boolean", "HAS_BUNDLED_NEURAL_MODEL", "true")
+            buildConfigField("boolean", "HAS_BUNDLED_PRO_NEURAL_MODELS", "false")
         }
         create("offlineLite") {
             dimension = "distribution"
@@ -78,6 +80,8 @@ android {
             buildConfigField("String", "BUILD_TIER", "\"offline_lite\"")
             buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "true")
             buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "false")
+            buildConfigField("boolean", "HAS_BUNDLED_NEURAL_MODEL", "true")
+            buildConfigField("boolean", "HAS_BUNDLED_PRO_NEURAL_MODELS", "true")
         }
         create("offlineFull") {
             dimension = "distribution"
@@ -87,6 +91,8 @@ android {
             buildConfigField("String", "BUILD_TIER", "\"offline_full\"")
             buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "true")
             buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "true")
+            buildConfigField("boolean", "HAS_BUNDLED_NEURAL_MODEL", "true")
+            buildConfigField("boolean", "HAS_BUNDLED_PRO_NEURAL_MODELS", "true")
         }
     }
 
@@ -167,6 +173,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
 
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")

@@ -97,6 +97,42 @@ enum class IncognitoMode(val label: String) {
     ALWAYS_OFF("always off")
 }
 
+enum class GlideTrailStyle {
+    LINE,
+    PARTICLES,
+}
+
+enum class GlideParticleBehavior {
+    FALL,
+    SCATTER,
+    FLOAT,
+    BURST,
+}
+
+@Immutable
+data class GlideTrailSymbol(
+    val symbol: String,
+    val sizeSp: Float = 16f,
+)
+
+fun splitGraphemeClusters(input: String): List<String> {
+    if (input.isEmpty()) return emptyList()
+    val it = java.text.BreakIterator.getCharacterInstance()
+    it.setText(input)
+    val result = ArrayList<String>(input.length)
+    var start = it.first()
+    var end = it.next()
+    while (end != java.text.BreakIterator.DONE) {
+        val cluster = input.substring(start, end)
+        if (!cluster.isBlank()) {
+            result.add(cluster)
+        }
+        start = end
+        end = it.next()
+    }
+    return result
+}
+
 enum class AnimationPreset(val label: String) {
     OFF("off"),
     BALANCED("balanced"),
@@ -287,6 +323,12 @@ data class KeyboardConfig(
     val doubleSpacePeriod: Boolean = false,
     val autocorrectEnabled: Boolean = true,
     val glideTypingEnabled: Boolean = BuildConfig.HAS_BUNDLED_GLIDE,
+    val glideTrailEnabled: Boolean = true,
+    val glideTrailStyle: GlideTrailStyle = GlideTrailStyle.LINE,
+    val glideTrailWidthDp: Float = 6.5f,
+    val glideTrailSymbols: List<GlideTrailSymbol> = DEFAULT_GLIDE_TRAIL_SYMBOLS,
+    val glideParticleCount: Int = 18,
+    val glideParticleBehavior: GlideParticleBehavior = GlideParticleBehavior.SCATTER,
     val autocorrectMode: AutocorrectMode = AutocorrectMode.BALANCED,
     val smartTapMode: SmartTapMode = SmartTapMode.BALANCED,
     val candidateBarMode: CandidateBarMode = CandidateBarMode.OFF,
@@ -313,6 +355,7 @@ data class KeyboardConfig(
     val textSnippets: List<TextSnippet> = emptyList(),
 
     val appleEmojiFontEnabled: Boolean = BuildConfig.HAS_BUNDLED_APPLE_EMOJI,
+    val neuralT9Enabled: Boolean = BuildConfig.HAS_BUNDLED_NEURAL_MODEL,
     val disabledExtendedDicts: Set<String> = emptySet(),
 
     val animPreset: AnimationPreset = AnimationPreset.CUSTOM,
@@ -368,6 +411,11 @@ data class KeyboardConfig(
     val hasSeenIntro: Boolean = false
 ) {
     companion object {
+        val DEFAULT_GLIDE_TRAIL_SYMBOLS: List<GlideTrailSymbol> = listOf(
+            GlideTrailSymbol("✨", 16f),
+            GlideTrailSymbol("•", 13f),
+        )
+
         val DEFAULT_TOP_BAR_LONG_PRESS: Map<String, String> = mapOf(
             "EMOJI" to TopBarSecondaryAction.NONE.id,
             "CLIPBOARD" to TopBarSecondaryAction.PASTE.id,

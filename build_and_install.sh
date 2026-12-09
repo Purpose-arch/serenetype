@@ -105,15 +105,15 @@ download_with_fallback() {
   return 1
 }
 
-download_with_fallback "$OFFLINE_DICT_DIR/en_ext.txt" 50000 70000 \
+download_with_fallback "$OFFLINE_DICT_DIR/en_ext.txt" 50000 80000 \
   "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_full.txt" \
   "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt"
 
-download_with_fallback "$OFFLINE_DICT_DIR/ru_ext.txt" 50000 70000 \
+download_with_fallback "$OFFLINE_DICT_DIR/ru_ext.txt" 50000 80000 \
   "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_full.txt" \
   "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_50k.txt"
 
-download_with_fallback "$OFFLINE_DICT_DIR/uk_ext.txt" 50000 70000 \
+download_with_fallback "$OFFLINE_DICT_DIR/uk_ext.txt" 50000 80000 \
   "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/uk/uk_full.txt" \
   "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/uk/uk_50k.txt"
 
