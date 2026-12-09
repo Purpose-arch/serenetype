@@ -160,9 +160,27 @@ internal object GrammarContextScorer {
         return false
     }
 
+    private fun isRussianAgreeingModifier(w: String): Boolean =
+        w.endsWith("ому") || w.endsWith("ему") || w.endsWith("ого") || w.endsWith("его") ||
+            w.endsWith("ым") || w.endsWith("им") || w.endsWith("ой") || w.endsWith("ей") ||
+            w.endsWith("ую") || w.endsWith("юю") || w.endsWith("ых") || w.endsWith("их") ||
+            w.endsWith("ыми") || w.endsWith("ими") || w.endsWith("ом") || w.endsWith("ем")
+
+    private fun isRussianPreposition(w: String): Boolean =
+        w in RU_PREP_PREPOSITIONAL || w in RU_PREP_LOC_ACC || w in RU_PREP_GENITIVE ||
+            w in RU_PREP_DATIVE || w in RU_PREP_INSTRUMENTAL || w in RU_PREP_ACC
+
     private fun scoreRussian(cand: String, p1: String, p2: String?): Int {
-        // 1. Prepositions directly before the word
-        when (p1) {
+        // 1. Prepositions directly before the word OR propagated through an agreeing adjective/modifier (p2 -> p1 -> cand)
+        val effectivePrep = when {
+            isRussianPreposition(p1) -> p1
+            !p2.isNullOrEmpty() && isRussianPreposition(p2) && isRussianAgreeingModifier(p1) -> p2
+            else -> ""
+        }
+        if (effectivePrep.isNotEmpty() && isRussianPreposition(cand)) {
+            return -2500
+        }
+        when (effectivePrep) {
             in RU_PREP_PREPOSITIONAL -> {
                 if (cand in HOISTED_SET_1) return 2100
                 if (cand.endsWith("ому") || cand.endsWith("ему") || cand.endsWith("ами") || cand.endsWith("ями") || cand.endsWith("ого") || cand.endsWith("его")) return -850
