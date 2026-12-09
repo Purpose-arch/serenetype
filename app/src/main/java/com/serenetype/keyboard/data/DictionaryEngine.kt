@@ -1796,7 +1796,7 @@ class DictionaryEngine private constructor(private val context: Context) {
                 return realWordFix
             }
             // General Gboard-style noisy-channel check for 1-edit real-word typos
-            val userConfirmedHits = langUserWords?.get(lower) ?: 0
+            val userConfirmedHits = userWordsByLang[lang]?.get(lower) ?: 0
             val dict = getOrLoadBinaryDict(lang)
             if (dict != null && len >= 3 && userConfirmedHits < 3) {
                 val origFreq = dict.getWordFrequency(lower)
@@ -1921,7 +1921,7 @@ class DictionaryEngine private constructor(private val context: Context) {
 
         val minScore = if (len <= 2) autocorrectMode.minUnknownScore + 800 else autocorrectMode.minUnknownScore
         if (bestScore < minScore) return null
-        val userOrigHits = langUserWords?.get(lower) ?: 0
+        val userOrigHits = userWordsByLang[lang]?.get(lower) ?: 0
         if (userOrigHits > 0) {
             val origScore = 4500 + (ln((userOrigHits + 1).toDouble()) * 900.0).toInt() + contextBonus(lower, lang, p1, p2)
             if (bestScore - origScore < autocorrectMode.marginDelta) return null

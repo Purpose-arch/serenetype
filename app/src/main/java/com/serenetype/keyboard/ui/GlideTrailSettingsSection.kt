@@ -1,6 +1,7 @@
 package com.serenetype.keyboard.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -44,6 +45,7 @@ import com.serenetype.keyboard.data.GlideTrailStyle
 import com.serenetype.keyboard.data.GlideTrailSymbol
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.statusOffLabel
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.data.glideBehaviorBurst
 import com.serenetype.keyboard.data.glideBehaviorFall
@@ -53,7 +55,6 @@ import com.serenetype.keyboard.data.glideParticleBehaviorLabel
 import com.serenetype.keyboard.data.glideParticleCountLabel
 import com.serenetype.keyboard.data.glideTrailApplyAllSize
 import com.serenetype.keyboard.data.glideTrailAppearanceTitle
-import com.serenetype.keyboard.data.glideTrailEnabledSub
 import com.serenetype.keyboard.data.glideTrailEnabledTitle
 import com.serenetype.keyboard.data.glideTrailPerSymbolSizeLabel
 import com.serenetype.keyboard.data.glideTrailStyleLabel
@@ -98,21 +99,34 @@ internal fun GlideTrailSettingsSection(
     var particleCountDraft by remember(config.glideParticleCount) {
         mutableFloatStateOf(config.glideParticleCount.toFloat())
     }
+    var expanded by remember { mutableStateOf(false) }
+    val summaryText = if (!config.glideTrailEnabled) {
+        s.statusOffLabel()
+    } else if (config.glideTrailStyle == GlideTrailStyle.LINE) {
+        "${s.glideTrailStyleLine()} · ${(lineWidthDraft * 10f).roundToInt() / 10f} dp"
+    } else {
+        "${s.glideTrailStyleParticles()} · ${symbols.joinToString("") { it.symbol }.take(6)}"
+    }
 
-    ExpressiveSection(s.glideTrailAppearanceTitle()) {
+    ExpandableGlassSection(
+        title = s.glideTrailAppearanceTitle(),
+        summary = summaryText,
+        expanded = expanded,
+        onToggle = { expanded = !expanded },
+    ) {
         ExpressiveSwitchRow(
             title = s.glideTrailEnabledTitle(),
-            subtitle = s.glideTrailEnabledSub(),
             checked = config.glideTrailEnabled,
             shape = if (config.glideTrailEnabled) expressiveShape(0, 2) else expressiveShape(0, 1),
-        ) { enabled ->
-            scope.launch { repository.setGlideTrailEnabled(enabled) }
-        }
+            onCheckedChange = { enabled ->
+                scope.launch { repository.setGlideTrailEnabled(enabled) }
+            },
+        )
 
         AnimatedVisibility(
             visible = config.glideTrailEnabled,
-            enter = expandVertically(SereneMotion.AppleEaseTween) + fadeIn(SereneMotion.AppleEaseTween),
-            exit = shrinkVertically(SereneMotion.AppleEaseTween) + fadeOut(SereneMotion.AppleEaseTween),
+            enter = expandVertically(SereneMotion.AppleResize) + fadeIn(tween(160, easing = SereneMotion.AppleEase)),
+            exit = shrinkVertically(SereneMotion.AppleResize) + fadeOut(tween(120, easing = SereneMotion.AppleEase)),
         ) {
             Surface(
                 shape = expressiveShape(1, 2),
@@ -129,9 +143,9 @@ internal fun GlideTrailSettingsSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     LiquidGlassSegmentedRow(
-                        options = GlideTrailStyle.entries,
-                        selected = config.glideTrailStyle,
-                        label = { style ->
+                        items = GlideTrailStyle.entries,
+                        selectedItem = config.glideTrailStyle,
+                        labelProvider = { style ->
                             when (style) {
                                 GlideTrailStyle.LINE -> s.glideTrailStyleLine()
                                 GlideTrailStyle.PARTICLES -> s.glideTrailStyleParticles()
@@ -143,13 +157,13 @@ internal fun GlideTrailSettingsSection(
                     )
 
                     if (config.glideTrailStyle == GlideTrailStyle.LINE) {
-                        LiquidGlassSlider(
-                            label = s.glideTrailWidthLabel(),
+                        SliderItem(
+                            title = s.glideTrailWidthLabel(),
                             valueText = "${(lineWidthDraft * 10f).roundToInt() / 10f} dp",
                             value = lineWidthDraft,
-                            valueRange = 2.5f..14.0f,
-                            onValueChange = { lineWidthDraft = it },
-                            onValueChangeFinished = {
+                            range = 2.5f..14.0f,
+                            onChange = { lineWidthDraft = it },
+                            onChangeFinished = {
                                 scope.launch { repository.setGlideTrailWidth(lineWidthDraft) }
                             },
                         )
@@ -226,13 +240,13 @@ internal fun GlideTrailSettingsSection(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Box(modifier = Modifier.weight(1f)) {
-                                LiquidGlassSlider(
-                                    label = "${s.glideTrailPerSymbolSizeLabel()} (${selectedSymbol.symbol})",
+                                SliderItem(
+                                    title = "${s.glideTrailPerSymbolSizeLabel()} (${selectedSymbol.symbol})",
                                     valueText = "${symbolSizeDraft.roundToInt()} sp",
                                     value = symbolSizeDraft,
-                                    valueRange = 10f..36f,
-                                    onValueChange = { symbolSizeDraft = it },
-                                    onValueChangeFinished = {
+                                    range = 10f..36f,
+                                    onChange = { symbolSizeDraft = it },
+                                    onChangeFinished = {
                                         val updated = symbols.mapIndexed { idx, item ->
                                             if (idx == safeSelectedIdx) item.copy(sizeSp = symbolSizeDraft) else item
                                         }
@@ -252,13 +266,13 @@ internal fun GlideTrailSettingsSection(
                             }
                         }
 
-                        LiquidGlassSlider(
-                            label = s.glideParticleCountLabel(),
+                        SliderItem(
+                            title = s.glideParticleCountLabel(),
                             valueText = "${particleCountDraft.roundToInt()}",
                             value = particleCountDraft,
-                            valueRange = 6f..48f,
-                            onValueChange = { particleCountDraft = it },
-                            onValueChangeFinished = {
+                            range = 6f..48f,
+                            onChange = { particleCountDraft = it },
+                            onChangeFinished = {
                                 scope.launch { repository.setGlideParticleCount(particleCountDraft.roundToInt()) }
                             },
                         )
@@ -269,9 +283,9 @@ internal fun GlideTrailSettingsSection(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         LiquidGlassSegmentedRow(
-                            options = GlideParticleBehavior.entries,
-                            selected = config.glideParticleBehavior,
-                            label = { b ->
+                            items = GlideParticleBehavior.entries,
+                            selectedItem = config.glideParticleBehavior,
+                            labelProvider = { b ->
                                 when (b) {
                                     GlideParticleBehavior.FALL -> s.glideBehaviorFall()
                                     GlideParticleBehavior.SCATTER -> s.glideBehaviorScatter()

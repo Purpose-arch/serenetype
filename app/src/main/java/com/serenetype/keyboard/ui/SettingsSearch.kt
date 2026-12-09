@@ -104,7 +104,7 @@ internal fun buildSettingsSearchIndex(
 
     // Typing
     SettingsSearchItem("typing_langs", s.typingLanguages, SettingsRoute.TYPING, Icons.Rounded.Language, "input languages english russian ukrainian qwerty йцукен языки ввода раскладки"),
-    SettingsSearchItem("neural_t9", s.neuralT9Title, SettingsRoute.TYPING, Icons.Rounded.Keyboard, "neural t9 local model ai context download нейросеть т9 контекст скачать"),
+    SettingsSearchItem("neural_t9", s.neuralT9Title, SettingsRoute.TYPING, Icons.Rounded.AutoAwesome, "neural t9 local model ai context download нейросеть т9 контекст скачать"),
     SettingsSearchItem("autocorrect", s.t9Autocorrect, SettingsRoute.TYPING, Icons.Rounded.Language, "autocorrect t9 spelling check автоисправление автозамена т9 орфография"),
     SettingsSearchItem("glide_typing", s.glideTyping, SettingsRoute.TYPING, Icons.Rounded.Gesture, "glide swipe typing continuous input свайп непрерывный ввод"),
     SettingsSearchItem("autocorrect_str", s.autocorrectStrength, SettingsRoute.TYPING, Icons.Rounded.Language, "autocorrect strength light balanced aggressive сила автозамены"),
