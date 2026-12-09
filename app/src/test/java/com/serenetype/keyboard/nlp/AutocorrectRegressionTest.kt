@@ -334,8 +334,8 @@ class AutocorrectRegressionTest {
 
     @Test
     fun `grammar context scorer prefers infinitive купить over купит after решил`() {
-        val infScore = GrammarContextScorer.scoreCandidate("купить", "ru", "решил", null)
-        val finScore = GrammarContextScorer.scoreCandidate("купит", "ru", "решил", null)
+        val infScore = GrammarContextScorer.score("купить", "ru", "решил", null)
+        val finScore = GrammarContextScorer.score("купит", "ru", "решил", null)
         assertTrue("Expected купить ($infScore) > купит ($finScore)", infScore > finScore + 2000)
     }
 }
