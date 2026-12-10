@@ -176,7 +176,7 @@ object NeuralOnnxEngine {
                         val raw = results[0].value as? Array<*> ?: return@runCatching outScores
                         for (b in 0 until m) {
                             val row = raw.getOrNull(b) as? FloatArray
-                            val sc = kotlin.math.tanh(((row?.firstOrNull() ?: 0f) * 0.65f).toDouble()).toFloat() * 1.65f
+                            val sc = kotlin.math.tanh(((row?.firstOrNull() ?: 0f) * 0.45f).toDouble()).toFloat() * 1.45f
                             outScores[missIndices[b]] = sc
                             t9ScoreCache[missKeys[b]] = sc
                         }
