@@ -61,12 +61,15 @@ half4 main(float2 fragCoord) {
     float2 normal = gradLen > 0.0001 ? (grad / gradLen) : float2(0.0);
     float medialFade = smoothstep(0.0, 0.45, gradLen / (2.0 * eps));
 
-    float rimWidth = clamp(min(safeRes.x, safeRes.y) * 0.09, 10.0, 26.0);
-    float rimRamp = clamp(1.0 - edgeDist / rimWidth, 0.0, 1.0);
-    float edgeGuard = smoothstep(0.0, 2.2, edgeDist);
+    // iOS 26 physical meniscus bevel (~12-32px edge band)
+    float rimWidth = clamp(min(safeRes.x, safeRes.y) * 0.14, 12.0, 32.0);
+    float bevelNorm = clamp(edgeDist / rimWidth, 0.0, 1.0);
+    float rimRamp = 1.0 - bevelNorm;
+    float edgeGuard = smoothstep(0.0, 2.0, edgeDist);
 
-    // Edge refraction (pulls sample inward along normal so rim magnifies/wraps)
-    float refractMag = pow(rimRamp, 2.5) * (6.5 * thickness) * edgeGuard * medialFade;
+    // Circular meniscus lens curve: y = 1 - sqrt(1 - x^2) (Snell's Law curved bezel)
+    float lensCurve = 1.0 - sqrt(max(0.0, 1.0 - rimRamp * rimRamp));
+    float refractMag = lensCurve * (15.0 * thickness) * edgeGuard * medialFade;
     float2 sampleCoord = fragCoord - normal * refractMag;
 
     // Touch-reactive fluid optical bulge + subtle light shift
@@ -85,11 +88,11 @@ half4 main(float2 fragCoord) {
     float2 maxCoord = safeRes - float2(1.0);
     float2 baseCoord = clamp(sampleCoord, float2(1.0), maxCoord);
 
-    // Subtle natural optical dispersion at rim (keeps colors clean, no artificial rainbow)
-    float dispScale = (pow(rimRamp, 2.2) * edgeGuard * medialFade + touchMask * 0.25) * dispersion * 14.0 * thickness;
+    // Edge-only optical chromatic dispersion (red bends less, blue bends more)
+    float dispScale = (lensCurve * edgeGuard * medialFade + touchMask * 0.25) * dispersion * 22.0 * thickness;
     float2 dispOffset = normal * dispScale;
-    float2 rCoord = clamp(baseCoord + dispOffset, float2(1.0), maxCoord);
-    float2 bCoord = clamp(baseCoord - dispOffset, float2(1.0), maxCoord);
+    float2 rCoord = clamp(baseCoord - dispOffset, float2(1.0), maxCoord);
+    float2 bCoord = clamp(baseCoord + dispOffset, float2(1.0), maxCoord);
 
     half4 gSample = content.eval(baseCoord);
     half rChan = content.eval(rCoord).r;
@@ -244,8 +247,8 @@ internal fun rememberLiquidGlassBackdropModifier(
                 cornerRadiusPx = cornerRadiusPx,
                 blurPx = blurPx,
                 thickness = thickness,
-                dispersion = 0.008f,
-                vibrancy = if (isDark) 1.12f else 1.16f,
+                dispersion = 0.014f,
+                vibrancy = if (isDark) 1.32f else 1.40f,
                 touchPos = touchPos,
                 touchStrength = touchStrength,
                 isDark = isDark,

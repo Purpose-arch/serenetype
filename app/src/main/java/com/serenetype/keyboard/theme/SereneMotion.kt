@@ -21,6 +21,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.PanelAnim
 import com.serenetype.keyboard.data.SymEnterAnim
@@ -69,6 +70,13 @@ object SereneMotion {
         to: PanelGroup,
         config: KeyboardConfig
     ): ContentTransform {
+        if (config.animPreset == AnimationPreset.OFF) {
+            return ContentTransform(
+                targetContentEnter = EnterTransition.None,
+                initialContentExit = ExitTransition.None,
+                sizeTransform = SizeTransform(clip = false) { _, _ -> tween(0) }
+            )
+        }
         val raw = panelGroupTransitionRaw(from, to, config)
         val isNone = raw.targetContentEnter == EnterTransition.None && raw.initialContentExit == ExitTransition.None
         return ContentTransform(
@@ -117,6 +125,13 @@ object SereneMotion {
         to: KeyboardLayer,
         config: KeyboardConfig
     ): ContentTransform {
+        if (config.animPreset == AnimationPreset.OFF) {
+            return ContentTransform(
+                targetContentEnter = EnterTransition.None,
+                initialContentExit = ExitTransition.None,
+                sizeTransform = SizeTransform(clip = false) { _, _ -> tween(0) }
+            )
+        }
         val raw = keysLayerTransitionRaw(from, to, config)
         val isNone = raw.targetContentEnter == EnterTransition.None && raw.initialContentExit == ExitTransition.None
         return ContentTransform(

@@ -1083,7 +1083,8 @@ internal class TextInputProcessor(
                         ic.getExtractedText(ExtractedTextRequest(), 0)
                     }.getOrNull()
                     if (extracted != null && extracted.selectionEnd >= 0) {
-                        ic.setSelection(extracted.selectionEnd, extracted.selectionEnd)
+                        runCatching { ic.setSelection(extracted.selectionEnd, extracted.selectionEnd) }
+                        editorCache.invalidate()
                     } else {
                         val now = SystemClock.uptimeMillis()
                         ic.sendKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, 0))

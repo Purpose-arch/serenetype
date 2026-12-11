@@ -11,7 +11,9 @@ import android.graphics.Matrix
 import android.graphics.Movie
 import android.graphics.SurfaceTexture
 import android.graphics.drawable.AnimatedImageDrawable
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
+import android.util.LruCache
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -162,14 +164,30 @@ internal fun BackdropLayer(
         }
         BottomBackdropType.VIDEO -> {
             val fileExists = remember(path) { path.isNotBlank() && File(path).exists() }
+            val isGif = remember(path) { path.endsWith(".gif", ignoreCase = true) }
+            val cachedPoster = remember(path) { if (fileExists && !isGif) VideoFrameCache.get(path) else null }
+            val posterBitmap by produceState(initialValue = cachedPoster, path, fileExists, isGif) {
+                if (fileExists && !isGif && value == null) {
+                    value = withContext(Dispatchers.IO) { extractVideoFirstFrame(path) }
+                }
+            }
             LaunchedEffect(fileExists, path) {
                 if (!fileExists) latestOnSample?.invoke(BackdropLightSample.Empty)
             }
             Box(modifier = clippedModifier.background(palette.trayBackground)) {
                 if (fileExists) {
-                    if (path.endsWith(".gif", ignoreCase = true)) {
+                    if (isGif) {
                         CenterCroppedGifView(path = path, onLightSample = onLightSample, modifier = Modifier.fillMaxSize())
                     } else {
+                        posterBitmap?.let { poster ->
+                            Image(
+                                bitmap = poster.asImageBitmap(),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                alignment = Alignment.Center,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
                         CenterCroppedVideoView(
                             path = path,
                             smoothLoop = smoothVideoLoop,
@@ -180,6 +198,36 @@ internal fun BackdropLayer(
                 }
             }
         }
+    }
+}
+
+private object VideoFrameCache {
+    private val cache = object : LruCache<String, Bitmap>(4) {}
+    fun get(path: String): Bitmap? = cache.get(path)?.takeIf { !it.isRecycled }
+    fun put(path: String, bmp: Bitmap) { cache.put(path, bmp) }
+}
+
+private fun extractVideoFirstFrame(path: String): Bitmap? {
+    VideoFrameCache.get(path)?.let { return it }
+    val retriever = MediaMetadataRetriever()
+    return runCatching {
+        retriever.setDataSource(path)
+        val frame = retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            ?: retriever.frameAtTime
+        if (frame != null) {
+            val maxDim = 960
+            val w = frame.width.coerceAtLeast(1)
+            val h = frame.height.coerceAtLeast(1)
+            val scaled = if (w > maxDim || h > maxDim) {
+                val scale = maxDim.toFloat() / maxOf(w, h).toFloat()
+                Bitmap.createScaledBitmap(frame, (w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1), true)
+                    .also { if (it !== frame) frame.recycle() }
+            } else frame
+            VideoFrameCache.put(path, scaled)
+            scaled
+        } else null
+    }.getOrNull().also {
+        runCatching { retriever.release() }
     }
 }
 
@@ -373,6 +421,7 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
     }
 
     private fun sampleActiveFrame(listener: (BackdropLightSample) -> Unit) {
+        if (!isAttachedToWindow) return
         val tv = slots[activeIndex].view
         if (!tv.isAvailable || tv.width <= 0 || tv.height <= 0) return
         val bmp = sampleBitmap ?: Bitmap.createBitmap(8, 6, Bitmap.Config.ARGB_8888).also { sampleBitmap = it }
@@ -464,6 +513,12 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
             val active = slots[activeIndex]
             if (active.prepared) {
                 active.player?.runCatching { if (!isPlaying) start() }
+            } else if (active.player == null) {
+                active.prepareIfSurfaceReady()
+            }
+            val standby = slots[1 - activeIndex]
+            if (!singlePlayerFallback && standby.player == null) {
+                standby.prepareIfSurfaceReady()
             }
             startPolling()
         } else {
@@ -509,19 +564,16 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         if (!active.prepared || !standby.prepared) return 120L
 
         val duration = runCatching { mp.duration }.getOrDefault(0)
-        if (duration <= 900) {
-            enableSinglePlayerFallback()
-            return -1L
-        }
+        if (duration <= 0) return 60L
         val pos = runCatching { mp.currentPosition }.getOrDefault(0)
-        val fadeMs = (duration * 0.34f).toLong().coerceIn(550L, 900L)
-        val preRollLeadMs = 180L
-        val triggerPos = (duration - fadeMs - preRollLeadMs).coerceAtLeast((duration * 0.25f).toLong())
+        val fadeMs = (duration * 0.36f).toLong().coerceIn(140L, 760L)
+        val preRollLeadMs = (duration * 0.14f).toLong().coerceIn(45L, 150L)
+        val triggerPos = (duration - fadeMs - preRollLeadMs).coerceAtLeast((duration * 0.12f).toLong())
         if (pos >= triggerPos) {
             startPreRollThenCrossfade(activeIndex, standbyIndex, fadeMs, preRollLeadMs)
             return -1L
         }
-        return (triggerPos - pos - 24L).coerceIn(32L, 400L)
+        return (triggerPos - pos - 20L).coerceIn(16L, 350L)
     }
 
     private fun startPreRollThenCrossfade(fromIdx: Int, toIdx: Int, fadeMs: Long, preRollLeadMs: Long) {
@@ -559,17 +611,21 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         isCrossfading = true
 
         val targetAlpha = if (toIdx == 1) 1f else 0f
-        slots[1].view.animate().cancel()
+        var fadeCancelled = false
+        slots[1].view.animate().setListener(null).cancel()
         slots[1].view.animate()
             .alpha(targetAlpha)
             .setDuration(fadeMs)
             .setInterpolator(fadeInterpolator)
             .setListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: Animator) {
-                    finishCrossfade(fromIdx, toIdx)
+                    if (!fadeCancelled && isCrossfading) {
+                        finishCrossfade(fromIdx, toIdx)
+                    }
                 }
 
                 override fun onAnimationCancel(animation: Animator) {
+                    fadeCancelled = true
                     isCrossfading = false
                 }
             })
@@ -580,7 +636,7 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         val fromSlot = slots[fromIdx]
         fromSlot.player?.runCatching {
             if (isPlaying) pause()
-            seekTo(0L, MediaPlayer.SEEK_PREVIOUS_SYNC)
+            seekTo(0L, MediaPlayer.SEEK_CLOSEST_SYNC)
         }
         slots[1].view.alpha = if (toIdx == 1) 1f else 0f
         activeIndex = toIdx
@@ -673,24 +729,25 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                         }
                         applyCenterCropTransform(view, view.width, view.height)
                         if (index == activeIndex) {
-                            val dur = runCatching { p.duration }.getOrDefault(0)
-                            if (dur <= 900 || singlePlayerFallback) {
-                                singlePlayerFallback = true
+                            if (singlePlayerFallback) {
                                 p.isLooping = true
                             }
-                            if (visibility == VISIBLE) {
+                            if (visibility == VISIBLE && isAttachedToWindow) {
                                 p.start()
                                 startPolling()
                             }
                         } else {
-                            p.seekTo(0L, MediaPlayer.SEEK_PREVIOUS_SYNC)
+                            p.seekTo(0L, MediaPlayer.SEEK_CLOSEST_SYNC)
                         }
                     }
                     setOnCompletionListener {
                         if (!singlePlayerFallback && index == activeIndex && !isCrossfading && !isPreRolling) {
                             val standby = slots[1 - index]
                             if (standby.prepared) {
-                                startPreRollThenCrossfade(index, 1 - index, 550L, 120L)
+                                val d = runCatching { duration }.getOrDefault(1000).coerceAtLeast(200)
+                                val fadeMs = (d * 0.36f).toLong().coerceIn(140L, 650L)
+                                val leadMs = (d * 0.14f).toLong().coerceIn(45L, 140L)
+                                startPreRollThenCrossfade(index, 1 - index, fadeMs, leadMs)
                             } else {
                                 runCatching {
                                     seekTo(0L, MediaPlayer.SEEK_PREVIOUS_SYNC)

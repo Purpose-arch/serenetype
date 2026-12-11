@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.QuickPopupAnim
 import com.serenetype.keyboard.theme.KeyboardPalette
@@ -103,15 +104,16 @@ internal fun QuickSymbolOverlay(
     val rimWidthPx = with(density) { 0.9.dp.toPx() }
     val shadowDropPx = with(density) { 2.5.dp.toPx() }
 
+    val animEnabled = config.animPreset != AnimationPreset.OFF
     AnimatedVisibility(
         visible = visible && quickSymbols.isNotEmpty(),
-        enter = when (config.quickSymbolPopupAnim) {
+        enter = if (!animEnabled) EnterTransition.None else when (config.quickSymbolPopupAnim) {
             QuickPopupAnim.NONE -> EnterTransition.None
             QuickPopupAnim.POP -> fadeIn(tween(85, easing = SereneMotion.SmoothEase)) + scaleIn(SereneMotion.AppleSnappy, initialScale = 0.88f)
             QuickPopupAnim.FADE -> fadeIn(tween(110, easing = SereneMotion.AppleEase))
             QuickPopupAnim.SLIDE_UP -> fadeIn(tween(100, easing = SereneMotion.AppleEase)) + slideInVertically(SereneMotion.AppleSnappyOffset) { it / 3 }
         },
-        exit = when (config.quickSymbolPopupAnim) {
+        exit = if (!animEnabled) ExitTransition.None else when (config.quickSymbolPopupAnim) {
             QuickPopupAnim.NONE -> ExitTransition.None
             QuickPopupAnim.POP, QuickPopupAnim.FADE -> fadeOut(tween(80, easing = SereneMotion.AppleEase))
             QuickPopupAnim.SLIDE_UP -> fadeOut(tween(80, easing = SereneMotion.AppleEase)) + slideOutVertically(tween(90, easing = SereneMotion.AppleEase)) { it / 4 }

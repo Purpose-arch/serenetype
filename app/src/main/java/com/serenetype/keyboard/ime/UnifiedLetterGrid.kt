@@ -858,8 +858,10 @@ internal fun KeyRowsGrid(
                     ) {
                         val isSymLayer = currentLayer == KeyboardLayer.SYM1 || currentLayer == KeyboardLayer.SYM2
                         val wasSymLayer = prevLayer == KeyboardLayer.SYM1 || prevLayer == KeyboardLayer.SYM2
+                        val isSymEnterWave = isSymLayer && prevLayer == KeyboardLayer.LETTERS && config.symEnterAnim == SymEnterAnim.WAVE
+                        val isSymSwitchWave = isSymLayer && wasSymLayer && prevLayer != currentLayer && config.symSwitchAnim == SymSwitchAnim.WAVE
                         val isReturnWave = currentLayer == KeyboardLayer.LETTERS && wasSymLayer && config.symReturnAnim == SymReturnAnim.WAVE
-                        val isSymWave = (isSymLayer && prevLayer == KeyboardLayer.LETTERS && config.symSwitchAnim == SymSwitchAnim.WAVE) || isReturnWave
+                        val isSymWave = isSymEnterWave || isSymSwitchWave || isReturnWave
                         rowKeys.forEachIndexed { colIdx, meta ->
                             if (isSplit && colIdx == splitIdx) {
                                 Spacer(modifier = Modifier.width((splitGapDp - gapDp * 2).coerceAtLeast(16.dp)))

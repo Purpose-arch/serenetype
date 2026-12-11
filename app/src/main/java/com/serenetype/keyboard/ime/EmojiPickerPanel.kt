@@ -203,7 +203,7 @@ internal fun IosEmojiPickerPanel(
 
         HorizontalPager(
             state = pagerState,
-            beyondViewportPageCount = 1,
+            beyondViewportPageCount = 0,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
@@ -213,6 +213,7 @@ internal fun IosEmojiPickerPanel(
                 config.emojiPanelAnim == PanelAnim.WAVE &&
                 page == 1 &&
                 !initialWavePlayed
+            val scrollAnimStyle = if (animEnabled && !shouldPlayWave) config.emojiScrollAnim else ScrollAnim.NONE
             if (emojis.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
@@ -243,19 +244,44 @@ internal fun IosEmojiPickerPanel(
                             animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
                             label = "EmojiPressScale",
                         )
+                        val scrollProgress = remember(page, idx, scrollAnimStyle) {
+                            Animatable(if (scrollAnimStyle != ScrollAnim.NONE) 0f else 1f)
+                        }
+                        if (scrollAnimStyle != ScrollAnim.NONE) {
+                            LaunchedEffect(page, idx, scrollAnimStyle) {
+                                scrollProgress.snapTo(0f)
+                                if (scrollAnimStyle == ScrollAnim.WAVE) {
+                                    delay(((idx % 8) * 10L).coerceAtMost(70L))
+                                    scrollProgress.animateTo(1f, SereneMotion.WaveSpring)
+                                } else {
+                                    scrollProgress.animateTo(1f, tween(150, easing = SereneMotion.SmoothEase))
+                                }
+                            }
+                        }
                         Box(
                             modifier = Modifier
                                 .height(40.dp)
                                 .graphicsLayer {
-                                    val cw = if (shouldPlayWave && idx < 32) {
+                                    val cw = if (shouldPlayWave && idx < 24) {
                                         val stagger = (((idx / 8) + (idx % 8)) * 0.045f).coerceAtMost(0.36f)
                                         ((pageWave.value - stagger) / (1f - stagger)).coerceIn(0f, 1f)
                                     } else 1f
+                                    val sp = scrollProgress.value
                                     val ws = 0.78f + 0.22f * cw
-                                    scaleX = pressScale * ws
-                                    scaleY = pressScale * ws
-                                    alpha = cw
-                                    translationY = (1f - cw) * 14f
+                                    val ss = when (scrollAnimStyle) {
+                                        ScrollAnim.SCALE -> 0.86f + 0.14f * sp
+                                        ScrollAnim.WAVE -> 0.90f + 0.10f * sp
+                                        else -> 1f
+                                    }
+                                    val sTy = when (scrollAnimStyle) {
+                                        ScrollAnim.SLIDE -> (1f - sp) * 16f
+                                        ScrollAnim.WAVE -> (1f - sp) * 18f
+                                        else -> 0f
+                                    }
+                                    scaleX = pressScale * ws * ss
+                                    scaleY = pressScale * ws * ss
+                                    alpha = (cw * sp).coerceIn(0f, 1f)
+                                    translationY = (1f - cw) * 14f + sTy
                                 }
                                 .clip(RoundedCornerShape(10.dp))
                                 .pointerInput(emoji) {
