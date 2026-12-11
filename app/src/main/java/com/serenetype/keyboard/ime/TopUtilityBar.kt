@@ -7,13 +7,15 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -27,6 +29,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
@@ -35,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -54,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
+import com.serenetype.keyboard.data.clipEmptyLabel
+import com.serenetype.keyboard.data.clipSearchHint
 import com.serenetype.keyboard.data.topBarCloseSearchDesc
 import com.serenetype.keyboard.data.topBarDismissDesc
 import com.serenetype.keyboard.data.topBarSearchLabel
@@ -502,18 +506,26 @@ internal fun OneTimeSensitivePasteChip(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val chipInteraction = remember { MutableInteractionSource() }
+    val chipPressed by chipInteraction.collectIsPressedAsState()
+    val chipScale by animateFloatAsState(
+        targetValue = if (chipPressed) 0.97f else 1f,
+        animationSpec = SereneMotion.PressSpring,
+        label = "SensitiveChipScale"
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(34.dp)
-            .clip(CircleShape)
-            .background(palette.funcKeyBackground)
-            .then(
-                if (showBorder && palette.keyBorder != Color.Transparent) {
-                    Modifier.border(0.75.dp, palette.keyBorder, CircleShape)
-                } else Modifier
+            .graphicsLayer { scaleX = chipScale; scaleY = chipScale }
+            .sereneGlassSurface(
+                shape = CircleShape,
+                backgroundColor = palette.funcKeyBackground,
+                palette = palette,
+                showBorder = showBorder,
+                isPressed = chipPressed
             )
-            .clickable(onClick = onPaste)
+            .clickable(interactionSource = chipInteraction, indication = null, onClick = onPaste)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -550,6 +562,7 @@ internal fun OneTimeSensitivePasteChip(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun EmojiSearchBarStrip(
     query: String,
@@ -578,12 +591,11 @@ internal fun EmojiSearchBarStrip(
     ) {
         Row(
             modifier = Modifier
-                .clip(CircleShape)
-                .background(palette.funcKeyBackground)
-                .then(
-                    if (showBorder && palette.keyBorder != Color.Transparent) {
-                        Modifier.border(0.75.dp, palette.keyBorder, CircleShape)
-                    } else Modifier
+                .sereneGlassSurface(
+                    shape = CircleShape,
+                    backgroundColor = palette.funcKeyBackground,
+                    palette = palette,
+                    showBorder = showBorder
                 )
                 .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -611,12 +623,26 @@ internal fun EmojiSearchBarStrip(
             verticalAlignment = Alignment.CenterVertically
         ) {
             items(results, key = { it }, contentType = { "emoji_chip" }) { emoji ->
+                val interaction = remember { MutableInteractionSource() }
+                val chipPressed by interaction.collectIsPressedAsState()
+                val chipScale by animateFloatAsState(
+                    targetValue = if (chipPressed) 0.86f else 1f,
+                    animationSpec = SereneMotion.PressSpring,
+                    label = "EmojiSearchChipScale"
+                )
                 Box(
                     modifier = Modifier
+                        .animateItem()
                         .size(34.dp)
-                        .clip(CircleShape)
-                        .background(palette.keyBackground.copy(alpha = 0.55f))
-                        .clickable { onSelectEmoji(emoji) },
+                        .graphicsLayer { scaleX = chipScale; scaleY = chipScale }
+                        .sereneGlassSurface(
+                            shape = CircleShape,
+                            backgroundColor = palette.keyBackground,
+                            palette = palette,
+                            showBorder = showBorder,
+                            isPressed = chipPressed
+                        )
+                        .clickable(interactionSource = interaction, indication = null) { onSelectEmoji(emoji) },
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -628,17 +654,25 @@ internal fun EmojiSearchBarStrip(
             }
         }
 
+        val closeInteraction = remember { MutableInteractionSource() }
+        val closePressed by closeInteraction.collectIsPressedAsState()
+        val closeScale by animateFloatAsState(
+            targetValue = if (closePressed) 0.88f else 1f,
+            animationSpec = SereneMotion.PressSpring,
+            label = "EmojiCloseScale"
+        )
         Box(
             modifier = Modifier
                 .size(32.dp)
-                .clip(CircleShape)
-                .background(palette.funcKeyBackground)
-                .then(
-                    if (showBorder && palette.keyBorder != Color.Transparent) {
-                        Modifier.border(0.75.dp, palette.keyBorder, CircleShape)
-                    } else Modifier
+                .graphicsLayer { scaleX = closeScale; scaleY = closeScale }
+                .sereneGlassSurface(
+                    shape = CircleShape,
+                    backgroundColor = palette.funcKeyBackground,
+                    palette = palette,
+                    showBorder = showBorder,
+                    isPressed = closePressed
                 )
-                .clickable(onClick = onClose),
+                .clickable(interactionSource = closeInteraction, indication = null, onClick = onClose),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -651,3 +685,139 @@ internal fun EmojiSearchBarStrip(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun ClipboardSearchBarStrip(
+    query: String,
+    results: List<String>,
+    palette: KeyboardPalette,
+    showBorder: Boolean,
+    onSelectClip: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val s = LocalAppStrings.current
+    val listState = rememberLazyListState()
+    LaunchedEffect(query) {
+        listState.scrollToItem(0)
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(36.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .sereneGlassSurface(
+                    shape = CircleShape,
+                    backgroundColor = palette.funcKeyBackground,
+                    palette = palette,
+                    showBorder = showBorder
+                )
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = s.topBarSearchLabel(),
+                tint = palette.accent,
+                modifier = Modifier.size(15.dp)
+            )
+            Text(
+                text = if (query.isEmpty()) s.clipSearchHint() else query,
+                color = if (query.isEmpty()) palette.secondaryText else palette.keyText,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
+        }
+
+        LazyRow(
+            state = listState,
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (results.isEmpty()) {
+                item(key = "empty_clip_search") {
+                    Text(
+                        text = s.clipEmptyLabel(pinned = false),
+                        color = palette.secondaryText,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 6.dp)
+                    )
+                }
+            } else {
+                items(results.take(24), key = { it }, contentType = { "clip_chip" }) { clip ->
+                    val interaction = remember { MutableInteractionSource() }
+                    val chipPressed by interaction.collectIsPressedAsState()
+                    val chipScale by animateFloatAsState(
+                        targetValue = if (chipPressed) 0.94f else 1f,
+                        animationSpec = SereneMotion.PressSpring,
+                        label = "ClipSearchChipScale"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .animateItem()
+                            .height(32.dp)
+                            .widthIn(max = 170.dp)
+                            .graphicsLayer { scaleX = chipScale; scaleY = chipScale }
+                            .sereneGlassSurface(
+                                shape = CircleShape,
+                                backgroundColor = palette.keyBackground,
+                                palette = palette,
+                                showBorder = showBorder,
+                                isPressed = chipPressed
+                            )
+                            .clickable(interactionSource = interaction, indication = null) { onSelectClip(clip) }
+                            .padding(horizontal = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = clip.replace('
+', ' ').trim(),
+                            color = palette.keyText,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        val closeInteraction = remember { MutableInteractionSource() }
+        val closePressed by closeInteraction.collectIsPressedAsState()
+        val closeScale by animateFloatAsState(
+            targetValue = if (closePressed) 0.88f else 1f,
+            animationSpec = SereneMotion.PressSpring,
+            label = "ClipCloseScale"
+        )
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .graphicsLayer { scaleX = closeScale; scaleY = closeScale }
+                .sereneGlassSurface(
+                    shape = CircleShape,
+                    backgroundColor = palette.funcKeyBackground,
+                    palette = palette,
+                    showBorder = showBorder,
+                    isPressed = closePressed
+                )
+                .clickable(interactionSource = closeInteraction, indication = null, onClick = onClose),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = s.topBarCloseSearchDesc(),
+                tint = palette.keyText,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}

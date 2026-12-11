@@ -13,7 +13,13 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.theme.KeyboardPalette
 
 /**
@@ -170,4 +176,37 @@ internal fun DrawScope.drawLiquidGlassKeySheenOutline(
             color = innerHighlightColor.copy(alpha = (innerHighlightColor.alpha * 1.45f).coerceAtMost(0.50f)),
         )
     }
+}
+
+
+/**
+ * Unified Liquid Glass surface modifier for panels, cards, pills, and utility buttons
+ * so every surface shares the exact same sheen, specular rim, and corner geometry.
+ */
+internal fun Modifier.sereneGlassSurface(
+    shape: Shape,
+    backgroundColor: Color,
+    palette: KeyboardPalette,
+    showBorder: Boolean,
+    isPressed: Boolean = false,
+): Modifier {
+    val rimBrush = buildLiquidGlassRimBrush(palette)
+    val sheenBrush = buildLiquidGlassSheenBrush(palette)
+    return this
+        .clip(shape)
+        .drawBehind {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            drawOutline(outline = outline, color = backgroundColor)
+            drawLiquidGlassKeySheenOutline(
+                sheenBrush = sheenBrush,
+                innerHighlightColor = palette.keyInnerHighlight,
+                outline = outline,
+                isPressed = isPressed,
+            )
+        }
+        .then(
+            if (showBorder && (palette.glassRimTop != Color.Transparent || palette.glassRimBottom != Color.Transparent || palette.keyBorder != Color.Transparent)) {
+                Modifier.border(0.75.dp, rimBrush, shape)
+            } else Modifier
+        )
 }

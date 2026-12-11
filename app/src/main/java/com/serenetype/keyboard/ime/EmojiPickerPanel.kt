@@ -24,6 +24,8 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -141,11 +143,11 @@ internal fun IosEmojiPickerPanel(
         ) {
             Box(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .background(palette.funcKeyBackground.copy(alpha = 0.55f))
-                    .then(
-                        if (showBorder) Modifier.border(0.7.dp, palette.keyBorder, CircleShape)
-                        else Modifier
+                    .sereneGlassSurface(
+                        shape = CircleShape,
+                        backgroundColor = palette.funcKeyBackground,
+                        palette = palette,
+                        showBorder = showBorder
                     )
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
@@ -169,16 +171,25 @@ internal fun IosEmojiPickerPanel(
                 }
             }
 
+            val searchInteraction = remember { MutableInteractionSource() }
+            val searchPressed by searchInteraction.collectIsPressedAsState()
+            val searchScale by animateFloatAsState(
+                targetValue = if (searchPressed) 0.88f else 1f,
+                animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
+                label = "EmojiSearchBtnScale"
+            )
             Box(
                 modifier = Modifier
                     .size(28.dp)
-                    .clip(CircleShape)
-                    .background(palette.funcKeyBackground.copy(alpha = 0.72f))
-                    .then(
-                        if (showBorder) Modifier.border(0.75.dp, palette.keyBorder, CircleShape)
-                        else Modifier
+                    .graphicsLayer { scaleX = searchScale; scaleY = searchScale }
+                    .sereneGlassSurface(
+                        shape = CircleShape,
+                        backgroundColor = palette.funcKeyBackground,
+                        palette = palette,
+                        showBorder = showBorder,
+                        isPressed = searchPressed
                     )
-                    .clickable(onClick = onOpenSearch),
+                    .clickable(interactionSource = searchInteraction, indication = null, onClick = onOpenSearch),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -442,9 +453,12 @@ private fun EmojiFrostedCategoryBar(
                         scaleX = pillScale
                         scaleY = pillScale
                     }
-                    .clip(CircleShape)
-                    .background(pillBrush)
-                    .border(0.7.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+                    .sereneGlassSurface(
+                        shape = CircleShape,
+                        backgroundColor = palette.keyBackground,
+                        palette = palette,
+                        showBorder = true
+                    ),
             )
         }
 

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
@@ -35,11 +34,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FilterCenterFocus
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,18 +49,17 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import android.os.Build
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.PointerEventPass
-import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropModifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -73,9 +69,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.BottomBackdropType
 import com.serenetype.keyboard.data.KeyboardConfig
@@ -308,26 +302,16 @@ internal fun FloatingKeyboardContainer(
             } else Modifier
         )
 
-    var backdropSize by remember { mutableStateOf(Size.Zero) }
-
     Box(modifier = cardModifier) {
         if (config.cardBackdropType != BottomBackdropType.NONE) {
-            val isGlassDark = palette.trayBackground.luminance() < 0.45f || palette.keyText.luminance() > 0.55f
-            val glassMod = rememberLiquidGlassBackdropModifier(
-                enabled = config.realLiquidGlassEnabled,
-                size = backdropSize,
-                cornerRadiusPx = cardRadiusPx,
-                blurDp = config.cardBackdropBlurDp.dp,
-                shape = cardShape,
-                isDark = isGlassDark,
-                touchPos = Offset(-1f, -1f),
-                touchStrength = 0f,
-                thickness = 1.0f,
-            )
+            val glassMod = if (config.cardBackdropBlurDp > 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Modifier.blur(config.cardBackdropBlurDp.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
+            } else {
+                Modifier
+            }
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .onSizeChanged { backdropSize = Size(it.width.toFloat(), it.height.toFloat()) }
                     .then(glassMod)
             ) {
                 BackdropLayer(
@@ -591,11 +575,16 @@ private fun OneHandedHandleButton(
                 scaleX = pressScale
                 scaleY = pressScale
             }
-            .clip(RoundedCornerShape(16.dp))
-            .background(palette.funcKeyBackground.copy(alpha = 0.72f))
+            .sereneGlassSurface(
+                shape = RoundedCornerShape(16.dp),
+                backgroundColor = palette.funcKeyBackground,
+                palette = palette,
+                showBorder = palette.keyBorder != Color.Transparent,
+                isPressed = isPressed
+            )
             .clickable(
                 interactionSource = interactionSource,
-                indication = LocalIndication.current,
+                indication = null,
                 onClick = onClick
             )
             .padding(vertical = 14.dp),

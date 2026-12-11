@@ -353,27 +353,23 @@ internal fun CandidateStrip(
                     .weight(1f)
                     .fillMaxHeight()
                     .graphicsLayer { scaleX = chipScale; scaleY = chipScale }
-                    .clip(chipShape)
-                    .background(
+                    .then(
                         if (isPrimary) {
-                            Brush.verticalGradient(
-                                listOf(
-                                    androidx.compose.ui.graphics.lerp(palette.funcKeyBackground, Color.White, 0.10f).copy(alpha = 0.94f),
-                                    palette.funcKeyBackground.copy(alpha = 0.88f)
-                                )
+                            Modifier.sereneGlassSurface(
+                                shape = chipShape,
+                                backgroundColor = palette.funcKeyBackground,
+                                palette = palette,
+                                showBorder = showBorder && palette.accent == Color.Transparent,
+                                isPressed = chipPressed
                             )
                         } else {
-                            Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                            Modifier.clip(chipShape)
                         }
                     )
                     .then(
-                        when {
-                            isPrimary && palette.accent != Color.Transparent ->
-                                Modifier.border(0.9.dp, palette.accent.copy(alpha = 0.35f), chipShape)
-                            isPrimary && showBorder && palette.keyBorder != Color.Transparent ->
-                                Modifier.border(0.75.dp, palette.keyBorder, chipShape)
-                            else -> Modifier
-                        }
+                        if (isPrimary && palette.accent != Color.Transparent) {
+                            Modifier.border(0.9.dp, palette.accent.copy(alpha = 0.35f), chipShape)
+                        } else Modifier
                     )
                     .pointerInput(idx) {
                         detectTapGestures(

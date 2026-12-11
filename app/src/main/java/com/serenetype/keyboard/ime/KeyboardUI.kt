@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -141,6 +142,8 @@ fun KeyboardUI(
     var showLangMenu by remember { mutableStateOf(false) }
     var isEmojiSearchActive by remember { mutableStateOf(false) }
     var emojiSearchQuery by remember { mutableStateOf("") }
+    var isClipboardSearchActive by remember { mutableStateOf(false) }
+    var clipboardSearchQuery by remember { mutableStateOf("") }
     val switchLayer: (KeyboardLayer) -> Unit = remember {
         { next ->
             if (next != layer) {
@@ -205,6 +208,8 @@ fun KeyboardUI(
         quickSymSelectedIdx = -1
         isEmojiSearchActive = false
         emojiSearchQuery = ""
+        isClipboardSearchActive = false
+        clipboardSearchQuery = ""
         previewController.clear()
     }
     var isFloatingDraggingLocal by remember { mutableStateOf(false) }
@@ -414,7 +419,7 @@ fun KeyboardUI(
                 config.cardBackdropBlurDp > 0.5f &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             ) {
-                Modifier.blur(config.cardBackdropBlurDp.dp)
+                Modifier.blur(config.cardBackdropBlurDp.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
             } else Modifier
 
             if (!isFloating && config.topStripEnabled) {
@@ -529,16 +534,19 @@ fun KeyboardUI(
                                         "EMOJI" -> {
                                             latestOnHaptic()
                                             isEmojiSearchActive = false
+                                            isClipboardSearchActive = false
                                             latestSwitchLayer(if (latestLayer == KeyboardLayer.EMOJI) KeyboardLayer.LETTERS else KeyboardLayer.EMOJI)
                                         }
                                         "CLIPBOARD" -> {
                                             latestOnHaptic()
                                             isEmojiSearchActive = false
+                                            isClipboardSearchActive = false
                                             latestSwitchLayer(if (latestLayer == KeyboardLayer.CLIPBOARD) KeyboardLayer.LETTERS else KeyboardLayer.CLIPBOARD)
                                         }
                                         "TEXT_EDIT" -> {
                                             latestOnHaptic()
                                             isEmojiSearchActive = false
+                                            isClipboardSearchActive = false
                                             latestSwitchLayer(if (latestLayer == KeyboardLayer.TEXT_EDIT) KeyboardLayer.LETTERS else KeyboardLayer.TEXT_EDIT)
                                         }
                                         "HIDE_KEYBOARD" -> {
@@ -569,6 +577,10 @@ fun KeyboardUI(
                                 isOneHandedActive = effectiveOneHandedMode != OneHandedMode.OFF,
                                 isEmojiSearchActive = isEmojiSearchActive,
                                 emojiSearchQuery = emojiSearchQuery,
+                                isClipboardSearchActive = isClipboardSearchActive,
+                                clipboardSearchQuery = clipboardSearchQuery,
+                                clipboardHistory = clipboardHistory,
+                                pinnedClips = pinnedClips,
                                 oneTimeSensitiveClip = oneTimeSensitiveClip,
                                 inlineAutofillChips = inlineAutofillChips,
                                 candidates = candidates,
@@ -590,6 +602,17 @@ fun KeyboardUI(
                                 onCloseEmojiSearch = {
                                     isEmojiSearchActive = false
                                     emojiSearchQuery = ""
+                                    switchLayer(KeyboardLayer.EMOJI)
+                                },
+                                onSelectSearchClip = { clip ->
+                                    onPasteClip(clip)
+                                    isClipboardSearchActive = false
+                                    clipboardSearchQuery = ""
+                                },
+                                onCloseClipboardSearch = {
+                                    isClipboardSearchActive = false
+                                    clipboardSearchQuery = ""
+                                    switchLayer(KeyboardLayer.CLIPBOARD)
                                 },
                                 onCandidateClick = onCandidateClick,
                                 onCandidateLongPress = onCandidateLongPress,
@@ -607,6 +630,8 @@ fun KeyboardUI(
                                 isSplitActive = isSplitActive,
                                 isEmojiSearchActive = isEmojiSearchActive,
                                 emojiSearchQuery = emojiSearchQuery,
+                                isClipboardSearchActive = isClipboardSearchActive,
+                                clipboardSearchQuery = clipboardSearchQuery,
                                 shiftState = shiftState,
                                 config = effectiveConfig,
                                 palette = livePalette,
@@ -640,6 +665,18 @@ fun KeyboardUI(
                                 onCloseEmojiSearch = {
                                     isEmojiSearchActive = false
                                     emojiSearchQuery = ""
+                                    switchLayer(KeyboardLayer.EMOJI)
+                                },
+                                onClipboardSearchQueryChange = { clipboardSearchQuery = it },
+                                onOpenClipboardSearch = {
+                                    clipboardSearchQuery = ""
+                                    isEmojiSearchActive = false
+                                    isClipboardSearchActive = true
+                                },
+                                onCloseClipboardSearch = {
+                                    isClipboardSearchActive = false
+                                    clipboardSearchQuery = ""
+                                    switchLayer(KeyboardLayer.CLIPBOARD)
                                 },
                                 onShowQuickSymOverlayChange = { showQuickSymOverlay = it },
                                 onQuickSymSelectedIdxChange = { quickSymSelectedIdx = it },

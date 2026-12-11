@@ -1,13 +1,13 @@
 package com.serenetype.keyboard.ime
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -22,7 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,6 +39,7 @@ import com.serenetype.keyboard.data.editSelectLabel
 import com.serenetype.keyboard.data.editWordLeftLabel
 import com.serenetype.keyboard.data.editWordRightLabel
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -78,20 +79,21 @@ internal fun TextEditPanel(
             EditToggleButton(
                 label = s.editSelectLabel(),
                 active = selectMode,
+                config = config,
                 palette = palette,
                 modifier = Modifier.weight(1.2f).fillMaxHeight(),
                 onClick = { selectMode = !selectMode }
             )
-            EditTextButton(s.editWordLeftLabel(), palette, Modifier.weight(1f).fillMaxHeight(), repeatable = true) {
+            EditTextButton(s.editWordLeftLabel(), config, palette, Modifier.weight(1f).fillMaxHeight(), repeatable = true) {
                 onCommand(TextEditCommand.WORD_LEFT, selectMode)
             }
-            EditTextButton(s.editWordRightLabel(), palette, Modifier.weight(1f).fillMaxHeight(), repeatable = true) {
+            EditTextButton(s.editWordRightLabel(), config, palette, Modifier.weight(1f).fillMaxHeight(), repeatable = true) {
                 onCommand(TextEditCommand.WORD_RIGHT, selectMode)
             }
-            EditTextButton(s.editHomeLabel(), palette, Modifier.weight(0.85f).fillMaxHeight()) {
+            EditTextButton(s.editHomeLabel(), config, palette, Modifier.weight(0.85f).fillMaxHeight()) {
                 onCommand(TextEditCommand.HOME, selectMode)
             }
-            EditTextButton(s.editEndLabel(), palette, Modifier.weight(0.85f).fillMaxHeight()) {
+            EditTextButton(s.editEndLabel(), config, palette, Modifier.weight(0.85f).fillMaxHeight()) {
                 onCommand(TextEditCommand.END, selectMode)
             }
         }
@@ -107,18 +109,18 @@ internal fun TextEditPanel(
                 verticalArrangement = Arrangement.spacedBy(vGap)
             ) {
                 Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    EditTextButton(s.editAllLabel(), palette, Modifier.weight(1f).fillMaxHeight()) {
+                    EditTextButton(s.editAllLabel(), config, palette, Modifier.weight(1f).fillMaxHeight()) {
                         onCommand(TextEditCommand.SELECT_ALL, false)
                     }
-                    EditTextButton(s.editCopyLabel(), palette, Modifier.weight(1f).fillMaxHeight()) {
+                    EditTextButton(s.editCopyLabel(), config, palette, Modifier.weight(1f).fillMaxHeight()) {
                         onCommand(TextEditCommand.COPY, false)
                     }
                 }
                 Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    EditTextButton(s.editCutLabel(), palette, Modifier.weight(1f).fillMaxHeight()) {
+                    EditTextButton(s.editCutLabel(), config, palette, Modifier.weight(1f).fillMaxHeight()) {
                         onCommand(TextEditCommand.CUT, false)
                     }
-                    EditTextButton(s.editPasteLabel(), palette, Modifier.weight(1f).fillMaxHeight()) {
+                    EditTextButton(s.editPasteLabel(), config, palette, Modifier.weight(1f).fillMaxHeight()) {
                         onCommand(TextEditCommand.PASTE, false)
                     }
                 }
@@ -131,19 +133,19 @@ internal fun TextEditPanel(
             ) {
                 Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                     Spacer(Modifier.weight(1f))
-                    EditIconButton(Icons.Rounded.KeyboardArrowUp, "up", palette, Modifier.weight(1f).fillMaxHeight(), repeatable = true) {
+                    EditIconButton(Icons.Rounded.KeyboardArrowUp, "up", config, palette, Modifier.weight(1f).fillMaxHeight(), repeatable = true) {
                         onCommand(TextEditCommand.UP, selectMode)
                     }
                     Spacer(Modifier.weight(1f))
                 }
                 Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    EditIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "left", palette, Modifier.weight(1f).fillMaxHeight(), repeatable = true) {
+                    EditIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "left", config, palette, Modifier.weight(1f).fillMaxHeight(), repeatable = true) {
                         onCommand(TextEditCommand.LEFT, selectMode)
                     }
-                    EditIconButton(Icons.Rounded.KeyboardArrowDown, "down", palette, Modifier.weight(1f).fillMaxHeight(), repeatable = true) {
+                    EditIconButton(Icons.Rounded.KeyboardArrowDown, "down", config, palette, Modifier.weight(1f).fillMaxHeight(), repeatable = true) {
                         onCommand(TextEditCommand.DOWN, selectMode)
                     }
-                    EditIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "right", palette, Modifier.weight(1f).fillMaxHeight(), repeatable = true) {
+                    EditIconButton(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "right", config, palette, Modifier.weight(1f).fillMaxHeight(), repeatable = true) {
                         onCommand(TextEditCommand.RIGHT, selectMode)
                     }
                 }
@@ -155,14 +157,14 @@ internal fun TextEditPanel(
                 verticalArrangement = Arrangement.spacedBy(vGap)
             ) {
                 Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    EditIconButton(Icons.AutoMirrored.Rounded.Undo, "undo", palette, Modifier.weight(1f).fillMaxHeight()) {
+                    EditIconButton(Icons.AutoMirrored.Rounded.Undo, "undo", config, palette, Modifier.weight(1f).fillMaxHeight()) {
                         onCommand(TextEditCommand.UNDO, false)
                     }
-                    EditIconButton(Icons.AutoMirrored.Rounded.Redo, "redo", palette, Modifier.weight(1f).fillMaxHeight()) {
+                    EditIconButton(Icons.AutoMirrored.Rounded.Redo, "redo", config, palette, Modifier.weight(1f).fillMaxHeight()) {
                         onCommand(TextEditCommand.REDO, false)
                     }
                 }
-                EditIconButton(KeyboardIcons.Backspace, "backspace", palette, Modifier.weight(1f).fillMaxWidth(), repeatable = true) {
+                EditIconButton(KeyboardIcons.Backspace, "backspace", config, palette, Modifier.weight(1f).fillMaxWidth(), repeatable = true) {
                     onCommand(TextEditCommand.BACKSPACE, false)
                 }
             }
@@ -176,6 +178,7 @@ internal fun TextEditPanel(
             EditToggleButton(
                 label = "abc",
                 active = true,
+                config = config,
                 palette = palette,
                 modifier = Modifier.fillMaxSize(),
                 onClick = onBackToLetters
@@ -187,12 +190,14 @@ internal fun TextEditPanel(
 @Composable
 private fun EditTextButton(
     label: String,
+    config: KeyboardConfig,
     palette: KeyboardPalette,
     modifier: Modifier,
     repeatable: Boolean = false,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = remember(config.cornerRadiusDp) { RoundedCornerShape(config.cornerRadiusDp.dp) }
+    val showBorder = config.showKeyBorder || config.glassSpecularRim
     val latestOnClick by rememberUpdatedState(onClick)
     val scope = rememberCoroutineScope()
     var isPressed by remember { mutableStateOf(false) }
@@ -200,6 +205,11 @@ private fun EditTextButton(
         targetValue = if (isPressed) palette.keyPressedBackground else palette.keyBackground,
         animationSpec = tween(70),
         label = "EditTextBtnBg"
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = SereneMotion.PressSpring,
+        label = "EditTextBtnScale"
     )
     val inputModifier = if (repeatable) {
         Modifier.pointerInput(Unit) {
@@ -239,9 +249,14 @@ private fun EditTextButton(
 
     Box(
         modifier = modifier
-            .clip(shape)
-            .background(bg)
-            .border(0.75.dp, palette.keyBorder, shape)
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .sereneGlassSurface(
+                shape = shape,
+                backgroundColor = bg,
+                palette = palette,
+                showBorder = showBorder,
+                isPressed = isPressed
+            )
             .then(inputModifier),
         contentAlignment = Alignment.Center
     ) {
@@ -259,12 +274,14 @@ private fun EditTextButton(
 private fun EditIconButton(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     desc: String,
+    config: KeyboardConfig,
     palette: KeyboardPalette,
     modifier: Modifier,
     repeatable: Boolean = false,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = remember(config.funcCornerRadiusDp) { RoundedCornerShape(config.funcCornerRadiusDp.dp) }
+    val showBorder = config.showKeyBorder || config.glassSpecularRim
     val latestOnClick by rememberUpdatedState(onClick)
     val scope = rememberCoroutineScope()
     var isPressed by remember { mutableStateOf(false) }
@@ -272,6 +289,11 @@ private fun EditIconButton(
         targetValue = if (isPressed) palette.funcKeyPressedBackground else palette.funcKeyBackground,
         animationSpec = tween(70),
         label = "EditIconBtnBg"
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = SereneMotion.PressSpring,
+        label = "EditIconBtnScale"
     )
     val inputModifier = if (repeatable) {
         Modifier.pointerInput(Unit) {
@@ -311,9 +333,14 @@ private fun EditIconButton(
 
     Box(
         modifier = modifier
-            .clip(shape)
-            .background(bg)
-            .border(0.75.dp, palette.keyBorder, shape)
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .sereneGlassSurface(
+                shape = shape,
+                backgroundColor = bg,
+                palette = palette,
+                showBorder = showBorder,
+                isPressed = isPressed
+            )
             .then(inputModifier),
         contentAlignment = Alignment.Center
     ) {
@@ -330,11 +357,21 @@ private fun EditIconButton(
 private fun EditToggleButton(
     label: String,
     active: Boolean,
+    config: KeyboardConfig,
     palette: KeyboardPalette,
     modifier: Modifier,
     onClick: () -> Unit
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = remember(config.funcCornerRadiusDp) { RoundedCornerShape(config.funcCornerRadiusDp.dp) }
+    val showBorder = config.showKeyBorder || config.glassSpecularRim
+    val latestOnClick by rememberUpdatedState(onClick)
+    val interaction = remember { MutableInteractionSource() }
+    val isPressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = SereneMotion.PressSpring,
+        label = "EditToggleScale"
+    )
     val bg by animateColorAsState(
         targetValue = if (active) palette.accent else palette.funcKeyBackground,
         animationSpec = tween(120),
@@ -342,10 +379,15 @@ private fun EditToggleButton(
     )
     Box(
         modifier = modifier
-            .clip(shape)
-            .background(bg)
-            .border(0.75.dp, palette.keyBorder, shape)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .sereneGlassSurface(
+                shape = shape,
+                backgroundColor = bg,
+                palette = palette,
+                showBorder = showBorder,
+                isPressed = active || isPressed
+            )
+            .clickable(interactionSource = interaction, indication = null) { latestOnClick() },
         contentAlignment = Alignment.Center
     ) {
         Text(

@@ -1,7 +1,6 @@
 package com.serenetype.keyboard.ime
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,13 +18,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import com.serenetype.keyboard.theme.SereneMotion
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -33,7 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -202,14 +203,20 @@ internal fun KeyboardBottomRow(
                                 )
                             }
 
-                            if (showLangMenu) {
+                            var renderLangMenu by remember { mutableStateOf(showLangMenu) }
+                            val menuAnim = remember { Animatable(if (showLangMenu) 1f else 0f) }
+                            LaunchedEffect(showLangMenu) {
+                                if (showLangMenu) {
+                                    renderLangMenu = true
+                                    menuAnim.animateTo(1f, SereneMotion.PressSpring)
+                                } else if (renderLangMenu) {
+                                    menuAnim.animateTo(0f, tween(110, easing = SereneMotion.AppleEase))
+                                    renderLangMenu = false
+                                }
+                            }
+                            if (renderLangMenu) {
                                 var menuHeightPx by remember { mutableIntStateOf(with(density) { 120.dp.roundToPx() }) }
                                 val menuGapPx = with(density) { 8.dp.roundToPx() }
-                                val menuAnim = remember { Animatable(0f) }
-                                LaunchedEffect(Unit) {
-                                    menuAnim.snapTo(0f)
-                                    menuAnim.animateTo(1f, SereneMotion.PressSpring)
-                                }
                                 Popup(
                                     alignment = Alignment.TopStart,
                                     offset = IntOffset(0, -(menuHeightPx + menuGapPx)),
@@ -221,22 +228,18 @@ internal fun KeyboardBottomRow(
                                             .graphicsLayer {
                                                 val p = menuAnim.value
                                                 val s = 0.88f + 0.12f * p
+                                                transformOrigin = TransformOrigin(0.15f, 1f)
                                                 scaleX = s
                                                 scaleY = s
                                                 alpha = p.coerceIn(0f, 1f)
                                                 translationY = (1f - p) * 16f
                                             }
                                             .onSizeChanged { menuHeightPx = it.height }
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(palette.keyBackground)
-                                            .then(
-                                                if ((config.glassSpecularRim || config.showKeyBorder) &&
-                                                    (palette.glassRimTop != Color.Transparent || palette.glassRimBottom != Color.Transparent || palette.keyBorder != Color.Transparent)
-                                                ) {
-                                                    val topRim = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
-                                                    val botRim = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
-                                                    Modifier.border(0.85.dp, Brush.verticalGradient(listOf(topRim, botRim)), RoundedCornerShape(16.dp))
-                                                } else Modifier
+                                            .sereneGlassSurface(
+                                                shape = RoundedCornerShape(16.dp),
+                                                backgroundColor = palette.keyBackground,
+                                                palette = palette,
+                                                showBorder = config.glassSpecularRim || config.showKeyBorder
                                             )
                                             .heightIn(max = 260.dp)
                                             .verticalScroll(rememberScrollState())

@@ -51,6 +51,10 @@ internal fun KeyboardTopSection(
     isOneHandedActive: Boolean = false,
     isEmojiSearchActive: Boolean,
     emojiSearchQuery: String,
+    isClipboardSearchActive: Boolean = false,
+    clipboardSearchQuery: String = "",
+    clipboardHistory: List<String> = emptyList(),
+    pinnedClips: List<String> = emptyList(),
     oneTimeSensitiveClip: String?,
     inlineAutofillChips: List<InlineAutofillChip>,
     candidates: List<String>,
@@ -66,6 +70,8 @@ internal fun KeyboardTopSection(
     onDismissSensitiveClip: () -> Unit,
     onSelectSearchEmoji: (String) -> Unit,
     onCloseEmojiSearch: () -> Unit,
+    onSelectSearchClip: (String) -> Unit = {},
+    onCloseClipboardSearch: () -> Unit = {},
     onCandidateClick: (String) -> Unit,
     onCandidateLongPress: (String) -> Unit,
     onDispatchTopAction: (String) -> Unit,
@@ -132,6 +138,7 @@ internal fun KeyboardTopSection(
 
     val topSectionState = when {
         isEmojiSearchActive && layer == KeyboardLayer.LETTERS -> 1
+        isClipboardSearchActive && layer == KeyboardLayer.LETTERS -> 3
         showTopUtility -> 2
         else -> 0
     }
@@ -141,13 +148,15 @@ internal fun KeyboardTopSection(
             if (config.animPreset == AnimationPreset.OFF) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
-                (fadeIn(tween(170, easing = SereneMotion.AppleEase)) +
+                (fadeIn(tween(180, easing = SereneMotion.AppleEase)) +
+                    expandVertically(SereneMotion.AppleResize, expandFrom = Alignment.Top) +
                     scaleIn(SereneMotion.AppleSmooth, initialScale = 0.965f))
                     .togetherWith(
-                        fadeOut(tween(120, easing = SereneMotion.AppleEase)) +
+                        fadeOut(tween(130, easing = SereneMotion.AppleEase)) +
+                            shrinkVertically(SereneMotion.AppleResize, shrinkTowards = Alignment.Top) +
                             scaleOut(SereneMotion.AppleSmooth, targetScale = 0.965f)
                     )
-                    .using(SizeTransform(clip = false) { _, _ -> SereneMotion.AppleResize })
+                    .using(SizeTransform(clip = true) { _, _ -> SereneMotion.AppleResize })
             }
         },
         label = "TopSectionTransition"
@@ -167,6 +176,26 @@ internal fun KeyboardTopSection(
                     onClose = {
                         onHaptic()
                         onCloseEmojiSearch()
+                    },
+                    modifier = Modifier.padding(horizontal = topBarExtraSideDp.dp)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+            3 -> Column {
+                val clipMatches = remember(clipboardSearchQuery, pinnedClips, clipboardHistory) {
+                    val all = (pinnedClips + clipboardHistory).distinct()
+                    val q = clipboardSearchQuery.trim()
+                    if (q.isEmpty()) all else all.filter { it.contains(q, ignoreCase = true) }
+                }
+                ClipboardSearchBarStrip(
+                    query = clipboardSearchQuery,
+                    results = clipMatches,
+                    palette = palette,
+                    showBorder = showTopBorder,
+                    onSelectClip = onSelectSearchClip,
+                    onClose = {
+                        onHaptic()
+                        onCloseClipboardSearch()
                     },
                     modifier = Modifier.padding(horizontal = topBarExtraSideDp.dp)
                 )

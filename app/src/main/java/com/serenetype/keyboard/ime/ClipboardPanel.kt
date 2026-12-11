@@ -16,6 +16,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -28,12 +30,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -58,7 +56,6 @@ import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.clipClearLabel
 import com.serenetype.keyboard.data.clipEmptyLabel
-import com.serenetype.keyboard.data.clipSearchHint
 import com.serenetype.keyboard.data.clipTabLabel
 import com.serenetype.keyboard.data.PanelAnim
 import com.serenetype.keyboard.data.ScrollAnim
@@ -81,23 +78,17 @@ internal fun ClipboardPanel(
     onRemovePinned: (String) -> Unit,
     onClearAll: () -> Unit,
     onClearPinned: () -> Unit,
+    onOpenSearch: () -> Unit = {},
     onBackToLetters: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
     val pinnedSet = remember(pinnedClips) { pinnedClips.toHashSet() }
-    var searchActive by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    val baseRecentClips = remember(clips, pinnedSet) { clips.filter { it !in pinnedSet } }
-    val recentClips = remember(baseRecentClips, searchQuery) {
-        val q = searchQuery.trim()
-        if (q.isEmpty()) baseRecentClips else baseRecentClips.filter { it.contains(q, ignoreCase = true) }
-    }
-    val visiblePinnedClips = remember(pinnedClips, searchQuery) {
-        val q = searchQuery.trim()
-        if (q.isEmpty()) pinnedClips else pinnedClips.filter { it.contains(q, ignoreCase = true) }
-    }
+    val recentClips = remember(clips, pinnedSet) { clips.filter { it !in pinnedSet } }
+    val visiblePinnedClips = pinnedClips
+    val showBorder = config.showKeyBorder || config.glassSpecularRim
+    val cardShape = remember(config.cornerRadiusDp) { RoundedCornerShape(config.cornerRadiusDp.dp) }
     val playedWavePages = remember { BooleanArray(2) }
     val haptic = LocalHapticFeedback.current
     val deleteThresholdPx = with(density) { 96.dp.toPx() }
@@ -157,15 +148,12 @@ internal fun ClipboardPanel(
                     radius = 16.dp,
                     config = config,
                     palette = palette,
-                    onClick = {
-                        searchActive = !searchActive
-                        if (!searchActive) searchQuery = ""
-                    }
+                    onClick = onOpenSearch
                 ) {
                     Icon(
-                        imageVector = if (searchActive) Icons.Rounded.Close else Icons.Rounded.Search,
-                        contentDescription = "Search",
-                        tint = if (searchActive) palette.accent else palette.keyText,
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = "search",
+                        tint = palette.keyText,
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -222,36 +210,6 @@ internal fun ClipboardPanel(
                         softWrap = false
                     )
                 }
-            }
-        }
-
-        if (searchActive) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 2.dp)
-                    .height(32.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(palette.keyBackground.copy(alpha = 0.72f))
-                    .border(0.75.dp, palette.keyBorder, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.CenterStart
-            ) {
-                if (searchQuery.isEmpty()) {
-                    Text(
-                        text = s.clipSearchHint(),
-                        color = palette.secondaryText.copy(alpha = 0.7f),
-                        fontSize = 12.5.sp
-                    )
-                }
-                BasicTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    singleLine = true,
-                    textStyle = TextStyle(color = palette.keyText, fontSize = 12.5.sp),
-                    cursorBrush = SolidColor(palette.accent),
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
         }
 
@@ -374,6 +332,13 @@ internal fun ClipboardPanel(
                             settleOffsetX
                         }
 
+                        val cardInteraction = remember(item) { MutableInteractionSource() }
+                        val cardPressed by cardInteraction.collectIsPressedAsState()
+                        val cardPressScale by animateFloatAsState(
+                            targetValue = if (cardPressed && !isDragging) 0.97f else 1f,
+                            animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
+                            label = "ClipCardPressScale"
+                        )
                         Box(
                             modifier = Modifier
                                 .animateItem()
@@ -407,12 +372,11 @@ internal fun ClipboardPanel(
                                             else -> 1f
                                         }
                                     } else 1f
-                                    scaleX = cardDismissScale * enterScale * scrollScale
-                                    scaleY = cardDismissScale * enterScale * scrollScale
+                                    scaleX = cardDismissScale * enterScale * scrollScale * cardPressScale
+                                    scaleY = cardDismissScale * enterScale * scrollScale * cardPressScale
                                     alpha = (cardDismissAlpha * ep * sp).coerceIn(0f, 1f)
                                 }
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(palette.keyBackground)
+                                .clip(cardShape)
                                 .pointerInput(item, page, isDismissing) {
                                     if (isDismissing) return@pointerInput
                                     detectHorizontalDragGestures(
@@ -460,7 +424,7 @@ internal fun ClipboardPanel(
                                         .border(
                                             width = 0.6.dp,
                                             color = Color.White.copy(alpha = 0.14f),
-                                            shape = RoundedCornerShape(16.dp)
+                                            shape = cardShape
                                         )
                                         .padding(horizontal = 14.dp),
                                     contentAlignment = Alignment.CenterStart
@@ -496,8 +460,15 @@ internal fun ClipboardPanel(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .graphicsLayer { translationX = computeOffsetX(dismissProgress.value) }
-                                    .background(palette.keyBackground)
+                                    .sereneGlassSurface(
+                                        shape = cardShape,
+                                        backgroundColor = palette.keyBackground,
+                                        palette = palette,
+                                        showBorder = showBorder
+                                    )
                                     .combinedClickable(
+                                        interactionSource = cardInteraction,
+                                        indication = null,
                                         onClick = { if (!isDismissing) onPaste(item) },
                                         onLongClick = { if (!isDismissing) onTogglePin(item) }
                                     )
@@ -572,15 +543,6 @@ private fun ClipboardFrostedTabPill(
         label = "ClipTabScale"
     )
 
-    val pillBrush = remember(palette.keyBackground) {
-        Brush.verticalGradient(
-            listOf(
-                palette.keyBackground.copy(alpha = 0.95f),
-                palette.funcKeyBackground.copy(alpha = 0.90f)
-            )
-        )
-    }
-
     Box(
         modifier = modifier
             .height(32.dp)
@@ -635,9 +597,12 @@ private fun ClipboardFrostedTabPill(
                         scaleX = pillScale
                         scaleY = pillScale
                     }
-                    .clip(CircleShape)
-                    .background(pillBrush)
-                    .border(0.7.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                    .sereneGlassSurface(
+                        shape = CircleShape,
+                        backgroundColor = palette.keyBackground,
+                        palette = palette,
+                        showBorder = true
+                    )
             )
         }
 
