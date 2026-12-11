@@ -673,8 +673,8 @@ internal fun KeyRowsGrid(
                                         if (keyDetector.isMajorEnoughMove(ptr.rect, rootPos)) {
                                             val moved = keyDetector.detectKey(
                                                 rootPos = rootPos,
-                                                priors = latestPriorsProvider(),
-                                                alphaWeight = latestSmartAlpha,
+                                                priors = emptyMap(),
+                                                alphaWeight = 0f,
                                                 biasXProvider = latestBiasXProvider,
                                                 biasYProvider = latestBiasYProvider
                                             )

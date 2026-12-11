@@ -570,7 +570,11 @@ class SereneInputMethodService : InputMethodService(),
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             runCatching {
                 val win = window?.window ?: return@runCatching
-                val blurPx = if (latestConfig.themeMode == com.serenetype.keyboard.data.ThemeMode.IOS_26_GLASS && !latestConfig.floatingModeEnabled) {
+                val hasWallpaper = latestConfig.cardBackdropType != com.serenetype.keyboard.data.BottomBackdropType.NONE
+                val blurPx = if ((latestConfig.themeMode == com.serenetype.keyboard.data.ThemeMode.IOS_26_GLASS || latestConfig.realLiquidGlassEnabled) &&
+                    !latestConfig.floatingModeEnabled &&
+                    !hasWallpaper
+                ) {
                     (28 * resources.displayMetrics.density).toInt().coerceIn(0, 64)
                 } else 0
                 win.setBackgroundBlurRadius(blurPx)
@@ -637,7 +641,7 @@ class SereneInputMethodService : InputMethodService(),
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         val hasSelection = newSelStart != newSelEnd
         hasActiveSelection = hasSelection
-        if (hasSelection || inputProcessor.isExternalSelectionMove()) {
+        if (hasSelection || inputProcessor.isExternalSelectionMove(newSelStart, newSelEnd)) {
             inputProcessor.onExternalSelectionMoved(newSelStart, newSelEnd)
         } else if (newSelStart == 0 && newSelEnd == 0 && !isPasswordField && latestConfig.autoCap && shiftState == 0) {
             if (inputProcessor.shouldAutoCap()) {

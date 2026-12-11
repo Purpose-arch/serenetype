@@ -309,38 +309,8 @@ internal fun FloatingKeyboardContainer(
         )
 
     var backdropSize by remember { mutableStateOf(Size.Zero) }
-    var glassTouchPos by remember { mutableStateOf(Offset(-1f, -1f)) }
-    var glassTouchActive by remember { mutableStateOf(false) }
-    val glassTouchStrength by animateFloatAsState(
-        targetValue = if (glassTouchActive) 1f else 0f,
-        animationSpec = if (animEnabled) tween(if (glassTouchActive) 90 else 280, easing = SereneMotion.AppleEase) else tween(0),
-        label = "GlassTouchStrength"
-    )
-    val passiveGlassTouchMod = if (
-        config.realLiquidGlassEnabled &&
-        config.cardBackdropType != BottomBackdropType.NONE &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    ) {
-        Modifier.pointerInput(Unit) {
-            awaitPointerEventScope {
-                while (true) {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                    val activeChange = event.changes.firstOrNull { it.pressed }
-                    if (activeChange != null) {
-                        val pos = activeChange.position
-                        if (!glassTouchActive || (pos - glassTouchPos).getDistanceSquared() >= 784f) {
-                            glassTouchPos = pos
-                        }
-                        if (!glassTouchActive) glassTouchActive = true
-                    } else if (glassTouchActive) {
-                        glassTouchActive = false
-                    }
-                }
-            }
-        }
-    } else Modifier
 
-    Box(modifier = cardModifier.then(passiveGlassTouchMod)) {
+    Box(modifier = cardModifier) {
         if (config.cardBackdropType != BottomBackdropType.NONE) {
             val isGlassDark = palette.trayBackground.luminance() < 0.45f || palette.keyText.luminance() > 0.55f
             val glassMod = rememberLiquidGlassBackdropModifier(
@@ -350,28 +320,32 @@ internal fun FloatingKeyboardContainer(
                 blurDp = config.cardBackdropBlurDp.dp,
                 shape = cardShape,
                 isDark = isGlassDark,
-                touchPos = glassTouchPos,
-                touchStrength = glassTouchStrength,
-                thickness = 1.08f,
+                touchPos = Offset(-1f, -1f),
+                touchStrength = 0f,
+                thickness = 1.0f,
             )
-            BackdropLayer(
-                backdropType = config.cardBackdropType,
-                colorArgb = config.cardBackdropColorArgb,
-                path = config.cardBackdropPath,
-                palette = palette,
-                smoothVideoLoop = config.smoothVideoLoop,
-                onLightSample = onBackdropLightSample,
+            Box(
                 modifier = Modifier
                     .matchParentSize()
                     .onSizeChanged { backdropSize = Size(it.width.toFloat(), it.height.toFloat()) }
                     .then(glassMod)
-            )
-            if (config.cardBackdropDimAlpha > 0.01f) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(palette.trayBackground.copy(alpha = config.cardBackdropDimAlpha.coerceIn(0f, 0.85f)))
+            ) {
+                BackdropLayer(
+                    backdropType = config.cardBackdropType,
+                    colorArgb = config.cardBackdropColorArgb,
+                    path = config.cardBackdropPath,
+                    palette = palette,
+                    smoothVideoLoop = config.smoothVideoLoop,
+                    onLightSample = onBackdropLightSample,
+                    modifier = Modifier.matchParentSize()
                 )
+                if (config.cardBackdropDimAlpha > 0.01f) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(palette.trayBackground.copy(alpha = config.cardBackdropDimAlpha.coerceIn(0f, 0.85f)))
+                    )
+                }
             }
         }
         Column(modifier = Modifier.fillMaxWidth()) {

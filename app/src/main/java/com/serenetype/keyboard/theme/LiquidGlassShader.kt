@@ -61,12 +61,12 @@ half4 main(float2 fragCoord) {
     float2 normal = gradLen > 0.0001 ? (grad / gradLen) : float2(0.0);
     float medialFade = smoothstep(0.0, 0.45, gradLen / (2.0 * eps));
 
-    float rimWidth = clamp(min(safeRes.x, safeRes.y) * 0.18, 18.0, 56.0);
+    float rimWidth = clamp(min(safeRes.x, safeRes.y) * 0.09, 10.0, 26.0);
     float rimRamp = clamp(1.0 - edgeDist / rimWidth, 0.0, 1.0);
     float edgeGuard = smoothstep(0.0, 2.2, edgeDist);
 
     // Edge refraction (pulls sample inward along normal so rim magnifies/wraps)
-    float refractMag = pow(rimRamp, 2.25) * (16.0 * thickness) * edgeGuard * medialFade;
+    float refractMag = pow(rimRamp, 2.5) * (6.5 * thickness) * edgeGuard * medialFade;
     float2 sampleCoord = fragCoord - normal * refractMag;
 
     // Touch-reactive fluid optical bulge + subtle light shift
@@ -112,12 +112,12 @@ half4 main(float2 fragCoord) {
     float2 lightDir = normalize(float2(-0.66, -0.75) + touchBias);
     float primaryArc = pow(max(dot(normal, lightDir), 0.0), 3.0) * pow(rimRamp, 2.3) * edgeGuard * medialFade;
     float bounceArc = pow(max(dot(normal, -lightDir), 0.0), 3.6) * pow(rimRamp, 2.8) * edgeGuard * medialFade;
-    float fresnel = pow(rimRamp, 3.3) * (isDark > 0.5 ? 0.16 : 0.28) * edgeGuard;
+    float fresnel = pow(rimRamp, 3.3) * (isDark > 0.5 ? 0.12 : 0.20) * edgeGuard;
 
     // Curved meniscus dome sheen + top-lip highlight
     float diag = clamp(1.0 - (fragCoord.x / safeRes.x * 0.52 + fragCoord.y / safeRes.y * 0.88), 0.0, 1.0);
-    float sheen = pow(diag, 2.2) * (isDark > 0.5 ? 0.06 : 0.11);
-    float topLip = exp(-pow((fragCoord.y - 5.0) / 12.0, 2.0)) * (isDark > 0.5 ? 0.06 : 0.11);
+    float sheen = pow(diag, 2.2) * (isDark > 0.5 ? 0.03 : 0.06);
+    float topLip = exp(-pow((fragCoord.y - 5.0) / 10.0, 2.0)) * (isDark > 0.5 ? 0.035 : 0.065);
     float bloom = touchMask * (isDark > 0.5 ? 0.09 : 0.13);
 
     float specStrength = isDark > 0.5 ? 0.28 : 0.40;
@@ -135,6 +135,18 @@ internal class LiquidGlassShaderController {
     private val shader = RuntimeShader(IOS26_LIQUID_GLASS_AGSL)
     private var cachedBlurPx = -1f
     private var cachedBlurEffect: RenderEffect? = null
+    private var lastWidth = -1f
+    private var lastHeight = -1f
+    private var lastCorner = -1f
+    private var lastBlur = -1f
+    private var lastThickness = -1f
+    private var lastDispersion = -1f
+    private var lastVibrancy = -1f
+    private var lastTouchX = -999f
+    private var lastTouchY = -999f
+    private var lastTouchStrength = -1f
+    private var lastIsDark: Boolean? = null
+    private var cachedFinalEffect: RenderEffect? = null
 
     fun buildRenderEffect(
         size: Size,
@@ -148,22 +160,44 @@ internal class LiquidGlassShaderController {
         isDark: Boolean,
     ): RenderEffect? {
         if (size.width <= 2f || size.height <= 2f) return null
+        val clampedCorner = cornerRadiusPx.coerceAtLeast(0f)
+        val clampedThick = thickness.coerceIn(0f, 1.8f)
+        val clampedDisp = dispersion.coerceIn(0f, 0.04f)
+        val clampedVib = vibrancy.coerceIn(1.0f, 1.45f)
+        val clampedTouchStr = touchStrength.coerceIn(0f, 1f)
+        val clampedBlur = if (blurPx > 0.75f) blurPx.coerceIn(0.75f, 72f) else 0f
+
+        if (cachedFinalEffect != null &&
+            lastWidth == size.width &&
+            lastHeight == size.height &&
+            lastCorner == clampedCorner &&
+            lastBlur == clampedBlur &&
+            lastThickness == clampedThick &&
+            lastDispersion == clampedDisp &&
+            lastVibrancy == clampedVib &&
+            lastTouchX == touchPos.x &&
+            lastTouchY == touchPos.y &&
+            lastTouchStrength == clampedTouchStr &&
+            lastIsDark == isDark
+        ) {
+            return cachedFinalEffect
+        }
+
         shader.setFloatUniform("resolution", size.width, size.height)
-        shader.setFloatUniform("cornerRadius", cornerRadiusPx.coerceAtLeast(0f))
-        shader.setFloatUniform("thickness", thickness.coerceIn(0f, 1.8f))
-        shader.setFloatUniform("dispersion", dispersion.coerceIn(0f, 0.04f))
-        shader.setFloatUniform("vibrancy", vibrancy.coerceIn(1.0f, 1.45f))
+        shader.setFloatUniform("cornerRadius", clampedCorner)
+        shader.setFloatUniform("thickness", clampedThick)
+        shader.setFloatUniform("dispersion", clampedDisp)
+        shader.setFloatUniform("vibrancy", clampedVib)
         shader.setFloatUniform("touchPos", touchPos.x, touchPos.y)
-        shader.setFloatUniform("touchStrength", touchStrength.coerceIn(0f, 1f))
+        shader.setFloatUniform("touchStrength", clampedTouchStr)
         shader.setFloatUniform("isDark", if (isDark) 1f else 0f)
 
         val glassEffect = RenderEffect.createRuntimeShaderEffect(shader, "content")
-        return if (blurPx > 0.75f) {
-            val clampedBlur = blurPx.coerceIn(0.75f, 72f)
+        val finalEffect = if (clampedBlur > 0.75f) {
             val blurEffect = if (kotlin.math.abs(clampedBlur - cachedBlurPx) < 0.25f && cachedBlurEffect != null) {
                 cachedBlurEffect!!
             } else {
-                RenderEffect.createBlurEffect(clampedBlur, clampedBlur, Shader.TileMode.CLAMP).also {
+                RenderEffect.createBlurEffect(clampedBlur, clampedBlur, Shader.TileMode.MIRROR).also {
                     cachedBlurPx = clampedBlur
                     cachedBlurEffect = it
                 }
@@ -172,6 +206,20 @@ internal class LiquidGlassShaderController {
         } else {
             glassEffect
         }
+
+        lastWidth = size.width
+        lastHeight = size.height
+        lastCorner = clampedCorner
+        lastBlur = clampedBlur
+        lastThickness = clampedThick
+        lastDispersion = clampedDisp
+        lastVibrancy = clampedVib
+        lastTouchX = touchPos.x
+        lastTouchY = touchPos.y
+        lastTouchStrength = clampedTouchStr
+        lastIsDark = isDark
+        cachedFinalEffect = finalEffect
+        return finalEffect
     }
 }
 

@@ -226,8 +226,10 @@ internal class ClipboardHistoryManager(
     fun onTogglePin(text: String) {
         val wasPinned = text in latestPinnedClips
         if (!wasPinned) {
+            latestPinnedClips = latestPinnedClips + text
             history.remove(text)
         } else {
+            latestPinnedClips = latestPinnedClips.filter { it != text }
             history.remove(text)
             history.add(0, text)
             if (history.size > 20) {
@@ -240,6 +242,7 @@ internal class ClipboardHistoryManager(
         history.remove(text)
         val wasPinned = text in latestPinnedClips
         if (wasPinned) {
+            latestPinnedClips = latestPinnedClips.filter { it != text }
             recordDismissed(text)
         }
         return wasPinned
@@ -247,6 +250,7 @@ internal class ClipboardHistoryManager(
 
     fun onClearPinned() {
         val pinnedSnapshot = latestPinnedClips.toSet()
+        latestPinnedClips = emptyList()
         history.removeAll { it in pinnedSnapshot }
     }
 }

@@ -85,8 +85,10 @@ private fun sampleBitmapAverage(bmp: Bitmap): BackdropLightSample {
     var gSum = 0L
     var bSum = 0L
     var count = 0L
-    var y = stepY / 2
-    while (y < h) {
+    val yStart = (h / 6).coerceAtLeast(0)
+    val yEnd = ((h * 5) / 6).coerceAtLeast(yStart + 1)
+    var y = yStart + stepY / 2
+    while (y < yEnd) {
         var x = stepX / 2
         while (x < w) {
             val px = bmp.getPixel(x, y)

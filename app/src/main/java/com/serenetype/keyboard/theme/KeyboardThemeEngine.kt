@@ -114,17 +114,28 @@ object KeyboardThemeEngine {
 
         val opacity = config.keyOpacity.coerceIn(0.12f, 1.0f)
         if (config.realLiquidGlassEnabled) {
+            val hasMediaBg = config.cardBackdropType != com.serenetype.keyboard.data.BottomBackdropType.NONE
             val glassAlpha = if (opacity < 0.99f) opacity else 0.34f
             val funcAlpha = (glassAlpha + 0.12f).coerceAtMost(0.92f)
             val pressedAlpha = (glassAlpha + 0.24f).coerceAtMost(0.96f)
             val glassTone = if (hasBackdropSample) backdropTint else resolved.keyBackground
-            val keyBase = if (hasBackdropSample) lerp(resolved.keyBackground, glassTone, 0.32f) else resolved.keyBackground
-            val funcBase = if (hasBackdropSample) lerp(resolved.funcKeyBackground, glassTone, 0.38f) else resolved.funcKeyBackground
             val effectiveBgLum = if (hasBackdropSample) backdropLuminance else resolved.trayBackground.luminance()
             val glassIsDark = effectiveBgLum < 0.46f
+            val frostedNeutral = if (glassIsDark) Color(0xFF1B1E26) else Color(0xFFF6F8FC)
+            val keyBase = if (hasBackdropSample) {
+                lerp(frostedNeutral, glassTone, 0.34f)
+            } else {
+                resolved.keyBackground
+            }
+            val funcBase = if (hasBackdropSample) {
+                lerp(if (glassIsDark) Color(0xFF232732) else Color(0xFFE9EDF5), glassTone, 0.36f)
+            } else {
+                resolved.funcKeyBackground
+            }
+            val effectiveKeySurface = if (hasBackdropSample) lerp(glassTone, keyBase, glassAlpha) else resolved.keyBackground
             val adaptiveText = if (hasBackdropSample) {
                 val targetText = if (glassIsDark) Color.White else Color(0xFF111318)
-                ensureReadableContrast(targetText, glassTone, minRatio = 4.6f)
+                ensureReadableContrast(targetText, effectiveKeySurface, minRatio = 5.2f)
             } else {
                 resolved.keyText
             }
@@ -167,8 +178,13 @@ object KeyboardThemeEngine {
             }
             val adaptiveEnterText = ensureReadableContrast(resolved.accentText, effectiveEnterBg, minRatio = 4.5f)
 
-            val hasMediaBg = config.cardBackdropType != com.serenetype.keyboard.data.BottomBackdropType.NONE
+            val adaptiveShadow = if (hasMediaBg) {
+                Color.Black.copy(alpha = if (glassIsDark) 0.20f else 0.11f)
+            } else {
+                resolved.keyShadow
+            }
             resolved = resolved.copy(
+                keyShadow = adaptiveShadow,
                 trayBackground = if (hasMediaBg) Color.Transparent else resolved.trayBackground.copy(alpha = 0.72f),
                 topBarBackground = funcBase.copy(alpha = (funcAlpha * 0.9f).coerceIn(0.16f, 0.90f)),
                 keyBackground = keyBase.copy(alpha = glassAlpha),

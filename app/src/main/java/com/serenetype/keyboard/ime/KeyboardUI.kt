@@ -1,5 +1,6 @@
 package com.serenetype.keyboard.ime
 
+import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -34,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
@@ -194,11 +196,7 @@ fun KeyboardUI(
     var showQuickSymOverlay by remember { mutableStateOf(false) }
     var quickSymSelectedIdx by remember { mutableIntStateOf(-1) }
 
-    var lastSessionId by remember { mutableIntStateOf(inputSessionId) }
-    var lastForceNumpad by remember { mutableStateOf(forceNumpad) }
-    if (lastSessionId != inputSessionId || lastForceNumpad != forceNumpad) {
-        lastSessionId = inputSessionId
-        lastForceNumpad = forceNumpad
+    LaunchedEffect(inputSessionId, forceNumpad) {
         val initialLayer = if (forceNumpad) KeyboardLayer.NUMPAD else KeyboardLayer.LETTERS
         prevLayer = initialLayer
         layer = initialLayer
@@ -207,8 +205,6 @@ fun KeyboardUI(
         quickSymSelectedIdx = -1
         isEmojiSearchActive = false
         emojiSearchQuery = ""
-    }
-    LaunchedEffect(inputSessionId) {
         previewController.clear()
     }
     var isFloatingDraggingLocal by remember { mutableStateOf(false) }
@@ -413,6 +409,14 @@ fun KeyboardUI(
                 .onGloballyPositioned { rootCoords = it }
                 .onSizeChanged { rootWidthPx = it.width.toFloat(); rootHeightPx = it.height.toFloat() }
         ) {
+            val stripBlurMod = if (
+                config.realLiquidGlassEnabled &&
+                config.cardBackdropBlurDp > 0.5f &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            ) {
+                Modifier.blur(config.cardBackdropBlurDp.dp)
+            } else Modifier
+
             if (!isFloating && config.topStripEnabled) {
                 BackdropLayer(
                     backdropType = config.topBackdropType,
@@ -426,6 +430,7 @@ fun KeyboardUI(
                         .height(effectiveTopDp + cardRadiusDp.dp)
                         .clip(topBackdropShape)
                         .clipToBounds()
+                        .then(if (config.topBackdropType != BottomBackdropType.NONE) stripBlurMod else Modifier)
                 )
             }
 
@@ -439,6 +444,7 @@ fun KeyboardUI(
                         .height(effectiveBottomDp + cardRadiusDp.dp)
                         .clip(backdropShape)
                         .clipToBounds()
+                        .then(if (config.bottomBackdropType != BottomBackdropType.NONE) stripBlurMod else Modifier)
                 )
             }
 

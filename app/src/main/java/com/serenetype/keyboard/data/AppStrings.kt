@@ -919,6 +919,56 @@ internal fun AppStrings.emojiSearchLabel(): String = pick(
     "поиск эмодзи"
 )
 
+internal fun AppStrings.clipSearchHint(): String = pick(
+    "search clipboard...",
+    "поиск в буфере..."
+)
+
+internal fun AppStrings.editSelectLabel(): String = pick(
+    "select",
+    "выбор"
+)
+
+internal fun AppStrings.editWordLeftLabel(): String = pick(
+    "word ←",
+    "слово ←"
+)
+
+internal fun AppStrings.editWordRightLabel(): String = pick(
+    "word →",
+    "слово →"
+)
+
+internal fun AppStrings.editHomeLabel(): String = pick(
+    "home",
+    "начало"
+)
+
+internal fun AppStrings.editEndLabel(): String = pick(
+    "end",
+    "конец"
+)
+
+internal fun AppStrings.editAllLabel(): String = pick(
+    "all",
+    "все"
+)
+
+internal fun AppStrings.editCopyLabel(): String = pick(
+    "copy",
+    "копир."
+)
+
+internal fun AppStrings.editCutLabel(): String = pick(
+    "cut",
+    "вырез."
+)
+
+internal fun AppStrings.editPasteLabel(): String = pick(
+    "paste",
+    "встав."
+)
+
 internal fun AppStrings.emojiRecentLabel(): String = pick(
     "recent",
     "недавние"

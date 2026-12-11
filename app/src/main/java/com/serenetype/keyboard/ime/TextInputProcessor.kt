@@ -77,8 +77,17 @@ internal class TextInputProcessor(
         lastSelfEditUptimeMs = SystemClock.uptimeMillis()
     }
 
-    fun isExternalSelectionMove(): Boolean =
-        SystemClock.uptimeMillis() - lastSelfEditUptimeMs > 180L
+    fun isExternalSelectionMove(newSelStart: Int = -1, newSelEnd: Int = -1): Boolean {
+        if (editorCache.isValid && editorCache.cursorStart >= 0 && newSelStart >= 0) {
+            if (newSelStart == newSelEnd &&
+                newSelStart == editorCache.cursorStart &&
+                newSelEnd == editorCache.cursorEnd
+            ) {
+                return false
+            }
+        }
+        return SystemClock.uptimeMillis() - lastSelfEditUptimeMs > 180L
+    }
 
     fun updateGeometry(centers: Map<Char, Pair<Float, Float>>, avgW: Float) {
         keyCentersMap = centers
@@ -801,7 +810,6 @@ internal class TextInputProcessor(
                 ic.deleteSurroundingText(expectedSuffix.length, 0)
                 ic.commitText(lc.originalWord, 1)
                 ic.endBatchEdit()
-                markSelfEdit()
                 if (undoStack.lastOrNull()?.committed == expectedSuffix) {
                     undoStack.removeLast()
                 }
@@ -862,11 +870,15 @@ internal class TextInputProcessor(
         } else {
             session.dropLastChar()
             refreshCandidates()
-            val before = runCatching { ic.getTextBeforeCursor(16, 0)?.toString() }.getOrNull()
+            val before = if (editorCache.isValid) {
+                editorCache.getBefore(16, ic)
+            } else {
+                runCatching { ic.getTextBeforeCursor(16, 0)?.toString() }.getOrNull()
+            }
             if (before == null || before.isNotEmpty()) {
                 val deleteCount = if (!before.isNullOrEmpty()) lastGraphemeLength(before) else 1
                 val deletedText = if (!before.isNullOrEmpty()) before.takeLast(deleteCount.coerceAtMost(before.length)) else ""
-                if (deletedText.isEmpty() || deletedText[0].isLetter()) {
+                if (deletedText.isNotEmpty() && deletedText[0].isLetter()) {
                     touchBiasStore.revertLast()
                 }
                 ic.deleteSurroundingText(deleteCount, 0)
@@ -939,7 +951,11 @@ internal class TextInputProcessor(
                 (!isNoSuggestionsProvider() && config.autocorrectEnabled)
             )
         val before = if (needBefore) {
-            runCatching { ic.getTextBeforeCursor(64, 0)?.toString() }.getOrNull() ?: ""
+            if (editorCache.isValid) {
+                editorCache.getBefore(64, ic)
+            } else {
+                runCatching { ic.getTextBeforeCursor(64, 0)?.toString() }.getOrNull() ?: ""
+            }
         } else ""
 
         val prevForDot = if (before.length >= 2 && before.endsWith(" ")) before[before.length - 2] else '\u0000'

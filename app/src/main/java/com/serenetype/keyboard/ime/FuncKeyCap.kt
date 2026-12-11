@@ -204,10 +204,19 @@ internal fun FuncKeyCap(
                             }
                         }
                     } else {
+                        val touchSlop = viewConfiguration.touchSlop
                         awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val downTimeMs = android.os.SystemClock.uptimeMillis()
+                            if (!latestCanTrigger(downTimeMs)) {
+                                waitForUpOrCancellation()
+                                return@awaitEachGesture
+                            }
+                            down.consume()
                             pressed = true
+                            val downPos = down.position
                             var longTriggered = false
+                            var upInside = false
                             val holdJob = scope.launch {
                                 delay(350L)
                                 longTriggered = true
@@ -215,9 +224,25 @@ internal fun FuncKeyCap(
                                 latestOnLongClick?.invoke()
                             }
                             try {
-                                val up = waitForUpOrCancellation()
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    val pos = change.position
+                                    val movedTooFar = (pos - downPos).getDistance() > touchSlop * 1.5f
+                                    val inBounds = pos.x in -12f..(size.width + 12f) &&
+                                        pos.y in -12f..(size.height + 12f)
+                                    if (!change.pressed) {
+                                        upInside = !movedTooFar && inBounds
+                                        break
+                                    }
+                                    if (movedTooFar || !inBounds) {
+                                        holdJob.cancel()
+                                        pressed = false
+                                        break
+                                    }
+                                }
                                 holdJob.cancel()
-                                if (up != null && !longTriggered) {
+                                if (upInside && !longTriggered && latestCanTrigger(downTimeMs)) {
                                     latestOnClick()
                                 }
                             } finally {

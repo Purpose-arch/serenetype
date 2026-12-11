@@ -104,9 +104,18 @@ internal fun Sym123KeyCap(
     val padPx = with(density) { 6.dp.toPx() }
     val tapSlopPx = with(density) { 18.dp.toPx() }
 
+    val cancelMarginPx = with(density) { 44.dp.toPx() }
+
     fun computeSelection(rootPos: Offset, rect: Rect?, syms: List<String>): Int {
         if (syms.isEmpty()) return -1
         if (rect == null) return 0
+        if (rootPos.x < rect.left - cancelMarginPx ||
+            rootPos.x > rect.right + cancelMarginPx ||
+            rootPos.y < rect.top - cancelMarginPx ||
+            rootPos.y > rect.bottom + cancelMarginPx * 1.4f
+        ) {
+            return -1
+        }
         val curCols = syms.size.coerceIn(1, 8)
         val curRows = ((syms.size + curCols - 1) / curCols).coerceAtLeast(1)
         val innerW = (rect.width - padPx * 2).coerceAtLeast(1f)
@@ -246,8 +255,8 @@ internal fun Sym123KeyCap(
                                 }
                             } finally {
                                 holdJob.cancel()
-                                onShowOverlayChange(false)
-                                onSelectedIdxChange(-1)
+                                latestOnShowOverlayChange(false)
+                                latestOnSelectedIdxChange(-1)
                                 pressed = false
                             }
                         }

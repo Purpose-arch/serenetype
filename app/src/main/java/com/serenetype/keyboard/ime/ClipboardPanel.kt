@@ -168,7 +168,7 @@ internal fun ClipboardPanel(
                         modifier = Modifier.size(16.dp)
                     )
                 }
-                val activeHasItems = if (pagerState.targetPage == 0) recentClips.isNotEmpty() else pinnedClips.isNotEmpty()
+                val activeHasItems = if (pagerState.targetPage == 0) recentClips.isNotEmpty() else visiblePinnedClips.isNotEmpty()
                 val clearAlpha by animateFloatAsState(
                     targetValue = if (activeHasItems) 1f else 0.35f,
                     animationSpec = tween(140),
@@ -238,7 +238,7 @@ internal fun ClipboardPanel(
             ) {
                 if (searchQuery.isEmpty()) {
                     Text(
-                        text = "Search clipboard...",
+                        text = s.clipSearchHint(),
                         color = palette.secondaryText.copy(alpha = 0.7f),
                         fontSize = 12.5.sp
                     )
@@ -262,7 +262,7 @@ internal fun ClipboardPanel(
                 .weight(1f)
                 .padding(top = 6.dp)
         ) { page ->
-            val list = if (page == 0) recentClips else pinnedClips
+            val list = if (page == 0) recentClips else visiblePinnedClips
             AnimatedContent(
                 targetState = list.isEmpty(),
                 transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(100)) },
