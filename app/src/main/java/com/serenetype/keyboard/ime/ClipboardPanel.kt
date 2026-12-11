@@ -58,6 +58,7 @@ import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.clipClearLabel
 import com.serenetype.keyboard.data.clipEmptyLabel
+import com.serenetype.keyboard.data.clipSearchHint
 import com.serenetype.keyboard.data.clipTabLabel
 import com.serenetype.keyboard.data.PanelAnim
 import com.serenetype.keyboard.data.ScrollAnim
