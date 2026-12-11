@@ -778,8 +778,7 @@ internal fun ClipboardSearchBarStrip(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = clip.replace('
-', ' ').trim(),
+                            text = clip.replace('\n', ' ').trim(),
                             color = palette.keyText,
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Medium,
