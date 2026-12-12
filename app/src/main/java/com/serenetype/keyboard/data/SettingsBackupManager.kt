@@ -243,6 +243,7 @@ object SettingsBackupManager {
             "incognito_mode" -> runCatching { IncognitoMode.valueOf(value) }.isSuccess
             "smart_tap_mode" -> runCatching { SmartTapMode.valueOf(value) }.isSuccess
             "candidate_bar_mode" -> runCatching { CandidateBarMode.valueOf(value) }.isSuccess
+            "snowfall_layer" -> SnowLayerMode.entries.any { it.id == value }
             else -> true
         }
     }

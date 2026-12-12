@@ -268,6 +268,16 @@ enum class BottomBackdropType(val id: String, val label: String) {
     }
 }
 
+enum class SnowLayerMode(val id: String, val label: String) {
+    BACKGROUND("background", "background"),
+    FOREGROUND("foreground", "foreground"),
+    BOTH("both", "all planes");
+
+    companion object {
+        fun fromId(id: String?): SnowLayerMode = entries.firstOrNull { it.id == id } ?: BOTH
+    }
+}
+
 @Immutable
 data class KeyboardConfig(
     val themeMode: ThemeMode = ThemeMode.IOS_26_GLASS,
@@ -409,6 +419,11 @@ data class KeyboardConfig(
     val floatingOffsetY: Float = 24f,
     val floatingWidthFraction: Float = 0.80f,
     val spacebarLongPressAction: SpacebarLongPressAction = SpacebarLongPressAction.CURSOR,
+    val snowfallEnabled: Boolean = false,
+    val snowfallLayer: SnowLayerMode = SnowLayerMode.BOTH,
+    val snowfallDirectionDeg: Float = 12f,
+    val snowfallSpeed: Float = 1.0f,
+    val keySnowCapsEnabled: Boolean = false,
     val hasSeenIntro: Boolean = false
 ) {
     companion object {

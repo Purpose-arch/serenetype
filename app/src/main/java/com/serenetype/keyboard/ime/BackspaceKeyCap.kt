@@ -189,6 +189,18 @@ internal fun BackspaceKeyCap(
                         outline = outline,
                         isPressed = pressed,
                     )
+                    if (config.keySnowCapsEnabled) {
+                        val rPx = radius.toPx()
+                        KeySnowCapRenderer.drawSnowCap(
+                            drawScope = this,
+                            width = size.width,
+                            height = size.height,
+                            topLeftRadiusPx = rPx,
+                            topRightRadiusPx = rPx,
+                            seed = 0x4241434B,
+                            isDarkKey = glassIsDark,
+                        )
+                    }
                 }
                 .then(
                     if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {

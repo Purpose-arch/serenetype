@@ -184,6 +184,11 @@ class SettingsRepository(private val context: Context) {
         val FLOATING_OFFSET_Y = floatPreferencesKey("floating_offset_y")
         val FLOATING_WIDTH_FRACTION = floatPreferencesKey("floating_width_fraction")
         val SPACEBAR_LONG_PRESS = stringPreferencesKey("spacebar_long_press")
+        val SNOWFALL_ENABLED = booleanPreferencesKey("snowfall_enabled")
+        val SNOWFALL_LAYER = stringPreferencesKey("snowfall_layer")
+        val SNOWFALL_DIRECTION = floatPreferencesKey("snowfall_direction")
+        val SNOWFALL_SPEED = floatPreferencesKey("snowfall_speed")
+        val KEY_SNOW_CAPS_ENABLED = booleanPreferencesKey("key_snow_caps_enabled")
         val HAS_SEEN_INTRO = booleanPreferencesKey("has_seen_intro")
     }
 
@@ -362,6 +367,11 @@ class SettingsRepository(private val context: Context) {
                 floatingWidthFraction = (prefs[Keys.FLOATING_WIDTH_FRACTION] ?: default.floatingWidthFraction).coerceIn(0.68f, 0.94f),
                 spacebarLongPressAction = prefs[Keys.SPACEBAR_LONG_PRESS]?.let { SpacebarLongPressAction.fromId(it) }
                     ?: if (prefs[Keys.SPACEBAR_CURSOR] == false) SpacebarLongPressAction.NONE else default.spacebarLongPressAction,
+                snowfallEnabled = prefs[Keys.SNOWFALL_ENABLED] ?: default.snowfallEnabled,
+                snowfallLayer = SnowLayerMode.fromId(prefs[Keys.SNOWFALL_LAYER]),
+                snowfallDirectionDeg = (prefs[Keys.SNOWFALL_DIRECTION] ?: default.snowfallDirectionDeg).coerceIn(-45f, 45f),
+                snowfallSpeed = (prefs[Keys.SNOWFALL_SPEED] ?: default.snowfallSpeed).coerceIn(0.3f, 2.5f),
+                keySnowCapsEnabled = prefs[Keys.KEY_SNOW_CAPS_ENABLED] ?: default.keySnowCapsEnabled,
                 hasSeenIntro = prefs[Keys.HAS_SEEN_INTRO] ?: default.hasSeenIntro
             )
         }
@@ -542,6 +552,8 @@ class SettingsRepository(private val context: Context) {
             "topCornerRadius" -> prefs[Keys.TOP_CORNER_RADIUS] = value.coerceIn(0f, 32f)
             "cardBorderWidth" -> prefs[Keys.CARD_BORDER_WIDTH] = value.coerceIn(0.5f, 3.0f)
             "floatingWidthFraction" -> prefs[Keys.FLOATING_WIDTH_FRACTION] = value.coerceIn(0.68f, 0.94f)
+            "snowfallDirectionDeg" -> prefs[Keys.SNOWFALL_DIRECTION] = value.coerceIn(-45f, 45f)
+            "snowfallSpeed" -> prefs[Keys.SNOWFALL_SPEED] = value.coerceIn(0.3f, 2.5f)
         }
     }
 
@@ -577,7 +589,13 @@ class SettingsRepository(private val context: Context) {
             "showSoftOnHwKeyboard" -> prefs[Keys.SHOW_SOFT_ON_HW_KEYBOARD] = value
             "floatingMode" -> prefs[Keys.FLOATING_MODE_ENABLED] = value
             "bottomStripEnabled" -> prefs[Keys.BOTTOM_STRIP_ENABLED] = value
+            "snowfallEnabled" -> prefs[Keys.SNOWFALL_ENABLED] = value
+            "keySnowCapsEnabled" -> prefs[Keys.KEY_SNOW_CAPS_ENABLED] = value
         }
+    }
+
+    suspend fun setSnowfallLayer(mode: SnowLayerMode) {
+        context.keyboardDataStore.edit { it[Keys.SNOWFALL_LAYER] = mode.id }
     }
 
     suspend fun setOneHandedMode(mode: OneHandedMode) {

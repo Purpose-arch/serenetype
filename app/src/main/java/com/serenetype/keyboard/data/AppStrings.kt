@@ -1346,3 +1346,73 @@ internal fun AppStrings.neuralModelDownloadFailedMsg(): String = pick(
     "could not download neural t9 model — check internet connection",
     "не удалось скачать нейросеть т9 — проверьте интернет",
 )
+
+internal fun AppStrings.winterSnowTitle(): String = pick(
+    "winter snow",
+    "новогодний снег"
+)
+
+internal fun AppStrings.snowfallTitle(): String = pick(
+    "falling snow",
+    "падающий снег"
+)
+
+internal fun AppStrings.snowfallSub(): String = pick(
+    "snowflakes drifting across the keyboard",
+    "снежинки на фоне и поверх клавиатуры"
+)
+
+internal fun AppStrings.snowLayerLabel(): String = pick(
+    "layer",
+    "план"
+)
+
+internal fun AppStrings.snowLayerBackground(): String = pick(
+    "background",
+    "задний"
+)
+
+internal fun AppStrings.snowLayerForeground(): String = pick(
+    "foreground",
+    "передний"
+)
+
+internal fun AppStrings.snowLayerBoth(): String = pick(
+    "all planes",
+    "все планы"
+)
+
+internal fun AppStrings.snowDirectionLabel(): String = pick(
+    "direction",
+    "направление"
+)
+
+internal fun AppStrings.snowDirectionStraight(): String = pick(
+    "straight",
+    "прямо"
+)
+
+internal fun AppStrings.snowDirectionLeft(deg: Int): String = pick(
+    "$deg° left",
+    "$deg° влево"
+)
+
+internal fun AppStrings.snowDirectionRight(deg: Int): String = pick(
+    "$deg° right",
+    "$deg° вправо"
+)
+
+internal fun AppStrings.snowSpeedLabel(): String = pick(
+    "speed",
+    "скорость"
+)
+
+internal fun AppStrings.keySnowCapsTitle(): String = pick(
+    "snow on keys",
+    "снег на клавишах"
+)
+
+internal fun AppStrings.keySnowCapsSub(): String = pick(
+    "sculpted snow caps on every key",
+    "объёмные снежные шапочки на всех кнопках"
+)

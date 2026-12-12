@@ -174,6 +174,21 @@ internal fun FuncKeyCap(
                         outline = outline,
                         isPressed = pressed,
                     )
+                    if (config.keySnowCapsEnabled) {
+                        val rPx = radius.toPx()
+                        val seed = (if (isActive) 131 else 37) +
+                            ((bottomStartOverrideDp ?: 0f).toBits() * 17) +
+                            ((bottomEndOverrideDp ?: 0f).toBits() * 31)
+                        KeySnowCapRenderer.drawSnowCap(
+                            drawScope = this,
+                            width = size.width,
+                            height = size.height,
+                            topLeftRadiusPx = rPx,
+                            topRightRadiusPx = rPx,
+                            seed = seed,
+                            isDarkKey = glassIsDark,
+                        )
+                    }
                 }
                 .then(
                     if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {

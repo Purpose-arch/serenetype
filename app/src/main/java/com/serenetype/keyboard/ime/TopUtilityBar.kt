@@ -236,6 +236,17 @@ internal fun TopUtilityBar(
                                 outline = outline,
                                 isPressed = pressed,
                             )
+                            if (config.keySnowCapsEnabled) {
+                                KeySnowCapRenderer.drawSnowCap(
+                                    drawScope = this,
+                                    width = size.width,
+                                    height = size.height,
+                                    topLeftRadiusPx = (if (isFirst) concentricOuterDp else baseR).dp.toPx(),
+                                    topRightRadiusPx = (if (isLast) concentricOuterDp else baseR).dp.toPx(),
+                                    seed = id.hashCode(),
+                                    isDarkKey = glassIsDark,
+                                )
+                            }
                         }
                         .then(
                             if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
@@ -484,6 +495,18 @@ internal fun CompactTopBarButton(
                     )
                 }
                 if (!useRealGlass) drawOutline(outline = outline, color = bgColor)
+                if (config.keySnowCapsEnabled) {
+                    val rPx = config.topBarCornerRadiusDp.dp.toPx()
+                    KeySnowCapRenderer.drawSnowCap(
+                        drawScope = this,
+                        width = size.width,
+                        height = size.height,
+                        topLeftRadiusPx = rPx,
+                        topRightRadiusPx = rPx,
+                        seed = 0x544F5042,
+                        isDarkKey = glassIsDark,
+                    )
+                }
             }
             .then(
                 if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {

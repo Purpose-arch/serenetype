@@ -78,6 +78,7 @@ import com.serenetype.keyboard.data.BottomBackdropType
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.OneHandedMode
+import com.serenetype.keyboard.data.SnowLayerMode
 import com.serenetype.keyboard.data.imeFullWidthLabel
 import com.serenetype.keyboard.data.floatingCenterLabel
 import com.serenetype.keyboard.data.floatingDockLabel
@@ -283,12 +284,15 @@ internal fun FloatingKeyboardContainer(
                 if (showBottomStrip || isFloating) {
                     Modifier.border(config.cardBorderWidthDp.coerceIn(0.5f, 3.0f).dp, cardRimBrush, cardShape)
                 } else {
+                    val rimStrokePx = with(densityForFloat) { config.cardBorderWidthDp.coerceIn(0.5f, 3.0f).dp.toPx() }
+                    val rimPath = remember { Path() }
+                    val rimStroke = remember(rimStrokePx) { Stroke(width = rimStrokePx, cap = StrokeCap.Butt) }
                     Modifier.drawWithContent {
                         drawContent()
-                        val strokePx = config.cardBorderWidthDp.coerceIn(0.5f, 3.0f).dp.toPx()
-                        val half = strokePx * 0.5f
+                        val half = rimStrokePx * 0.5f
                         val r = cardRadiusPx.coerceAtMost(minOf(size.width, size.height) * 0.5f)
-                        val rimPath = Path().apply {
+                        rimPath.rewind()
+                        rimPath.apply {
                             moveTo(half, size.height)
                             lineTo(half, r)
                             if (r > 0.5f) {
@@ -317,7 +321,7 @@ internal fun FloatingKeyboardContainer(
                         drawPath(
                             path = rimPath,
                             brush = cardRimBrush,
-                            style = Stroke(width = strokePx, cap = StrokeCap.Butt),
+                            style = rimStroke,
                         )
                     }
                 }
@@ -327,6 +331,12 @@ internal fun FloatingKeyboardContainer(
     val useRealLiquidGlass = config.realLiquidGlassEnabled && config.cardBackdropType != BottomBackdropType.NONE
     val backdropState = if (useRealLiquidGlass) rememberLiquidGlassBackdropState() else null
     val cardIsDark = palette.keyBackground.luminance() < 0.48f
+    val snowfallState = rememberKeyboardSnowfallState(
+        enabled = config.snowfallEnabled,
+        layerMode = config.snowfallLayer,
+        speed = config.snowfallSpeed,
+        directionDeg = config.snowfallDirectionDeg,
+    )
 
     Box(modifier = cardModifier) {
         if (config.cardBackdropType != BottomBackdropType.NONE) {
@@ -376,6 +386,14 @@ internal fun FloatingKeyboardContainer(
                     }
                 }
             }
+        }
+        if (config.snowfallEnabled && (config.snowfallLayer == SnowLayerMode.BACKGROUND || config.snowfallLayer == SnowLayerMode.BOTH)) {
+            KeyboardSnowfallCanvas(
+                state = snowfallState,
+                plane = SnowfallPlane.BACKGROUND,
+                isLightSurface = !cardIsDark,
+                modifier = Modifier.matchParentSize(),
+            )
         }
         CompositionLocalProvider(LocalLiquidGlassBackdrop provides backdropState) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -561,6 +579,15 @@ internal fun FloatingKeyboardContainer(
                 }
             }
         }
+        }
+
+        if (config.snowfallEnabled && (config.snowfallLayer == SnowLayerMode.FOREGROUND || config.snowfallLayer == SnowLayerMode.BOTH)) {
+            KeyboardSnowfallCanvas(
+                state = snowfallState,
+                plane = SnowfallPlane.FOREGROUND,
+                isLightSurface = !cardIsDark,
+                modifier = Modifier.matchParentSize(),
+            )
         }
 
         if (isFloating) {

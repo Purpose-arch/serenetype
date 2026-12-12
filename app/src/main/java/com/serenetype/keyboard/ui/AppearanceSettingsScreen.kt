@@ -394,6 +394,10 @@ internal fun AppearanceSettingsScreen(
         }
 
         item {
+            WinterSnowSettingsSection(config = config, repository = repository)
+        }
+
+        item {
             val resolvedLang = AppLocaleManager.resolveCode(config.appLanguage)
             val currentLabel = if (config.appLanguage == AppLocaleManager.SYSTEM_CODE) {
                 "${s.langSystem} (${AppLocaleManager.displayNameFor(resolvedLang, s)})"

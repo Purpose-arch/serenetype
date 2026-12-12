@@ -212,6 +212,18 @@ internal fun Sym123KeyCap(
                         outline = outline,
                         isPressed = pressed,
                     )
+                    if (config.keySnowCapsEnabled) {
+                        val rPx = radius.toPx()
+                        KeySnowCapRenderer.drawSnowCap(
+                            drawScope = this,
+                            width = size.width,
+                            height = size.height,
+                            topLeftRadiusPx = rPx,
+                            topRightRadiusPx = rPx,
+                            seed = label.hashCode() xor 0x313233,
+                            isDarkKey = glassIsDark,
+                        )
+                    }
                 }
                 .then(
                     if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {

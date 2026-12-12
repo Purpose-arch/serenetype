@@ -458,6 +458,19 @@ internal fun KeyRowsGrid(
                                         style = gridBorderStroke
                                     )
                                 }
+                                if (config.keySnowCapsEnabled) {
+                                    KeySnowCapRenderer.drawSnowCap(
+                                        drawScope = this,
+                                        left = left,
+                                        top = top,
+                                        width = sz.width,
+                                        height = sz.height,
+                                        topLeftRadiusPx = cornerPx,
+                                        topRightRadiusPx = cornerPx,
+                                        seed = keyId.hashCode(),
+                                        isDarkKey = glassIsDark,
+                                    )
+                                }
                                 val layouts = labelLayouts[keyId]
                                 if (layouts != null) {
                                     val mainLayout = layouts.first
@@ -566,6 +579,19 @@ internal fun KeyRowsGrid(
                                             style = gridBorderStroke
                                         )
                                     }
+                                }
+                                if (config.keySnowCapsEnabled) {
+                                    KeySnowCapRenderer.drawSnowCap(
+                                        drawScope = this,
+                                        left = left,
+                                        top = top,
+                                        width = sz.width,
+                                        height = sz.height,
+                                        topLeftRadiusPx = cornerPx,
+                                        topRightRadiusPx = cornerPx,
+                                        seed = e.key.hashCode(),
+                                        isDarkKey = glassIsDark,
+                                    )
                                 }
                                 val layouts = labelLayouts[e.key]
                                 if (layouts != null) {

@@ -269,6 +269,17 @@ internal fun CharKeyCap(
                                     )
                                 }
                             }
+                            if (config.keySnowCapsEnabled) {
+                                KeySnowCapRenderer.drawSnowCap(
+                                    drawScope = this,
+                                    width = size.width,
+                                    height = size.height,
+                                    topLeftRadiusPx = radiusPx,
+                                    topRightRadiusPx = radiusPx,
+                                    seed = label.hashCode(),
+                                    isDarkKey = glassIsDark,
+                                )
+                            }
                         }
                     } else Modifier
                 )

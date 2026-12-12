@@ -31,6 +31,9 @@ import com.serenetype.keyboard.data.syncConcentricLabel
 import com.serenetype.keyboard.data.themeBrightnessTitle
 import com.serenetype.keyboard.data.topStripSectionTitle
 import com.serenetype.keyboard.data.visualDetailsTitle
+import com.serenetype.keyboard.data.winterSnowTitle
+import com.serenetype.keyboard.data.snowfallTitle
+import com.serenetype.keyboard.data.keySnowCapsTitle
 
 internal data class SettingsSearchItem(
     val id: String,
@@ -89,6 +92,9 @@ internal fun buildSettingsSearchIndex(
     SettingsSearchItem("key_opacity", s.keyOpacityLabel(), SettingsRoute.APPEARANCE, Icons.Rounded.Tune, "key transparency opacity alpha glass прозрачность клавиш стекло"),
     SettingsSearchItem("card_backdrop", s.cardBackdropTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.Tune, "keyboard wallpaper live background photo image video gif color dim обои клавиатуры живые обои фон фото видео гиф"),
     SettingsSearchItem("glide_trail", s.glideTrailAppearanceTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.Gesture, "glide trail swipe particles emoji symbols line след свайпа частицы эмодзи символы линия"),
+    SettingsSearchItem("winter_snow", s.winterSnowTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "winter new year snow snowfall flakes wind speed key caps новогодний снег снежинки ветер скорость шапочки на клавишах новорічний сніг"),
+    SettingsSearchItem("snowfall", s.snowfallTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "falling snow background foreground layer direction speed падающий снег передний задний план направление скорость"),
+    SettingsSearchItem("key_snow_caps", s.keySnowCapsTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "snow on keys caps winter снег на клавишах кнопках шапочки сніг на клавішах"),
     SettingsSearchItem("bottom_strip", s.bottomStripSectionTitle(), SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "bottom strip backdrop wallpaper photo image video gif color нижняя область фон фото видео гиф цвет"),
     SettingsSearchItem("top_strip", s.topStripSectionTitle(), SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "top strip backdrop wallpaper photo image video gif color верхняя область фон фото видео гиф цвет"),
 

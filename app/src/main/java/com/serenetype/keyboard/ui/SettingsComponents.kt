@@ -39,6 +39,13 @@ import com.serenetype.keyboard.data.dictDisabledLabel
 import com.serenetype.keyboard.ime.KeyboardIcons
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
+import com.serenetype.keyboard.data.SnowLayerMode
+import com.serenetype.keyboard.ime.KeySnowCapRenderer
+import com.serenetype.keyboard.ime.KeyboardSnowfallCanvas
+import com.serenetype.keyboard.ime.SnowfallPlane
+import com.serenetype.keyboard.ime.rememberKeyboardSnowfallState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.luminance
 
 @Composable
 internal fun KeyboardMiniPreview(
@@ -96,11 +103,19 @@ internal fun KeyboardMiniPreview(
     }
     val isSplitPreview = config.oneHandedMode == OneHandedMode.OFF && config.splitKeyboardMode == SplitKeyboardMode.ON
 
+    val miniSnowState = rememberKeyboardSnowfallState(
+        enabled = config.snowfallEnabled,
+        layerMode = config.snowfallLayer,
+        speed = config.snowfallSpeed,
+        directionDeg = config.snowfallDirectionDeg,
+    )
+    val miniIsDark = palette.keyBackground.luminance() < 0.48f
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = previewAlignment
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth(cardWidthFraction)
                 .clip(previewShape)
@@ -110,6 +125,18 @@ internal fun KeyboardMiniPreview(
                         Modifier.border(config.cardBorderWidthDp.coerceIn(0.5f, 2.5f).dp, borderCol, previewShape)
                     } else Modifier
                 )
+        ) {
+            if (config.snowfallEnabled && (config.snowfallLayer == SnowLayerMode.BACKGROUND || config.snowfallLayer == SnowLayerMode.BOTH)) {
+                KeyboardSnowfallCanvas(
+                    state = miniSnowState,
+                    plane = SnowfallPlane.BACKGROUND,
+                    isLightSurface = !miniIsDark,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
                 .padding(horizontal = miniPad.dp, vertical = miniPad.dp),
             verticalArrangement = Arrangement.spacedBy(vGap),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -133,6 +160,22 @@ internal fun KeyboardMiniPreview(
                                 .height(22.dp)
                                 .clip(btnShape)
                                 .background(funcBg)
+                                .drawWithContent {
+                                    drawContent()
+                                    if (config.keySnowCapsEnabled) {
+                                        val tl = (if (idx == 0) miniConcentric else miniTopBase).dp.toPx()
+                                        val tr = (if (idx == previewBtns.lastIndex) miniConcentric else miniTopBase).dp.toPx()
+                                        KeySnowCapRenderer.drawSnowCap(
+                                            drawScope = this,
+                                            width = size.width,
+                                            height = size.height,
+                                            topLeftRadiusPx = tl,
+                                            topRightRadiusPx = tr,
+                                            seed = btnId.hashCode(),
+                                            isDarkKey = miniIsDark,
+                                        )
+                                    }
+                                }
                                 .then(
                                     if (showBorder) Modifier.border(0.75.dp, palette.keyBorder, btnShape)
                                     else Modifier
@@ -176,6 +219,20 @@ internal fun KeyboardMiniPreview(
                             )
                             .clip(RoundedCornerShape(keyRadius))
                             .background(keyBg)
+                            .drawWithContent {
+                                drawContent()
+                                if (config.keySnowCapsEnabled) {
+                                    KeySnowCapRenderer.drawSnowCap(
+                                        drawScope = this,
+                                        width = size.width,
+                                        height = size.height,
+                                        topLeftRadiusPx = keyRadius.toPx(),
+                                        topRightRadiusPx = keyRadius.toPx(),
+                                        seed = k.hashCode(),
+                                        isDarkKey = miniIsDark,
+                                    )
+                                }
+                            }
                             .then(
                                 if (showBorder) {
                                     Modifier.border(0.75.dp, palette.keyBorder, RoundedCornerShape(keyRadius))
@@ -204,6 +261,20 @@ internal fun KeyboardMiniPreview(
                             )
                             .clip(RoundedCornerShape(keyRadius))
                             .background(keyBg)
+                            .drawWithContent {
+                                drawContent()
+                                if (config.keySnowCapsEnabled) {
+                                    KeySnowCapRenderer.drawSnowCap(
+                                        drawScope = this,
+                                        width = size.width,
+                                        height = size.height,
+                                        topLeftRadiusPx = keyRadius.toPx(),
+                                        topRightRadiusPx = keyRadius.toPx(),
+                                        seed = k.hashCode(),
+                                        isDarkKey = miniIsDark,
+                                    )
+                                }
+                            }
                             .then(
                                 if (showBorder) {
                                     Modifier.border(0.75.dp, palette.keyBorder, RoundedCornerShape(keyRadius))
@@ -224,7 +295,21 @@ internal fun KeyboardMiniPreview(
                         .weight(1.4f)
                         .height(30.dp)
                         .clip(RoundedCornerShape(funcRadius))
-                        .background(funcBg),
+                        .background(funcBg)
+                        .drawWithContent {
+                            drawContent()
+                            if (config.keySnowCapsEnabled) {
+                                KeySnowCapRenderer.drawSnowCap(
+                                    drawScope = this,
+                                    width = size.width,
+                                    height = size.height,
+                                    topLeftRadiusPx = funcRadius.toPx(),
+                                    topRightRadiusPx = funcRadius.toPx(),
+                                    seed = 0x313233,
+                                    isDarkKey = miniIsDark,
+                                )
+                            }
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Text("123", color = palette.keyText, fontSize = 11.sp, fontWeight = FontWeight.Medium)
@@ -235,6 +320,20 @@ internal fun KeyboardMiniPreview(
                         .height(30.dp)
                         .clip(RoundedCornerShape(keyRadius))
                         .background(keyBg)
+                        .drawWithContent {
+                            drawContent()
+                            if (config.keySnowCapsEnabled) {
+                                KeySnowCapRenderer.drawSnowCap(
+                                    drawScope = this,
+                                    width = size.width,
+                                    height = size.height,
+                                    topLeftRadiusPx = keyRadius.toPx(),
+                                    topRightRadiusPx = keyRadius.toPx(),
+                                    seed = 0x53504143,
+                                    isDarkKey = miniIsDark,
+                                )
+                            }
+                        }
                         .then(
                             if (showBorder) {
                                 Modifier.border(0.75.dp, palette.keyBorder, RoundedCornerShape(keyRadius))
@@ -252,7 +351,21 @@ internal fun KeyboardMiniPreview(
                         .weight(1.65f)
                         .height(30.dp)
                         .clip(RoundedCornerShape(funcRadius))
-                        .background(accentBg),
+                        .background(accentBg)
+                        .drawWithContent {
+                            drawContent()
+                            if (config.keySnowCapsEnabled) {
+                                KeySnowCapRenderer.drawSnowCap(
+                                    drawScope = this,
+                                    width = size.width,
+                                    height = size.height,
+                                    topLeftRadiusPx = funcRadius.toPx(),
+                                    topRightRadiusPx = funcRadius.toPx(),
+                                    seed = 0x454E5452,
+                                    isDarkKey = miniIsDark,
+                                )
+                            }
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -271,6 +384,15 @@ internal fun KeyboardMiniPreview(
                         .height(3.dp)
                         .clip(CircleShape)
                         .background(palette.secondaryText.copy(alpha = 0.5f))
+                )
+            }
+        }
+            if (config.snowfallEnabled && (config.snowfallLayer == SnowLayerMode.FOREGROUND || config.snowfallLayer == SnowLayerMode.BOTH)) {
+                KeyboardSnowfallCanvas(
+                    state = miniSnowState,
+                    plane = SnowfallPlane.FOREGROUND,
+                    isLightSurface = !miniIsDark,
+                    modifier = Modifier.matchParentSize(),
                 )
             }
         }
