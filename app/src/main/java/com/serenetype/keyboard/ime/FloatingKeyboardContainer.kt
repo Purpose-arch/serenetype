@@ -132,6 +132,10 @@ internal fun FloatingKeyboardContainer(
     var cardSizePx by remember { mutableStateOf(Size.Zero) }
     var dragVelX by remember { mutableFloatStateOf(0f) }
     var dragVelY by remember { mutableFloatStateOf(0f) }
+
+    val statusTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value
+    val effectiveHeightDp = if (rootHeightPx > 0f) with(densityForFloat) { rootHeightPx.toDp().value } else screenHeightDp.toFloat()
+    val animEnabled = config.animPreset != AnimationPreset.OFF
     val animDragVelX by animateFloatAsState(
         targetValue = if (isDraggingFloating) dragVelX else 0f,
         animationSpec = if (animEnabled) SereneMotion.AppleSnappy else tween(0),
@@ -142,10 +146,6 @@ internal fun FloatingKeyboardContainer(
         animationSpec = if (animEnabled) SereneMotion.AppleSnappy else tween(0),
         label = "FloatingGlassVelY",
     )
-
-    val statusTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value
-    val effectiveHeightDp = if (rootHeightPx > 0f) with(densityForFloat) { rootHeightPx.toDp().value } else screenHeightDp.toFloat()
-    val animEnabled = config.animPreset != AnimationPreset.OFF
     val minFloatingWidthDp = minOf(240f, screenWidthDp * 0.68f)
     val floatingCardWidthDp = (screenWidthDp * config.floatingWidthFraction).coerceIn(minFloatingWidthDp, screenWidthDp * 0.96f)
     val cardHeightDp = with(densityForFloat) { floatingCardHeightPx.toDp().value }.coerceAtLeast(220f)

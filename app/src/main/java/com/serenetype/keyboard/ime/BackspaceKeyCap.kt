@@ -155,7 +155,7 @@ internal fun BackspaceKeyCap(
                             .liquidGlassLens(
                                 backdropState = backdropState,
                                 enabled = true,
-                                cornerRadiusDp = cornerRadiusDp.dp,
+                                cornerRadiusDp = radius,
                                 isDark = glassIsDark,
                                 tintColor = bgState.value,
                                 refractionHeightDp = 11.dp,

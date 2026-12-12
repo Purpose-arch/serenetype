@@ -184,7 +184,7 @@ internal fun Sym123KeyCap(
                             .liquidGlassLens(
                                 backdropState = backdropState,
                                 enabled = true,
-                                cornerRadiusDp = cornerRadiusDp.dp,
+                                cornerRadiusDp = radius,
                                 isDark = glassIsDark,
                                 tintColor = bg,
                                 refractionHeightDp = 11.dp,

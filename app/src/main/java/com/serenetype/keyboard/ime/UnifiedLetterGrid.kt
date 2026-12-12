@@ -245,6 +245,21 @@ internal fun KeyRowsGrid(
     val latestGlideActive by rememberUpdatedState(useUnifiedGrid && glideAvailable && config.glideTypingEnabled && config.activeLanguage != "zh")
     val latestOnGlideSwipe by rememberUpdatedState(onGlideSwipe)
 
+    val glassClipPath = remember { Path() }
+    val graphicsContext = LocalGraphicsContext.current
+    val backdropState = LocalLiquidGlassBackdrop.current
+    val useRealGlass = config.realLiquidGlassEnabled && backdropState != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val glassIsDark = palette.keyBackground.luminance() < 0.48f
+    val glassRefrHPx = remember(density) { with(density) { 11.dp.toPx() } }
+    val glassClarity = config.liquidGlassTransparency.coerceIn(0f, 1f)
+    val glassRefrScale = 0.72f + 0.48f * glassClarity
+    val glassRefrAmtPx = remember(density, glassRefrScale) { with(density) { 22.dp.toPx() * glassRefrScale } }
+    val glassPressedRefrAmtPx = remember(density, glassRefrScale) { with(density) { 30.dp.toPx() * glassRefrScale } }
+    val keyGlassLayers = remember(keyDetector) { HashMap<String, GraphicsLayer>(40) }
+    val keyGlassControllers = remember(keyDetector) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) HashMap<String, LiquidGlassShaderController>(40) else HashMap()
+    }
+
     DisposableEffect(keyDetector) {
         onDispose {
             keyGlassLayers.values.forEach { graphicsContext.releaseGraphicsLayer(it) }
@@ -274,20 +289,7 @@ internal fun KeyRowsGrid(
     val cornerPx = remember(density, config.cornerRadiusDp) { with(density) { config.cornerRadiusDp.dp.toPx() } }
     val shadowOffsetPx = remember(density) { with(density) { 1.5.dp.toPx() } }
     val shadowScratchPath = remember { Path() }
-    val glassClipPath = remember { Path() }
-    val graphicsContext = LocalGraphicsContext.current
-    val backdropState = LocalLiquidGlassBackdrop.current
-    val useRealGlass = config.realLiquidGlassEnabled && backdropState != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    val glassIsDark = palette.keyBackground.luminance() < 0.48f
-    val glassRefrHPx = remember(density) { with(density) { 11.dp.toPx() } }
-    val glassClarity = config.liquidGlassTransparency.coerceIn(0f, 1f)
-    val glassRefrScale = 0.72f + 0.48f * glassClarity
-    val glassRefrAmtPx = remember(density, glassRefrScale) { with(density) { 22.dp.toPx() * glassRefrScale } }
-    val glassPressedRefrAmtPx = remember(density, glassRefrScale) { with(density) { 30.dp.toPx() * glassRefrScale } }
-    val keyGlassLayers = remember(keyDetector) { HashMap<String, GraphicsLayer>(40) }
-    val keyGlassControllers = remember(keyDetector) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) HashMap<String, LiquidGlassShaderController>(40) else HashMap()
-    }
+
     val borderWidthPx = remember(density) { with(density) { 0.75.dp.toPx() } }
     val gridCornerRad = remember(cornerPx) { CornerRadius(cornerPx, cornerPx) }
     val gridBorderStroke = remember(borderWidthPx) { Stroke(width = borderWidthPx) }

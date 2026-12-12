@@ -70,6 +70,9 @@ import com.serenetype.keyboard.gesture.KeyGeometry
 import com.serenetype.keyboard.input.TypingTimeRecorder
 import com.serenetype.keyboard.data.floatingDockLabel
 import com.serenetype.keyboard.theme.KeyboardPalette
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.luminance
 import com.serenetype.keyboard.theme.KeyboardThemeEngine
 import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropModifier
 import com.serenetype.keyboard.theme.SereneMotion
