@@ -1,119 +1,12 @@
 package com.serenetype.keyboard.nlp
 
+import com.serenetype.keyboard.nlp.MorphologyTables.Pos
+
 /**
  * POS-aware morphological analyzer for Russian, Ukrainian, and English.
- * - Recognizes valid inflected forms (conjugations, declensions, participles,
- *   -ова-/-ева- stems, and Slavic consonant/fleeting-vowel alternations) so
- *   autocorrect never overrides valid grammar.
- * - Generates POS-consistent inflected correction candidates ranked by
- *   real-dictionary verification and edit proximity.
+ * - Recognizes valid inflected forms (conjugations, declensions, participles).
  */
 internal object MorphologyEngine {
-
-    private enum class Pos { VERB, NOUN, ADJ }
-
-    // --- Russian POS-separated paradigms ---
-    private val RU_VERB_ENDINGS_CONJ1 = arrayOf(
-        "оваться", "еваться", "иваться", "ываться",
-        "ешься", "ёшься", "ется", "ётся", "емся", "ёмся", "етесь", "ётесь", "утся", "ются",
-        "аться", "яться", "еться", "уться", "ться",
-        "алась", "алось", "ались", "ялась", "ялось", "ялись", "елась", "елось", "елись", "улась", "улось", "улись",
-        "ался", "ялся", "елся", "улся",
-        "ющего", "ющему", "ющем", "ющую", "ющие", "ющих", "ющими", "ющий", "ющая", "ющее",
-        "вшего", "вшему", "вшем", "вшую", "вшие", "вших", "вшими", "вший", "вшая", "вшее",
-        "вшись", "вши",
-        "айте", "яйте", "уйте", "ейте",
-        "ешь", "ёшь", "ете", "ёте",
-        "ала", "ало", "али", "яла", "яло", "яли", "ела", "ело", "ели", "ула", "уло", "ули",
-        "ать", "ять", "еть", "уть", "оть", "ыть",
-        "усь", "юсь", "ет", "ёт", "ем", "ём", "ут", "ют", "ал", "ял", "ел", "ул",
-        "ай", "яй", "уй", "ей", "у", "ю", "в"
-    )
-
-    private val RU_VERB_ENDINGS_CONJ2 = arrayOf(
-        "ишься", "ится", "имся", "итесь", "ятся", "атся",
-        "илась", "илось", "ились", "ился", "иться",
-        "ящего", "ящей", "ящие", "ящих", "ящий", "ящая", "ящее",
-        "ащего", "ащей", "ащие", "ащих", "ащий", "ащая", "ащее",
-        "ившего", "ившей", "ившие", "ивших", "ивший", "ившая", "ившее",
-        "ившись", "ивши",
-        "ишь", "ите", "ила", "ило", "или", "ить",
-        "юсь", "усь", "ит", "им", "ят", "ат", "ил", "ись", "ю", "у", "и", "ив"
-    )
-
-    private val RU_VERB_BASE_CONJ1 = arrayOf("ать", "ять", "еть", "уть", "оть", "ыть", "аться", "яться", "еться", "уться", "ть", "ться")
-    private val RU_VERB_BASE_CONJ2 = arrayOf("ить", "иться", "еть", "еться")
-
-    private val RU_ADJ_ENDINGS = arrayOf(
-        "ого", "его", "ому", "ему", "ыми", "ими", "ых", "их",
-        "ый", "ий", "ой", "ая", "яя", "ое", "ее", "ые", "ие", "ую", "юю", "ым", "им", "ом", "ем", "ей"
-    )
-    private val RU_ADJ_BASES = arrayOf("ый", "ий", "ой", "ая", "яя", "ое", "ее", "ые", "ие")
-
-    private val RU_NOUN_ENDINGS = arrayOf(
-        "остью", "ости", "ость",
-        "ением", "ения", "ению", "ении", "ение",
-        "анием", "ания", "анию", "ании", "ание",
-        "иями", "иям", "иях", "ием", "ии", "ию", "ия", "ие",
-        "ями", "ами", "ьем", "ьём", "ью",
-        "ов", "ев", "ёв", "ей", "ой", "ёй", "ом", "ем", "ём",
-        "ам", "ям", "ах", "ях",
-        "а", "я", "у", "ю", "е", "о", "ы", "и", "ь", "й"
-    )
-    private val RU_NOUN_BASES = arrayOf("", "а", "я", "о", "е", "ь", "й", "ия", "ие")
-
-    private val RU_VELAR_SIBILANT = setOf('г', 'к', 'х', 'ж', 'ш', 'ч', 'щ')
-
-    // Consonant mutation table for Russian 1sg/present verb stems (stemTail -> baseTail)
-    private val RU_CONSONANT_ALTERNATIONS = arrayOf(
-        "ж" to "з", "ж" to "д", "ж" to "г",
-        "ш" to "с", "ш" to "х",
-        "ч" to "т", "ч" to "к",
-        "щ" to "ст", "щ" to "ск", "щ" to "т",
-        "бл" to "б", "пл" to "п", "вл" to "в", "мл" to "м", "фл" to "ф"
-    )
-
-    private val RU_CONJ2_EXCEPTIONS = setOf(
-        "видеть", "смотреть", "обидеть", "ненавидеть", "зависеть", "терпеть", "вертеть",
-        "держать", "слышать", "дышать", "гнать", "лежать", "стоять", "молчать", "кричать",
-        "спать", "сидеть", "бояться"
-    )
-
-    // --- Ukrainian POS-separated paradigms ---
-    private val UK_VERB_ENDINGS = arrayOf(
-        "уватися", "юватися", "овувати",
-        "єшся", "ешся", "ишся", "їшся", "ється", "иться", "їться",
-        "ємося", "емося", "имося", "їмося", "єтеся", "етеся", "итеся", "їтеся",
-        "уться", "ються", "аться", "яться", "тися", "ться",
-        "лася", "лося", "лися", "вся",
-        "ємо", "емо", "имо", "їмо", "єте", "ете", "ите", "їте",
-        "уть", "ють", "ать", "ять", "ати", "яти", "ити", "іти", "ути",
-        "єш", "еш", "иш", "їш", "ить", "їть", "ла", "ло", "ли", "ти",
-        "усь", "юсь", "є", "е", "у", "ю", "в"
-    )
-    private val UK_VERB_BASES = arrayOf("ати", "яти", "ити", "іти", "ути", "ти", "атися", "ятися", "итися", "тися")
-
-    private val UK_ADJ_ENDINGS = arrayOf(
-        "ього", "ого", "ьому", "ому", "ими", "іми", "их", "іх", "ої", "єї",
-        "ий", "ій", "а", "я", "е", "є", "у", "ю", "им", "ім", "і"
-    )
-    private val UK_ADJ_BASES = arrayOf("ий", "ій", "а", "я", "е", "є")
-
-    private val UK_NOUN_ENDINGS = arrayOf(
-        "ністю", "ності", "ність", "анням", "ання", "енням", "ення", "інням", "іння",
-        "ові", "еві", "єві", "ями", "ами", "іями", "іям", "іях",
-        "ів", "їв", "ей", "ою", "ею", "єю", "ом", "ем", "єм",
-        "ам", "ям", "ах", "ях",
-        "а", "я", "у", "ю", "е", "є", "о", "и", "і", "ї", "ь", "й"
-    )
-    private val UK_NOUN_BASES = arrayOf("", "а", "я", "о", "е", "ь", "й", "ія", "іє")
-
-    // --- English ---
-    private val EN_INFLECTION_SUFFIXES = arrayOf(
-        "ings", "ness", "ment", "less", "able", "ible", "ful",
-        "ing", "ies", "ied", "ier", "iest", "ily", "ers", "est", "er", "ed", "es", "ly", "s"
-    )
-
     fun isKnownInflection(lowerWord: String, lang: String, dict: BinaryDict): Boolean {
         if (lowerWord.length < 4) return false
         return when (lang) {
@@ -132,44 +25,44 @@ internal object MorphologyEngine {
 
     private fun isKnownRussianInflection(word: String, dict: BinaryDict): Boolean {
         // 1. Verb conjugations (conj1 & conj2)
-        for (suf in RU_VERB_ENDINGS_CONJ1) {
+        for (suf in MorphologyTables.RU_VERB_ENDINGS_CONJ1) {
             if (word.length - suf.length < 2 || !word.endsWith(suf)) continue
             val stem = word.substring(0, word.length - suf.length)
             val reqFreq = if (stem.length <= 3) 350 else 140
-            if (hasBase(stem, RU_VERB_BASE_CONJ1, dict, minFreq = reqFreq)) return true
+            if (hasBase(stem, MorphologyTables.RU_VERB_BASE_CONJ1, dict, minFreq = reqFreq)) return true
             // -ова-/-ева- -> -у-/-ю- (e.g. пользуюсь -> пользоваться, рисую -> рисовать)
             if (stem.endsWith("у") || stem.endsWith("ю")) {
                 val ovaBase = stem.dropLast(1) + "ова"
                 val evaBase = stem.dropLast(1) + "ева"
-                if (hasBase(ovaBase, RU_VERB_BASE_CONJ1, dict, 140) ||
-                    hasBase(evaBase, RU_VERB_BASE_CONJ1, dict, 140)
+                if (hasBase(ovaBase, MorphologyTables.RU_VERB_BASE_CONJ1, dict, 140) ||
+                    hasBase(evaBase, MorphologyTables.RU_VERB_BASE_CONJ1, dict, 140)
                 ) return true
             }
             // Consonant alternations in present/future stem (пишу -> писать, скажу -> сказать)
-            if (checkAlternationBase(stem, RU_VERB_BASE_CONJ1, dict)) return true
+            if (checkAlternationBase(stem, MorphologyTables.RU_VERB_BASE_CONJ1, dict)) return true
         }
-        for (suf in RU_VERB_ENDINGS_CONJ2) {
+        for (suf in MorphologyTables.RU_VERB_ENDINGS_CONJ2) {
             if (word.length - suf.length < 2 || !word.endsWith(suf)) continue
             val stem = word.substring(0, word.length - suf.length)
             val reqFreq = if (stem.length <= 3) 350 else 140
-            if (hasBase(stem, RU_VERB_BASE_CONJ2, dict, minFreq = reqFreq)) return true
-            if (checkAlternationBase(stem, RU_VERB_BASE_CONJ2, dict)) return true
+            if (hasBase(stem, MorphologyTables.RU_VERB_BASE_CONJ2, dict, minFreq = reqFreq)) return true
+            if (checkAlternationBase(stem, MorphologyTables.RU_VERB_BASE_CONJ2, dict)) return true
         }
 
         // 2. Adjectives
-        for (suf in RU_ADJ_ENDINGS) {
+        for (suf in MorphologyTables.RU_ADJ_ENDINGS) {
             if (word.length - suf.length < 3 || !word.endsWith(suf)) continue
             val stem = word.substring(0, word.length - suf.length)
             val reqFreq = if (stem.length <= 3) 350 else 140
-            if (hasBase(stem, RU_ADJ_BASES, dict, minFreq = reqFreq)) return true
+            if (hasBase(stem, MorphologyTables.RU_ADJ_BASES, dict, minFreq = reqFreq)) return true
         }
 
         // 3. Nouns (including fleeting vowel stems: дня -> день, сна -> сон, окон -> окно)
-        for (suf in RU_NOUN_ENDINGS) {
+        for (suf in MorphologyTables.RU_NOUN_ENDINGS) {
             if (word.length - suf.length < 2 || !word.endsWith(suf)) continue
             val stem = word.substring(0, word.length - suf.length)
             val reqFreq = if (stem.length <= 3) 400 else 160
-            if (stem.length >= 3 && hasBase(stem, RU_NOUN_BASES, dict, minFreq = reqFreq)) return true
+            if (stem.length >= 3 && hasBase(stem, MorphologyTables.RU_NOUN_BASES, dict, minFreq = reqFreq)) return true
             if (stem.length >= 2) {
                 val fleetFreq = if (stem.length <= 2) 220 else 140
                 val last = stem.last()
@@ -188,25 +81,25 @@ internal object MorphologyEngine {
     }
 
     private fun isKnownUkrainianInflection(word: String, dict: BinaryDict): Boolean {
-        for (suf in UK_VERB_ENDINGS) {
+        for (suf in MorphologyTables.UK_VERB_ENDINGS) {
             if (word.length - suf.length < 2 || !word.endsWith(suf)) continue
             val stem = word.substring(0, word.length - suf.length)
-            if (hasBase(stem, UK_VERB_BASES, dict, minFreq = 50)) return true
+            if (hasBase(stem, MorphologyTables.UK_VERB_BASES, dict, minFreq = 50)) return true
             if (stem.endsWith("у") || stem.endsWith("ю")) {
                 val uva = stem.dropLast(1) + "ува"
                 val yuva = stem.dropLast(1) + "юва"
-                if (hasBase(uva, UK_VERB_BASES, dict, 50) || hasBase(yuva, UK_VERB_BASES, dict, 50)) return true
+                if (hasBase(uva, MorphologyTables.UK_VERB_BASES, dict, 50) || hasBase(yuva, MorphologyTables.UK_VERB_BASES, dict, 50)) return true
             }
         }
-        for (suf in UK_ADJ_ENDINGS) {
+        for (suf in MorphologyTables.UK_ADJ_ENDINGS) {
             if (word.length - suf.length < 3 || !word.endsWith(suf)) continue
             val stem = word.substring(0, word.length - suf.length)
-            if (hasBase(stem, UK_ADJ_BASES, dict, minFreq = 50)) return true
+            if (hasBase(stem, MorphologyTables.UK_ADJ_BASES, dict, minFreq = 50)) return true
         }
-        for (suf in UK_NOUN_ENDINGS) {
+        for (suf in MorphologyTables.UK_NOUN_ENDINGS) {
             if (word.length - suf.length < 3 || !word.endsWith(suf)) continue
             val stem = word.substring(0, word.length - suf.length)
-            if (hasBase(stem, UK_NOUN_BASES, dict, minFreq = 50)) return true
+            if (hasBase(stem, MorphologyTables.UK_NOUN_BASES, dict, minFreq = 50)) return true
         }
         return false
     }
@@ -220,7 +113,7 @@ internal object MorphologyEngine {
     }
 
     private fun checkAlternationBase(stem: String, baseEndings: Array<String>, dict: BinaryDict): Boolean {
-        for ((altTail, origTail) in RU_CONSONANT_ALTERNATIONS) {
+        for ((altTail, origTail) in MorphologyTables.RU_CONSONANT_ALTERNATIONS) {
             if (stem.endsWith(altTail) && stem.length > altTail.length) {
                 val altStem = stem.substring(0, stem.length - altTail.length) + origTail
                 if (hasBase(altStem, baseEndings, dict, 60)) return true
@@ -230,7 +123,7 @@ internal object MorphologyEngine {
     }
 
     private fun checkEnglishInflection(word: String, dict: BinaryDict): Boolean {
-        for (suf in EN_INFLECTION_SUFFIXES) {
+        for (suf in MorphologyTables.EN_INFLECTION_SUFFIXES) {
             if (word.length - suf.length < 2) continue
             if (!word.endsWith(suf)) continue
             val stem = word.substring(0, word.length - suf.length)
@@ -350,18 +243,18 @@ internal object MorphologyEngine {
             val typedTail = lowerWord.substring(lowerWord.length - tailLen)
 
             // Determine which POS bases actually exist for this stem
-            val verb1Freq = bestBaseFreq(stem, RU_VERB_BASE_CONJ1, dict)
-            val verb2Freq = bestBaseFreq(stem, RU_VERB_BASE_CONJ2, dict)
-            val adjFreq = bestBaseFreq(stem, RU_ADJ_BASES, dict)
-            val nounFreq = if (stem.length >= 3) bestBaseFreq(stem, RU_NOUN_BASES, dict) else 0
+            val verb1Freq = bestBaseFreq(stem, MorphologyTables.RU_VERB_BASE_CONJ1, dict)
+            val verb2Freq = bestBaseFreq(stem, MorphologyTables.RU_VERB_BASE_CONJ2, dict)
+            val adjFreq = bestBaseFreq(stem, MorphologyTables.RU_ADJ_BASES, dict)
+            val nounFreq = if (stem.length >= 3) bestBaseFreq(stem, MorphologyTables.RU_NOUN_BASES, dict) else 0
 
-            val isConj2Exception = RU_CONJ2_EXCEPTIONS.any { it.startsWith(stem) && it.length <= stem.length + 3 }
+            val isConj2Exception = MorphologyTables.RU_CONJ2_EXCEPTIONS.any { it.startsWith(stem) && it.length <= stem.length + 3 }
 
             fun collect(suffixes: Array<String>, baseFreq: Int, pos: Pos) {
                 if (baseFreq < 40) return
                 for (suf in suffixes) {
                     if (kotlin.math.abs(suf.length - typedTail.length) > 1 || suf == typedTail) continue
-                    if (pos == Pos.ADJ && stem.isNotEmpty() && stem.last() in RU_VELAR_SIBILANT && suf.startsWith("ы")) continue
+                    if (pos == Pos.ADJ && stem.isNotEmpty() && stem.last() in MorphologyTables.RU_VELAR_SIBILANT && suf.startsWith("ы")) continue
                     if (!isEditDistanceOne(typedTail, suf)) continue
                     val cand = stem + suf
                     if (isBlocked(cand)) continue
@@ -377,17 +270,17 @@ internal object MorphologyEngine {
                 }
             }
 
-            if (verb1Freq >= 40 && !isConj2Exception) collect(RU_VERB_ENDINGS_CONJ1, verb1Freq, Pos.VERB)
-            if (verb2Freq >= 40 || isConj2Exception) collect(RU_VERB_ENDINGS_CONJ2, maxOf(verb2Freq, verb1Freq), Pos.VERB)
-            if (adjFreq >= 40) collect(RU_ADJ_ENDINGS, adjFreq, Pos.ADJ)
-            if (nounFreq >= 40) collect(RU_NOUN_ENDINGS, nounFreq, Pos.NOUN)
+            if (verb1Freq >= 40 && !isConj2Exception) collect(MorphologyTables.RU_VERB_ENDINGS_CONJ1, verb1Freq, Pos.VERB)
+            if (verb2Freq >= 40 || isConj2Exception) collect(MorphologyTables.RU_VERB_ENDINGS_CONJ2, maxOf(verb2Freq, verb1Freq), Pos.VERB)
+            if (adjFreq >= 40) collect(MorphologyTables.RU_ADJ_ENDINGS, adjFreq, Pos.ADJ)
+            if (nounFreq >= 40) collect(MorphologyTables.RU_NOUN_ENDINGS, nounFreq, Pos.NOUN)
         }
 
         // Stem-typo inflection recovery: e.g. "нориальные" -> "нормальные", "оноайне" -> "онлайне"
         if (out.isEmpty() && lowerWord.length >= 6) {
-            tryStemFixInto(lowerWord, RU_ADJ_ENDINGS, arrayOf("ый", "ий", "ой"), dict, isBlocked, out)
-            if (out.isEmpty()) tryStemFixInto(lowerWord, RU_NOUN_ENDINGS, arrayOf("", "а", "я", "о", "е", "ь"), dict, isBlocked, out)
-            if (out.isEmpty()) tryStemFixInto(lowerWord, RU_VERB_ENDINGS_CONJ1, RU_VERB_BASE_CONJ1, dict, isBlocked, out)
+            tryStemFixInto(lowerWord, MorphologyTables.RU_ADJ_ENDINGS, arrayOf("ый", "ий", "ой"), dict, isBlocked, out)
+            if (out.isEmpty()) tryStemFixInto(lowerWord, MorphologyTables.RU_NOUN_ENDINGS, arrayOf("", "а", "я", "о", "е", "ь"), dict, isBlocked, out)
+            if (out.isEmpty()) tryStemFixInto(lowerWord, MorphologyTables.RU_VERB_ENDINGS_CONJ1, MorphologyTables.RU_VERB_BASE_CONJ1, dict, isBlocked, out)
         }
         return out.entries
             .sortedByDescending { it.value }
@@ -406,9 +299,9 @@ internal object MorphologyEngine {
         for (tailLen in 1..maxTail) {
             val stem = lowerWord.substring(0, lowerWord.length - tailLen)
             val typedTail = lowerWord.substring(lowerWord.length - tailLen)
-            val verbFreq = bestBaseFreq(stem, UK_VERB_BASES, dict)
-            val adjFreq = bestBaseFreq(stem, UK_ADJ_BASES, dict)
-            val nounFreq = if (stem.length >= 3) bestBaseFreq(stem, UK_NOUN_BASES, dict) else 0
+            val verbFreq = bestBaseFreq(stem, MorphologyTables.UK_VERB_BASES, dict)
+            val adjFreq = bestBaseFreq(stem, MorphologyTables.UK_ADJ_BASES, dict)
+            val nounFreq = if (stem.length >= 3) bestBaseFreq(stem, MorphologyTables.UK_NOUN_BASES, dict) else 0
 
             fun collect(suffixes: Array<String>, baseFreq: Int) {
                 if (baseFreq < 120) return
@@ -428,14 +321,14 @@ internal object MorphologyEngine {
                 }
             }
 
-            collect(UK_VERB_ENDINGS, verbFreq)
-            collect(UK_ADJ_ENDINGS, adjFreq)
-            collect(UK_NOUN_ENDINGS, nounFreq)
+            collect(MorphologyTables.UK_VERB_ENDINGS, verbFreq)
+            collect(MorphologyTables.UK_ADJ_ENDINGS, adjFreq)
+            collect(MorphologyTables.UK_NOUN_ENDINGS, nounFreq)
         }
         if (out.isEmpty() && lowerWord.length >= 6) {
-            tryStemFixInto(lowerWord, UK_ADJ_ENDINGS, UK_ADJ_BASES, dict, isBlocked, out)
-            if (out.isEmpty()) tryStemFixInto(lowerWord, UK_NOUN_ENDINGS, UK_NOUN_BASES, dict, isBlocked, out)
-            if (out.isEmpty()) tryStemFixInto(lowerWord, UK_VERB_ENDINGS, UK_VERB_BASES, dict, isBlocked, out)
+            tryStemFixInto(lowerWord, MorphologyTables.UK_ADJ_ENDINGS, MorphologyTables.UK_ADJ_BASES, dict, isBlocked, out)
+            if (out.isEmpty()) tryStemFixInto(lowerWord, MorphologyTables.UK_NOUN_ENDINGS, MorphologyTables.UK_NOUN_BASES, dict, isBlocked, out)
+            if (out.isEmpty()) tryStemFixInto(lowerWord, MorphologyTables.UK_VERB_ENDINGS, MorphologyTables.UK_VERB_BASES, dict, isBlocked, out)
         }
         return out.entries.sortedByDescending { it.value }.take(maxResults).map { it.key to it.value }
     }
@@ -453,7 +346,7 @@ internal object MorphologyEngine {
             val stemFreq = maxOf(dict.getWordFrequency(stem), dict.getWordFrequency(stem + "e"))
             if (stemFreq < 120) continue
             val typedTail = lowerWord.substring(lowerWord.length - tailLen)
-            for (suf in EN_INFLECTION_SUFFIXES) {
+            for (suf in MorphologyTables.EN_INFLECTION_SUFFIXES) {
                 if (kotlin.math.abs(suf.length - typedTail.length) > 1 || suf == typedTail) continue
                 if (!isEditDistanceOne(typedTail, suf)) continue
                 val cand = stem + suf
@@ -469,7 +362,7 @@ internal object MorphologyEngine {
             }
         }
         if (out.isEmpty() && lowerWord.length >= 6) {
-            tryStemFixInto(lowerWord, EN_INFLECTION_SUFFIXES, arrayOf("", "e"), dict, isBlocked, out)
+            tryStemFixInto(lowerWord, MorphologyTables.EN_INFLECTION_SUFFIXES, arrayOf("", "e"), dict, isBlocked, out)
         }
         return out.entries.sortedByDescending { it.value }.take(maxResults).map { it.key to it.value }
     }

@@ -1,4 +1,5 @@
 package com.serenetype.keyboard.ui
+import com.serenetype.keyboard.data.*
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -17,10 +18,11 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import com.serenetype.keyboard.data.AppStrings
 import com.serenetype.keyboard.data.bottomStripSectionTitle
+import com.serenetype.keyboard.data.voiceSectionTitle
 import com.serenetype.keyboard.data.cardBackdropTitle
 import com.serenetype.keyboard.data.keyOpacityLabel
 import com.serenetype.keyboard.data.glideTrailAppearanceTitle
-import com.serenetype.keyboard.data.realLiquidGlassTitle
+import com.serenetype.keyboard.data.borderGlassStretchTitle
 import com.serenetype.keyboard.data.formFactorTitle
 import com.serenetype.keyboard.data.introReplayTitle
 import com.serenetype.keyboard.data.oneHandedModeTitle
@@ -88,7 +90,8 @@ internal fun buildSettingsSearchIndex(
     SettingsSearchItem("bottom_keys", s.bottomKeys, SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "bottom row comma period emoji globe нижний ряд запятая точка глобус"),
     SettingsSearchItem("top_bar", s.topBar, SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "top utility bar clipboard undo redo верхняя панель кнопки буфер"),
     SettingsSearchItem("symbols_editor", s.symbolsSection, SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "symbols 123 quick popup alt chars символы редактор знаки"),
-    SettingsSearchItem("real_liquid_glass", s.realLiquidGlassTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "real liquid glass transparent keys opacity blur macos clear tinted прозрачные клавиши прозрачность размытие живые обои"),
+    SettingsSearchItem("voice_input", s.voiceSectionTitle(), SettingsRoute.TYPING, Icons.Rounded.AutoAwesome, "voice dictation whisper futo mic голос диктовка микрофон модель"),
+    SettingsSearchItem("border_glass_stretch", s.borderGlassStretchTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "real liquid glass transparent keys opacity blur macos clear tinted прозрачные клавиши прозрачность размытие живые обои"),
     SettingsSearchItem("key_opacity", s.keyOpacityLabel(), SettingsRoute.APPEARANCE, Icons.Rounded.Tune, "key transparency opacity alpha glass прозрачность клавиш стекло"),
     SettingsSearchItem("card_backdrop", s.cardBackdropTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.Tune, "keyboard wallpaper live background photo image video gif color dim обои клавиатуры живые обои фон фото видео гиф"),
     SettingsSearchItem("glide_trail", s.glideTrailAppearanceTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.Gesture, "glide trail swipe particles emoji symbols line след свайпа частицы эмодзи символы линия"),

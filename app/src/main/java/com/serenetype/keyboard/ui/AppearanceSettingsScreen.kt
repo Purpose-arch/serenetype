@@ -1,4 +1,5 @@
 package com.serenetype.keyboard.ui
+import com.serenetype.keyboard.data.*
 
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility

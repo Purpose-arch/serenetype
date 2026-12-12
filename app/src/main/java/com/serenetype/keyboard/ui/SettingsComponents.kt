@@ -1,4 +1,5 @@
 package com.serenetype.keyboard.ui
+import com.serenetype.keyboard.data.*
 
 import com.serenetype.keyboard.BuildConfig
 import androidx.compose.animation.animateColorAsState
@@ -240,6 +241,7 @@ internal fun ExpressiveSwitchRow(
     title: String,
     checked: Boolean,
     shape: Shape,
+    subtitle: String? = null,
     onCheckedChange: (Boolean) -> Unit
 ) {
     Surface(
@@ -254,7 +256,16 @@ internal fun ExpressiveSwitchRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(title, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(title, fontWeight = FontWeight.Medium)
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             LiquidGlassSwitch(checked = checked, onCheckedChange = onCheckedChange)
         }
     }

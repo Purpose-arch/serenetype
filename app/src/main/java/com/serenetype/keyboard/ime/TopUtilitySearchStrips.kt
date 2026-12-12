@@ -1,4 +1,5 @@
 package com.serenetype.keyboard.ime
+import com.serenetype.keyboard.data.*
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -67,7 +68,6 @@ import com.serenetype.keyboard.data.topBarSensitiveDesc
 import androidx.compose.ui.graphics.luminance
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
-import com.serenetype.keyboard.theme.liquidGlassLens
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch

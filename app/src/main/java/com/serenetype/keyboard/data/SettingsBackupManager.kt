@@ -126,7 +126,12 @@ object SettingsBackupManager {
                     continue
                 }
                 if (keyName == "font_style" || keyName == "icon_style") continue
-                val ok = applySinglePreference(mutablePrefs, keyName, entry)
+                val migratedKey = when (keyName) {
+                    "real_liquid_glass" -> "border_glass_stretch"
+                    "liquid_glass_transparency" -> "border_glass_intensity"
+                    else -> keyName
+                }
+                val ok = applySinglePreference(mutablePrefs, migratedKey, entry)
                 if (ok) applied++ else skipped++
             }
         }
@@ -197,6 +202,7 @@ object SettingsBackupManager {
                         "haptic_strength" -> v.coerceIn(1, 3)
                         "quick_sym_delay" -> v.coerceIn(80, 500)
                         "alt_char_delay" -> v.coerceIn(80, 600)
+                        "voice_vad_silence_ms" -> v.coerceIn(500, 1200)
                         else -> v
                     }
                     prefs[intPreferencesKey(keyName)] = clamped
@@ -244,6 +250,9 @@ object SettingsBackupManager {
             "smart_tap_mode" -> runCatching { SmartTapMode.valueOf(value) }.isSuccess
             "candidate_bar_mode" -> runCatching { CandidateBarMode.valueOf(value) }.isSuccess
             "snowfall_layer" -> SnowLayerMode.entries.any { it.id == value }
+            "bottom_left_button_action", "bottom_right_button_action" -> BottomSideButtonAction.entries.any { it.id == value }
+            "voice_input_source" -> VoiceInputSource.entries.any { it.id == value }
+            "voice_dictation_style" -> VoiceDictationStyle.entries.any { it.id == value }
             else -> true
         }
     }

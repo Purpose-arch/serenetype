@@ -48,7 +48,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import com.serenetype.keyboard.theme.SereneMotion
 import com.serenetype.keyboard.theme.liquidGlassBackdropSource
-import com.serenetype.keyboard.theme.liquidGlassLens
 import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropState
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -339,18 +338,7 @@ internal fun AltCharsPopup(
                                 scaleY = squashY
                             }
                             .clip(pillShape)
-                            .liquidGlassLens(
-                                backdropState = altBackdropState,
-                                enabled = true,
-                                cornerRadiusDp = 11.dp,
-                                isDark = isDark,
-                                tintColor = palette.accent.copy(alpha = 0.24f),
-                                refractionHeightDp = 11.dp,
-                                refractionAmountDp = if (isDragging || velFactor > 0.02f) 24.dp else 16.dp,
-                                domeZoom = if (isDragging) 0.11f else 0.06f,
-                                dispersion = 0.018f,
-                                velocity = Offset(velNorm, 0f),
-                            )
+                            .background(palette.accent.copy(alpha = 0.24f), pillShape)
                             .then(
                                 if (showPillRim) Modifier.border(0.85.dp, pillRimBrush, pillShape)
                                 else Modifier

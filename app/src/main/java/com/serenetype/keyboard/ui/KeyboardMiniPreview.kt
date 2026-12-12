@@ -1,4 +1,5 @@
 package com.serenetype.keyboard.ui
+import com.serenetype.keyboard.data.*
 
 import com.serenetype.keyboard.BuildConfig
 import androidx.compose.animation.animateColorAsState
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.serenetype.keyboard.data.BottomSideButtonAction
 import com.serenetype.keyboard.data.CardBorderMode
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.KeyboardLayouts
@@ -374,6 +376,40 @@ internal fun KeyboardMiniPreview(
                         tint = palette.enterText,
                         modifier = Modifier.size(18.dp)
                     )
+                }
+            }
+            if (!config.floatingModeEnabled && config.bottomStripEnabled &&
+                (config.bottomLeftButtonAction != BottomSideButtonAction.OFF || config.bottomRightButtonAction != BottomSideButtonAction.OFF)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val leftIcon = KeyboardIcons.bottomSideIcon(config.bottomLeftButtonAction)
+                    if (leftIcon != null) {
+                        Icon(
+                            imageVector = leftIcon,
+                            contentDescription = null,
+                            tint = palette.secondaryText,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    } else {
+                        Spacer(Modifier.size(16.dp))
+                    }
+                    val rightIcon = KeyboardIcons.bottomSideIcon(config.bottomRightButtonAction)
+                    if (rightIcon != null) {
+                        Icon(
+                            imageVector = rightIcon,
+                            contentDescription = null,
+                            tint = if (config.bottomRightButtonAction == BottomSideButtonAction.VOICE) palette.accent else palette.secondaryText,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    } else {
+                        Spacer(Modifier.size(16.dp))
+                    }
                 }
             }
             if (config.floatingModeEnabled) {

@@ -1,4 +1,5 @@
 package com.serenetype.keyboard.ime
+import com.serenetype.keyboard.data.*
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -51,7 +52,6 @@ import com.serenetype.keyboard.data.spacebarCursorLabel
 import androidx.compose.ui.graphics.luminance
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
-import com.serenetype.keyboard.theme.liquidGlassLens
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -119,32 +119,12 @@ internal fun SpacebarKeyCap(
         buildLiquidGlassSheenBrush(palette)
     }
 
-    val backdropState = LocalLiquidGlassBackdrop.current
-    val useRealGlass = config.realLiquidGlassEnabled && backdropState != null
-    val glassIsDark = palette.keyBackground.luminance() < 0.48f
     val shadowOffsetPx = with(density) { 1.5.dp.toPx() }
     val shadowScratchPath = remember { Path() }
     Box(modifier = modifier.height(height).graphicsLayer { scaleX = scale; scaleY = scale }) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (useRealGlass) {
-                        Modifier
-                            .clip(shape)
-                            .liquidGlassLens(
-                                backdropState = backdropState,
-                                enabled = true,
-                                cornerRadiusDp = config.cornerRadiusDp.dp,
-                                isDark = glassIsDark,
-                                tintColor = bgState.value,
-                                refractionHeightDp = 12.dp,
-                                refractionAmountDp = if (pressed) 19.dp else 14.dp,
-                                domeZoom = if (pressed) 0.08f else 0.04f,
-                                dispersion = 0.014f,
-                            )
-                    } else Modifier
-                )
                 .drawBehind {
                     val outline = shape.createOutline(size, layoutDirection, this)
                     val bgColor = bgState.value
@@ -157,12 +137,10 @@ internal fun SpacebarKeyCap(
                             scratchPath = shadowScratchPath,
                         )
                     }
-                    if (!useRealGlass) {
-                        drawOutline(
+                                            drawOutline(
                             outline = outline,
                             color = bgColor
                         )
-                    }
                     drawLiquidGlassKeySheenOutline(
                         sheenBrush = sheenBrush,
                         innerHighlightColor = palette.keyInnerHighlight,
@@ -185,7 +163,7 @@ internal fun SpacebarKeyCap(
                             topLeftRadiusPx = rPx,
                             topRightRadiusPx = rPx,
                             seed = 0x53504143,
-                            isDarkKey = glassIsDark,
+                            isDarkKey = palette.keyBackground.luminance() < 0.48f,
                         )
                     }
                     drawContent()

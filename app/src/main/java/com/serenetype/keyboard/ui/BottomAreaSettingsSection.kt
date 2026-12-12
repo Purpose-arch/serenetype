@@ -1,4 +1,5 @@
 package com.serenetype.keyboard.ui
+import com.serenetype.keyboard.data.*
 
 import android.content.Context
 import android.net.Uri
@@ -49,7 +50,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.AppStrings
 import com.serenetype.keyboard.data.BottomBackdropType
-import com.serenetype.keyboard.data.CardBorderMode
+import com.serenetype.keyboard.data.BottomSideButtonAction
+import com.serenetype.keyboard.data.bottomLeftButtonLabel
+import com.serenetype.keyboard.data.bottomRightButtonLabel
+import com.serenetype.keyboard.data.bottomSideButtonsTitle
+import com.serenetype.keyboard.data.labelFor
+import com.serenetype.keyboard.data.setBottomSideButtonAction
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.SettingsRepository
@@ -60,9 +66,6 @@ import com.serenetype.keyboard.data.cardBackdropStretchHint
 import com.serenetype.keyboard.data.cardBackdropBlurLabel
 import com.serenetype.keyboard.data.cardBackdropTitle
 import com.serenetype.keyboard.data.keyOpacityLabel
-import com.serenetype.keyboard.data.realLiquidGlassSub
-import com.serenetype.keyboard.data.liquidGlassTransparencyLabel
-import com.serenetype.keyboard.data.realLiquidGlassTitle
 import com.serenetype.keyboard.data.cornerRadiusHintLabel
 import com.serenetype.keyboard.data.statusOffLabel
 import com.serenetype.keyboard.data.topStripHeightLabel
@@ -83,186 +86,6 @@ private val PRESET_STRIP_COLORS = listOf(
     0xFF341B23L,
     0xFFEDEDEDL
 )
-
-@Composable
-internal fun CardBorderSettingsSection(
-    config: KeyboardConfig,
-    repository: SettingsRepository
-) {
-    val scope = rememberCoroutineScope()
-    val s = LocalAppStrings.current
-    var borderWidthDraft by remember(config.cardBorderWidthDp) { mutableFloatStateOf(config.cardBorderWidthDp) }
-    var expanded by remember { mutableStateOf(false) }
-
-    val borderLabel: (CardBorderMode) -> String = { mode ->
-        when (mode) {
-            CardBorderMode.GLASS_RIM -> s.borderModeGlassRim
-            CardBorderMode.BORDERLESS -> s.borderModeBorderless
-        }
-    }
-
-    val summaryText = if (config.cardBorderMode == CardBorderMode.GLASS_RIM) {
-        "${borderLabel(config.cardBorderMode)} · ${formatCleanFloat(borderWidthDraft)} dp"
-    } else {
-        borderLabel(config.cardBorderMode)
-    }
-
-    ExpandableGlassSection(
-        title = s.cardBorder,
-        summary = summaryText,
-        expanded = expanded,
-        onToggle = { expanded = !expanded }
-    ) {
-        LiquidGlassSegmentedRow(
-            items = CardBorderMode.entries,
-            selectedItem = config.cardBorderMode,
-            labelProvider = borderLabel,
-            onSelect = { mode -> scope.launch { repository.setCardBorderMode(mode) } }
-        )
-
-        if (config.cardBorderMode == CardBorderMode.GLASS_RIM) {
-            SliderItem(
-                title = s.borderThickness,
-                valueText = "${formatCleanFloat(borderWidthDraft)} dp",
-                value = borderWidthDraft,
-                range = 0.5f..3.0f,
-                onChange = { borderWidthDraft = it },
-                onChangeFinished = { scope.launch { repository.setFloat("cardBorderWidth", borderWidthDraft) } }
-            )
-        }
-    }
-}
-
-
-@Composable
-internal fun CardBackdropSettingsSection(
-    context: Context,
-    config: KeyboardConfig,
-    repository: SettingsRepository
-) {
-    val scope = rememberCoroutineScope()
-    val s = LocalAppStrings.current
-    var expanded by remember { mutableStateOf(false) }
-    var dimDraft by remember(config.cardBackdropDimAlpha) { mutableFloatStateOf(config.cardBackdropDimAlpha) }
-    var blurDraft by remember(config.cardBackdropBlurDp) { mutableFloatStateOf(config.cardBackdropBlurDp) }
-    var opacityDraft by remember(config.keyOpacity) { mutableFloatStateOf(config.keyOpacity) }
-    var glassTransDraft by remember(config.liquidGlassTransparency) { mutableFloatStateOf(config.liquidGlassTransparency) }
-
-    val backdropLabel: (BottomBackdropType) -> String = { type ->
-        when (type) {
-            BottomBackdropType.NONE -> s.backdropModeDefault
-            BottomBackdropType.COLOR -> s.backdropModeColor
-            BottomBackdropType.IMAGE -> s.backdropModePhoto
-            BottomBackdropType.VIDEO -> s.backdropModeVideo
-        }
-    }
-
-    val summaryText = if (config.cardBackdropType == BottomBackdropType.NONE) {
-        backdropLabel(BottomBackdropType.NONE)
-    } else {
-        "${backdropLabel(config.cardBackdropType)} · ${(dimDraft * 100f).roundToInt()}%"
-    }
-
-    ExpandableGlassSection(
-        title = s.cardBackdropTitle(),
-        summary = summaryText,
-        expanded = expanded,
-        onToggle = { expanded = !expanded }
-    ) {
-        StripBackdropEditor(
-            context = context,
-            title = s.cardBackdropMediaTitle(),
-            filePrefix = "card_backdrop_media_",
-            backdropType = config.cardBackdropType,
-            colorArgb = config.cardBackdropColorArgb,
-            mediaPath = config.cardBackdropPath,
-            strings = s,
-            backdropLabel = backdropLabel,
-            onTypeChange = { type -> scope.launch { repository.setCardBackdrop(type) } },
-            onColorChange = { argb -> scope.launch { repository.setCardBackdrop(BottomBackdropType.COLOR, colorArgb = argb) } },
-            onMediaPicked = { type, path -> scope.launch { repository.setCardBackdrop(type, path = path) } },
-            onClearMedia = {
-                deletePrefixedMedia(context, "card_backdrop_media_")
-                scope.launch { repository.setCardBackdrop(BottomBackdropType.NONE, path = "") }
-            }
-        )
-
-        ExpressiveSwitchRow(
-            title = s.realLiquidGlassTitle(),
-            checked = config.realLiquidGlassEnabled,
-            shape = SereneTokens.InnerShape,
-            onCheckedChange = { enabled ->
-                scope.launch { repository.setRealLiquidGlass(enabled) }
-            }
-        )
-
-        if (config.realLiquidGlassEnabled) {
-            SliderItem(
-                title = s.liquidGlassTransparencyLabel(),
-                valueText = "${(glassTransDraft * 100f).roundToInt()}%",
-                value = glassTransDraft,
-                range = 0f..1f,
-                onChange = { glassTransDraft = it },
-                onChangeFinished = { scope.launch { repository.setLiquidGlassTransparency(glassTransDraft) } }
-            )
-        } else {
-            SliderItem(
-                title = s.keyOpacityLabel(),
-                valueText = "${(opacityDraft * 100f).roundToInt()}%",
-                value = opacityDraft,
-                range = 0.12f..1.0f,
-                onChange = { opacityDraft = it },
-                onChangeFinished = { scope.launch { repository.setKeyOpacity(opacityDraft) } }
-            )
-        }
-
-        if (config.cardBackdropType != BottomBackdropType.NONE) {
-            SliderItem(
-                title = s.cardBackdropDimLabel(),
-                valueText = "${(dimDraft * 100f).roundToInt()}%",
-                value = dimDraft,
-                range = 0f..0.80f,
-                onChange = { dimDraft = it },
-                onChangeFinished = { scope.launch { repository.setCardBackdropDimAlpha(dimDraft) } }
-            )
-
-            SliderItem(
-                title = s.cardBackdropBlurLabel(),
-                valueText = "${blurDraft.roundToInt()} dp",
-                value = blurDraft,
-                range = 0f..20f,
-                onChange = { blurDraft = it },
-                onChangeFinished = { scope.launch { repository.setCardBackdropBlurDp(blurDraft) } }
-            )
-        }
-
-        if (config.cardBackdropType == BottomBackdropType.VIDEO) {
-            ExpressiveSwitchRow(
-                title = s.smoothVideoLoop,
-                checked = config.smoothVideoLoop,
-                shape = SereneTokens.InnerShape,
-                onCheckedChange = { enabled ->
-                    scope.launch { repository.setSmoothVideoLoop(enabled) }
-                }
-            )
-        }
-
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp),
-            shape = SereneTokens.InnerShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh
-        ) {
-            Text(
-                text = s.cardBackdropStretchHint(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(12.dp)
-            )
-        }
-    }
-}
 
 @Composable
 internal fun BottomStripSettingsSection(
@@ -345,6 +168,25 @@ internal fun BottomStripSettingsSection(
                 deletePrefixedMedia(context, "bottom_backdrop_media_")
                 scope.launch { repository.setBottomBackdrop(BottomBackdropType.NONE, path = "") }
             }
+        )
+
+
+        Text(
+            text = s.bottomSideButtonsTitle(),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+        )
+        BottomSideButtonPickerRow(
+            label = s.bottomLeftButtonLabel(),
+            selected = config.bottomLeftButtonAction,
+            labelProvider = { s.labelFor(it) },
+            onSelect = { action -> scope.launch { repository.setBottomSideButtonAction(isLeft = true, action = action) } }
+        )
+        BottomSideButtonPickerRow(
+            label = s.bottomRightButtonLabel(),
+            selected = config.bottomRightButtonAction,
+            labelProvider = { s.labelFor(it) },
+            onSelect = { action -> scope.launch { repository.setBottomSideButtonAction(isLeft = false, action = action) } }
         )
 
         if (config.bottomBackdropType == BottomBackdropType.VIDEO) {
@@ -509,7 +351,7 @@ private fun RecommendedStripSizeCard(
 }
 
 @Composable
-private fun StripBackdropEditor(
+internal fun StripBackdropEditor(
     context: Context,
     title: String,
     filePrefix: String,
@@ -663,7 +505,7 @@ private fun StripBackdropEditor(
     }
 }
 
-private fun deletePrefixedMedia(context: Context, prefix: String) {
+internal fun deletePrefixedMedia(context: Context, prefix: String) {
     runCatching {
         context.filesDir.listFiles { f -> f.name.startsWith(prefix) }?.forEach { it.delete() }
     }
@@ -685,4 +527,49 @@ private suspend fun copyUriToBackdropFile(
         } ?: return@withContext null
         if (outFile.exists() && outFile.length() > 0L) outFile.absolutePath else null
     }.getOrNull()
+}
+
+@Composable
+private fun BottomSideButtonPickerRow(
+    label: String,
+    selected: BottomSideButtonAction,
+    labelProvider: (BottomSideButtonAction) -> String,
+    onSelect: (BottomSideButtonAction) -> Unit,
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    Surface(
+        onClick = { showMenu = true },
+        shape = SereneTokens.InnerShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = labelProvider(selected),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Medium,
+            )
+        }
+        androidx.compose.material3.DropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { showMenu = false },
+        ) {
+            BottomSideButtonAction.entries.forEach { action ->
+                androidx.compose.material3.DropdownMenuItem(
+                    text = { Text(labelProvider(action)) },
+                    onClick = {
+                        showMenu = false
+                        onSelect(action)
+                    }
+                )
+            }
+        }
+    }
 }

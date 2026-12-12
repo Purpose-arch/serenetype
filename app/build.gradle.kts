@@ -127,6 +127,36 @@ android {
         jvmTarget = "17"
     }
 
+    val enableNativeWhisperProp = project.findProperty("enableNativeWhisper")?.toString()?.toBooleanStrictOrNull()
+    val localProps = Properties().apply {
+        val lp = rootProject.file("local.properties")
+        if (lp.exists()) lp.inputStream().use { load(it) }
+    }
+    val sdkDir = localProps.getProperty("sdk.dir")
+        ?: System.getenv("ANDROID_HOME")
+        ?: System.getenv("ANDROID_SDK_ROOT")
+        ?: "/opt/homebrew/share/android-commandlinetools"
+    fun isValidNdkDir(path: String?): Boolean =
+        !path.isNullOrBlank() && file("$path/source.properties").isFile
+
+    val hasLocalNdk = isValidNdkDir(localProps.getProperty("ndk.dir")) ||
+        isValidNdkDir(System.getenv("ANDROID_NDK_HOME")) ||
+        isValidNdkDir(System.getenv("ANDROID_NDK_ROOT")) ||
+        file("$sdkDir/ndk").let { dir ->
+            dir.isDirectory && (dir.listFiles()?.any { d -> d.isDirectory && file("${d.absolutePath}/source.properties").isFile } == true)
+        }
+    val isCiBuild = System.getenv("CI")?.equals("true", ignoreCase = true) == true
+    val enableNativeWhisper = enableNativeWhisperProp ?: (isCiBuild || hasLocalNdk)
+
+    if (enableNativeWhisper) {
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+                version = "3.22.1"
+            }
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

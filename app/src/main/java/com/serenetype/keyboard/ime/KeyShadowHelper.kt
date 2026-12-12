@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
-import com.serenetype.keyboard.theme.liquidGlassLens
 
 /**
  * Builds the specular / prismatic rim brush for Liquid Glass keycaps.
@@ -194,30 +193,12 @@ internal fun Modifier.sereneGlassSurface(
 ): Modifier {
     val rimBrush = buildLiquidGlassRimBrush(palette)
     val sheenBrush = buildLiquidGlassSheenBrush(palette)
-    val backdropState = LocalLiquidGlassBackdrop.current
-    val isDark = palette.keyBackground.luminance() < 0.48f
     return this
         .clip(shape)
-        .then(
-            if (backdropState != null) {
-                Modifier.liquidGlassLens(
-                    backdropState = backdropState,
-                    enabled = true,
-                    cornerRadiusDp = cornerRadiusDp,
-                    isDark = isDark,
-                    tintColor = backgroundColor,
-                    refractionHeightDp = 12.dp,
-                    refractionAmountDp = if (isPressed) 18.dp else 13.dp,
-                    domeZoom = if (isPressed) 0.085f else 0.045f,
-                    dispersion = 0.015f,
-                )
-            } else {
-                Modifier.drawBehind {
-                    val outline = shape.createOutline(size, layoutDirection, this)
-                    drawOutline(outline = outline, color = backgroundColor)
-                }
-            }
-        )
+        .drawBehind {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            drawOutline(outline = outline, color = backgroundColor)
+        }
         .drawBehind {
             val outline = shape.createOutline(size, layoutDirection, this)
             drawLiquidGlassKeySheenOutline(

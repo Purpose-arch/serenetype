@@ -1,4 +1,5 @@
 package com.serenetype.keyboard.nlp
+import com.serenetype.keyboard.data.*
 
 import com.serenetype.keyboard.data.AutocorrectMode
 import com.serenetype.keyboard.data.DictionaryEngine
@@ -124,10 +125,10 @@ class AutocorrectRegressionTest {
 
     @Test
     fun `translitWrongLayout recovers RU and EN words`() {
-        assertEquals("привет" to "ru", DictionaryEngine.translitWrongLayout("ghbdtn", "en"))
-        assertEquals("hello" to "en", DictionaryEngine.translitWrongLayout("руддщ", "ru"))
-        assertEquals("world" to "en", DictionaryEngine.translitWrongLayout("цщкдв", "ru"))
-        assertEquals(null, DictionaryEngine.translitWrongLayout("ab", "en"))
+        assertEquals("привет" to "ru", DictionaryTables.translitWrongLayout("ghbdtn", "en"))
+        assertEquals("hello" to "en", DictionaryTables.translitWrongLayout("руддщ", "ru"))
+        assertEquals("world" to "en", DictionaryTables.translitWrongLayout("цщкдв", "ru"))
+        assertEquals(null, DictionaryTables.translitWrongLayout("ab", "en"))
     }
 
     @Test

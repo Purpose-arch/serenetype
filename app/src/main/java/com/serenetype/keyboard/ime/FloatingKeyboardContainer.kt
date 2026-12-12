@@ -1,4 +1,5 @@
 package com.serenetype.keyboard.ime
+import com.serenetype.keyboard.data.*
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -328,8 +329,8 @@ internal fun FloatingKeyboardContainer(
             } else Modifier
         )
 
-    val useRealLiquidGlass = config.realLiquidGlassEnabled && config.cardBackdropType != BottomBackdropType.NONE
-    val backdropState = if (useRealLiquidGlass) rememberLiquidGlassBackdropState() else null
+    val useBorderGlassStretch = config.borderGlassStretchEnabled && config.cardBackdropType != BottomBackdropType.NONE
+    val backdropState = if (useBorderGlassStretch) rememberLiquidGlassBackdropState() else null
     val cardIsDark = palette.keyBackground.luminance() < 0.48f
     val snowfallState = rememberKeyboardSnowfallState(
         enabled = config.snowfallEnabled,
@@ -340,7 +341,7 @@ internal fun FloatingKeyboardContainer(
 
     Box(modifier = cardModifier) {
         if (config.cardBackdropType != BottomBackdropType.NONE) {
-            val glassMod = if (useRealLiquidGlass) {
+            val glassMod = if (useBorderGlassStretch) {
                 rememberLiquidGlassBackdropModifier(
                     enabled = true,
                     size = cardSizePx,
@@ -350,7 +351,7 @@ internal fun FloatingKeyboardContainer(
                     isDark = cardIsDark,
                     touchPos = Offset(-1f, -1f),
                     touchStrength = 0f,
-                    thickness = (0.75f + 0.50f * config.liquidGlassTransparency.coerceIn(0f, 1f)),
+                    thickness = (0.75f + 0.50f * config.borderGlassIntensity.coerceIn(0f, 1f)),
                     velocity = Offset(animDragVelX, animDragVelY),
                 )
             } else if (config.cardBackdropBlurDp > 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -381,7 +382,7 @@ internal fun FloatingKeyboardContainer(
                         Box(
                             modifier = Modifier
                                 .matchParentSize()
-                                .background((if (config.realLiquidGlassEnabled) (if (cardIsDark) Color.Black else Color.White) else palette.trayBackground).copy(alpha = config.cardBackdropDimAlpha.coerceIn(0f, 0.85f)))
+                                .background((if (config.borderGlassStretchEnabled) (if (cardIsDark) Color.Black else Color.White) else palette.trayBackground).copy(alpha = config.cardBackdropDimAlpha.coerceIn(0f, 0.85f)))
                         )
                     }
                 }
@@ -502,80 +503,28 @@ internal fun FloatingKeyboardContainer(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    val s = LocalAppStrings.current
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = abs(dragOffsetXDp) > 8f && !isDraggingFloating,
-                                enter = fadeIn(tween(120)) + scaleIn(SereneMotion.AppleSnappy, initialScale = 0.8f),
-                                exit = fadeOut(tween(100)) + scaleOut(SereneMotion.AppleSnappy, targetScale = 0.8f),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(26.dp)
-                                        .clip(CircleShape)
-                                        .background(palette.funcKeyBackground.copy(alpha = 0.7f))
-                                        .clickable {
-                                            latestOnLightHaptic()
-                                            val startX = dragOffsetXDp
-                                            uiScope.launch {
-                                                animate(
-                                                    initialValue = startX,
-                                                    targetValue = 0f,
-                                                    animationSpec = SereneMotion.AppleSnappy,
-                                                ) { v, _ -> dragOffsetXDp = v }
-                                                latestOnUpdateFloatingPosition(0f, latestDragOffsetYDp.coerceIn(0f, latestMaxFloatY))
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.FilterCenterFocus,
-                                        contentDescription = s.floatingCenterLabel(),
-                                        tint = palette.secondaryText,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                }
+                    FloatingDragHandleBar(
+                        palette = palette,
+                        isCentered = abs(dragOffsetXDp) <= 8f || isDraggingFloating,
+                        isInDockZone = isInDockZone,
+                        handleScaleX = handleScaleX,
+                        onCenterClick = {
+                            latestOnLightHaptic()
+                            val startX = dragOffsetXDp
+                            uiScope.launch {
+                                animate(
+                                    initialValue = startX,
+                                    targetValue = 0f,
+                                    animationSpec = SereneMotion.AppleSnappy,
+                                ) { v, _ -> dragOffsetXDp = v }
+                                latestOnUpdateFloatingPosition(0f, latestDragOffsetYDp.coerceIn(0f, latestMaxFloatY))
                             }
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .width(50.dp)
-                                .height(4.5.dp)
-                                .graphicsLayer { scaleX = handleScaleX }
-                                .clip(CircleShape)
-                                .background(
-                                    if (isInDockZone) palette.accent
-                                    else palette.secondaryText.copy(alpha = 0.45f)
-                                )
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .size(26.dp)
-                                .clip(CircleShape)
-                                .background(palette.funcKeyBackground.copy(alpha = 0.7f))
-                                .clickable {
-                                    latestOnHaptic()
-                                    latestOnToggleFloating()
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.OpenInFull,
-                                contentDescription = s.floatingDockLabel(),
-                                tint = palette.secondaryText,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    }
+                        },
+                        onDockClick = {
+                            latestOnHaptic()
+                            latestOnToggleFloating()
+                        },
+                    )
                 }
             }
         }
@@ -601,77 +550,3 @@ internal fun FloatingKeyboardContainer(
     }
 }
 
-@Composable
-internal fun OneHandedSideHandle(
-    mode: OneHandedMode,
-    palette: KeyboardPalette,
-    onExpand: () -> Unit,
-    onFlipSide: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val s = LocalAppStrings.current
-    Column(
-        modifier = modifier.padding(horizontal = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        OneHandedHandleButton(
-            icon = Icons.Rounded.OpenInFull,
-            contentDescription = s.imeFullWidthLabel(),
-            palette = palette,
-            onClick = onExpand
-        )
-        if (mode != OneHandedMode.OFF) {
-            OneHandedHandleButton(
-                icon = Icons.Rounded.SwapHoriz,
-                contentDescription = s.oneHandedFlipLabel(),
-                palette = palette,
-                onClick = onFlipSide
-            )
-        }
-    }
-}
-
-@Composable
-private fun OneHandedHandleButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    contentDescription: String,
-    palette: KeyboardPalette,
-    onClick: () -> Unit
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = SereneMotion.PressSpring,
-        label = "OneHandedHandleScale"
-    )
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
-            .sereneGlassSurface(
-                shape = RoundedCornerShape(16.dp),
-                backgroundColor = palette.funcKeyBackground,
-                palette = palette,
-                showBorder = palette.keyBorder != Color.Transparent,
-                isPressed = isPressed
-            )
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
-            .padding(vertical = 14.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = palette.secondaryText
-        )
-    }
-}

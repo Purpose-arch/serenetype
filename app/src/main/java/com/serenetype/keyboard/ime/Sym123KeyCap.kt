@@ -54,7 +54,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
-import com.serenetype.keyboard.theme.liquidGlassLens
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -161,9 +160,6 @@ internal fun Sym123KeyCap(
         buildLiquidGlassSheenBrush(palette)
     }
 
-    val backdropState = LocalLiquidGlassBackdrop.current
-    val useRealGlass = config.realLiquidGlassEnabled && backdropState != null
-    val glassIsDark = palette.keyBackground.luminance() < 0.48f
     val shadowOffsetPx = with(LocalDensity.current) { 1.5.dp.toPx() }
     val shadowScratchPath = remember { Path() }
     Box(
@@ -178,23 +174,6 @@ internal fun Sym123KeyCap(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (useRealGlass) {
-                        Modifier
-                            .clip(shape)
-                            .liquidGlassLens(
-                                backdropState = backdropState,
-                                enabled = true,
-                                cornerRadiusDp = radius,
-                                isDark = glassIsDark,
-                                tintColor = bg,
-                                refractionHeightDp = 11.dp,
-                                refractionAmountDp = if (pressed) 18.dp else 13.dp,
-                                domeZoom = if (pressed) 0.085f else 0.045f,
-                                dispersion = 0.014f,
-                            )
-                    } else Modifier
-                )
                 .drawBehind {
                     val outline = shape.createOutline(size, layoutDirection, this)
                     if (config.showKeyShadow) {
@@ -206,7 +185,7 @@ internal fun Sym123KeyCap(
                             scratchPath = shadowScratchPath,
                         )
                     }
-                    if (!useRealGlass) drawOutline(outline = outline, color = bg)
+                    drawOutline(outline = outline, color = bg)
                     drawLiquidGlassKeySheenOutline(
                         sheenBrush = sheenBrush,
                         innerHighlightColor = palette.keyInnerHighlight,
@@ -229,7 +208,7 @@ internal fun Sym123KeyCap(
                             topLeftRadiusPx = rPx,
                             topRightRadiusPx = rPx,
                             seed = label.hashCode() xor 0x313233,
-                            isDarkKey = glassIsDark,
+                            isDarkKey = palette.keyBackground.luminance() < 0.48f,
                         )
                     }
                     drawContent()

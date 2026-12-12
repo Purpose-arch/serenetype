@@ -40,6 +40,8 @@ import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.CandidateBarMode
 import com.serenetype.keyboard.data.EmojiSearchIndex
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.VoiceDictationStyle
+import com.serenetype.keyboard.voice.VoiceEngineState
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
 
@@ -76,7 +78,13 @@ internal fun KeyboardTopSection(
     onCandidateLongPress: (String) -> Unit,
     onDispatchTopAction: (String) -> Unit,
     onHideKeyboard: () -> Unit,
-    onHaptic: () -> Unit
+    onHaptic: () -> Unit,
+    voiceEngineState: VoiceEngineState = VoiceEngineState.Idle,
+    showVoiceNoModelPrompt: Boolean = false,
+    onStopVoiceDictation: () -> Unit = {},
+    onDismissVoiceNoModel: () -> Unit = {},
+    onOpenVoiceModelSettings: () -> Unit = {},
+    onUseExternalVoice: () -> Unit = {},
 ) {
     val showCandsInLetters = layer == KeyboardLayer.LETTERS && candidates.isNotEmpty()
     val showTopUtility = config.showTopBar && config.topBarButtons.isNotEmpty()
@@ -223,8 +231,21 @@ internal fun KeyboardTopSection(
                         )
                     }
                 } else Modifier
+                val showVoiceTopBar = showVoiceNoModelPrompt ||
+                    (config.voiceDictationStyle == VoiceDictationStyle.IOS_18_KEYBOARD &&
+                        voiceEngineState !is VoiceEngineState.Idle)
                 Box(modifier = Modifier.fillMaxWidth().then(swipeHideMod)) {
-                    AnimatedContent(
+                    if (showVoiceTopBar) {
+                        IosDictationTopBar(
+                            engineState = voiceEngineState,
+                            showNoModelPrompt = showVoiceNoModelPrompt,
+                            palette = palette,
+                            onStop = onStopVoiceDictation,
+                            onDismissNoModel = onDismissVoiceNoModel,
+                            onOpenModelImport = onOpenVoiceModelSettings,
+                            onUseExternalVoice = onUseExternalVoice,
+                        )
+                    } else AnimatedContent(
                         targetState = topMode,
                         transitionSpec = {
                             if (config.animPreset == AnimationPreset.OFF) {

@@ -1,4 +1,5 @@
 package com.serenetype.keyboard.ime
+import com.serenetype.keyboard.data.*
 
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
@@ -60,7 +61,10 @@ import com.serenetype.keyboard.data.AppLocaleManager
 import com.serenetype.keyboard.data.AppStrings
 import com.serenetype.keyboard.data.BottomBackdropType
 import com.serenetype.keyboard.data.CardBorderMode
+import com.serenetype.keyboard.data.BottomSideButtonAction
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.voice.VoiceEngineState
+import androidx.compose.foundation.systemGestureExclusion
 import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.OneHandedMode
@@ -139,7 +143,15 @@ fun KeyboardUI(
     glideAvailable: Boolean = false,
     onGlideSwipe: (List<GlidePoint>, Map<Char, KeyGeometry>, Float) -> Unit = { _, _, _ -> },
     onTextEditCommand: (TextEditCommand, Boolean) -> Unit = { _, _ -> },
-    onFloatingCardBoundsChanged: (Rect?) -> Unit = {}
+    onFloatingCardBoundsChanged: (Rect?) -> Unit = {},
+    voiceEngineState: VoiceEngineState = VoiceEngineState.Idle,
+    showVoiceNoModelPrompt: Boolean = false,
+    onTriggerVoiceInput: () -> Unit = {},
+    onStopVoiceDictation: () -> Unit = {},
+    onDismissVoiceNoModel: () -> Unit = {},
+    onOpenVoiceModelSettings: () -> Unit = {},
+    onUseExternalVoice: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     var layer by remember { mutableStateOf(KeyboardLayer.LETTERS) }
     var prevLayer by remember { mutableStateOf(KeyboardLayer.LETTERS) }
@@ -239,176 +251,30 @@ fun KeyboardUI(
         }
     }
 
-    val cardRadiusDp = config.topCornerRadiusDp.coerceAtLeast(0f)
-    val showBottomStrip = !config.floatingModeEnabled && config.bottomStripEnabled
-    val cardShape = remember(cardRadiusDp, showBottomStrip, isFloating) {
-        when {
-            cardRadiusDp <= 0f -> RoundedCornerShape(0.dp)
-            showBottomStrip || isFloating -> RoundedCornerShape(cardRadiusDp.dp)
-            else -> RoundedCornerShape(
-                topStart = cardRadiusDp.dp,
-                topEnd = cardRadiusDp.dp,
-                bottomStart = 0.dp,
-                bottomEnd = 0.dp,
-            )
-        }
-    }
-
-    val topPadDp = when {
-        cardRadiusDp <= 0f -> 6f
-        isFloating -> maxOf(effectiveConfig.sidePaddingDp, 7f)
-        else -> maxOf(effectiveConfig.sidePaddingDp, 10f)
-    }
-    val cardBottomPadDp = if (cardRadiusDp > 0f) maxOf(effectiveConfig.sidePaddingDp, 3f) else 3f
-    val topBarExtraSideDp = if (cardRadiusDp > 0f) (topPadDp - effectiveConfig.sidePaddingDp).coerceAtLeast(0f) else 0f
-    val navBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val cardRadiusPx = with(LocalDensity.current) { cardRadiusDp.dp.toPx() }
-    val backdropShape = remember(cardRadiusPx) {
-        if (cardRadiusPx <= 0f) {
-            RoundedCornerShape(0.dp)
-        } else {
-            GenericShape { size, _ ->
-                val full = Path().apply {
-                    addRect(Rect(0f, 0f, size.width, size.height))
-                }
-                val cardCutout = Path().apply {
-                    addRoundRect(
-                        RoundRect(
-                            left = 0f,
-                            top = -cardRadiusPx,
-                            right = size.width,
-                            bottom = cardRadiusPx,
-                            cornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx)
-                        )
-                    )
-                }
-                op(full, cardCutout, PathOperation.Difference)
-            }
-        }
-    }
-    val topBackdropShape = remember(cardRadiusPx) {
-        if (cardRadiusPx <= 0f) {
-            RoundedCornerShape(0.dp)
-        } else {
-            GenericShape { size, _ ->
-                val full = Path().apply {
-                    addRoundRect(
-                        RoundRect(
-                            left = 0f,
-                            top = 0f,
-                            right = size.width,
-                            bottom = size.height,
-                            topLeftCornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx),
-                            topRightCornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx),
-                            bottomLeftCornerRadius = CornerRadius.Zero,
-                            bottomRightCornerRadius = CornerRadius.Zero
-                        )
-                    )
-                }
-                val cardCutout = Path().apply {
-                    addRoundRect(
-                        RoundRect(
-                            left = 0f,
-                            top = size.height - cardRadiusPx,
-                            right = size.width,
-                            bottom = size.height + cardRadiusPx,
-                            cornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx)
-                        )
-                    )
-                }
-                op(full, cardCutout, PathOperation.Difference)
-            }
-        }
-    }
-    val effectiveBottomDp = maxOf(config.bottomPaddingDp.dp, navBottomDp + 6.dp)
-    val effectiveTopDp = config.topPaddingDp.coerceAtLeast(2f).dp
-    val floatingBottomRestDp = (navBottomDp.value + 24f).coerceAtLeast(36f)
-    val concentricBottomOuterDp = if (cardRadiusDp > 0f && showBottomStrip && !isFloating) {
-        (cardRadiusDp - maxOf(config.sidePaddingDp, cardBottomPadDp)).coerceAtLeast(config.funcCornerRadiusDp)
-    } else {
-        config.funcCornerRadiusDp
-    }
-    val concentricBottomStartDp = if (effectiveOneHandedMode != OneHandedMode.RIGHT) concentricBottomOuterDp else config.funcCornerRadiusDp
-    val concentricBottomEndDp = if (effectiveOneHandedMode != OneHandedMode.LEFT) concentricBottomOuterDp else config.funcCornerRadiusDp
-    val concentricTopOuterDp = if (config.topCornerRadiusDp > 0f) {
-        (config.topCornerRadiusDp - topPadDp).coerceAtLeast(config.topBarCornerRadiusDp)
-    } else {
-        config.topBarCornerRadiusDp
-    }
-
+    val layoutMetrics = rememberKeyboardLayoutMetrics(
+        config = config,
+        effectiveConfig = effectiveConfig,
+        isFloating = isFloating,
+        effectiveOneHandedMode = effectiveOneHandedMode,
+    )
+    val (cardRadiusDp, showBottomStrip, cardShape, topPadDp, cardBottomPadDp,
+        topBarExtraSideDp, cardRadiusPx, backdropShape, topBackdropShape,
+        effectiveBottomDp, effectiveTopDp, floatingBottomRestDp,
+        concentricBottomStartDp, concentricBottomEndDp, concentricTopOuterDp) = layoutMetrics
     val resolvedLang = remember(config.appLanguage) { AppLocaleManager.resolveCode(config.appLanguage) }
     val appStrings = remember(resolvedLang) { AppStrings.forCode(resolvedLang) }
     val uiContext = LocalContext.current
     val systemDark = isSystemInDarkTheme()
     var backdropSample by remember { mutableStateOf(BackdropLightSample.Empty) }
-    LaunchedEffect(config.cardBackdropType) {
-        if (config.cardBackdropType == BottomBackdropType.NONE) {
-            backdropSample = BackdropLightSample.Empty
-        }
-    }
-    val animBackdropTint by animateColorAsState(
-        targetValue = if (backdropSample.isActive) backdropSample.tint else palette.keyBackground,
-        animationSpec = tween(360),
-        label = "BackdropTint"
+    val livePalette = rememberKeyboardLivePalette(
+        config = config,
+        systemDark = systemDark,
+        palette = palette,
+        uiContext = uiContext,
+        backdropSample = backdropSample,
+        onClearBackdropSample = { backdropSample = BackdropLightSample.Empty },
     )
-    val animBackdropLum by animateFloatAsState(
-        targetValue = if (backdropSample.isActive) backdropSample.luminance else 0.5f,
-        animationSpec = tween(360),
-        label = "BackdropLum"
-    )
-    val livePalette = if (config.realLiquidGlassEnabled || config.keyOpacity < 0.99f) {
-        remember(config, systemDark, palette, animBackdropTint, animBackdropLum, backdropSample.isActive) {
-            KeyboardThemeEngine.resolve(
-                context = uiContext,
-                config = config,
-                isSystemDark = systemDark,
-                backdropTint = animBackdropTint,
-                backdropLuminance = animBackdropLum,
-                hasBackdropSample = backdropSample.isActive,
-                preResolvedBase = palette
-            )
-        }
-    } else {
-        palette
-    }
-    val cardRimBrush = remember(
-        config.cardBorderMode,
-        livePalette.topSpecularHighlight,
-        livePalette.glassRimTop,
-        livePalette.glassRimBottom,
-        livePalette.glassIridescentTint,
-        livePalette.glassBottomCaustic,
-    ) {
-        if (config.cardBorderMode == CardBorderMode.GLASS_RIM) {
-            val topRim = when {
-                livePalette.topSpecularHighlight != Color.Transparent -> livePalette.topSpecularHighlight
-                livePalette.glassRimTop != Color.Transparent -> livePalette.glassRimTop
-                else -> Color.White.copy(alpha = 0.28f)
-            }
-            val bottomRim = if (livePalette.glassRimBottom != Color.Transparent) {
-                livePalette.glassRimBottom
-            } else {
-                Color.White.copy(alpha = 0.14f)
-            }
-            if (livePalette.glassIridescentTint != Color.Transparent && livePalette.glassBottomCaustic != Color.Transparent) {
-                Brush.linearGradient(
-                    0.0f to topRim,
-                    0.32f to livePalette.glassIridescentTint,
-                    0.68f to bottomRim,
-                    1.0f to livePalette.glassBottomCaustic,
-                )
-            } else {
-                val midRim = topRim.copy(alpha = topRim.alpha * 0.22f)
-                Brush.verticalGradient(
-                    0.0f to topRim,
-                    0.28f to midRim,
-                    0.72f to midRim,
-                    1.0f to bottomRim
-                )
-            }
-        } else null
-    }
-
+    val cardRimBrush = rememberKeyboardCardRimBrush(config.cardBorderMode, livePalette)
     CompositionLocalProvider(LocalAppStrings provides appStrings) {
         var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
         Box(
@@ -416,75 +282,21 @@ fun KeyboardUI(
                 .fillMaxWidth()
                 .then(if (isFloating) Modifier.height(screenHeightDp.dp) else Modifier)
                 .onGloballyPositioned { rootCoords = it }
+                .systemGestureExclusion()
                 .onSizeChanged { rootWidthPx = it.width.toFloat(); rootHeightPx = it.height.toFloat() }
         ) {
-            var topStripSize by remember { mutableStateOf(Size.Zero) }
-            var bottomStripSize by remember { mutableStateOf(Size.Zero) }
-            val stripIsDark = livePalette.keyBackground.luminance() < 0.48f
-            val topStripGlassMod = if (config.realLiquidGlassEnabled && config.topBackdropType != BottomBackdropType.NONE) {
-                rememberLiquidGlassBackdropModifier(
-                    enabled = true,
-                    size = topStripSize,
-                    cornerRadiusPx = cardRadiusPx,
-                    blurDp = config.cardBackdropBlurDp.dp,
-                    shape = topBackdropShape,
-                    isDark = stripIsDark,
-                    touchPos = Offset(-1f, -1f),
-                    touchStrength = 0f,
-                    thickness = 1.0f,
-                )
-            } else if (config.cardBackdropBlurDp > 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                Modifier.blur(config.cardBackdropBlurDp.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
-            } else Modifier
-            val bottomStripGlassMod = if (config.realLiquidGlassEnabled && config.bottomBackdropType != BottomBackdropType.NONE) {
-                rememberLiquidGlassBackdropModifier(
-                    enabled = true,
-                    size = bottomStripSize,
-                    cornerRadiusPx = cardRadiusPx,
-                    blurDp = config.cardBackdropBlurDp.dp,
-                    shape = backdropShape,
-                    isDark = stripIsDark,
-                    touchPos = Offset(-1f, -1f),
-                    touchStrength = 0f,
-                    thickness = 1.0f,
-                )
-            } else if (config.cardBackdropBlurDp > 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                Modifier.blur(config.cardBackdropBlurDp.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
-            } else Modifier
-
-            if (!isFloating && config.topStripEnabled) {
-                BackdropLayer(
-                    backdropType = config.topBackdropType,
-                    colorArgb = config.topBackdropColorArgb,
-                    path = config.topBackdropPath,
-                    palette = livePalette,
-                    smoothVideoLoop = config.smoothVideoLoop,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(effectiveTopDp + cardRadiusDp.dp)
-                        .onSizeChanged { topStripSize = Size(it.width.toFloat(), it.height.toFloat()) }
-                        .clip(topBackdropShape)
-                        .clipToBounds()
-                        .then(if (config.topBackdropType != BottomBackdropType.NONE) topStripGlassMod else Modifier)
-                )
-            }
-
-            if (showBottomStrip) {
-                BottomBackdropLayer(
-                    config = config,
-                    palette = livePalette,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(effectiveBottomDp + cardRadiusDp.dp)
-                        .onSizeChanged { bottomStripSize = Size(it.width.toFloat(), it.height.toFloat()) }
-                        .clip(backdropShape)
-                        .clipToBounds()
-                        .then(if (config.bottomBackdropType != BottomBackdropType.NONE) bottomStripGlassMod else Modifier)
-                )
-            }
-
+            KeyboardEdgeBackdropStrips(
+                isFloating = isFloating,
+                showBottomStrip = showBottomStrip,
+                config = config,
+                livePalette = livePalette,
+                cardRadiusPx = cardRadiusPx,
+                cardRadiusDp = cardRadiusDp,
+                effectiveTopDp = effectiveTopDp,
+                effectiveBottomDp = effectiveBottomDp,
+                topBackdropShape = topBackdropShape,
+                backdropShape = backdropShape,
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -555,53 +367,31 @@ fun KeyboardUI(
                             val latestIsSplitActive by rememberUpdatedState(isSplitActive)
                             val latestSwitchLayer by rememberUpdatedState(switchLayer)
                             val latestToggleOneHanded by rememberUpdatedState(toggleOneHanded)
+                            val latestTriggerVoice by rememberUpdatedState(onTriggerVoiceInput)
+                            val latestOpenSettings by rememberUpdatedState(onOpenSettings)
                             val latestOnHaptic by rememberUpdatedState(onHaptic)
+                            val latestLightHaptic by rememberUpdatedState(onLightHaptic)
                             val latestOnHideKeyboard by rememberUpdatedState(onHideKeyboard)
                             val latestOnToggleFloating by rememberUpdatedState(onToggleFloating)
                             val latestOnToggleSplit by rememberUpdatedState(onToggleSplit)
                             val latestOnTopAction by rememberUpdatedState(onTopAction)
-                            val dispatchTopAction: (String) -> Unit = remember {
-                                { actId ->
-                                    when (actId) {
-                                        "EMOJI" -> {
-                                            latestOnHaptic()
-                                            isEmojiSearchActive = false
-                                            isClipboardSearchActive = false
-                                            latestSwitchLayer(if (latestLayer == KeyboardLayer.EMOJI) KeyboardLayer.LETTERS else KeyboardLayer.EMOJI)
-                                        }
-                                        "CLIPBOARD" -> {
-                                            latestOnHaptic()
-                                            isEmojiSearchActive = false
-                                            isClipboardSearchActive = false
-                                            latestSwitchLayer(if (latestLayer == KeyboardLayer.CLIPBOARD) KeyboardLayer.LETTERS else KeyboardLayer.CLIPBOARD)
-                                        }
-                                        "TEXT_EDIT" -> {
-                                            latestOnHaptic()
-                                            isEmojiSearchActive = false
-                                            isClipboardSearchActive = false
-                                            latestSwitchLayer(if (latestLayer == KeyboardLayer.TEXT_EDIT) KeyboardLayer.LETTERS else KeyboardLayer.TEXT_EDIT)
-                                        }
-                                        "HIDE_KEYBOARD" -> {
-                                            latestOnHaptic()
-                                            latestOnHideKeyboard()
-                                        }
-                                        "FLOATING" -> {
-                                            latestOnHaptic()
-                                            latestOnToggleFloating()
-                                        }
-                                        "SPLIT" -> {
-                                            latestOnHaptic()
-                                            latestOnToggleSplit(!latestIsSplitActive)
-                                        }
-                                        "ONE_HANDED" -> {
-                                            latestOnHaptic()
-                                            latestToggleOneHanded()
-                                        }
-                                        else -> latestOnTopAction(actId)
-                                    }
-                                }
+                            val dispatchTopAction: (String) -> Unit = { actId ->
+                                dispatchKeyboardTopAction(
+                                    actId = actId,
+                                    layer = layer,
+                                    isEmojiSearchActive = isEmojiSearchActive,
+                                    isClipboardSearchActive = isClipboardSearchActive,
+                                    onSetEmojiSearch = { a, q -> isEmojiSearchActive = a; emojiSearchQuery = q },
+                                    onSetClipboardSearch = { a, q -> isClipboardSearchActive = a; clipboardSearchQuery = q },
+                                    onSwitchLayer = switchLayer,
+                                    onTriggerVoiceInput = latestTriggerVoice,
+                                    onOpenSettings = latestOpenSettings,
+                                    onToggleOneHanded = latestToggleOneHanded,
+                                    onTopAction = latestOnTopAction,
+                                    onHaptic = latestOnHaptic,
+                                    onLightHaptic = latestLightHaptic,
+                                )
                             }
-
                             KeyboardTopSection(
                                 layer = layer,
                                 isFloating = isFloating,
@@ -650,7 +440,13 @@ fun KeyboardUI(
                                 onCandidateLongPress = onCandidateLongPress,
                                 onDispatchTopAction = dispatchTopAction,
                                 onHideKeyboard = onHideKeyboard,
-                                onHaptic = onHaptic
+                                onHaptic = onHaptic,
+                                voiceEngineState = voiceEngineState,
+                                showVoiceNoModelPrompt = showVoiceNoModelPrompt,
+                                onStopVoiceDictation = onStopVoiceDictation,
+                                onDismissVoiceNoModel = onDismissVoiceNoModel,
+                                onOpenVoiceModelSettings = onOpenVoiceModelSettings,
+                                onUseExternalVoice = onUseExternalVoice,
                             )
 
                             KeyboardLayersContent(
@@ -742,7 +538,7 @@ fun KeyboardUI(
                                 glideAvailable = glideAvailable,
                                 onGlideSwipe = onGlideSwipe,
                                 onHaptic = onHaptic,
-                                onLightHaptic = onLightHaptic
+                                onLightHaptic = onLightHaptic,
                             )
                         }
 
@@ -758,80 +554,44 @@ fun KeyboardUI(
                     }
                 }
 
-                if (showBottomStrip) {
-                    Spacer(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(effectiveBottomDp)
-                    )
-                } else if (isFloating) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(floatingBottomRestDp.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val inDock = dragOffsetYDp <= FLOATING_DOCK_SNAP_THRESHOLD_DP
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = isFloatingDraggingLocal,
-                            enter = androidx.compose.animation.fadeIn(tween(140)) + androidx.compose.animation.scaleIn(SereneMotion.AppleSnappy, initialScale = 0.88f),
-                            exit = androidx.compose.animation.fadeOut(tween(110)) + androidx.compose.animation.scaleOut(SereneMotion.AppleSnappy, targetScale = 0.88f),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(androidx.compose.foundation.shape.CircleShape)
-                                    .background(if (inDock) livePalette.accent else livePalette.funcKeyBackground.copy(alpha = 0.86f))
-                                    .padding(horizontal = 14.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                androidx.compose.material3.Icon(
-                                    imageVector = androidx.compose.material.icons.Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = null,
-                                    tint = if (inDock) livePalette.accentText else livePalette.secondaryText,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                androidx.compose.material3.Text(
-                                    text = appStrings.floatingDockLabel(),
-                                    color = if (inDock) livePalette.accentText else livePalette.secondaryText,
-                                    fontSize = 12.sp,
-                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (config.showKeyPopup) {
-                KeyPreviewOverlay(
-                    controller = previewController,
-                    palette = livePalette,
-                    fontFamily = fontFamily,
-                    containerWidthPx = rootWidthPx,
-                    glassRimEnabled = config.glassSpecularRim,
-                    showKeyBorder = config.showKeyBorder,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .zIndex(40f)
+                KeyboardBottomHost(
+                    showBottomStrip = showBottomStrip,
+                    isFloating = isFloating,
+                    isFloatingDraggingLocal = isFloatingDraggingLocal,
+                    dragOffsetYDp = dragOffsetYDp,
+                    floatingBottomRestDp = floatingBottomRestDp,
+                    effectiveConfig = effectiveConfig,
+                    livePalette = livePalette,
+                    effectiveBottomDp = effectiveBottomDp,
+                    voiceEngineState = voiceEngineState,
+                    layer = layer,
+                    onSetEmojiSearch = { a, q -> isEmojiSearchActive = a; emojiSearchQuery = q },
+                    onSetClipboardSearch = { a, q -> isClipboardSearchActive = a; clipboardSearchQuery = q },
+                    onSwitchLayer = switchLayer,
+                    onCycleLanguage = onCycleLanguage,
+                    onTriggerVoiceInput = onTriggerVoiceInput,
+                    onTopAction = onTopAction,
+                    onHideKeyboard = onHideKeyboard,
+                    onOpenSettings = onOpenSettings,
+                    onHaptic = onHaptic,
+                    onLightHaptic = onLightHaptic,
                 )
             }
 
-            QuickSymbolOverlay(
-                visible = showQuickSymOverlay,
-                quickSymbols = quickSymbols,
-                selectedIdx = quickSymSelectedIdx,
-                overlayBounds = quickSymOverlayBounds,
-                anchorX = quickSymAnchorX,
-                rootWidthPx = rootWidthPx,
-                config = effectiveConfig,
-                palette = livePalette,
+            KeyboardFloatingOverlays(
+                config = config,
+                effectiveConfig = effectiveConfig,
+                livePalette = livePalette,
                 fontFamily = fontFamily,
-                onBoundsChange = { quickSymOverlayBounds = it },
+                previewController = previewController,
+                rootWidthPx = rootWidthPx,
+                showQuickSymOverlay = showQuickSymOverlay,
+                quickSymbols = quickSymbols,
+                quickSymSelectedIdx = quickSymSelectedIdx,
+                quickSymOverlayBounds = quickSymOverlayBounds,
+                quickSymAnchorX = quickSymAnchorX,
+                onQuickSymBoundsChange = { quickSymOverlayBounds = it },
                 bottomClearanceDp = (if (isFloating) cardBottomPadDp + FLOATING_HANDLE_HEIGHT_DP + floatingBottomRestDp + dragOffsetYDp.coerceAtLeast(0f) else effectiveBottomDp.value) + effectiveConfig.keyHeightDp + effectiveConfig.verticalGapDp + 8f,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .zIndex(50f)
             )
         }
     }

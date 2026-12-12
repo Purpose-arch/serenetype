@@ -1,4 +1,5 @@
 package com.serenetype.keyboard.ime
+import com.serenetype.keyboard.data.*
 
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
@@ -60,7 +61,14 @@ import android.widget.Toast
 import com.serenetype.keyboard.plugins.PluginManager
 import com.serenetype.keyboard.ui.MainActivity
 import com.serenetype.keyboard.data.SplitKeyboardMode
+import com.serenetype.keyboard.data.VoiceInputSource
 import com.serenetype.keyboard.theme.KeyboardThemeEngine
+import com.serenetype.keyboard.ui.VoiceBridgeEvent
+import com.serenetype.keyboard.ui.VoiceBridgeEvents
+import com.serenetype.keyboard.ui.VoicePermissionActivity
+import com.serenetype.keyboard.voice.ExternalVoiceBridge
+import com.serenetype.keyboard.voice.VoiceAudioRecorder
+import com.serenetype.keyboard.voice.VoiceEngineState
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +94,8 @@ class SereneInputMethodService : InputMethodService(),
     private lateinit var touchBiasStore: TouchBiasStore
     private lateinit var clipboardHistoryManager: ClipboardHistoryManager
     private lateinit var inputProcessor: TextInputProcessor
+    private lateinit var voiceRecorder: VoiceAudioRecorder
+    private var showVoiceNoModelPrompt by mutableStateOf(false)
 
     private var shiftState by mutableIntStateOf(0)
     private var lastShiftTap = 0L
@@ -114,20 +124,13 @@ class SereneInputMethodService : InputMethodService(),
         decor.removeCallbacks(refreshInsetsRunnable)
         decor.post(refreshInsetsRunnable)
     }
-    private fun resolveIncognito(mode: IncognitoMode): Boolean = when (mode) {
-        IncognitoMode.ALWAYS_ON -> true
-        IncognitoMode.ALWAYS_OFF -> isPasswordField
-        IncognitoMode.AUTO -> isPasswordField || isAppNoPersonalized
-    }
+    private fun resolveIncognito(mode: IncognitoMode): Boolean = ImeServiceHelpers.resolveIncognito(mode, isPasswordField, isAppNoPersonalized)
 
     override val lifecycle: Lifecycle get() = lifecycleRegistry
     override val viewModelStore: ViewModelStore get() = store
     override val savedStateRegistry: SavedStateRegistry get() = savedStateRegistryController.savedStateRegistry
 
-    private fun isHardwareKeyboardActive(cfg: Configuration): Boolean {
-        return cfg.keyboard != Configuration.KEYBOARD_NOKEYS &&
-            cfg.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
-    }
+    private fun isHardwareKeyboardActive(cfg: Configuration): Boolean = ImeServiceHelpers.isHardwareKeyboardActive(cfg)
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -190,27 +193,28 @@ class SereneInputMethodService : InputMethodService(),
             launch(Dispatchers.IO) { NeuralModelManager.ensureLoaded(applicationContext, cfg.neuralT9Enabled) }
         }
 
+        voiceRecorder = ImeServiceHelpers.createServiceVoiceRecorder(
+            service = this,
+            serviceScope = serviceScope,
+            inputConnectionProvider = { currentInputConnection },
+            onNoModelFound = { showVoiceNoModelPrompt = true },
+        )
+        ImeServiceHelpers.observeVoiceBridgeEvents(
+            serviceScope = serviceScope,
+            voiceRecorder = voiceRecorder,
+            latestConfigProvider = { latestConfig },
+            inputConnectionProvider = { currentInputConnection },
+        )
         serviceScope.launch { touchBiasStore.loadAsync() }
     }
 
     override fun onCreateInputView(): View {
-        window?.window?.let { w ->
-            WindowCompat.setDecorFitsSystemWindows(w, false)
-            w.setFormat(PixelFormat.TRANSLUCENT)
-            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            w.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-            w.decorView.let { decor ->
-                decor.elevation = 0f
-                decor.findViewById<View>(android.R.id.inputArea)?.apply {
-                    background = null
-                    elevation = 0f
-                }
-                decor.setViewTreeLifecycleOwner(this@SereneInputMethodService)
-                decor.setViewTreeViewModelStoreOwner(this@SereneInputMethodService)
-                decor.setViewTreeSavedStateRegistryOwner(this@SereneInputMethodService)
-            }
-        }
-
+        ImeServiceHelpers.configureImeWindowAndDecor(
+            win = window?.window,
+            lifecycleOwner = this,
+            vmStoreOwner = this,
+            savedStateOwner = this,
+        )
         return ComposeView(this).apply {
             setBackgroundColor(android.graphics.Color.TRANSPARENT)
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
@@ -223,6 +227,7 @@ class SereneInputMethodService : InputMethodService(),
                 val defaultRecentEmojis = remember { KeyboardConfig().recentEmojis }
                 val recentEmojis by repository.recentEmojisFlow.collectAsState(initial = defaultRecentEmojis)
                 val pinnedClips by repository.pinnedClipsFlow.collectAsState(initial = emptyList())
+                val voiceEngineState by voiceRecorder.state.collectAsState()
                 val emojiFontFamily by EmojiFontManager.fontFamilyFlow.collectAsState()
                 val pluginManager = remember { PluginManager.getInstance(applicationContext) }
                 val pluginStates by pluginManager.states.collectAsState()
@@ -241,42 +246,16 @@ class SereneInputMethodService : InputMethodService(),
                     }
                     scheduleInsetsRefresh()
                 }
-                LaunchedEffect(pinnedClips) {
-                    clipboardHistoryManager.updatePinnedClips(pinnedClips)
-                }
-                LaunchedEffect(config.sensitiveOneTimePaste) {
-                    clipboardHistoryManager.setSensitiveOneTimeEnabled(config.sensitiveOneTimePaste)
-                }
-                LaunchedEffect(config.appleEmojiFontEnabled) {
-                    EmojiFontManager.setEnabled(applicationContext, config.appleEmojiFontEnabled)
-                }
-                LaunchedEffect(config.neuralT9Enabled) {
-                    NeuralModelManager.setEnabled(applicationContext, config.neuralT9Enabled)
-                }
-                LaunchedEffect(config.disabledExtendedDicts) {
-                    dictionary.syncDisabledExtendedLangs(config.disabledExtendedDicts)
-                }
-                LaunchedEffect(config.wordBlacklist) {
-                    dictionary.syncBlacklist(config.wordBlacklist)
-                }
-                LaunchedEffect(config.incognitoMode) {
-                    isIncognitoActive = resolveIncognito(config.incognitoMode)
-                    clipboardHistoryManager.setIncognito(isIncognitoActive)
-                }
-                LaunchedEffect(config.textExpanderEnabled, config.textSnippets) {
-                    instantEndChars = if (config.textExpanderEnabled) {
-                        buildSet {
-                            config.textSnippets.forEach { s ->
-                                if (!s.requireSpace && s.trigger.isNotEmpty()) {
-                                    val last = s.trigger.last()
-                                    add(last)
-                                    add(last.lowercaseChar())
-                                }
-                            }
-                        }
-                    } else emptySet()
-                }
-
+                SereneServiceConfigEffects(
+                    appContext = applicationContext,
+                    config = config,
+                    pinnedClips = pinnedClips,
+                    clipboardHistoryManager = clipboardHistoryManager,
+                    dictionary = dictionary,
+                    resolveIncognito = ::resolveIncognito,
+                    onIncognitoResolved = { isIncognitoActive = it },
+                    onInstantEndCharsChanged = { instantEndChars = it },
+                )
                 val isDark = isSystemInDarkTheme()
                 val palette = remember(
                     config.themeMode,
@@ -284,8 +263,8 @@ class SereneInputMethodService : InputMethodService(),
                     config.activeCustomThemeId,
                     config.customThemes,
                     config.glassSpecularRim,
-                    config.realLiquidGlassEnabled,
-                    config.liquidGlassTransparency,
+                    config.borderGlassStretchEnabled,
+                    config.borderGlassIntensity,
                     config.keyOpacity,
                     config.cardBackdropType,
                     isDark
@@ -365,82 +344,21 @@ class SereneInputMethodService : InputMethodService(),
                         lastShiftTap = now
                     }
                 }
-                val onCycleLangCb = remember {
-                    { delta: Int ->
-                        hapticHelper.perform(latestConfig)
-                        inputProcessor.resetSession(clearUndo = false)
-                        val list = latestConfig.enabledLanguages
-                        if (list.size > 1) {
-                            val current = instantActiveLanguage?.takeIf { it in list } ?: latestConfig.activeLanguage
-                            val idx = list.indexOf(current).coerceAtLeast(0)
-                            val next = list[(idx + delta + list.size) % list.size]
-                            instantActiveLanguage = next
-                            latestConfig = latestConfig.copy(activeLanguage = next)
-                            dictionary.ensureLanguageLoadedAsync(next)
-                            serviceScope.launch(Dispatchers.IO) { repository.setActiveLanguage(next) }
-                        }
-                    }
-                }
-                val onSelectLangCb = remember {
-                    { lang: String ->
-                        hapticHelper.perform(latestConfig)
-                        inputProcessor.resetSession(clearUndo = false)
-                        instantActiveLanguage = lang
-                        latestConfig = latestConfig.copy(activeLanguage = lang)
-                        dictionary.ensureLanguageLoadedAsync(lang)
-                        serviceScope.launch(Dispatchers.IO) { repository.setActiveLanguage(lang) }
-                        Unit
-                    }
-                }
-                val onTopActionCb = remember {
-                    { actionId: String ->
-                        hapticHelper.perform(latestConfig)
-                        inputProcessor.onWordFinishedByExternal()
-                        inputProcessor.handleTopAction(actionId)
-                    }
-                }
-                val onHapticCb = remember { { hapticHelper.perform(latestConfig) } }
-                val onPasteClipCb = remember {
-                    { text: String ->
-                        hapticHelper.perform(latestConfig)
-                        inputProcessor.onPasteText(text)
-                    }
-                }
-                val onRemoveClipCb = remember { { text: String -> clipboardHistoryManager.removeClip(text) } }
-                val onClearClipsCb = remember { { clipboardHistoryManager.clearAll() } }
-                val onTogglePinClipCb = remember {
-                    { text: String ->
-                        hapticHelper.perform(latestConfig)
-                        clipboardHistoryManager.onTogglePin(text)
-                        serviceScope.launch { repository.togglePinnedClip(text) }
-                        Unit
-                    }
-                }
-                val onRemovePinnedClipCb = remember {
-                    { text: String ->
-                        hapticHelper.perform(latestConfig)
-                        if (clipboardHistoryManager.onRemovePinned(text)) {
-                            serviceScope.launch { repository.togglePinnedClip(text) }
-                        }
-                        Unit
-                    }
-                }
-                val onClearPinnedClipsCb = remember {
-                    {
-                        hapticHelper.perform(latestConfig)
-                        clipboardHistoryManager.onClearPinned()
-                        serviceScope.launch { repository.clearPinnedClips() }
-                        Unit
-                    }
-                }
-                val onCandidateClickCb = remember { { cand: String -> inputProcessor.handleCandidateClick(cand) } }
-                val onCandidateLongPressCb = remember {
-                    { cand: String ->
-                        hapticHelper.perform(latestConfig)
-                        dictionary.rejectWord(cand, latestConfig.activeLanguage)
-                        serviceScope.launch(Dispatchers.IO) { repository.addBlacklistedWord(cand) }
-                        inputProcessor.refreshCandidates()
-                    }
+                val uiActions = remember {
+                    createServiceUiActions(
+                        serviceScope = serviceScope,
+                        repository = repository,
+                        dictionary = dictionary,
+                        inputProcessor = inputProcessor,
+                        clipboardHistoryManager = clipboardHistoryManager,
+                        hapticHelper = hapticHelper,
+                        latestConfigProvider = { latestConfig },
+                        onUpdateLatestConfig = { latestConfig = it },
+                        instantActiveLangProvider = { instantActiveLanguage },
+                        onUpdateInstantActiveLang = { instantActiveLanguage = it },
+                        onClearFloatingState = { isFloatingDragging = false; floatingCardBounds = null },
+                        scheduleInsetsRefresh = ::scheduleInsetsRefresh,
+                    )
                 }
 
                 KeyboardUI(
@@ -473,21 +391,21 @@ class SereneInputMethodService : InputMethodService(),
                     onMoveCursor = onMoveCursorCb,
                     onHideKeyboard = onHideKeyboardCb,
                     onShiftTap = onShiftTapCb,
-                    onCycleLanguage = onCycleLangCb,
-                    onSelectLanguage = onSelectLangCb,
-                    onTopAction = onTopActionCb,
-                    onHaptic = onHapticCb,
+                    onCycleLanguage = uiActions.onCycleLanguage,
+                    onSelectLanguage = uiActions.onSelectLanguage,
+                    onTopAction = uiActions.onTopAction,
+                    onHaptic = uiActions.onHaptic,
                     onLightHaptic = onLightHapticCb,
                     onPasteSensitiveClip = onPasteSensitiveClipCb,
                     onDismissSensitiveClip = onDismissSensitiveClipCb,
-                    onPasteClip = onPasteClipCb,
-                    onRemoveClip = onRemoveClipCb,
-                    onClearClips = onClearClipsCb,
-                    onTogglePinClip = onTogglePinClipCb,
-                    onRemovePinnedClip = onRemovePinnedClipCb,
-                    onClearPinnedClips = onClearPinnedClipsCb,
-                    onCandidateClick = onCandidateClickCb,
-                    onCandidateLongPress = onCandidateLongPressCb,
+                    onPasteClip = uiActions.onPasteClip,
+                    onRemoveClip = uiActions.onRemoveClip,
+                    onClearClips = uiActions.onClearClips,
+                    onTogglePinClip = uiActions.onTogglePinClip,
+                    onRemovePinnedClip = uiActions.onRemovePinnedClip,
+                    onClearPinnedClips = uiActions.onClearPinnedClips,
+                    onCandidateClick = uiActions.onCandidateClick,
+                    onCandidateLongPress = uiActions.onCandidateLongPress,
                     inlineAutofillChips = inlineAutofillChips,
                     forceNumpad = forceNumpad,
                     onTextEditCommand = { cmd, sel ->
@@ -500,41 +418,9 @@ class SereneInputMethodService : InputMethodService(),
                             inputProcessor.handleGlideSwipe(pts, geom, avgW)
                         }
                     },
-                    onSetOneHandedMode = remember {
-                        { mode ->
-                            if (mode != OneHandedMode.OFF && latestConfig.floatingModeEnabled) {
-                                latestConfig = latestConfig.copy(floatingModeEnabled = false, oneHandedMode = mode)
-                                isFloatingDragging = false
-                                floatingCardBounds = null
-                                scheduleInsetsRefresh()
-                                serviceScope.launch(Dispatchers.IO) {
-                                    repository.setFloatingModeEnabled(false)
-                                    repository.setOneHandedMode(mode)
-                                }
-                            } else {
-                                latestConfig = latestConfig.copy(oneHandedMode = mode)
-                                serviceScope.launch(Dispatchers.IO) { repository.setOneHandedMode(mode) }
-                            }
-                        }
-                    },
-                    onToggleSplit = remember {
-                        { enable ->
-                            val nextMode = if (enable) SplitKeyboardMode.ON else SplitKeyboardMode.OFF
-                            serviceScope.launch(Dispatchers.IO) { repository.setSplitKeyboardMode(nextMode) }
-                        }
-                    },
-                    onToggleFloating = remember {
-                        {
-                            val next = !latestConfig.floatingModeEnabled
-                            latestConfig = latestConfig.copy(floatingModeEnabled = next)
-                            if (!next) {
-                                isFloatingDragging = false
-                                floatingCardBounds = null
-                            }
-                            scheduleInsetsRefresh()
-                            serviceScope.launch(Dispatchers.IO) { repository.setFloatingModeEnabled(next) }
-                        }
-                    },
+                    onSetOneHandedMode = uiActions.onSetOneHandedMode,
+                    onToggleSplit = uiActions.onToggleSplit,
+                    onToggleFloating = uiActions.onToggleFloating,
                     onFloatingDraggingChanged = remember {
                         { dragging ->
                             if (isFloatingDragging != dragging) {
@@ -571,66 +457,32 @@ class SereneInputMethodService : InputMethodService(),
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            runCatching {
-                val win = window?.window ?: return@runCatching
-                val hasWallpaper = latestConfig.cardBackdropType != com.serenetype.keyboard.data.BottomBackdropType.NONE
-                val blurPx = if ((latestConfig.themeMode == com.serenetype.keyboard.data.ThemeMode.IOS_26_GLASS || latestConfig.realLiquidGlassEnabled) &&
-                    !latestConfig.floatingModeEnabled &&
-                    !hasWallpaper
-                ) {
-                    (28 * resources.displayMetrics.density).toInt().coerceIn(0, 64)
-                } else 0
-                win.setBackgroundBlurRadius(blurPx)
-            }
-        }
-        if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED) {
-            if (lifecycleRegistry.currentState == Lifecycle.State.CREATED) {
-                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-            }
-            if (lifecycleRegistry.currentState != Lifecycle.State.RESUMED) {
-                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-            }
-        }
-
-        val inputType = info?.inputType ?: InputType.TYPE_NULL
-        val inputClass = inputType and InputType.TYPE_MASK_CLASS
-        val variation = inputType and InputType.TYPE_MASK_VARIATION
-        isPasswordField = (inputClass == InputType.TYPE_CLASS_TEXT && (
-            variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-            )) || (inputClass == InputType.TYPE_CLASS_NUMBER && variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
-        val isNoSuggestVariation = inputClass == InputType.TYPE_CLASS_TEXT && (
-            variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
-                variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
-                variation == InputType.TYPE_TEXT_VARIATION_URI
-            )
-        isNoSuggestions = isPasswordField || isNoSuggestVariation
-        isAppNoPersonalized = (info?.imeOptions?.and(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) ?: 0) != 0
+        ImeInsetsAndLifecycle.applyBackgroundBlurIfSupported(
+            win = window?.window,
+            config = latestConfig,
+            density = resources.displayMetrics.density
+        )
+        ImeInsetsAndLifecycle.advanceLifecycleOnStartInputView(lifecycleRegistry)
+        val flags = ImeServiceHelpers.parseInputSessionFlags(info)
+        isPasswordField = flags.isPasswordField
+        isNoSuggestions = flags.isNoSuggestions
+        isAppNoPersonalized = flags.isAppNoPersonalized
         isIncognitoActive = resolveIncognito(latestConfig.incognitoMode)
         clipboardHistoryManager.setIncognito(isIncognitoActive)
-
-        if (!restarting) {
-            inputSessionId++
-        }
-        if (!isIncognitoActive) {
-            clipboardHistoryManager.captureClipboard(fromListener = false)
-        }
-        if (applicationContext.getSystemService(UserManager::class.java)?.isUserUnlocked != false) {
-            if (dictionary.getUserWordCount() == 0) {
-                serviceScope.launch { dictionary.reloadUserData() }
-            }
-            touchBiasStore.reloadIfModifiedAsync(serviceScope)
-        }
-        forceNumpad = (inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE) && !isPasswordField
+        if (!restarting) inputSessionId++
+        forceNumpad = flags.forceNumpad
         inlineAutofillChips = emptyList()
         hasActiveSelection = false
-        inputProcessor.resetSession(clearUndo = true)
-        inputProcessor.syncContextFromCursor()
-        if (latestConfig.candidateBarMode == CandidateBarMode.SEPARATE || latestConfig.candidateBarMode == CandidateBarMode.INLINE) {
-            inputProcessor.refreshCandidates()
-        }
+        ImeServiceHelpers.prepareSessionData(
+            context = applicationContext,
+            serviceScope = serviceScope,
+            config = latestConfig,
+            isIncognitoActive = isIncognitoActive,
+            clipboardHistoryManager = clipboardHistoryManager,
+            dictionary = dictionary,
+            touchBiasStore = touchBiasStore,
+            inputProcessor = inputProcessor,
+        )
         shiftState = if (!isPasswordField && latestConfig.autoCap && inputProcessor.shouldAutoCap()) 1 else 0
     }
 
@@ -656,57 +508,36 @@ class SereneInputMethodService : InputMethodService(),
 
     override fun onWindowShown() {
         super.onWindowShown()
-        window?.window?.let { w ->
-            w.setFormat(PixelFormat.TRANSLUCENT)
-            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-        }
-        if (latestConfig.floatingModeEnabled) {
-            scheduleInsetsRefresh()
-        }
-        if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED) {
-            if (lifecycleRegistry.currentState == Lifecycle.State.CREATED) {
-                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-            }
-            if (lifecycleRegistry.currentState != Lifecycle.State.RESUMED) {
-                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-            }
-        }
+        ImeServiceHelpers.handleWindowShown(
+            win = window?.window,
+            config = latestConfig,
+            lifecycleRegistry = lifecycleRegistry,
+            scheduleInsetsRefresh = ::scheduleInsetsRefresh,
+        )
     }
 
     override fun onWindowHidden() {
         super.onWindowHidden()
-        isFloatingDragging = false
-        inputProcessor.cancelCandidateJob()
-        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
-        }
-        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
-        }
+        ImeServiceHelpers.handleWindowHidden(
+            lifecycleRegistry = lifecycleRegistry,
+            inputProcessor = inputProcessor,
+            onClearFloatingDragging = { isFloatingDragging = false },
+        )
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        showVoiceNoModelPrompt = false
         forceNumpad = false
         inlineAutofillChips = emptyList()
         hasActiveSelection = false
-        clipboardHistoryManager.dismissOneTimeSensitiveClip()
-        inputProcessor.resetSession(clearUndo = true)
-        dictionary.flushUserDictAsync()
-        touchBiasStore.saveAsync(serviceScope)
+        ImeServiceHelpers.handleFinishInputView(serviceScope, voiceRecorder, clipboardHistoryManager, inputProcessor, dictionary, touchBiasStore)
     }
-
 
     @RequiresApi(Build.VERSION_CODES.R)
     override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? {
         if (!latestConfig.inlineAutofillEnabled || isPasswordField) return null
-        val density = resources.displayMetrics.density
-        val minSize = Size((48 * density).toInt(), (32 * density).toInt())
-        val maxSize = Size((220 * density).toInt(), (36 * density).toInt())
-        val spec = InlinePresentationSpec.Builder(minSize, maxSize).build()
-        return InlineSuggestionsRequest.Builder(listOf(spec))
-            .setMaxSuggestionCount(4)
-            .build()
+        return InlineSuggestionsBridge.buildRequest(this)
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
@@ -715,64 +546,44 @@ class SereneInputMethodService : InputMethodService(),
             inlineAutofillChips = emptyList()
             return false
         }
-        val suggestions = response.inlineSuggestions
-        if (suggestions.isEmpty()) {
-            inlineAutofillChips = emptyList()
-            return true
-        }
-        val density = resources.displayMetrics.density
-        val size = Size((180 * density).toInt(), (34 * density).toInt())
-        val slots = arrayOfNulls<InlineAutofillChip>(suggestions.size)
-        val sessionGen = inputSessionId
-        suggestions.forEachIndexed { index, suggestion ->
-            runCatching {
-                suggestion.inflate(this, size, mainExecutor) { view ->
-                    if (view != null && sessionGen == inputSessionId) {
-                        slots[index] = InlineAutofillChip(id = "autofill_$index", view = view)
-                        inlineAutofillChips = slots.filterNotNull()
-                    }
-                }
-            }
-        }
-        return true
+        return InlineSuggestionsBridge.inflateResponse(
+            context = this,
+            response = response,
+            executor = mainExecutor,
+            sessionGen = inputSessionId,
+            currentSessionProvider = { inputSessionId },
+            onChipsUpdated = { inlineAutofillChips = it }
+        )
     }
 
     override fun onComputeInsets(outInsets: Insets) {
         super.onComputeInsets(outInsets)
         if (latestConfig.floatingModeEnabled) {
-            val decorH = window?.window?.decorView?.height ?: 0
-            if (decorH > 0) {
-                outInsets.contentTopInsets = decorH
-                outInsets.visibleTopInsets = decorH
-            }
-            val bounds = floatingCardBounds
-            if (!isFloatingDragging && bounds != null && !bounds.isEmpty) {
-                outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
-                outInsets.touchableRegion.set(bounds)
-            } else {
-                outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_FRAME
-            }
+            ImeInsetsAndLifecycle.computeFloatingInsets(
+                outInsets = outInsets,
+                decorHeight = window?.window?.decorView?.height ?: 0,
+                floatingCardBounds = floatingCardBounds,
+                isFloatingDragging = isFloatingDragging
+            )
         }
     }
 
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-            if (!isInputViewShown) {
-                currentCandidates = emptyList()
-                inlineAutofillChips = emptyList()
-                inputProcessor.clearCandidates()
-            }
+        if (ImeInsetsAndLifecycle.shouldTrimImeCaches(level, isInputViewShown)) {
+            currentCandidates = emptyList()
+            inlineAutofillChips = emptyList()
+            inputProcessor.clearCandidates()
+            dictionary.trimMemory(latestConfig.enabledLanguages.toSet())
         }
     }
 
     override fun onDestroy() {
+        voiceRecorder.release()
         window?.window?.decorView?.removeCallbacks(refreshInsetsRunnable)
         clipboardHistoryManager.destroy()
-        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED)) {
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
-        }
+        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED)) lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         store.clear()
         serviceScope.cancel()
         hapticHelper.close()

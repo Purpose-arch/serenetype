@@ -41,7 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
-import com.serenetype.keyboard.theme.liquidGlassLens
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.delay
 
@@ -128,9 +127,6 @@ internal fun BackspaceKeyCap(
         buildLiquidGlassSheenBrush(palette)
     }
 
-    val backdropState = LocalLiquidGlassBackdrop.current
-    val useRealGlass = config.realLiquidGlassEnabled && backdropState != null
-    val glassIsDark = palette.keyBackground.luminance() < 0.48f
     val shadowOffsetPx = with(LocalDensity.current) { 1.5.dp.toPx() }
     val shadowScratchPath = remember { Path() }
     Box(
@@ -149,23 +145,6 @@ internal fun BackspaceKeyCap(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    if (useRealGlass) {
-                        Modifier
-                            .clip(shape)
-                            .liquidGlassLens(
-                                backdropState = backdropState,
-                                enabled = true,
-                                cornerRadiusDp = radius,
-                                isDark = glassIsDark,
-                                tintColor = bgState.value,
-                                refractionHeightDp = 11.dp,
-                                refractionAmountDp = if (pressed) 18.dp else 13.dp,
-                                domeZoom = if (pressed) 0.085f else 0.045f,
-                                dispersion = 0.014f,
-                            )
-                    } else Modifier
-                )
                 .drawBehind {
                     val outline = shape.createOutline(size, layoutDirection, this)
                     val bgColor = bgState.value
@@ -178,12 +157,10 @@ internal fun BackspaceKeyCap(
                             scratchPath = shadowScratchPath,
                         )
                     }
-                    if (!useRealGlass) {
-                        drawOutline(
+                                            drawOutline(
                             outline = outline,
                             color = bgColor
                         )
-                    }
                     drawLiquidGlassKeySheenOutline(
                         sheenBrush = sheenBrush,
                         innerHighlightColor = palette.keyInnerHighlight,
@@ -206,7 +183,7 @@ internal fun BackspaceKeyCap(
                             topLeftRadiusPx = rPx,
                             topRightRadiusPx = rPx,
                             seed = 0x4241434B,
-                            isDarkKey = glassIsDark,
+                            isDarkKey = palette.keyBackground.luminance() < 0.48f,
                         )
                     }
                     drawContent()

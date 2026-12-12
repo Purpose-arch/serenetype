@@ -1,0 +1,306 @@
+package com.serenetype.keyboard.voice
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Process
+import com.serenetype.keyboard.data.KeyboardConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlin.math.sqrt
+
+class VoiceAudioRecorder(
+    private val context: Context,
+    private val onPartialText: (String) -> Unit,
+    private val onFinalSegment: (String) -> Unit,
+    private val onNoModelFound: () -> Unit,
+    private val onPermissionRequired: () -> Unit,
+) : VoiceRecognizerEngine {
+
+    companion object {
+        const val SAMPLE_RATE_HZ = 16_000
+        const val FRAME_SAMPLES = 480 // 30 ms at 16 kHz
+        const val PRE_BUFFER_FRAMES = 10 // ~300 ms pre-speech ring buffer
+        const val MAX_UTTERANCE_FRAMES = 833 // ~25 seconds
+        private const val VAD_THRESHOLD = 0.42f
+        private const val LONG_SILENCE_AUTO_STOP_MS = 6_500L
+
+        private val HALLUCINATION_PATTERNS = listOf(
+            Regex("^\\[.*\\]$"),
+            Regex("^\\(.*\\)$"),
+            Regex("^(продолжение следует|субтитры|редактор субтитров|подписывайтесь).*", RegexOption.IGNORE_CASE),
+            Regex("^(thank you for watching|thanks for watching|subtitles by|music).*", RegexOption.IGNORE_CASE),
+            Regex("^[\\s.,!?…-]+$")
+        )
+
+        private val INLINE_ARTIFACT_REGEX = Regex("\\[[^\\]]*\\]|\\([^)]*\\)")
+
+        internal fun sanitizeTranscript(raw: String): String {
+            val cleaned = raw
+                .replace(INLINE_ARTIFACT_REGEX, " ")
+                .trim()
+                .replace(Regex("\\s+"), " ")
+            if (cleaned.isEmpty()) return ""
+            if (HALLUCINATION_PATTERNS.any { it.matches(cleaned) }) return ""
+            return cleaned
+        }
+
+        internal fun computeRms(frame: FloatArray): Float {
+            if (frame.isEmpty()) return 0f
+            var sumSq = 0.0
+            for (s in frame) sumSq += s * s
+            val rms = sqrt(sumSq / frame.size).toFloat()
+            return (rms / 0.16f).coerceIn(0f, 1f)
+        }
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val _state = MutableStateFlow<VoiceEngineState>(VoiceEngineState.Idle)
+    override val state: StateFlow<VoiceEngineState> = _state.asStateFlow()
+
+    @Volatile
+    private var activeHandle: Long = 0L
+
+    @Volatile
+    private var activeModelPath: String = ""
+
+    @Volatile
+    private var running: Boolean = false
+
+    private var recordThread: Thread? = null
+    private var transcribeJob: Job? = null
+
+    @SuppressLint("MissingPermission")
+    override fun start(config: KeyboardConfig) {
+        if (running) return
+        val appCtx = context.applicationContext
+        val modelFile = VoiceModelManager.resolveActiveModelFile(appCtx, config.activeVoiceModelId)
+        if (modelFile == null) {
+            _state.value = VoiceEngineState.Idle
+            onNoModelFound()
+            return
+        }
+
+        val granted = appCtx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            _state.value = VoiceEngineState.Idle
+            onPermissionRequired()
+            return
+        }
+
+        running = true
+        _state.value = VoiceEngineState.LoadingModel
+
+        scope.launch(Dispatchers.IO) {
+            if (activeHandle == 0L || activeModelPath != modelFile.absolutePath) {
+                if (activeHandle != 0L) {
+                    WhisperNativeBridge.release(activeHandle)
+                    activeHandle = 0L
+                }
+                val loaded = WhisperNativeBridge.loadModel(modelFile.absolutePath)
+                if (loaded == 0L) {
+                    running = false
+                    _state.value = VoiceEngineState.Error("whisper_load_failed")
+                    return@launch
+                }
+                activeHandle = loaded
+                activeModelPath = modelFile.absolutePath
+            }
+
+            if (!running) return@launch
+            startAudioLoop(config)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startAudioLoop(config: KeyboardConfig) {
+        val minBuf = AudioRecord.getMinBufferSize(
+            SAMPLE_RATE_HZ,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        ).coerceAtLeast(FRAME_SAMPLES * 4)
+
+        val recorder = runCatching {
+            AudioRecord(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                SAMPLE_RATE_HZ,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                minBuf
+            )
+        }.getOrNull()
+
+        if (recorder == null || recorder.state != AudioRecord.STATE_INITIALIZED) {
+            recorder?.release()
+            running = false
+            _state.value = VoiceEngineState.Error("audio_init_failed")
+            return
+        }
+
+        _state.value = VoiceEngineState.Listening(0f)
+
+        val thread = Thread({
+            Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+            val shortBuf = ShortArray(FRAME_SAMPLES)
+            val floatBuf = FloatArray(FRAME_SAMPLES)
+            val preBuffer = ArrayDeque<FloatArray>(PRE_BUFFER_FRAMES)
+            val speechFrames = ArrayList<FloatArray>(256)
+
+            var inSpeech = false
+            var silenceMs = 0L
+            var totalIdleSilenceMs = 0L
+            var lastPartialFrameCount = 0
+            val vadSilenceThresholdMs = config.voiceVadSilenceMs.coerceIn(500, 1200).toLong()
+
+            runCatching { recorder.startRecording() }.onFailure {
+                running = false
+                recorder.release()
+                _state.value = VoiceEngineState.Error("audio_start_failed")
+                return@Thread
+            }
+
+            try {
+                while (running) {
+                    val read = recorder.read(shortBuf, 0, FRAME_SAMPLES)
+                    if (read <= 0) continue
+
+                    for (i in 0 until read) {
+                        floatBuf[i] = shortBuf[i] / 32768.0f
+                    }
+                    val frameCopy = floatBuf.copyOf(read)
+                    val rms = computeRms(frameCopy)
+                    _state.value = VoiceEngineState.Listening(rms)
+
+                    val speechProb = WhisperNativeBridge.vadSpeechProbability(frameCopy)
+                    val isSpeechFrame = speechProb >= VAD_THRESHOLD
+
+                    if (isSpeechFrame) {
+                        totalIdleSilenceMs = 0L
+                        silenceMs = 0L
+                        if (!inSpeech) {
+                            inSpeech = true
+                            while (preBuffer.isNotEmpty()) {
+                                speechFrames.add(preBuffer.removeFirst())
+                            }
+                        }
+                        speechFrames.add(frameCopy)
+
+                        if (config.voiceStreamingPreview && speechFrames.size - lastPartialFrameCount >= 34) {
+                            lastPartialFrameCount = speechFrames.size
+                            val snapshot = flattenFrames(speechFrames)
+                            scope.launch(Dispatchers.Default) {
+                                val partial = sanitizeTranscript(
+                                    WhisperNativeBridge.transcribePcm(activeHandle, snapshot, config.voiceAutoPunctuation)
+                                )
+                                if (running && partial.isNotEmpty()) {
+                                    onPartialText(partial)
+                                }
+                            }
+                        }
+
+                        if (speechFrames.size >= MAX_UTTERANCE_FRAMES) {
+                            val segment = flattenFrames(speechFrames)
+                            speechFrames.clear()
+                            lastPartialFrameCount = 0
+                            inSpeech = false
+                            dispatchFinalSegment(segment, config.voiceAutoPunctuation)
+                        }
+                    } else {
+                        if (inSpeech) {
+                            speechFrames.add(frameCopy)
+                            silenceMs += 30L
+                            if (silenceMs >= vadSilenceThresholdMs) {
+                                val segment = flattenFrames(speechFrames)
+                                speechFrames.clear()
+                                lastPartialFrameCount = 0
+                                inSpeech = false
+                                silenceMs = 0L
+                                dispatchFinalSegment(segment, config.voiceAutoPunctuation)
+                            }
+                        } else {
+                            if (preBuffer.size >= PRE_BUFFER_FRAMES) {
+                                preBuffer.removeFirst()
+                            }
+                            preBuffer.addLast(frameCopy)
+                            totalIdleSilenceMs += 30L
+                            if (config.voiceAutoStopOnSilence && totalIdleSilenceMs >= LONG_SILENCE_AUTO_STOP_MS) {
+                                running = false
+                            }
+                        }
+                    }
+                }
+
+                if (speechFrames.size >= 10) {
+                    val segment = flattenFrames(speechFrames)
+                    dispatchFinalSegment(segment, config.voiceAutoPunctuation)
+                }
+            } finally {
+                runCatching { recorder.stop() }
+                runCatching { recorder.release() }
+                if (!running) {
+                    _state.value = VoiceEngineState.Idle
+                }
+            }
+        }, "SereneVoiceAudio")
+        recordThread = thread
+        thread.start()
+    }
+
+    private fun dispatchFinalSegment(samples: FloatArray, autoPunctuation: Boolean) {
+        val handle = activeHandle
+        if (handle == 0L || samples.isEmpty()) return
+        transcribeJob?.cancel()
+        transcribeJob = scope.launch(Dispatchers.Default) {
+            val text = sanitizeTranscript(
+                WhisperNativeBridge.transcribePcm(handle, samples, autoPunctuation)
+            )
+            if (text.isNotEmpty()) {
+                onFinalSegment(text)
+            }
+        }
+    }
+
+    private fun flattenFrames(frames: List<FloatArray>): FloatArray {
+        var total = 0
+        for (f in frames) total += f.size
+        val out = FloatArray(total)
+        var offset = 0
+        for (f in frames) {
+            f.copyInto(out, offset)
+            offset += f.size
+        }
+        return out
+    }
+
+    override fun stop() {
+        running = false
+        recordThread = null
+        _state.value = VoiceEngineState.Idle
+    }
+
+    override fun cancel() {
+        running = false
+        transcribeJob?.cancel()
+        recordThread = null
+        _state.value = VoiceEngineState.Idle
+    }
+
+    override fun release() {
+        cancel()
+        val h = activeHandle
+        activeHandle = 0L
+        activeModelPath = ""
+        if (h != 0L) {
+            WhisperNativeBridge.release(h)
+        }
+    }
+}

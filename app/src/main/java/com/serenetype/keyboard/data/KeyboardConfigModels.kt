@@ -51,6 +51,41 @@ enum class AutocorrectMode(
     }
 }
 
+enum class BottomSideButtonAction(val id: String) {
+    EMOJI("emoji"),
+    LANGUAGE("language"),
+    VOICE("voice"),
+    CLIPBOARD("clipboard"),
+    SEARCH_PASTE("search_paste"),
+    HIDE_KEYBOARD("hide_keyboard"),
+    SETTINGS("settings"),
+    OFF("off");
+
+    companion object {
+        fun fromId(id: String?): BottomSideButtonAction = entries.find { it.id == id } ?: OFF
+    }
+}
+
+enum class VoiceInputSource(val id: String) {
+    WHISPER_LOCAL("whisper_local"),
+    FUTO_VOICE("futo_voice"),
+    WHISPER_IME("whisper_ime"),
+    SYSTEM("system");
+
+    companion object {
+        fun fromId(id: String?): VoiceInputSource = entries.find { it.id == id } ?: WHISPER_LOCAL
+    }
+}
+
+enum class VoiceDictationStyle(val id: String) {
+    IOS_18_KEYBOARD("ios_18_keyboard"),
+    IOS_15_WAVEFORM("ios_15_waveform");
+
+    companion object {
+        fun fromId(id: String?): VoiceDictationStyle = entries.find { it.id == id } ?: IOS_18_KEYBOARD
+    }
+}
+
 enum class CandidateBarMode(val label: String) {
     OFF("off"),
     SEPARATE("separate"),
@@ -410,8 +445,17 @@ data class KeyboardConfig(
     val cardBackdropDimAlpha: Float = 0.28f,
     val cardBackdropBlurDp: Float = 0f,
     val keyOpacity: Float = 1.0f,
-    val realLiquidGlassEnabled: Boolean = false,
-    val liquidGlassTransparency: Float = 0.75f,
+    val borderGlassStretchEnabled: Boolean = false,
+    val borderGlassIntensity: Float = 0.75f,
+    val bottomLeftButtonAction: BottomSideButtonAction = BottomSideButtonAction.EMOJI,
+    val bottomRightButtonAction: BottomSideButtonAction = BottomSideButtonAction.VOICE,
+    val voiceInputSource: VoiceInputSource = VoiceInputSource.WHISPER_LOCAL,
+    val voiceDictationStyle: VoiceDictationStyle = VoiceDictationStyle.IOS_18_KEYBOARD,
+    val voiceVadSilenceMs: Int = 800,
+    val voiceAutoPunctuation: Boolean = true,
+    val voiceStreamingPreview: Boolean = true,
+    val voiceAutoStopOnSilence: Boolean = true,
+    val activeVoiceModelId: String = "",
     val appLanguage: String = AppLocaleManager.SYSTEM_CODE,
     val smoothVideoLoop: Boolean = true,
     val floatingModeEnabled: Boolean = false,

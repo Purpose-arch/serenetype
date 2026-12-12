@@ -5,7 +5,13 @@ import androidx.compose.material.icons.automirrored.rounded.Redo
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.ContentPasteSearch
+import androidx.compose.material.icons.rounded.KeyboardHide
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Settings
+import com.serenetype.keyboard.data.BottomSideButtonAction
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.ui.graphics.Color
@@ -234,6 +240,17 @@ object KeyboardIcons {
     fun emojiIcon(): ImageVector = Emoji
 
     fun globeIcon(): ImageVector = Icons.Rounded.Language
+
+    fun bottomSideIcon(action: BottomSideButtonAction): ImageVector? = when (action) {
+        BottomSideButtonAction.EMOJI -> Emoji
+        BottomSideButtonAction.LANGUAGE -> Icons.Rounded.Language
+        BottomSideButtonAction.VOICE -> Icons.Rounded.Mic
+        BottomSideButtonAction.CLIPBOARD -> Icons.Rounded.ContentPaste
+        BottomSideButtonAction.SEARCH_PASTE -> Icons.Rounded.ContentPasteSearch
+        BottomSideButtonAction.HIDE_KEYBOARD -> Icons.Rounded.KeyboardHide
+        BottomSideButtonAction.SETTINGS -> Icons.Rounded.Settings
+        BottomSideButtonAction.OFF -> null
+    }
 
     fun shiftIcon(shiftState: Int): ImageVector = when (shiftState) {
         2 -> CapsLockFilled

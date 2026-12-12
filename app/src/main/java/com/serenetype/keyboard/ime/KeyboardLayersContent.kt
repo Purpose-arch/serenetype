@@ -19,6 +19,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.EmojiSearchIndex
 import com.serenetype.keyboard.data.KeyboardConfig
+import com.serenetype.keyboard.data.VoiceDictationStyle
+import com.serenetype.keyboard.voice.VoiceEngineState
 import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.data.LanguageLayout
 import com.serenetype.keyboard.gesture.GlidePoint
