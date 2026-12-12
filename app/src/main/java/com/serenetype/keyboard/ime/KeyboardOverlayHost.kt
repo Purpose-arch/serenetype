@@ -43,6 +43,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -136,6 +137,13 @@ private fun BottomSideIconButton(
         return
     }
     val activeVoicePill = action == BottomSideButtonAction.VOICE && isDictating
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.86f else 1f,
+        animationSpec = SereneMotion.PressSpring,
+        label = "BottomBtnScale"
+    )
     val haloScale by animateFloatAsState(
         targetValue = if (activeVoicePill) 1.0f + rms * 0.35f else 1.0f,
         animationSpec = SereneMotion.PressSpring,
@@ -145,8 +153,14 @@ private fun BottomSideIconButton(
     Box(
         modifier = Modifier
             .size(width = 48.dp, height = 38.dp)
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .clip(CircleShape)
+            .background(
+                if (isPressed && !activeVoicePill) palette.funcKeyPressedBackground.copy(alpha = 0.55f)
+                else Color.Transparent
+            )
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             ),

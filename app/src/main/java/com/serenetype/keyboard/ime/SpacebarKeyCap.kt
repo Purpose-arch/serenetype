@@ -98,8 +98,8 @@ internal fun SpacebarKeyCap(
     val latestOnTriggerVoice by rememberUpdatedState(onTriggerVoice)
     val latestOnLightHaptic by rememberUpdatedState(onLightHaptic)
     val density = LocalDensity.current
-    val swipeThresholdPx = with(density) { 30.dp.toPx() }
-    val moveCancelHoldPx = with(density) { 12.dp.toPx() }
+    val swipeThresholdPx = with(density) { 16.dp.toPx() }
+    val moveCancelHoldPx = with(density) { 6.dp.toPx() }
     val cursorStepPx = with(density) { 10.dp.toPx() }
     val animEnabled = config.animPreset != AnimationPreset.OFF
     val scale by animateFloatAsState(
@@ -233,8 +233,18 @@ internal fun SpacebarKeyCap(
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                 if (!change.pressed) {
+                                    val finalDx = change.position.x - down.position.x
+                                    val finalDy = change.position.y - down.position.y
                                     if (!swiped && !cursorMode && !longPressHandled) {
-                                        latestOnSpace()
+                                        if (latestSwipeEnabled &&
+                                            abs(finalDx) >= swipeThresholdPx &&
+                                            abs(finalDx) > abs(finalDy) * 0.65f
+                                        ) {
+                                            swiped = true
+                                            latestOnSwipeLanguage(finalDx.sign.toInt())
+                                        } else {
+                                            latestOnSpace()
+                                        }
                                     }
                                     break
                                 }
@@ -244,8 +254,8 @@ internal fun SpacebarKeyCap(
                                 }
                                 val delta = change.position - prevPos
                                 prevPos = change.position
-                                totalDx += delta.x
-                                totalDy += delta.y
+                                totalDx = change.position.x - down.position.x
+                                totalDy = change.position.y - down.position.y
                                 if (cursorMode) {
                                     change.consume()
                                     // Velocity-based acceleration for long-line navigation
@@ -275,8 +285,14 @@ internal fun SpacebarKeyCap(
                                         holdJob?.cancel()
                                     }
                                     if (latestSwipeEnabled && !swiped &&
+                                        abs(totalDx) > moveCancelHoldPx &&
+                                        abs(totalDx) > abs(totalDy) * 0.65f
+                                    ) {
+                                        change.consume()
+                                    }
+                                    if (latestSwipeEnabled && !swiped &&
                                         abs(totalDx) >= swipeThresholdPx &&
-                                        abs(totalDx) > abs(totalDy) * 1.1f
+                                        abs(totalDx) > abs(totalDy) * 0.65f
                                     ) {
                                         swiped = true
                                         holdJob?.cancel()

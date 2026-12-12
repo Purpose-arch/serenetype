@@ -98,7 +98,8 @@ Java_com_serenetype_keyboard_voice_WhisperNativeBridge_nativeTranscribePcm(
         jobject /* thiz */,
         jlong handlePtr,
         jfloatArray pcmSamples,
-        jboolean autoPunctuation) {
+        jboolean autoPunctuation,
+        jstring language) {
     if (handlePtr == 0L || !pcmSamples) {
         return env->NewStringUTF("");
     }
@@ -106,6 +107,17 @@ Java_com_serenetype_keyboard_voice_WhisperNativeBridge_nativeTranscribePcm(
     const jsize count = env->GetArrayLength(pcmSamples);
     if (count <= 0) {
         return env->NewStringUTF("");
+    }
+
+    std::string langCode = "auto";
+    if (language != nullptr) {
+        const char* rawLang = env->GetStringUTFChars(language, nullptr);
+        if (rawLang != nullptr) {
+            if (rawLang[0] != '\0') {
+                langCode = rawLang;
+            }
+            env->ReleaseStringUTFChars(language, rawLang);
+        }
     }
 
     std::vector<float> pcm(static_cast<size_t>(count));
@@ -118,7 +130,7 @@ Java_com_serenetype_keyboard_voice_WhisperNativeBridge_nativeTranscribePcm(
     }
     whisper_full_params params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
     params.n_threads = handle->threads;
-    params.language = "auto";
+    params.language = langCode.c_str();
     params.detect_language = false;
     params.translate = false;
     params.no_context = true;
@@ -129,7 +141,8 @@ Java_com_serenetype_keyboard_voice_WhisperNativeBridge_nativeTranscribePcm(
     params.print_timestamps = false;
     params.suppress_blank = true;
     params.suppress_nst = true;
-    params.no_speech_thold = 0.6f;
+    params.temperature = 0.0f;
+    params.no_speech_thold = 0.75f;
 
     if (!autoPunctuation) {
         params.suppress_regex = "[.,!?;:]";
@@ -144,7 +157,7 @@ Java_com_serenetype_keyboard_voice_WhisperNativeBridge_nativeTranscribePcm(
     const int nSegments = whisper_full_n_segments(handle->ctx);
     for (int i = 0; i < nSegments; ++i) {
         const float noSpeechProb = whisper_full_get_segment_no_speech_prob(handle->ctx, i);
-        if (noSpeechProb > 0.65f) continue;
+        if (noSpeechProb > 0.80f) continue;
         const char* segText = whisper_full_get_segment_text(handle->ctx, i);
         if (segText) {
             out += segText;
@@ -154,6 +167,7 @@ Java_com_serenetype_keyboard_voice_WhisperNativeBridge_nativeTranscribePcm(
 #else
     (void)handle;
     (void)autoPunctuation;
+    (void)langCode;
     return env->NewStringUTF("");
 #endif
 }

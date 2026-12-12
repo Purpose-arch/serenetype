@@ -103,7 +103,7 @@ internal fun Modifier.unifiedGridPointerInput(
                     )
 
                     val alts = KeyboardLayouts.altChars[bestKey.lowercase()].orEmpty()
-                    val instant = latestInstantCommitProvider() && alts.isEmpty()
+                    val instant = latestInstantCommitProvider() && alts.isEmpty() && !latestGlideActiveProvider()
                     val ptr = ActivePointer(
                         pointerId = change.id,
                         keyId = bestKey,
@@ -191,7 +191,7 @@ internal fun Modifier.unifiedGridPointerInput(
                     ptr.lastPos = rootPos
                     // Edge back-gesture guard: cancel if started at extreme edge and swiped inward horizontally
                     val startedAtEdge = ptr.downPos.x <= edgeGuardPx || (rootWidthPx > 0f && ptr.downPos.x >= rootWidthPx - edgeGuardPx)
-                    if (startedAtEdge && kotlin.math.abs(rootPos.x - ptr.downPos.x) > edgeSwipeCancelPx &&
+                    if (!latestGlideActiveProvider() && startedAtEdge && kotlin.math.abs(rootPos.x - ptr.downPos.x) > edgeSwipeCancelPx &&
                         kotlin.math.abs(rootPos.y - ptr.downPos.y) < flickUpPx
                     ) {
                         releaseVisualForPointer(ptr)

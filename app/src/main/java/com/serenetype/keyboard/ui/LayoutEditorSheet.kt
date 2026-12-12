@@ -457,18 +457,25 @@ fun InteractiveLayoutEditor(
                         thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
                     )
-                    LayoutBottomSideButtonPickerRow(
-                        label = s.bottomLeftButtonLabel(),
-                        selected = config.bottomLeftButtonAction,
-                        labelProvider = { s.labelFor(it) },
-                        onSelect = { action -> scope.launch { repository.setBottomSideButtonAction(isLeft = true, action = action) } }
-                    )
-                    LayoutBottomSideButtonPickerRow(
-                        label = s.bottomRightButtonLabel(),
-                        selected = config.bottomRightButtonAction,
-                        labelProvider = { s.labelFor(it) },
-                        onSelect = { action -> scope.launch { repository.setBottomSideButtonAction(isLeft = false, action = action) } }
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        LayoutBottomSideButtonPickerTile(
+                            label = s.bottomLeftButtonLabel(),
+                            selected = config.bottomLeftButtonAction,
+                            labelProvider = { s.labelFor(it) },
+                            onSelect = { action -> scope.launch { repository.setBottomSideButtonAction(isLeft = true, action = action) } },
+                            modifier = Modifier.weight(1f)
+                        )
+                        LayoutBottomSideButtonPickerTile(
+                            label = s.bottomRightButtonLabel(),
+                            selected = config.bottomRightButtonAction,
+                            labelProvider = { s.labelFor(it) },
+                            onSelect = { action -> scope.launch { repository.setBottomSideButtonAction(isLeft = false, action = action) } },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
@@ -541,88 +548,141 @@ fun InteractiveLayoutEditor(
 
 
 
+private val CURATED_BOTTOM_SIDE_ACTIONS = listOf(
+    BottomSideButtonAction.EMOJI,
+    BottomSideButtonAction.VOICE,
+    BottomSideButtonAction.LANGUAGE,
+    BottomSideButtonAction.CLIPBOARD,
+    BottomSideButtonAction.TEXT_EDIT,
+    BottomSideButtonAction.ONE_HANDED,
+    BottomSideButtonAction.HIDE_KEYBOARD,
+    BottomSideButtonAction.SETTINGS,
+    BottomSideButtonAction.OFF,
+)
+
 @Composable
-private fun LayoutBottomSideButtonPickerRow(
+private fun LayoutBottomSideButtonPickerTile(
     label: String,
     selected: BottomSideButtonAction,
     labelProvider: (BottomSideButtonAction) -> String,
     onSelect: (BottomSideButtonAction) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    var showMenu by remember { mutableStateOf(false) }
+    var showPicker by remember { mutableStateOf(false) }
     val selectedIcon = KeyboardIcons.bottomSideIcon(selected)
+    val isActive = selected != BottomSideButtonAction.OFF
     Surface(
-        onClick = { showMenu = true },
+        onClick = { showPicker = true },
         shape = SereneTokens.InnerShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 10.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.weight(1f).padding(end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (isActive) MaterialTheme.colorScheme.secondaryContainer
+                        else MaterialTheme.colorScheme.surfaceContainerHigh
+                    ),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (selected != BottomSideButtonAction.OFF) MaterialTheme.colorScheme.secondaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerHigh
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val tint = if (selected != BottomSideButtonAction.OFF) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                    if (selectedIcon != null) {
-                        Icon(selectedIcon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
-                    } else {
-                        Text("—", color = tint, fontWeight = FontWeight.Medium)
-                    }
+                val tint = if (isActive) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
                 }
+                if (selectedIcon != null) {
+                    Icon(selectedIcon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+                } else {
+                    Text("—", color = tint, fontWeight = FontWeight.Medium)
+                }
+            }
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-            Text(
-                text = labelProvider(selected),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        DropdownMenu(
-            expanded = showMenu,
-            onDismissRequest = { showMenu = false },
-        ) {
-            BottomSideButtonAction.entries.forEach { action ->
-                val icon = KeyboardIcons.bottomSideIcon(action)
-                DropdownMenuItem(
-                    leadingIcon = {
-                        if (icon != null) {
-                            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-                        }
-                    },
-                    text = { Text(labelProvider(action)) },
-                    onClick = {
-                        showMenu = false
-                        onSelect(action)
-                    }
+                AutoShrinkSingleLineText(
+                    text = labelProvider(selected),
+                    color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxFontSize = 13.sp,
+                    minFontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         }
+    }
+
+    if (showPicker) {
+        val s = LocalAppStrings.current
+        GlassDialog(
+            onDismissRequest = { showPicker = false },
+            title = { Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CURATED_BOTTOM_SIDE_ACTIONS.chunked(3).forEach { rowActions ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowActions.forEach { action ->
+                                val isSel = action == selected
+                                val icon = KeyboardIcons.bottomSideIcon(action)
+                                Surface(
+                                    onClick = {
+                                        showPicker = false
+                                        onSelect(action)
+                                    },
+                                    shape = SereneTokens.InnerShape,
+                                    color = if (isSel) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .then(
+                                            if (isSel) Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), SereneTokens.InnerShape)
+                                            else Modifier
+                                        )
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        val tint = if (isSel) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                        if (icon != null) {
+                                            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                                        } else {
+                                            Text("—", color = tint, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                                        }
+                                        AutoShrinkSingleLineText(
+                                            text = labelProvider(action),
+                                            color = if (isSel) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                                            maxFontSize = 11.sp,
+                                            minFontSize = 8.5.sp,
+                                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPicker = false }) {
+                    Text(s.actionCancel)
+                }
+            }
+        )
     }
 }

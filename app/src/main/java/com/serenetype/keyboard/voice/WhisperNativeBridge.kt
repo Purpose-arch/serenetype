@@ -32,9 +32,14 @@ object WhisperNativeBridge {
         return runCatching { nativeLoadModel(modelPath, threads) }.getOrDefault(0L)
     }
 
-    fun transcribePcm(handle: Long, samples: FloatArray, autoPunctuation: Boolean = true): String {
+    fun transcribePcm(
+        handle: Long,
+        samples: FloatArray,
+        autoPunctuation: Boolean = true,
+        language: String = "auto",
+    ): String {
         if (handle == 0L || samples.isEmpty() || !ensureLoaded()) return ""
-        return runCatching { nativeTranscribePcm(handle, samples, autoPunctuation) }.getOrDefault("")
+        return runCatching { nativeTranscribePcm(handle, samples, autoPunctuation, language) }.getOrDefault("")
     }
 
     fun vadSpeechProbability(frame: FloatArray): Float {
@@ -78,7 +83,7 @@ object WhisperNativeBridge {
 
     private external fun nativeIsSupported(): Boolean
     private external fun nativeLoadModel(modelPath: String, threads: Int): Long
-    private external fun nativeTranscribePcm(handle: Long, samples: FloatArray, autoPunctuation: Boolean): String
+    private external fun nativeTranscribePcm(handle: Long, samples: FloatArray, autoPunctuation: Boolean, language: String): String
     private external fun nativeVadSpeechProbability(frame: FloatArray): Float
     private external fun nativeRelease(handle: Long)
 }
