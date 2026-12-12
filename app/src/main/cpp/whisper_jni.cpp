@@ -125,7 +125,7 @@ Java_com_serenetype_keyboard_voice_WhisperNativeBridge_nativeTranscribePcm(
     params.print_realtime = false;
     params.print_timestamps = false;
     params.suppress_blank = true;
-    params.suppress_non_speech_tokens = true;
+    params.suppress_nst = true;
     params.no_speech_thold = 0.6f;
 
     if (!autoPunctuation) {
