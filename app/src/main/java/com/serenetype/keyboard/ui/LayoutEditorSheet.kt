@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.LocalAppStrings
@@ -86,7 +87,8 @@ fun InteractiveLayoutEditor(
                 Text(
                     s.interactiveLayout,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                 )
                 IconButton(onClick = { scope.launch { repository.resetIosDefaults() } }) {
                     Icon(Icons.Rounded.RestartAlt, contentDescription = s.actionReset)
@@ -229,6 +231,7 @@ fun InteractiveLayoutEditor(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
@@ -252,6 +255,8 @@ fun InteractiveLayoutEditor(
                                     }
                                     Text(
                                         text = title,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         fontWeight = if (enabled) FontWeight.Medium else FontWeight.Normal,
                                         color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -285,7 +290,7 @@ fun InteractiveLayoutEditor(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(s.topBar, fontWeight = FontWeight.Medium)
+                    Text(s.topBar, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(end = 8.dp))
                     LiquidGlassSwitch(
                         checked = config.showTopBar,
                         onCheckedChange = { scope.launch { repository.setBool("showTopBar", it) } }
@@ -375,6 +380,7 @@ fun InteractiveLayoutEditor(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
@@ -397,6 +403,8 @@ fun InteractiveLayoutEditor(
                                     }
                                     Text(
                                         text = s.labelFor(btn),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                         fontWeight = if (enabled) FontWeight.Medium else FontWeight.Normal,
                                         color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -416,6 +424,51 @@ fun InteractiveLayoutEditor(
                         }
                     }
 
+                }
+            }
+        }
+
+        Surface(
+            shape = SereneTokens.OuterShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.animateContentSize(spring())
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = s.bottomSideButtonsTitle(),
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
+                    )
+                    LiquidGlassSwitch(
+                        checked = config.bottomSideButtonsEnabled,
+                        onCheckedChange = { scope.launch { repository.setBottomSideButtonsEnabled(it) } }
+                    )
+                }
+
+                if (config.bottomSideButtonsEnabled) {
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                    )
+                    LayoutBottomSideButtonPickerRow(
+                        label = s.bottomLeftButtonLabel(),
+                        selected = config.bottomLeftButtonAction,
+                        labelProvider = { s.labelFor(it) },
+                        onSelect = { action -> scope.launch { repository.setBottomSideButtonAction(isLeft = true, action = action) } }
+                    )
+                    LayoutBottomSideButtonPickerRow(
+                        label = s.bottomRightButtonLabel(),
+                        selected = config.bottomRightButtonAction,
+                        labelProvider = { s.labelFor(it) },
+                        onSelect = { action -> scope.launch { repository.setBottomSideButtonAction(isLeft = false, action = action) } }
+                    )
                 }
             }
         }
@@ -486,3 +539,90 @@ fun InteractiveLayoutEditor(
     }
 }
 
+
+
+@Composable
+private fun LayoutBottomSideButtonPickerRow(
+    label: String,
+    selected: BottomSideButtonAction,
+    labelProvider: (BottomSideButtonAction) -> String,
+    onSelect: (BottomSideButtonAction) -> Unit,
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    val selectedIcon = KeyboardIcons.bottomSideIcon(selected)
+    Surface(
+        onClick = { showMenu = true },
+        shape = SereneTokens.InnerShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (selected != BottomSideButtonAction.OFF) MaterialTheme.colorScheme.secondaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerHigh
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val tint = if (selected != BottomSideButtonAction.OFF) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    if (selectedIcon != null) {
+                        Icon(selectedIcon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
+                    } else {
+                        Text("—", color = tint, fontWeight = FontWeight.Medium)
+                    }
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = labelProvider(selected),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        DropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { showMenu = false },
+        ) {
+            BottomSideButtonAction.entries.forEach { action ->
+                val icon = KeyboardIcons.bottomSideIcon(action)
+                DropdownMenuItem(
+                    leadingIcon = {
+                        if (icon != null) {
+                            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                        }
+                    },
+                    text = { Text(labelProvider(action)) },
+                    onClick = {
+                        showMenu = false
+                        onSelect(action)
+                    }
+                )
+            }
+        }
+    }
+}

@@ -98,8 +98,8 @@ internal fun SpacebarKeyCap(
     val latestOnTriggerVoice by rememberUpdatedState(onTriggerVoice)
     val latestOnLightHaptic by rememberUpdatedState(onLightHaptic)
     val density = LocalDensity.current
-    val swipeThresholdPx = with(density) { 40.dp.toPx() }
-    val moveCancelHoldPx = with(density) { 14.dp.toPx() }
+    val swipeThresholdPx = with(density) { 30.dp.toPx() }
+    val moveCancelHoldPx = with(density) { 12.dp.toPx() }
     val cursorStepPx = with(density) { 10.dp.toPx() }
     val animEnabled = config.animPreset != AnimationPreset.OFF
     val scale by animateFloatAsState(
@@ -272,10 +272,11 @@ internal fun SpacebarKeyCap(
                                 } else {
                                     if (hypot(totalDx, totalDy) >= moveCancelHoldPx) {
                                         movedBeforeHold = true
+                                        holdJob?.cancel()
                                     }
                                     if (latestSwipeEnabled && !swiped &&
                                         abs(totalDx) >= swipeThresholdPx &&
-                                        abs(totalDx) > abs(totalDy) * 1.4f
+                                        abs(totalDx) > abs(totalDy) * 1.1f
                                     ) {
                                         swiped = true
                                         holdJob?.cancel()

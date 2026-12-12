@@ -144,10 +144,13 @@ internal fun KeyboardTopSection(
         }
     }
 
+    val showVoiceTopBar = showVoiceNoModelPrompt ||
+        (config.voiceDictationStyle == VoiceDictationStyle.IOS_18_KEYBOARD &&
+            voiceEngineState !is VoiceEngineState.Idle)
     val topSectionState = when {
         isEmojiSearchActive && layer == KeyboardLayer.LETTERS -> 1
         isClipboardSearchActive && layer == KeyboardLayer.LETTERS -> 3
-        showTopUtility -> 2
+        showVoiceTopBar || showTopUtility -> 2
         else -> 0
     }
     AnimatedContent(
@@ -231,9 +234,6 @@ internal fun KeyboardTopSection(
                         )
                     }
                 } else Modifier
-                val showVoiceTopBar = showVoiceNoModelPrompt ||
-                    (config.voiceDictationStyle == VoiceDictationStyle.IOS_18_KEYBOARD &&
-                        voiceEngineState !is VoiceEngineState.Idle)
                 Box(modifier = Modifier.fillMaxWidth().then(swipeHideMod)) {
                     if (showVoiceTopBar) {
                         IosDictationTopBar(

@@ -123,7 +123,7 @@ internal fun TypingSettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(s.languageDisplayName(lang.code), fontWeight = FontWeight.Medium)
+                            Text(s.languageDisplayName(lang.code), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(end = 8.dp))
                             LiquidGlassCheckbox(
                                 checked = true,
                                 onCheckedChange = { scope.launch { repository.toggleLanguage(lang.code) } },
@@ -154,7 +154,7 @@ internal fun TypingSettingsScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(s.languageDisplayName(lang.code), fontWeight = FontWeight.Medium)
+                                    Text(s.languageDisplayName(lang.code), fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(end = 8.dp))
                                     LiquidGlassCheckbox(
                                         checked = false,
                                         onCheckedChange = { scope.launch { repository.toggleLanguage(lang.code) } },

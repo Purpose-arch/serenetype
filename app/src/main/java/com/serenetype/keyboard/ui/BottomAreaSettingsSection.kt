@@ -50,12 +50,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.AppStrings
 import com.serenetype.keyboard.data.BottomBackdropType
-import com.serenetype.keyboard.data.BottomSideButtonAction
-import com.serenetype.keyboard.data.bottomLeftButtonLabel
-import com.serenetype.keyboard.data.bottomRightButtonLabel
-import com.serenetype.keyboard.data.bottomSideButtonsTitle
-import com.serenetype.keyboard.data.labelFor
-import com.serenetype.keyboard.data.setBottomSideButtonAction
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.SettingsRepository
@@ -171,23 +165,7 @@ internal fun BottomStripSettingsSection(
         )
 
 
-        Text(
-            text = s.bottomSideButtonsTitle(),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-        )
-        BottomSideButtonPickerRow(
-            label = s.bottomLeftButtonLabel(),
-            selected = config.bottomLeftButtonAction,
-            labelProvider = { s.labelFor(it) },
-            onSelect = { action -> scope.launch { repository.setBottomSideButtonAction(isLeft = true, action = action) } }
-        )
-        BottomSideButtonPickerRow(
-            label = s.bottomRightButtonLabel(),
-            selected = config.bottomRightButtonAction,
-            labelProvider = { s.labelFor(it) },
-            onSelect = { action -> scope.launch { repository.setBottomSideButtonAction(isLeft = false, action = action) } }
-        )
+
 
         if (config.bottomBackdropType == BottomBackdropType.VIDEO) {
             ExpressiveSwitchRow(
@@ -529,47 +507,3 @@ private suspend fun copyUriToBackdropFile(
     }.getOrNull()
 }
 
-@Composable
-private fun BottomSideButtonPickerRow(
-    label: String,
-    selected: BottomSideButtonAction,
-    labelProvider: (BottomSideButtonAction) -> String,
-    onSelect: (BottomSideButtonAction) -> Unit,
-) {
-    var showMenu by remember { mutableStateOf(false) }
-    Surface(
-        onClick = { showMenu = true },
-        shape = SereneTokens.InnerShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(label, style = MaterialTheme.typography.bodyMedium)
-            Text(
-                text = labelProvider(selected),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-        androidx.compose.material3.DropdownMenu(
-            expanded = showMenu,
-            onDismissRequest = { showMenu = false },
-        ) {
-            BottomSideButtonAction.entries.forEach { action ->
-                androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(labelProvider(action)) },
-                    onClick = {
-                        showMenu = false
-                        onSelect(action)
-                    }
-                )
-            }
-        }
-    }
-}

@@ -378,7 +378,7 @@ internal fun KeyboardMiniPreview(
                     )
                 }
             }
-            if (!config.floatingModeEnabled && config.bottomStripEnabled &&
+            if (!config.floatingModeEnabled && config.bottomSideButtonsEnabled &&
                 (config.bottomLeftButtonAction != BottomSideButtonAction.OFF || config.bottomRightButtonAction != BottomSideButtonAction.OFF)
             ) {
                 Row(

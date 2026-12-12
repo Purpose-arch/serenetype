@@ -9,10 +9,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,24 +43,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.BuildConfig
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.SettingsRepository
-import com.serenetype.keyboard.data.BottomSideButtonAction
-import com.serenetype.keyboard.data.SpacebarLongPressAction
 import com.serenetype.keyboard.data.VoiceDictationStyle
 import com.serenetype.keyboard.data.VoiceInputSource
-import com.serenetype.keyboard.data.setBottomSideButtonAction
-import com.serenetype.keyboard.data.setBottomStripEnabled
-import com.serenetype.keyboard.data.voiceBottomLeftMicLabel
-import com.serenetype.keyboard.data.voiceBottomMicLabel
-import com.serenetype.keyboard.data.voiceBottomOffLabel
-import com.serenetype.keyboard.data.voiceBottomRightMicLabel
-import com.serenetype.keyboard.data.voiceSpacebarHoldLabel
-import com.serenetype.keyboard.data.voiceTopBarMicLabel
-import com.serenetype.keyboard.data.voiceTriggersTitle
 import com.serenetype.keyboard.data.labelFor
 import com.serenetype.keyboard.data.setActiveVoiceModelId
 import com.serenetype.keyboard.data.setVoiceAutoPunctuation
@@ -135,85 +127,38 @@ internal fun VoiceSettingsSection(
         expanded = expanded,
         onToggle = { expanded = !expanded }
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(s.voiceTriggersTitle(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            val topBarHasVoice = "VOICE" in config.topBarButtons
-            ExpressiveSwitchRow(
-                title = s.voiceTopBarMicLabel(),
-                checked = topBarHasVoice,
-                shape = expressiveShape(0, 2, SereneTokens.RadiusInner),
-                onCheckedChange = { enabled ->
-                    scope.launch {
-                        val updated = if (enabled) {
-                            (listOf("VOICE") + config.topBarButtons).distinct()
-                        } else {
-                            config.topBarButtons.filterNot { it == "VOICE" }
-                        }
-                        repository.setTopBarButtons(updated)
-                    }
-                }
-            )
-            ExpressiveSwitchRow(
-                title = s.voiceSpacebarHoldLabel(),
-                checked = config.spacebarLongPressAction == SpacebarLongPressAction.VOICE_INPUT,
-                shape = expressiveShape(1, 2, SereneTokens.RadiusInner),
-                onCheckedChange = { enabled ->
-                    scope.launch {
-                        repository.setSpacebarLongPressAction(
-                            if (enabled) SpacebarLongPressAction.VOICE_INPUT else SpacebarLongPressAction.CURSOR
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(s.voiceSourceLabel(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            Spacer(modifier = Modifier.height(2.dp))
+            val sources = VoiceInputSource.entries
+            sources.forEachIndexed { idx, source ->
+                val selected = config.voiceInputSource == source
+                Surface(
+                    shape = expressiveShape(idx, sources.size, SereneTokens.RadiusInner),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { scope.launch { repository.setVoiceInputSource(source) } }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        LiquidGlassRadioButton(
+                            selected = selected,
+                            onClick = { scope.launch { repository.setVoiceInputSource(source) } }
+                        )
+                        Text(
+                            text = s.labelFor(source),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
-            )
-            Text(s.voiceBottomMicLabel(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val bottomMicPos = when {
-                config.bottomStripEnabled && config.bottomRightButtonAction == BottomSideButtonAction.VOICE -> 0
-                config.bottomStripEnabled && config.bottomLeftButtonAction == BottomSideButtonAction.VOICE -> 1
-                else -> 2
             }
-            LiquidGlassSegmentedRow(
-                items = listOf(0, 1, 2),
-                selectedItem = bottomMicPos,
-                labelProvider = { idx ->
-                    when (idx) {
-                        0 -> s.voiceBottomRightMicLabel()
-                        1 -> s.voiceBottomLeftMicLabel()
-                        else -> s.voiceBottomOffLabel()
-                    }
-                },
-                onSelect = { idx ->
-                    scope.launch {
-                        when (idx) {
-                            0 -> {
-                                repository.setBottomStripEnabled(true)
-                                repository.setBottomSideButtonAction(isLeft = false, action = BottomSideButtonAction.VOICE)
-                            }
-                            1 -> {
-                                repository.setBottomStripEnabled(true)
-                                repository.setBottomSideButtonAction(isLeft = true, action = BottomSideButtonAction.VOICE)
-                            }
-                            else -> {
-                                if (config.bottomRightButtonAction == BottomSideButtonAction.VOICE) {
-                                    repository.setBottomSideButtonAction(isLeft = false, action = BottomSideButtonAction.OFF)
-                                }
-                                if (config.bottomLeftButtonAction == BottomSideButtonAction.VOICE) {
-                                    repository.setBottomSideButtonAction(isLeft = true, action = BottomSideButtonAction.OFF)
-                                }
-                            }
-                        }
-                    }
-                }
-            )
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(s.voiceSourceLabel(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            LiquidGlassSegmentedRow(
-                items = VoiceInputSource.entries,
-                selectedItem = config.voiceInputSource,
-                labelProvider = { s.labelFor(it) },
-                onSelect = { source -> scope.launch { repository.setVoiceInputSource(source) } }
-            )
         }
 
         if (config.voiceInputSource == VoiceInputSource.FUTO_VOICE || config.voiceInputSource == VoiceInputSource.WHISPER_IME) {
@@ -239,11 +184,11 @@ internal fun VoiceSettingsSection(
                     Text(
                         text = statusText,
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
                     if (status == ExternalVoiceStatus.INSTALLED_NEEDS_ENABLE) {
                         OutlinedButton(onClick = { ExternalVoiceBridge.openInputMethodSettings(context) }) {
-                            Text(s.voiceEnableInSystemBtn())
+                            AutoShrinkSingleLineText(s.voiceEnableInSystemBtn())
                         }
                     }
                 }
@@ -302,7 +247,7 @@ internal fun VoiceSettingsSection(
 
         SliderItem(
             title = s.voiceVadSilenceLabel(),
-            valueText = "${String.format("%.1f", vadDraft / 1000f)} s",
+            valueText = "${String.format(java.util.Locale.US, "%.1f", vadDraft / 1000f)} s",
             value = vadDraft,
             range = 500f..1200f,
             onChange = { vadDraft = it },
@@ -383,7 +328,7 @@ private fun VoiceModelsManagerBlock(
                         LiquidGlassRadioButton(selected = selected, onClick = { onSelectModel(model) })
                         Spacer(Modifier.width(10.dp))
                         Column {
-                            Text(model.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(model.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${model.sizeBytes / (1024 * 1024)} mb", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -401,31 +346,43 @@ private fun VoiceModelsManagerBlock(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            "${spec.displayName} · ${spec.sizeMb} mb",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(spec.ramHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("${spec.displayName} · ${spec.sizeMb} mb", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                            Text(spec.ramHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedButton(
+                            onClick = { onCopyDirectUrl(spec.directUrl) },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            AutoShrinkSingleLineText(s.voiceCopyLinkBtn())
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedButton(onClick = { onCopyDirectUrl(spec.directUrl) }) {
-                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(s.voiceCopyLinkBtn())
-                            }
-                            if (!BuildConfig.IS_OFFLINE_BUILD) {
-                                if (isDownloading) {
+                        if (!BuildConfig.IS_OFFLINE_BUILD) {
+                            if (isDownloading) {
+                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                     CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                                } else {
-                                    FilledTonalButton(onClick = { onDownloadModel(spec) }) {
-                                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(s.voiceDownloadBtn())
-                                    }
+                                }
+                            } else {
+                                FilledTonalButton(
+                                    onClick = { onDownloadModel(spec) },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    AutoShrinkSingleLineText(s.voiceDownloadBtn())
                                 }
                             }
                         }

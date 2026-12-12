@@ -18,6 +18,10 @@ suspend fun SettingsRepository.setBottomBackdrop(type: BottomBackdropType, color
     }
 }
 
+suspend fun SettingsRepository.setBottomSideButtonsEnabled(enabled: Boolean) {
+    appContext.keyboardDataStore.edit { it[SettingsKeys.BOTTOM_SIDE_BUTTONS_ENABLED] = enabled }
+}
+
 suspend fun SettingsRepository.setBottomStripEnabled(enabled: Boolean) {
     appContext.keyboardDataStore.edit { it[SettingsKeys.BOTTOM_STRIP_ENABLED] = enabled }
 }

@@ -69,6 +69,7 @@ import com.serenetype.keyboard.ui.VoicePermissionActivity
 import com.serenetype.keyboard.voice.ExternalVoiceBridge
 import com.serenetype.keyboard.voice.VoiceAudioRecorder
 import com.serenetype.keyboard.voice.VoiceEngineState
+import com.serenetype.keyboard.voice.VoiceModelManager
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -448,6 +449,66 @@ class SereneInputMethodService : InputMethodService(),
                                 floatingCardBounds = androidRect
                                 scheduleInsetsRefresh()
                             }
+                        }
+                    },
+                    voiceEngineState = voiceEngineState,
+                    showVoiceNoModelPrompt = showVoiceNoModelPrompt,
+                    onTriggerVoiceInput = remember {
+                        {
+                            if (voiceRecorder.state.value !is VoiceEngineState.Idle) {
+                                voiceRecorder.stop()
+                            } else {
+                                val cfg = latestConfig
+                                when (cfg.voiceInputSource) {
+                                    VoiceInputSource.WHISPER_LOCAL -> {
+                                        val model = VoiceModelManager.resolveActiveModelFile(applicationContext, cfg.activeVoiceModelId)
+                                        if (model == null) {
+                                            showVoiceNoModelPrompt = true
+                                        } else {
+                                            showVoiceNoModelPrompt = false
+                                            voiceRecorder.start(cfg)
+                                        }
+                                    }
+                                    VoiceInputSource.SYSTEM,
+                                    VoiceInputSource.FUTO_VOICE,
+                                    VoiceInputSource.WHISPER_IME -> {
+                                        showVoiceNoModelPrompt = false
+                                        val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
+                                        val token = window?.window?.attributes?.token
+                                        ExternalVoiceBridge.launchExternalVoice(applicationContext, imm, token, cfg.voiceInputSource)
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    onStopVoiceDictation = remember { { voiceRecorder.stop() } },
+                    onDismissVoiceNoModel = remember { { showVoiceNoModelPrompt = false } },
+                    onOpenVoiceModelSettings = remember {
+                        {
+                            showVoiceNoModelPrompt = false
+                            startActivity(
+                                Intent(this@SereneInputMethodService, MainActivity::class.java).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                            )
+                        }
+                    },
+                    onUseExternalVoice = remember {
+                        {
+                            showVoiceNoModelPrompt = false
+                            val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
+                            val token = window?.window?.attributes?.token
+                            ExternalVoiceBridge.launchExternalVoice(applicationContext, imm, token, VoiceInputSource.SYSTEM)
+                            Unit
+                        }
+                    },
+                    onOpenSettings = remember {
+                        {
+                            startActivity(
+                                Intent(this@SereneInputMethodService, MainActivity::class.java).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                            )
                         }
                     }
                 )

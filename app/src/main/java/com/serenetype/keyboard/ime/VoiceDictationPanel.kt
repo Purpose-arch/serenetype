@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -128,7 +127,9 @@ internal fun IosDictationTopBar(
     }
 
     val rms = (engineState as? VoiceEngineState.Listening)?.rms ?: 0f
-    val isLoading = engineState is VoiceEngineState.LoadingModel
+    val isLoading = engineState is VoiceEngineState.LoadingModel || engineState is VoiceEngineState.Processing
+    val isProcessing = engineState is VoiceEngineState.Processing
+    val errorState = engineState as? VoiceEngineState.Error
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -137,22 +138,43 @@ internal fun IosDictationTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (isLoading) {
-            Text(
-                text = s.voiceLoadingModelLabel(),
-                color = palette.secondaryText,
-                fontSize = 12.sp,
-                modifier = Modifier.weight(1f)
-            )
-        } else {
-            IosDictationWaveform(
-                rms = rms,
-                accentColor = palette.accent,
-                isActive = engineState is VoiceEngineState.Listening,
-                height = 28.dp,
-                compact = true,
-                modifier = Modifier.weight(1f)
-            )
+        when {
+            errorState != null -> {
+                val msg = when (errorState.message) {
+                    "whisper_native_unavailable" -> "whisper native engine unavailable"
+                    "whisper_load_failed" -> "failed to load whisper model"
+                    "audio_init_failed", "audio_start_failed" -> "microphone unavailable"
+                    else -> errorState.message
+                }
+                Text(
+                    text = msg,
+                    color = palette.secondaryText,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            isLoading || isProcessing -> {
+                Text(
+                    text = s.voiceLoadingModelLabel(),
+                    color = palette.secondaryText,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            else -> {
+                IosDictationWaveform(
+                    rms = rms,
+                    accentColor = palette.accent,
+                    isActive = engineState is VoiceEngineState.Listening,
+                    height = 28.dp,
+                    compact = true,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
 
         Box(
@@ -187,7 +209,8 @@ internal fun Ios15VoiceOverlay(
     val s = LocalAppStrings.current
     val rms = (engineState as? VoiceEngineState.Listening)?.rms ?: 0f
     val isListening = engineState is VoiceEngineState.Listening
-    val isLoading = engineState is VoiceEngineState.LoadingModel
+    val isLoading = engineState is VoiceEngineState.LoadingModel || engineState is VoiceEngineState.Processing
+    val errorMsg = (engineState as? VoiceEngineState.Error)?.message
 
     val haloScale by animateFloatAsState(
         targetValue = if (isListening) 1.0f + rms * 0.42f else 1.0f,
@@ -205,7 +228,11 @@ internal fun Ios15VoiceOverlay(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = if (isLoading) s.voiceLoadingModelLabel() else s.voiceListeningLabel(),
+            text = when {
+                errorMsg != null -> errorMsg
+                isLoading -> s.voiceLoadingModelLabel()
+                else -> s.voiceListeningLabel()
+            },
             color = palette.secondaryText,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium
@@ -271,7 +298,7 @@ internal fun Ios15VoiceOverlay(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Mic,
+                        imageVector = KeyboardIcons.Mic,
                         contentDescription = "dictate",
                         tint = if (isListening) palette.accentText else palette.keyText,
                         modifier = Modifier.size(26.dp)

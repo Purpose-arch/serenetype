@@ -1,19 +1,6 @@
 package com.serenetype.keyboard.ime
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Redo
-import androidx.compose.material.icons.automirrored.rounded.Undo
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.ContentCut
-import androidx.compose.material.icons.rounded.ContentPaste
-import androidx.compose.material.icons.rounded.ContentPasteSearch
-import androidx.compose.material.icons.rounded.KeyboardHide
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Settings
 import com.serenetype.keyboard.data.BottomSideButtonAction
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -239,16 +226,171 @@ object KeyboardIcons {
 
     fun emojiIcon(): ImageVector = Emoji
 
-    fun globeIcon(): ImageVector = Icons.Rounded.Language
+    val Mic: ImageVector by lazy {
+        ImageVector.Builder("Mic", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = stroke, strokeLineWidth = 2.25f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 3.2f)
+                curveTo(10.34f, 3.2f, 9f, 4.54f, 9f, 6.2f)
+                verticalLineTo(11.4f)
+                curveTo(9f, 13.06f, 10.34f, 14.4f, 12f, 14.4f)
+                curveTo(13.66f, 14.4f, 15f, 13.06f, 15f, 11.4f)
+                verticalLineTo(6.2f)
+                curveTo(15f, 4.54f, 13.66f, 3.2f, 12f, 3.2f)
+                close()
+                moveTo(6.2f, 11.2f)
+                curveTo(6.2f, 14.4f, 8.8f, 17.0f, 12f, 17.0f)
+                curveTo(15.2f, 17.0f, 17.8f, 14.4f, 17.8f, 11.2f)
+                moveTo(12f, 17.0f)
+                verticalLineTo(20.6f)
+                moveTo(8.8f, 20.6f)
+                horizontalLineTo(15.2f)
+            }
+        }.build()
+    }
+
+    val Globe: ImageVector by lazy {
+        ImageVector.Builder("Globe", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = stroke, strokeLineWidth = 2.15f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 3.4f)
+                arcTo(8.6f, 8.6f, 0f, true, true, 11.99f, 3.4f)
+                close()
+                moveTo(3.8f, 12f)
+                horizontalLineTo(20.2f)
+                moveTo(12f, 3.4f)
+                curveTo(14.5f, 6.0f, 15.6f, 8.9f, 15.6f, 12f)
+                curveTo(15.6f, 15.1f, 14.5f, 18.0f, 12f, 20.6f)
+                curveTo(9.5f, 18.0f, 8.4f, 15.1f, 8.4f, 12f)
+                curveTo(8.4f, 8.9f, 9.5f, 6.0f, 12f, 3.4f)
+            }
+        }.build()
+    }
+
+    val KeyboardHide: ImageVector by lazy {
+        ImageVector.Builder("KeyboardHide", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = stroke, strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4.5f, 5.2f)
+                horizontalLineTo(19.5f)
+                curveTo(20.6f, 5.2f, 21.5f, 6.1f, 21.5f, 7.2f)
+                verticalLineTo(13.8f)
+                curveTo(21.5f, 14.9f, 20.6f, 15.8f, 19.5f, 15.8f)
+                horizontalLineTo(4.5f)
+                curveTo(3.4f, 15.8f, 2.5f, 14.9f, 2.5f, 13.8f)
+                verticalLineTo(7.2f)
+                curveTo(2.5f, 6.1f, 3.4f, 5.2f, 4.5f, 5.2f)
+                close()
+                moveTo(6.2f, 8.8f); horizontalLineTo(7.8f)
+                moveTo(11.2f, 8.8f); horizontalLineTo(12.8f)
+                moveTo(16.2f, 8.8f); horizontalLineTo(17.8f)
+                moveTo(8.5f, 12.4f); horizontalLineTo(15.5f)
+                moveTo(9.2f, 18.5f); lineTo(12f, 21.2f); lineTo(14.8f, 18.5f)
+            }
+        }.build()
+    }
+
+    val Settings: ImageVector by lazy {
+        ImageVector.Builder("Settings", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = stroke, strokeLineWidth = 2.15f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 8.8f)
+                arcTo(3.2f, 3.2f, 0f, true, true, 11.99f, 8.8f)
+                close()
+                moveTo(12f, 3.3f); verticalLineTo(5.1f)
+                moveTo(12f, 18.9f); verticalLineTo(20.7f)
+                moveTo(3.3f, 12f); horizontalLineTo(5.1f)
+                moveTo(18.9f, 12f); horizontalLineTo(20.7f)
+                moveTo(5.85f, 5.85f); lineTo(7.15f, 7.15f)
+                moveTo(16.85f, 16.85f); lineTo(18.15f, 18.15f)
+                moveTo(18.15f, 5.85f); lineTo(16.85f, 7.15f)
+                moveTo(7.15f, 16.85f); lineTo(5.85f, 18.15f)
+                moveTo(12f, 5.1f)
+                arcTo(6.9f, 6.9f, 0f, true, true, 11.99f, 5.1f)
+            }
+        }.build()
+    }
+
+    val Cut: ImageVector by lazy {
+        ImageVector.Builder("Cut", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = stroke, strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(6.5f, 15.2f)
+                arcTo(2.4f, 2.4f, 0f, true, true, 6.49f, 15.2f)
+                close()
+                moveTo(17.5f, 15.2f)
+                arcTo(2.4f, 2.4f, 0f, true, true, 17.49f, 15.2f)
+                close()
+                moveTo(8.3f, 15.5f); lineTo(17.5f, 5.2f)
+                moveTo(15.7f, 15.5f); lineTo(6.5f, 5.2f)
+            }
+        }.build()
+    }
+
+    val Undo: ImageVector by lazy {
+        ImageVector.Builder("Undo", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = stroke, strokeLineWidth = 2.3f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(8.5f, 6.2f); lineTo(4.5f, 10.2f); lineTo(8.5f, 14.2f)
+                moveTo(4.8f, 10.2f)
+                horizontalLineTo(14.5f)
+                curveTo(17.5f, 10.2f, 19.6f, 12.2f, 19.6f, 15f)
+                curveTo(19.6f, 17.8f, 17.5f, 19.6f, 14.5f, 19.6f)
+                horizontalLineTo(11f)
+            }
+        }.build()
+    }
+
+    val Redo: ImageVector by lazy {
+        ImageVector.Builder("Redo", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = stroke, strokeLineWidth = 2.3f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(15.5f, 6.2f); lineTo(19.5f, 10.2f); lineTo(15.5f, 14.2f)
+                moveTo(19.2f, 10.2f)
+                horizontalLineTo(9.5f)
+                curveTo(6.5f, 10.2f, 4.4f, 12.2f, 4.4f, 15f)
+                curveTo(4.4f, 17.8f, 6.5f, 19.6f, 9.5f, 19.6f)
+                horizontalLineTo(13f)
+            }
+        }.build()
+    }
+
+    val TextEdit: ImageVector by lazy {
+        ImageVector.Builder("TextEdit", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = stroke, strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(12f, 4f); verticalLineTo(20f)
+                moveTo(9.4f, 6.6f); lineTo(12f, 4f); lineTo(14.6f, 6.6f)
+                moveTo(9.4f, 17.4f); lineTo(12f, 20f); lineTo(14.6f, 17.4f)
+                moveTo(4f, 12f); horizontalLineTo(20f)
+                moveTo(6.6f, 9.4f); lineTo(4f, 12f); lineTo(6.6f, 14.6f)
+                moveTo(17.4f, 9.4f); lineTo(20f, 12f); lineTo(17.4f, 14.6f)
+            }
+        }.build()
+    }
+
+    val More: ImageVector by lazy {
+        ImageVector.Builder("More", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = stroke, strokeLineWidth = 2.8f, strokeLineCap = StrokeCap.Round) {
+                moveTo(6.5f, 12f); lineTo(6.51f, 12f)
+                moveTo(12f, 12f); lineTo(12.01f, 12f)
+                moveTo(17.5f, 12f); lineTo(17.51f, 12f)
+            }
+        }.build()
+    }
+
+    fun globeIcon(): ImageVector = Globe
 
     fun bottomSideIcon(action: BottomSideButtonAction): ImageVector? = when (action) {
         BottomSideButtonAction.EMOJI -> Emoji
-        BottomSideButtonAction.LANGUAGE -> Icons.Rounded.Language
-        BottomSideButtonAction.VOICE -> Icons.Rounded.Mic
-        BottomSideButtonAction.CLIPBOARD -> Icons.Rounded.ContentPaste
-        BottomSideButtonAction.SEARCH_PASTE -> Icons.Rounded.ContentPasteSearch
-        BottomSideButtonAction.HIDE_KEYBOARD -> Icons.Rounded.KeyboardHide
-        BottomSideButtonAction.SETTINGS -> Icons.Rounded.Settings
+        BottomSideButtonAction.LANGUAGE -> Globe
+        BottomSideButtonAction.VOICE -> Mic
+        BottomSideButtonAction.CLIPBOARD -> Clipboard
+        BottomSideButtonAction.SELECT_ALL -> SelectAll
+        BottomSideButtonAction.COPY -> Copy
+        BottomSideButtonAction.PASTE -> Paste
+        BottomSideButtonAction.CUT -> Cut
+        BottomSideButtonAction.UNDO -> Undo
+        BottomSideButtonAction.REDO -> Redo
+        BottomSideButtonAction.FLOATING -> FloatingWindow
+        BottomSideButtonAction.SPLIT -> SplitKeyboard
+        BottomSideButtonAction.ONE_HANDED -> OneHanded
+        BottomSideButtonAction.TEXT_EDIT -> TextEdit
+        BottomSideButtonAction.SEARCH_PASTE -> Paste
+        BottomSideButtonAction.HIDE_KEYBOARD -> KeyboardHide
+        BottomSideButtonAction.SETTINGS -> Settings
         BottomSideButtonAction.OFF -> null
     }
 
@@ -323,14 +465,14 @@ object KeyboardIcons {
         "SELECT_ALL" -> SelectAll
         "COPY" -> Copy
         "PASTE" -> Paste
-        "CUT" -> Icons.Rounded.ContentCut
-        "UNDO" -> Icons.AutoMirrored.Rounded.Undo
-        "REDO" -> Icons.AutoMirrored.Rounded.Redo
+        "CUT" -> Cut
+        "UNDO" -> Undo
+        "REDO" -> Redo
         "FLOATING" -> FloatingWindow
         "SPLIT" -> SplitKeyboard
         "ONE_HANDED" -> OneHanded
-        "TEXT_EDIT" -> Icons.Rounded.OpenWith
-        "VOICE" -> Icons.Rounded.Mic
-        else -> Icons.Rounded.MoreHoriz
+        "TEXT_EDIT" -> TextEdit
+        "VOICE" -> Mic
+        else -> More
     }
 }

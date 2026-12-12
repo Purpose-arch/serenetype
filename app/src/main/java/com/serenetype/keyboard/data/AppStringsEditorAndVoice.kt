@@ -371,32 +371,42 @@ internal fun AppStrings.keySnowCapsSub(): String = pick(
 )
 
 internal fun AppStrings.bottomSideButtonsTitle(): String = pick(
-    "bottom side buttons (iphone style)",
-    "нижние боковые кнопки (как на iphone)",
-    "нижні бічні кнопки (як на iphone)"
+    "bottom side buttons",
+    "нижние боковые кнопки",
+    "нижні бічні кнопки"
 )
 
 internal fun AppStrings.bottomLeftButtonLabel(): String = pick(
-    "left bottom button",
-    "левая нижняя кнопка",
-    "ліва нижня кнопка"
+    "left button",
+    "левая кнопка",
+    "ліва кнопка"
 )
 
 internal fun AppStrings.bottomRightButtonLabel(): String = pick(
-    "right bottom button",
-    "правая нижняя кнопка",
-    "права нижня кнопка"
+    "right button",
+    "правая кнопка",
+    "права кнопка"
 )
 
 internal fun AppStrings.labelFor(action: BottomSideButtonAction): String = when (action) {
     BottomSideButtonAction.EMOJI -> pick("emoji", "эмодзи", "емодзі")
-    BottomSideButtonAction.LANGUAGE -> pick("language (globe)", "смена языка (глобус)", "зміна мови (глобус)")
+    BottomSideButtonAction.LANGUAGE -> pick("language (globe)", "язык (глобус)", "мова (глобус)")
     BottomSideButtonAction.VOICE -> pick("voice input", "голосовой ввод", "голосове введення")
     BottomSideButtonAction.CLIPBOARD -> pick("clipboard", "буфер обмена", "буфер обміну")
+    BottomSideButtonAction.SELECT_ALL -> pick("select all", "выделить всё", "виділити все")
+    BottomSideButtonAction.COPY -> pick("copy", "копировать", "копіювати")
+    BottomSideButtonAction.PASTE -> pick("paste", "вставить", "вставити")
+    BottomSideButtonAction.CUT -> pick("cut", "вырезать", "вирізати")
+    BottomSideButtonAction.UNDO -> pick("undo", "отменить", "скасувати")
+    BottomSideButtonAction.REDO -> pick("redo", "повторить", "повторити")
+    BottomSideButtonAction.FLOATING -> pick("floating mode", "плавающий режим", "плаваючий режим")
+    BottomSideButtonAction.SPLIT -> pick("split keyboard", "разделённая", "розділена")
+    BottomSideButtonAction.ONE_HANDED -> pick("one-handed", "одной рукой", "однією рукою")
+    BottomSideButtonAction.TEXT_EDIT -> pick("cursor / edit", "курсор / правка", "курсор / правка")
     BottomSideButtonAction.SEARCH_PASTE -> pick("search / paste", "поиск / вставка", "пошук / вставка")
-    BottomSideButtonAction.HIDE_KEYBOARD -> pick("hide keyboard", "скрыть клавиатуру", "сховати клавіатуру")
+    BottomSideButtonAction.HIDE_KEYBOARD -> pick("hide keyboard", "скрыть", "сховати")
     BottomSideButtonAction.SETTINGS -> pick("settings", "настройки", "налаштування")
-    BottomSideButtonAction.OFF -> pick("off", "выключено", "вимкнено")
+    BottomSideButtonAction.OFF -> pick("off", "выкл", "вимк")
 }
 
 internal fun AppStrings.voiceSectionTitle(): String = pick(
@@ -425,8 +435,8 @@ internal fun AppStrings.labelFor(source: VoiceInputSource): String = when (sourc
 }
 
 internal fun AppStrings.labelFor(style: VoiceDictationStyle): String = when (style) {
-    VoiceDictationStyle.IOS_18_KEYBOARD -> pick("ios 18 (with keyboard)", "как ios 18 (с клавиатурой)", "як ios 18 (з клавіатурою)")
-    VoiceDictationStyle.IOS_15_WAVEFORM -> pick("ios 15 (wave only)", "как ios 15 (только волна)", "як ios 15 (лише хвиля)")
+    VoiceDictationStyle.IOS_18_KEYBOARD -> pick("ios 18 · keyboard", "ios 18 · клавиатура", "ios 18 · клавіатура")
+    VoiceDictationStyle.IOS_15_WAVEFORM -> pick("ios 15 · wave", "ios 15 · волна", "ios 15 · хвиля")
 }
 
 internal fun AppStrings.voiceVadSilenceLabel(): String = pick(
@@ -466,9 +476,9 @@ internal fun AppStrings.voiceImportModelBtn(): String = pick(
 )
 
 internal fun AppStrings.voiceCopyLinkBtn(): String = pick(
-    "copy direct link",
-    "скопировать прямую ссылку",
-    "скопіювати пряме посилання"
+    "copy link",
+    "ссылка",
+    "посилання"
 )
 
 internal fun AppStrings.voiceDownloadBtn(): String = pick(

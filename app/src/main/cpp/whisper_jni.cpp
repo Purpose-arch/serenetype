@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <android/log.h>
 #include <algorithm>
+#include <mutex>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -20,6 +21,7 @@ struct WhisperHandle {
 #ifdef HAVE_WHISPER_CPP
     whisper_context* ctx = nullptr;
 #endif
+    std::mutex mu;
     int threads = 2;
 };
 
@@ -110,6 +112,7 @@ Java_com_serenetype_keyboard_voice_WhisperNativeBridge_nativeTranscribePcm(
     env->GetFloatArrayRegion(pcmSamples, 0, count, pcm.data());
 
 #ifdef HAVE_WHISPER_CPP
+    std::lock_guard<std::mutex> lock(handle->mu);
     if (!handle->ctx) {
         return env->NewStringUTF("");
     }
@@ -176,9 +179,12 @@ Java_com_serenetype_keyboard_voice_WhisperNativeBridge_nativeRelease(
     if (handlePtr == 0L) return;
     auto* handle = reinterpret_cast<WhisperHandle*>(handlePtr);
 #ifdef HAVE_WHISPER_CPP
-    if (handle->ctx) {
-        whisper_free(handle->ctx);
-        handle->ctx = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(handle->mu);
+        if (handle->ctx) {
+            whisper_free(handle->ctx);
+            handle->ctx = nullptr;
+        }
     }
 #endif
     delete handle;

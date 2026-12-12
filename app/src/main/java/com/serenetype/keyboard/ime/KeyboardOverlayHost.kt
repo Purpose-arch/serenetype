@@ -94,7 +94,7 @@ internal fun BottomSideButtonsBar(
         return
     }
 
-    val isDictating = voiceEngineState is VoiceEngineState.Listening || voiceEngineState is VoiceEngineState.LoadingModel
+    val isDictating = voiceEngineState is VoiceEngineState.Listening || voiceEngineState is VoiceEngineState.LoadingModel || voiceEngineState is VoiceEngineState.Processing
     val rms = (voiceEngineState as? VoiceEngineState.Listening)?.rms ?: 0f
 
     Row(

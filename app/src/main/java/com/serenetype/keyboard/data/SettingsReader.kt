@@ -183,6 +183,7 @@ internal fun Preferences.toKeyboardConfig(
                 ?: prefs[SettingsKeys.LEGACY_LIQUID_GLASS_TRANSPARENCY]
                 ?: default.borderGlassIntensity
         ).coerceIn(0f, 1f),
+        bottomSideButtonsEnabled = prefs[SettingsKeys.BOTTOM_SIDE_BUTTONS_ENABLED] ?: default.bottomSideButtonsEnabled,
         bottomLeftButtonAction = prefs[SettingsKeys.BOTTOM_LEFT_BUTTON_ACTION]
             ?.let { BottomSideButtonAction.fromId(it) }
             ?: default.bottomLeftButtonAction,

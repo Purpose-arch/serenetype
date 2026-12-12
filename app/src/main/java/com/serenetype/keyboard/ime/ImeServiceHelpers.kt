@@ -74,6 +74,11 @@ internal object ImeServiceHelpers {
                     putExtra(VoicePermissionActivity.EXTRA_MODE, VoicePermissionActivity.MODE_PERMISSION)
                 }
                 runCatching { service.startActivity(permIntent) }
+            },
+            onFinishComposing = {
+                serviceScope.launch(Dispatchers.Main) {
+                    inputConnectionProvider()?.finishComposingText()
+                }
             }
         )
         return recorder

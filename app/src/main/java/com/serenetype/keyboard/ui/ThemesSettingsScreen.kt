@@ -172,7 +172,7 @@ internal fun ThemesSettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(s.customThemes, fontWeight = FontWeight.Medium)
+                        Text(s.customThemes, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(end = 8.dp))
                         FilledTonalIconButton(
                             onClick = { onEditTheme(null) },
                             modifier = Modifier.size(34.dp),

@@ -261,6 +261,10 @@ fun KeyboardUI(
         topBarExtraSideDp, cardRadiusPx, backdropShape, topBackdropShape,
         effectiveBottomDp, effectiveTopDp, floatingBottomRestDp,
         concentricBottomStartDp, concentricBottomEndDp, concentricTopOuterDp) = layoutMetrics
+    val showBottomSideButtons = !isFloating && config.bottomSideButtonsEnabled &&
+        (config.bottomLeftButtonAction != BottomSideButtonAction.OFF ||
+            config.bottomRightButtonAction != BottomSideButtonAction.OFF)
+    val navBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val resolvedLang = remember(config.appLanguage) { AppLocaleManager.resolveCode(config.appLanguage) }
     val appStrings = remember(resolvedLang) { AppStrings.forCode(resolvedLang) }
     val uiContext = LocalContext.current
@@ -339,6 +343,7 @@ fun KeyboardUI(
                     onFloatingCardBoundsChanged = onFloatingCardBoundsChanged,
                     onBackdropLightSample = { backdropSample = it }
                 ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -346,7 +351,7 @@ fun KeyboardUI(
                                 start = effectiveConfig.sidePaddingDp.dp,
                                 end = effectiveConfig.sidePaddingDp.dp,
                                 top = topPadDp.dp,
-                                bottom = if (!showBottomStrip && !isFloating) effectiveBottomDp else cardBottomPadDp.dp
+                                bottom = if (!showBottomStrip && !isFloating && !showBottomSideButtons) effectiveBottomDp else cardBottomPadDp.dp
                             ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -387,6 +392,8 @@ fun KeyboardUI(
                                     onTriggerVoiceInput = latestTriggerVoice,
                                     onOpenSettings = latestOpenSettings,
                                     onToggleOneHanded = latestToggleOneHanded,
+                                    onToggleFloating = latestOnToggleFloating,
+                                    onToggleSplit = { latestOnToggleSplit(!latestIsSplitActive) },
                                     onTopAction = latestOnTopAction,
                                     onHaptic = latestOnHaptic,
                                     onLightHaptic = latestLightHaptic,
@@ -449,7 +456,28 @@ fun KeyboardUI(
                                 onUseExternalVoice = onUseExternalVoice,
                             )
 
-                            KeyboardLayersContent(
+                            val showIos15VoiceOverlay = config.voiceDictationStyle == VoiceDictationStyle.IOS_15_WAVEFORM &&
+                                voiceEngineState !is VoiceEngineState.Idle
+                            if (showIos15VoiceOverlay) {
+                                val overlayRows = if (effectiveConfig.showNumberRow) 5 else 4
+                                val overlayHeightDp = (effectiveConfig.keyHeightDp * overlayRows + effectiveConfig.verticalGapDp * (overlayRows - 1) + effectiveConfig.keyHeightDp + effectiveConfig.verticalGapDp).dp
+                                Ios15VoiceOverlay(
+                                    engineState = voiceEngineState,
+                                    palette = livePalette,
+                                    heightDp = overlayHeightDp,
+                                    onStopAndReturn = onStopVoiceDictation,
+                                    onTogglePause = {
+                                        if (voiceEngineState is VoiceEngineState.Listening || voiceEngineState is VoiceEngineState.LoadingModel) {
+                                            onStopVoiceDictation()
+                                        } else {
+                                            onTriggerVoiceInput()
+                                        }
+                                    },
+                                    onDeleteLastWord = onDeleteWord,
+                                    onLightHaptic = onLightHaptic,
+                                    onHaptic = onHaptic,
+                                )
+                            } else KeyboardLayersContent(
                                 inputSessionId = inputSessionId,
                                 layer = layer,
                                 prevLayer = prevLayer,
@@ -553,10 +581,41 @@ fun KeyboardUI(
                             )
                         }
                     }
+                    if (!showBottomStrip && showBottomSideButtons) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(bottom = navBottomDp + 4.dp)) {
+                            BottomSideButtonsBar(
+                                config = effectiveConfig,
+                                palette = livePalette,
+                                heightDp = 40.dp,
+                                voiceEngineState = voiceEngineState,
+                                onAction = { action ->
+                                    dispatchBottomSideAction(
+                                        action = action,
+                                        layer = layer,
+                                        onSetEmojiSearch = { a, q -> isEmojiSearchActive = a; emojiSearchQuery = q },
+                                        onSetClipboardSearch = { a, q -> isClipboardSearchActive = a; clipboardSearchQuery = q },
+                                        onSwitchLayer = switchLayer,
+                                        onCycleLanguage = onCycleLanguage,
+                                        onTriggerVoiceInput = onTriggerVoiceInput,
+                                        onTopAction = onTopAction,
+                                        onToggleOneHanded = toggleOneHanded,
+                                        onToggleFloating = onToggleFloating,
+                                        onToggleSplit = { onToggleSplit(!isSplitActive) },
+                                        onHideKeyboard = onHideKeyboard,
+                                        onOpenSettings = onOpenSettings,
+                                        onHaptic = onHaptic,
+                                        onLightHaptic = onLightHaptic,
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
                 }
 
                 KeyboardBottomHost(
                     showBottomStrip = showBottomStrip,
+                    showBottomSideButtons = showBottomSideButtons,
                     isFloating = isFloating,
                     isFloatingDraggingLocal = isFloatingDraggingLocal,
                     dragOffsetYDp = dragOffsetYDp,
@@ -572,6 +631,9 @@ fun KeyboardUI(
                     onCycleLanguage = onCycleLanguage,
                     onTriggerVoiceInput = onTriggerVoiceInput,
                     onTopAction = onTopAction,
+                    onToggleOneHanded = toggleOneHanded,
+                    onToggleFloating = onToggleFloating,
+                    onToggleSplit = { onToggleSplit(!isSplitActive) },
                     onHideKeyboard = onHideKeyboard,
                     onOpenSettings = onOpenSettings,
                     onHaptic = onHaptic,
@@ -592,7 +654,7 @@ fun KeyboardUI(
                 quickSymOverlayBounds = quickSymOverlayBounds,
                 quickSymAnchorX = quickSymAnchorX,
                 onQuickSymBoundsChange = { quickSymOverlayBounds = it },
-                bottomClearanceDp = (if (isFloating) cardBottomPadDp + FLOATING_HANDLE_HEIGHT_DP + floatingBottomRestDp + dragOffsetYDp.coerceAtLeast(0f) else effectiveBottomDp.value) + effectiveConfig.keyHeightDp + effectiveConfig.verticalGapDp + 8f,
+                bottomClearanceDp = (if (isFloating) cardBottomPadDp + FLOATING_HANDLE_HEIGHT_DP + floatingBottomRestDp + dragOffsetYDp.coerceAtLeast(0f) else if (!showBottomStrip && showBottomSideButtons) navBottomDp.value + 44f else effectiveBottomDp.value) + effectiveConfig.keyHeightDp + effectiveConfig.verticalGapDp + 8f,
             )
         }
     }

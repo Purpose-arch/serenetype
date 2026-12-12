@@ -23,6 +23,7 @@ class VoiceAudioRecorder(
     private val onFinalSegment: (String) -> Unit,
     private val onNoModelFound: () -> Unit,
     private val onPermissionRequired: () -> Unit,
+    private val onFinishComposing: () -> Unit = {},
 ) : VoiceRecognizerEngine {
 
     companion object {
@@ -30,7 +31,7 @@ class VoiceAudioRecorder(
         const val FRAME_SAMPLES = 480 // 30 ms at 16 kHz
         const val PRE_BUFFER_FRAMES = 10 // ~300 ms pre-speech ring buffer
         const val MAX_UTTERANCE_FRAMES = 833 // ~25 seconds
-        private const val VAD_THRESHOLD = 0.42f
+        private const val VAD_THRESHOLD = 0.22f
         private const val LONG_SILENCE_AUTO_STOP_MS = 6_500L
 
         private val HALLUCINATION_PATTERNS = listOf(
@@ -76,6 +77,7 @@ class VoiceAudioRecorder(
     private var running: Boolean = false
 
     private var recordThread: Thread? = null
+    private var partialJob: Job? = null
     private var transcribeJob: Job? = null
 
     @SuppressLint("MissingPermission")
@@ -101,6 +103,11 @@ class VoiceAudioRecorder(
         _state.value = VoiceEngineState.LoadingModel
 
         scope.launch(Dispatchers.IO) {
+            if (!WhisperNativeBridge.isSupported()) {
+                running = false
+                _state.value = VoiceEngineState.Error("whisper_native_unavailable")
+                return@launch
+            }
             if (activeHandle == 0L || activeModelPath != modelFile.absolutePath) {
                 if (activeHandle != 0L) {
                     WhisperNativeBridge.release(activeHandle)
@@ -194,12 +201,16 @@ class VoiceAudioRecorder(
                         }
                         speechFrames.add(frameCopy)
 
-                        if (config.voiceStreamingPreview && speechFrames.size - lastPartialFrameCount >= 34) {
+                        if (config.voiceStreamingPreview &&
+                            partialJob?.isActive != true &&
+                            speechFrames.size - lastPartialFrameCount >= 34
+                        ) {
                             lastPartialFrameCount = speechFrames.size
                             val snapshot = flattenFrames(speechFrames)
-                            scope.launch(Dispatchers.Default) {
+                            val handle = activeHandle
+                            partialJob = scope.launch(Dispatchers.Default) {
                                 val partial = sanitizeTranscript(
-                                    WhisperNativeBridge.transcribePcm(activeHandle, snapshot, config.voiceAutoPunctuation)
+                                    WhisperNativeBridge.transcribePcm(handle, snapshot, config.voiceAutoPunctuation)
                                 )
                                 if (running && partial.isNotEmpty()) {
                                     onPartialText(partial)
@@ -239,34 +250,54 @@ class VoiceAudioRecorder(
                     }
                 }
 
+                var dispatchedFinal = false
                 if (speechFrames.size >= 10) {
                     val segment = flattenFrames(speechFrames)
-                    dispatchFinalSegment(segment, config.voiceAutoPunctuation)
+                    dispatchedFinal = dispatchFinalSegment(segment, config.voiceAutoPunctuation, transitionIdleOnDone = true)
+                }
+                if (!dispatchedFinal) {
+                    onFinishComposing()
+                    _state.value = VoiceEngineState.Idle
                 }
             } finally {
                 runCatching { recorder.stop() }
                 runCatching { recorder.release() }
-                if (!running) {
-                    _state.value = VoiceEngineState.Idle
-                }
+                recordThread = null
             }
         }, "SereneVoiceAudio")
         recordThread = thread
         thread.start()
     }
 
-    private fun dispatchFinalSegment(samples: FloatArray, autoPunctuation: Boolean) {
+    private fun dispatchFinalSegment(
+        samples: FloatArray,
+        autoPunctuation: Boolean,
+        transitionIdleOnDone: Boolean = false
+    ): Boolean {
         val handle = activeHandle
-        if (handle == 0L || samples.isEmpty()) return
+        if (handle == 0L || samples.isEmpty()) return false
+        partialJob?.cancel()
         transcribeJob?.cancel()
+        if (transitionIdleOnDone) {
+            _state.value = VoiceEngineState.Processing("")
+        }
         transcribeJob = scope.launch(Dispatchers.Default) {
-            val text = sanitizeTranscript(
-                WhisperNativeBridge.transcribePcm(handle, samples, autoPunctuation)
-            )
-            if (text.isNotEmpty()) {
-                onFinalSegment(text)
+            try {
+                val text = sanitizeTranscript(
+                    WhisperNativeBridge.transcribePcm(handle, samples, autoPunctuation)
+                )
+                if (text.isNotEmpty()) {
+                    onFinalSegment(text)
+                } else {
+                    onFinishComposing()
+                }
+            } finally {
+                if (transitionIdleOnDone && !running) {
+                    _state.value = VoiceEngineState.Idle
+                }
             }
         }
+        return true
     }
 
     private fun flattenFrames(frames: List<FloatArray>): FloatArray {
@@ -282,15 +313,20 @@ class VoiceAudioRecorder(
     }
 
     override fun stop() {
+        val wasRunning = running
         running = false
-        recordThread = null
-        _state.value = VoiceEngineState.Idle
+        if (!wasRunning || recordThread == null) {
+            recordThread = null
+            _state.value = VoiceEngineState.Idle
+        }
     }
 
     override fun cancel() {
         running = false
+        partialJob?.cancel()
         transcribeJob?.cancel()
         recordThread = null
+        onFinishComposing()
         _state.value = VoiceEngineState.Idle
     }
 

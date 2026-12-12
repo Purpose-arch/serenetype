@@ -446,7 +446,7 @@ internal fun AppearanceSettingsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(s.appleColorEmoji, fontWeight = FontWeight.Medium)
                         Text(
                             text = when {

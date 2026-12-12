@@ -166,6 +166,7 @@ internal object SettingsKeys {
     val BORDER_GLASS_STRETCH = booleanPreferencesKey("border_glass_stretch")
     val LEGACY_LIQUID_GLASS_TRANSPARENCY = floatPreferencesKey("liquid_glass_transparency")
     val LEGACY_REAL_LIQUID_GLASS = booleanPreferencesKey("real_liquid_glass")
+    val BOTTOM_SIDE_BUTTONS_ENABLED = booleanPreferencesKey("bottom_side_buttons_enabled")
     val BOTTOM_LEFT_BUTTON_ACTION = stringPreferencesKey("bottom_left_button_action")
     val BOTTOM_RIGHT_BUTTON_ACTION = stringPreferencesKey("bottom_right_button_action")
     val VOICE_INPUT_SOURCE = stringPreferencesKey("voice_input_source")

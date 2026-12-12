@@ -89,6 +89,7 @@ internal fun buildSettingsSearchIndex(
     SettingsSearchItem("layout_editor", s.interactiveLayout, SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "layout drag reorder keys раскладка порядок клавиш редактор"),
     SettingsSearchItem("bottom_keys", s.bottomKeys, SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "bottom row comma period emoji globe нижний ряд запятая точка глобус"),
     SettingsSearchItem("top_bar", s.topBar, SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "top utility bar clipboard undo redo верхняя панель кнопки буфер"),
+    SettingsSearchItem("bottom_side_buttons", s.bottomSideButtonsTitle(), SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "bottom side buttons mic voice emoji hide keyboard нижние кнопки микрофон эмодзи голос"),
     SettingsSearchItem("symbols_editor", s.symbolsSection, SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "symbols 123 quick popup alt chars символы редактор знаки"),
     SettingsSearchItem("voice_input", s.voiceSectionTitle(), SettingsRoute.TYPING, Icons.Rounded.AutoAwesome, "voice dictation whisper futo mic голос диктовка микрофон модель"),
     SettingsSearchItem("border_glass_stretch", s.borderGlassStretchTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "real liquid glass transparent keys opacity blur macos clear tinted прозрачные клавиши прозрачность размытие живые обои"),
@@ -98,8 +99,8 @@ internal fun buildSettingsSearchIndex(
     SettingsSearchItem("winter_snow", s.winterSnowTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "winter new year snow snowfall flakes wind speed key caps новогодний снег снежинки ветер скорость шапочки на клавишах новорічний сніг"),
     SettingsSearchItem("snowfall", s.snowfallTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "falling snow background foreground layer direction speed падающий снег передний задний план направление скорость"),
     SettingsSearchItem("key_snow_caps", s.keySnowCapsTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "snow on keys caps winter снег на клавишах кнопках шапочки сніг на клавішах"),
-    SettingsSearchItem("bottom_strip", s.bottomStripSectionTitle(), SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "bottom strip backdrop wallpaper photo image video gif color нижняя область фон фото видео гиф цвет"),
-    SettingsSearchItem("top_strip", s.topStripSectionTitle(), SettingsRoute.LAYOUT, Icons.Rounded.OpenWith, "top strip backdrop wallpaper photo image video gif color верхняя область фон фото видео гиф цвет"),
+    SettingsSearchItem("bottom_strip", s.bottomStripSectionTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.OpenWith, "bottom strip backdrop wallpaper photo image video gif color нижняя область фон фото видео гиф цвет"),
+    SettingsSearchItem("top_strip", s.topStripSectionTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.OpenWith, "top strip backdrop wallpaper photo image video gif color верхняя область фон фото видео гиф цвет"),
 
     // Animations
     SettingsSearchItem("anim_preset", s.animPresetTitle, SettingsRoute.ANIMATIONS, Icons.Rounded.AutoAwesome, "animation preset off balanced fluid custom анимация пресет плавность"),
