@@ -345,7 +345,23 @@ internal fun KeyboardTopSection(
         enter = if (config.animPreset == AnimationPreset.OFF) EnterTransition.None else expandVertically(SereneMotion.AppleResize) + fadeIn(tween(160, easing = SereneMotion.AppleEase)),
         exit = if (config.animPreset == AnimationPreset.OFF) ExitTransition.None else shrinkVertically(SereneMotion.AppleResize) + fadeOut(tween(115, easing = SereneMotion.AppleEase))
     ) {
-        Column {
+        val separateSwipeHideMod = if (config.swipeDownToHide) {
+            Modifier.pointerInput(Unit) {
+                var totalDy = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { totalDy = 0f },
+                    onVerticalDrag = { _, dragAmount ->
+                        totalDy += dragAmount
+                        if (totalDy > latestHideThresholdPx) {
+                            totalDy = -9999f
+                            latestOnHaptic()
+                            latestOnHideKeyboard()
+                        }
+                    }
+                )
+            }
+        } else Modifier
+        Column(modifier = separateSwipeHideMod) {
             CandidateStrip(
                 candidates = candidates,
                 palette = palette,

@@ -200,7 +200,7 @@ internal fun Modifier.unifiedGridPointerInput(
                         continue
                     }
                     // Quick upward flick commits primary alt-char immediately
-                    if (latestKeyFlicksProvider() && (rootPos.y - ptr.downPos.y) <= -flickUpPx &&
+                    if (!latestGlideActiveProvider() && latestKeyFlicksProvider() && (rootPos.y - ptr.downPos.y) <= -flickUpPx &&
                         (nowMs - ptr.downTimeMs) <= 220L
                     ) {
                         val flickAlt = altHintMap[ptr.keyId]

@@ -236,12 +236,14 @@ internal fun SpacebarKeyCap(
                                     val finalDx = change.position.x - down.position.x
                                     val finalDy = change.position.y - down.position.y
                                     if (!swiped && !cursorMode && !longPressHandled) {
-                                        if (latestSwipeEnabled &&
-                                            abs(finalDx) >= swipeThresholdPx &&
-                                            abs(finalDx) > abs(finalDy) * 0.65f
-                                        ) {
+                                        if (latestSwipeEnabled && hypot(finalDx, finalDy) >= swipeThresholdPx) {
                                             swiped = true
-                                            latestOnSwipeLanguage(finalDx.sign.toInt())
+                                            val dir = if (abs(finalDx) >= abs(finalDy)) {
+                                                finalDx.sign.toInt().let { if (it == 0) 1 else it }
+                                            } else {
+                                                if (finalDy < 0f) 1 else -1
+                                            }
+                                            latestOnSwipeLanguage(dir)
                                         } else {
                                             latestOnSpace()
                                         }
@@ -284,20 +286,20 @@ internal fun SpacebarKeyCap(
                                         movedBeforeHold = true
                                         holdJob?.cancel()
                                     }
-                                    if (latestSwipeEnabled && !swiped &&
-                                        abs(totalDx) > moveCancelHoldPx &&
-                                        abs(totalDx) > abs(totalDy) * 0.65f
-                                    ) {
+                                    val totalDist = hypot(totalDx, totalDy)
+                                    if (latestSwipeEnabled && !swiped && totalDist > moveCancelHoldPx) {
                                         change.consume()
                                     }
-                                    if (latestSwipeEnabled && !swiped &&
-                                        abs(totalDx) >= swipeThresholdPx &&
-                                        abs(totalDx) > abs(totalDy) * 0.65f
-                                    ) {
+                                    if (latestSwipeEnabled && !swiped && totalDist >= swipeThresholdPx) {
                                         swiped = true
                                         holdJob?.cancel()
                                         pressed = false
-                                        latestOnSwipeLanguage(totalDx.sign.toInt())
+                                        val dir = if (abs(totalDx) >= abs(totalDy)) {
+                                            totalDx.sign.toInt().let { if (it == 0) 1 else it }
+                                        } else {
+                                            if (totalDy < 0f) 1 else -1
+                                        }
+                                        latestOnSwipeLanguage(dir)
                                         change.consume()
                                     }
                                 }
