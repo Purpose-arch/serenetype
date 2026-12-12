@@ -205,9 +205,9 @@ internal fun FuncKeyCap(
                                         val event = awaitPointerEvent()
                                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                         val pos = change.position
-                                        val movedTooFar = (pos - downPos).getDistance() > touchSlop
-                                        val inBounds = pos.x in 0f..size.width.toFloat() &&
-                                            pos.y in 0f..size.height.toFloat()
+                                        val movedTooFar = (pos - downPos).getDistance() > touchSlop * 1.5f
+                                        val inBounds = pos.x in -12f..(size.width + 12f) &&
+                                            pos.y in -12f..(size.height + 12f)
                                         if (!change.pressed) {
                                             upInside = !movedTooFar && inBounds
                                             break

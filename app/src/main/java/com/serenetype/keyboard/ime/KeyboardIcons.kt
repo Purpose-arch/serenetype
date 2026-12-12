@@ -330,6 +330,7 @@ object KeyboardIcons {
         "SPLIT" -> SplitKeyboard
         "ONE_HANDED" -> OneHanded
         "TEXT_EDIT" -> Icons.Rounded.OpenWith
+        "VOICE" -> Icons.Rounded.Mic
         else -> Icons.Rounded.MoreHoriz
     }
 }

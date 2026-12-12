@@ -119,6 +119,7 @@ enum class SpacebarLongPressAction(val id: String, val label: String) {
     FLOATING_MODE("floating", "floating"),
     ONE_HANDED("one_handed", "one-handed"),
     SWITCH_LANGUAGE("language", "language"),
+    VOICE_INPUT("voice_input", "voice"),
     NONE("none", "off");
 
     companion object {
@@ -247,7 +248,8 @@ enum class TopBarButton(val id: String, val label: String) {
     FLOATING("FLOATING", "floating"),
     SPLIT("SPLIT", "split"),
     ONE_HANDED("ONE_HANDED", "one-handed"),
-    TEXT_EDIT("TEXT_EDIT", "cursor")
+    TEXT_EDIT("TEXT_EDIT", "cursor"),
+    VOICE("VOICE", "voice")
 }
 
 enum class TopBarSecondaryAction(val id: String, val label: String) {

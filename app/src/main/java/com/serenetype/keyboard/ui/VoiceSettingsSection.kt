@@ -46,8 +46,19 @@ import com.serenetype.keyboard.BuildConfig
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.SettingsRepository
+import com.serenetype.keyboard.data.BottomSideButtonAction
+import com.serenetype.keyboard.data.SpacebarLongPressAction
 import com.serenetype.keyboard.data.VoiceDictationStyle
 import com.serenetype.keyboard.data.VoiceInputSource
+import com.serenetype.keyboard.data.setBottomSideButtonAction
+import com.serenetype.keyboard.data.setBottomStripEnabled
+import com.serenetype.keyboard.data.voiceBottomLeftMicLabel
+import com.serenetype.keyboard.data.voiceBottomMicLabel
+import com.serenetype.keyboard.data.voiceBottomOffLabel
+import com.serenetype.keyboard.data.voiceBottomRightMicLabel
+import com.serenetype.keyboard.data.voiceSpacebarHoldLabel
+import com.serenetype.keyboard.data.voiceTopBarMicLabel
+import com.serenetype.keyboard.data.voiceTriggersTitle
 import com.serenetype.keyboard.data.labelFor
 import com.serenetype.keyboard.data.setActiveVoiceModelId
 import com.serenetype.keyboard.data.setVoiceAutoPunctuation
@@ -124,6 +135,77 @@ internal fun VoiceSettingsSection(
         expanded = expanded,
         onToggle = { expanded = !expanded }
     ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(s.voiceTriggersTitle(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+            val topBarHasVoice = "VOICE" in config.topBarButtons
+            ExpressiveSwitchRow(
+                title = s.voiceTopBarMicLabel(),
+                checked = topBarHasVoice,
+                shape = expressiveShape(0, 2, SereneTokens.RadiusInner),
+                onCheckedChange = { enabled ->
+                    scope.launch {
+                        val updated = if (enabled) {
+                            (listOf("VOICE") + config.topBarButtons).distinct()
+                        } else {
+                            config.topBarButtons.filterNot { it == "VOICE" }
+                        }
+                        repository.setTopBarButtons(updated)
+                    }
+                }
+            )
+            ExpressiveSwitchRow(
+                title = s.voiceSpacebarHoldLabel(),
+                checked = config.spacebarLongPressAction == SpacebarLongPressAction.VOICE_INPUT,
+                shape = expressiveShape(1, 2, SereneTokens.RadiusInner),
+                onCheckedChange = { enabled ->
+                    scope.launch {
+                        repository.setSpacebarLongPressAction(
+                            if (enabled) SpacebarLongPressAction.VOICE_INPUT else SpacebarLongPressAction.CURSOR
+                        )
+                    }
+                }
+            )
+            Text(s.voiceBottomMicLabel(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val bottomMicPos = when {
+                config.bottomStripEnabled && config.bottomRightButtonAction == BottomSideButtonAction.VOICE -> 0
+                config.bottomStripEnabled && config.bottomLeftButtonAction == BottomSideButtonAction.VOICE -> 1
+                else -> 2
+            }
+            LiquidGlassSegmentedRow(
+                items = listOf(0, 1, 2),
+                selectedItem = bottomMicPos,
+                labelProvider = { idx ->
+                    when (idx) {
+                        0 -> s.voiceBottomRightMicLabel()
+                        1 -> s.voiceBottomLeftMicLabel()
+                        else -> s.voiceBottomOffLabel()
+                    }
+                },
+                onSelect = { idx ->
+                    scope.launch {
+                        when (idx) {
+                            0 -> {
+                                repository.setBottomStripEnabled(true)
+                                repository.setBottomSideButtonAction(isLeft = false, action = BottomSideButtonAction.VOICE)
+                            }
+                            1 -> {
+                                repository.setBottomStripEnabled(true)
+                                repository.setBottomSideButtonAction(isLeft = true, action = BottomSideButtonAction.VOICE)
+                            }
+                            else -> {
+                                if (config.bottomRightButtonAction == BottomSideButtonAction.VOICE) {
+                                    repository.setBottomSideButtonAction(isLeft = false, action = BottomSideButtonAction.OFF)
+                                }
+                                if (config.bottomLeftButtonAction == BottomSideButtonAction.VOICE) {
+                                    repository.setBottomSideButtonAction(isLeft = true, action = BottomSideButtonAction.OFF)
+                                }
+                            }
+                        }
+                    }
+                }
+            )
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(s.voiceSourceLabel(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             LiquidGlassSegmentedRow(

@@ -528,6 +528,7 @@ fun KeyboardUI(
                                 onToggleSplit = { onToggleSplit(!isSplitActive) },
                                 onToggleFloating = onToggleFloating,
                                 onToggleOneHanded = toggleOneHanded,
+                                onTriggerVoice = latestTriggerVoice,
                                 onPasteClip = onPasteClip,
                                 onRemoveClip = onRemoveClip,
                                 onClearClips = onClearClips,

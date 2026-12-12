@@ -570,6 +570,9 @@ internal fun TypingSettingsScreen(
             }
         }
 
+
+        typingKeysAndHapticsItems(config = config, repository = repository, scope = scope, s = s)
+
         item {
             VoiceSettingsSection(
                 context = context,
@@ -577,8 +580,6 @@ internal fun TypingSettingsScreen(
                 repository = repository,
             )
         }
-
-        typingKeysAndHapticsItems(config = config, repository = repository, scope = scope, s = s)
 
     }
 }

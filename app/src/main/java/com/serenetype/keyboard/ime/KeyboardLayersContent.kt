@@ -96,6 +96,7 @@ internal fun KeyboardLayersContent(
     onToggleSplit: () -> Unit,
     onToggleFloating: () -> Unit,
     onToggleOneHanded: () -> Unit = {},
+    onTriggerVoice: () -> Unit = {},
     onPasteClip: (String) -> Unit,
     onRemoveClip: (String) -> Unit,
     onClearClips: () -> Unit,
@@ -507,6 +508,7 @@ internal fun KeyboardLayersContent(
                         onToggleSplit = onToggleSplit,
                         onToggleFloating = onToggleFloating,
                         onToggleOneHanded = onToggleOneHanded,
+                        onTriggerVoice = onTriggerVoice,
                         onLightHaptic = onLightHaptic,
                         onMarkTypingActivity = remember(typingRecorder) {
                             { typingRecorder.markActivity(SystemClock.uptimeMillis()) }

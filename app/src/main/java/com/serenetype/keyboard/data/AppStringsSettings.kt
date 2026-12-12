@@ -58,6 +58,7 @@ internal fun AppStrings.labelFor(btn: TopBarButton): String = when (btn) {
     TopBarButton.SPLIT -> pick("split", "разделение")
     TopBarButton.ONE_HANDED -> pick("one-handed", "одной рукой")
     TopBarButton.TEXT_EDIT -> pick("cursor", "курсор")
+    TopBarButton.VOICE -> pick("voice", "голос")
 }
 
 internal fun AppStrings.labelFor(action: SpacebarLongPressAction): String = when (action) {
@@ -66,6 +67,7 @@ internal fun AppStrings.labelFor(action: SpacebarLongPressAction): String = when
     SpacebarLongPressAction.FLOATING_MODE -> pick("floating", "плавающая")
     SpacebarLongPressAction.ONE_HANDED -> pick("one-handed", "одной рукой")
     SpacebarLongPressAction.SWITCH_LANGUAGE -> pick("language", "язык")
+    SpacebarLongPressAction.VOICE_INPUT -> pick("voice", "голос")
     SpacebarLongPressAction.NONE -> statusOffLabel()
 }
 

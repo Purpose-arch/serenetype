@@ -76,6 +76,7 @@ internal fun SpacebarKeyCap(
     onToggleSplit: () -> Unit = {},
     onToggleFloating: () -> Unit = {},
     onToggleOneHanded: () -> Unit = {},
+    onTriggerVoice: () -> Unit = {},
     onLightHaptic: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
@@ -94,9 +95,11 @@ internal fun SpacebarKeyCap(
     val latestOnToggleSplit by rememberUpdatedState(onToggleSplit)
     val latestOnToggleFloating by rememberUpdatedState(onToggleFloating)
     val latestOnToggleOneHanded by rememberUpdatedState(onToggleOneHanded)
+    val latestOnTriggerVoice by rememberUpdatedState(onTriggerVoice)
     val latestOnLightHaptic by rememberUpdatedState(onLightHaptic)
     val density = LocalDensity.current
-    val swipeThresholdPx = with(density) { 24.dp.toPx() }
+    val swipeThresholdPx = with(density) { 40.dp.toPx() }
+    val moveCancelHoldPx = with(density) { 14.dp.toPx() }
     val cursorStepPx = with(density) { 10.dp.toPx() }
     val animEnabled = config.animPreset != AnimationPreset.OFF
     val scale by animateFloatAsState(
@@ -183,7 +186,7 @@ internal fun SpacebarKeyCap(
                         val holdAction = latestLongPressAction
                         val holdJob = if (holdAction != SpacebarLongPressAction.NONE) {
                             scope.launch {
-                                delay(250L)
+                                delay(420L)
                                 if (!swiped && !movedBeforeHold) {
                                     when (holdAction) {
                                         SpacebarLongPressAction.CURSOR -> {
@@ -214,6 +217,12 @@ internal fun SpacebarKeyCap(
                                             latestOnLightHaptic()
                                             latestOnSwipeLanguage(1)
                                         }
+                                        SpacebarLongPressAction.VOICE_INPUT -> {
+                                            longPressHandled = true
+                                            pressed = false
+                                            latestOnLightHaptic()
+                                            latestOnTriggerVoice()
+                                        }
                                         SpacebarLongPressAction.NONE -> Unit
                                     }
                                 }
@@ -224,7 +233,7 @@ internal fun SpacebarKeyCap(
                                 val event = awaitPointerEvent()
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                                 if (!change.pressed) {
-                                    if (!swiped && !cursorMode && !longPressHandled && !change.isConsumed) {
+                                    if (!swiped && !cursorMode && !longPressHandled) {
                                         latestOnSpace()
                                     }
                                     break
@@ -261,19 +270,17 @@ internal fun SpacebarKeyCap(
                                         latestOnLightHaptic()
                                     }
                                 } else {
-                                    if (hypot(totalDx, totalDy) >= swipeThresholdPx * 0.6f) {
+                                    if (hypot(totalDx, totalDy) >= moveCancelHoldPx) {
                                         movedBeforeHold = true
                                     }
-                                    if (latestSwipeEnabled && !swiped && hypot(totalDx, totalDy) >= swipeThresholdPx) {
+                                    if (latestSwipeEnabled && !swiped &&
+                                        abs(totalDx) >= swipeThresholdPx &&
+                                        abs(totalDx) > abs(totalDy) * 1.4f
+                                    ) {
                                         swiped = true
                                         holdJob?.cancel()
                                         pressed = false
-                                        val dir = if (abs(totalDx) >= abs(totalDy)) {
-                                            totalDx.sign.toInt()
-                                        } else {
-                                            if (totalDy < 0f) 1 else -1
-                                        }
-                                        latestOnSwipeLanguage(dir)
+                                        latestOnSwipeLanguage(totalDx.sign.toInt())
                                         change.consume()
                                     }
                                 }

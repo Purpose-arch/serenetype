@@ -530,3 +530,24 @@ internal fun AppStrings.voiceEnableInSystemBtn(): String = pick(
     "системные настройки",
     "системні налаштування"
 )
+
+internal fun AppStrings.voiceTriggersTitle(): String =
+    pick("how to trigger voice input", "как вызывать голосовой ввод", "як викликати голосове введення")
+
+internal fun AppStrings.voiceTopBarMicLabel(): String =
+    pick("mic button in top bar", "кнопка микрофона в верхней панели", "кнопка мікрофона у верхній панелі")
+
+internal fun AppStrings.voiceBottomMicLabel(): String =
+    pick("bottom bar mic button", "микрофон в нижней полосе", "мікрофон у нижній смузі")
+
+internal fun AppStrings.voiceBottomRightMicLabel(): String =
+    pick("right (ios)", "справа (ios)", "справа (ios)")
+
+internal fun AppStrings.voiceBottomLeftMicLabel(): String =
+    pick("left", "слева", "зліва")
+
+internal fun AppStrings.voiceBottomOffLabel(): String =
+    pick("off", "выкл", "вимк")
+
+internal fun AppStrings.voiceSpacebarHoldLabel(): String =
+    pick("hold spacebar for voice", "удержание пробела -> голос", "утримання пробілу -> голос")
