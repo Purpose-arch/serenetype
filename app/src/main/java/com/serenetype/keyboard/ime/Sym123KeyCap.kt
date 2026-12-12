@@ -34,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Path
@@ -212,6 +213,13 @@ internal fun Sym123KeyCap(
                         outline = outline,
                         isPressed = pressed,
                     )
+                }
+                .then(
+                    if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
+                        Modifier.border(0.75.dp, rimBrush, shape)
+                    } else Modifier
+                )
+                .drawWithContent {
                     if (config.keySnowCapsEnabled) {
                         val rPx = radius.toPx()
                         KeySnowCapRenderer.drawSnowCap(
@@ -224,12 +232,8 @@ internal fun Sym123KeyCap(
                             isDarkKey = glassIsDark,
                         )
                     }
+                    drawContent()
                 }
-                .then(
-                    if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
-                        Modifier.border(0.75.dp, rimBrush, shape)
-                    } else Modifier
-                )
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)

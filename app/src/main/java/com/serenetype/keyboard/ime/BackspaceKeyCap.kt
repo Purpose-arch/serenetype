@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -189,6 +190,13 @@ internal fun BackspaceKeyCap(
                         outline = outline,
                         isPressed = pressed,
                     )
+                }
+                .then(
+                    if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
+                        Modifier.border(0.75.dp, rimBrush, shape)
+                    } else Modifier
+                )
+                .drawWithContent {
                     if (config.keySnowCapsEnabled) {
                         val rPx = radius.toPx()
                         KeySnowCapRenderer.drawSnowCap(
@@ -201,12 +209,8 @@ internal fun BackspaceKeyCap(
                             isDarkKey = glassIsDark,
                         )
                     }
+                    drawContent()
                 }
-                .then(
-                    if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
-                        Modifier.border(0.75.dp, rimBrush, shape)
-                    } else Modifier
-                )
                 .pointerInput(Unit) {
                     val touchSlop = viewConfiguration.touchSlop
                     awaitEachGesture {

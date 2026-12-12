@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -47,7 +48,6 @@ import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.SpacebarLongPressAction
 import com.serenetype.keyboard.data.spacebarCursorLabel
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
@@ -169,6 +169,13 @@ internal fun SpacebarKeyCap(
                         outline = outline,
                         isPressed = pressed,
                     )
+                }
+                .then(
+                    if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
+                        Modifier.border(0.75.dp, rimBrush, shape)
+                    } else Modifier
+                )
+                .drawWithContent {
                     if (config.keySnowCapsEnabled) {
                         val rPx = radius.toPx()
                         KeySnowCapRenderer.drawSnowCap(
@@ -181,12 +188,8 @@ internal fun SpacebarKeyCap(
                             isDarkKey = glassIsDark,
                         )
                     }
+                    drawContent()
                 }
-                .then(
-                    if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
-                        Modifier.border(0.75.dp, rimBrush, shape)
-                    } else Modifier
-                )
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)

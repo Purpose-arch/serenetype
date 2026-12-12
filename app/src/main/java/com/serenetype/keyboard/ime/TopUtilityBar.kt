@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -236,17 +237,6 @@ internal fun TopUtilityBar(
                                 outline = outline,
                                 isPressed = pressed,
                             )
-                            if (config.keySnowCapsEnabled) {
-                                KeySnowCapRenderer.drawSnowCap(
-                                    drawScope = this,
-                                    width = size.width,
-                                    height = size.height,
-                                    topLeftRadiusPx = (if (isFirst) concentricOuterDp else baseR).dp.toPx(),
-                                    topRightRadiusPx = (if (isLast) concentricOuterDp else baseR).dp.toPx(),
-                                    seed = id.hashCode(),
-                                    isDarkKey = glassIsDark,
-                                )
-                            }
                         }
                         .then(
                             if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
@@ -260,6 +250,20 @@ internal fun TopUtilityBar(
                                 Modifier.border(0.85.dp, rimBrush, shape)
                             } else Modifier
                         )
+                        .drawWithContent {
+                            if (config.keySnowCapsEnabled) {
+                                KeySnowCapRenderer.drawSnowCap(
+                                    drawScope = this,
+                                    width = size.width,
+                                    height = size.height,
+                                    topLeftRadiusPx = (if (isFirst) concentricOuterDp else baseR).dp.toPx(),
+                                    topRightRadiusPx = (if (isLast) concentricOuterDp else baseR).dp.toPx(),
+                                    seed = id.hashCode(),
+                                    isDarkKey = glassIsDark,
+                                )
+                            }
+                            drawContent()
+                        }
                         .pointerInput(id) {
                             val touchSlop = viewConfiguration.touchSlop
                             awaitEachGesture {
@@ -495,6 +499,16 @@ internal fun CompactTopBarButton(
                     )
                 }
                 if (!useRealGlass) drawOutline(outline = outline, color = bgColor)
+            }
+            .then(
+                if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
+                    val topRim = if (config.glassSpecularRim && palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
+                    val botRim = if (config.glassSpecularRim && palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
+                    val rimBrush = remember(topRim, botRim) { Brush.verticalGradient(listOf(topRim, botRim)) }
+                    Modifier.border(0.85.dp, rimBrush, shape)
+                } else Modifier
+            )
+            .drawWithContent {
                 if (config.keySnowCapsEnabled) {
                     val rPx = config.topBarCornerRadiusDp.dp.toPx()
                     KeySnowCapRenderer.drawSnowCap(
@@ -507,15 +521,8 @@ internal fun CompactTopBarButton(
                         isDarkKey = glassIsDark,
                     )
                 }
+                drawContent()
             }
-            .then(
-                if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
-                    val topRim = if (config.glassSpecularRim && palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
-                    val botRim = if (config.glassSpecularRim && palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
-                    val rimBrush = remember(topRim, botRim) { Brush.verticalGradient(listOf(topRim, botRim)) }
-                    Modifier.border(0.85.dp, rimBrush, shape)
-                } else Modifier
-            )
             .pointerInput(id) {
                 val touchSlop = viewConfiguration.touchSlop
                 awaitEachGesture {

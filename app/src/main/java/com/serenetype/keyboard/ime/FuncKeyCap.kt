@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -174,6 +175,13 @@ internal fun FuncKeyCap(
                         outline = outline,
                         isPressed = pressed,
                     )
+                }
+                .then(
+                    if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
+                        Modifier.border(0.75.dp, rimBrush, shape)
+                    } else Modifier
+                )
+                .drawWithContent {
                     if (config.keySnowCapsEnabled) {
                         val rPx = radius.toPx()
                         val seed = (if (isActive) 131 else 37) +
@@ -189,12 +197,8 @@ internal fun FuncKeyCap(
                             isDarkKey = glassIsDark,
                         )
                     }
+                    drawContent()
                 }
-                .then(
-                    if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
-                        Modifier.border(0.75.dp, rimBrush, shape)
-                    } else Modifier
-                )
                 .pointerInput(onLongClick != null, commitOnRelease) {
                     if (onLongClick == null) {
                         if (!commitOnRelease) {

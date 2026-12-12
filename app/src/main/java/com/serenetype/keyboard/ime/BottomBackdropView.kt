@@ -626,20 +626,29 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         val duration = runCatching { mp.duration }.getOrDefault(0)
         if (duration <= 0) return 40L
         val pos = runCatching { mp.currentPosition }.getOrDefault(0)
-        val morphMs = (duration * 0.32f).toLong().coerceIn(420L, 1100L).coerceAtMost((duration * 0.45f).toLong().coerceAtLeast(200L))
+        val morphMs = if (duration < 2500) {
+            (duration * 0.24f).toLong().coerceIn(240L, 520L)
+        } else {
+            (duration * 0.22f).toLong().coerceIn(420L, 780L)
+        }
         val preRollBudgetMs = 180L
-        val safetyTailMs = 350L
-        val triggerPos = (duration - morphMs - preRollBudgetMs - safetyTailMs).coerceAtLeast((duration * 0.10f).toLong())
+        val safetyTailMs = 200L
+        val triggerPos = (duration - morphMs - preRollBudgetMs - safetyTailMs).coerceAtLeast((duration * 0.15f).toLong())
 
         if (pos >= triggerPos) {
             val standbyIndex = 1 - activeIndex
             val standby = slots[standbyIndex]
-            if (!singlePlayerFallback && standby.prepared && standby.seekReady) {
-                startPreRollThenMorph(activeIndex, standbyIndex, morphMs)
+            if (!singlePlayerFallback && standby.prepared) {
+                if (standby.seekReady || (duration - pos) <= morphMs + 140L) {
+                    startPreRollThenMorph(activeIndex, standbyIndex, morphMs)
+                    return -1L
+                }
+                // Give standby a brief moment to finish seekTo(0) instead of falling back to static poster
+                return 32L
             } else {
                 startPosterMorphBridge(activeIndex, morphMs)
+                return -1L
             }
-            return -1L
         }
         return (triggerPos - pos - 24L).coerceIn(16L, 280L)
     }
@@ -678,7 +687,7 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                 val fromRemaining = fromPlayer?.let {
                     runCatching { it.duration - it.currentPosition }.getOrDefault(9999)
                 } ?: 9999
-                if (toSlot.framesAfterStart >= 2 || elapsed >= 180L || fromRemaining <= 200) {
+                if (toSlot.framesAfterStart >= 3 || elapsed >= 240L || fromRemaining <= 240) {
                     preRollPollRunnable = null
                     beginOpticalMorph(fromIdx, toIdx, morphMs)
                 } else {
@@ -711,11 +720,15 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
             addUpdateListener { anim ->
                 val p = (anim.animatedValue as Float).coerceIn(0f, 1f)
                 val t = (0.5f - 0.5f * kotlin.math.cos(p * Math.PI)).toFloat().coerceIn(0f, 1f)
+                val bell = kotlin.math.sin(p * Math.PI).toFloat().coerceIn(0f, 1f)
+                val blurPx = 5.5f * bell
 
-                fromView.scaleX = 1f
-                fromView.scaleY = 1f
-                toView.scaleX = 1f
-                toView.scaleY = 1f
+                fromView.scaleX = 1f + 0.012f * t
+                fromView.scaleY = 1f + 0.012f * t
+                toView.scaleX = 1.012f - 0.012f * t
+                toView.scaleY = 1.012f - 0.012f * t
+                applyViewBlur(fromView, blurPx)
+                applyViewBlur(toView, blurPx)
 
                 topView.alpha = if (toIdx == 1) t else (1f - t)
             }
@@ -751,6 +764,11 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
             if (isPlaying) pause()
             seekTo(0L, MediaPlayer.SEEK_CLOSEST)
         }
+        mainHandler.postDelayed({
+            if (fromSlot.prepared && !fromSlot.seekReady) {
+                fromSlot.seekReady = true
+            }
+        }, 280L)
         activeIndex = toIdx
         isMorphing = false
         startPolling()
@@ -943,8 +961,8 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                                 startPolling()
                             }
                         } else {
-                            seekReady = false
-                            p.seekTo(0L, MediaPlayer.SEEK_CLOSEST)
+                            // Newly prepared MediaPlayer starts at 0ms; mark seekReady immediately
+                            seekReady = true
                         }
                     }
                     setOnCompletionListener {

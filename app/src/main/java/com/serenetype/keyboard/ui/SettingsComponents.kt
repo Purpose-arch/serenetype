@@ -160,6 +160,10 @@ internal fun KeyboardMiniPreview(
                                 .height(22.dp)
                                 .clip(btnShape)
                                 .background(funcBg)
+                                .then(
+                                    if (showBorder) Modifier.border(0.75.dp, palette.keyBorder, btnShape)
+                                    else Modifier
+                                )
                                 .drawWithContent {
                                     if (config.keySnowCapsEnabled) {
                                         val tl = (if (idx == 0) miniConcentric else miniTopBase).dp.toPx()
@@ -175,11 +179,7 @@ internal fun KeyboardMiniPreview(
                                         )
                                     }
                                     drawContent()
-                                }
-                                .then(
-                                    if (showBorder) Modifier.border(0.75.dp, palette.keyBorder, btnShape)
-                                    else Modifier
-                                ),
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -219,6 +219,11 @@ internal fun KeyboardMiniPreview(
                             )
                             .clip(RoundedCornerShape(keyRadius))
                             .background(keyBg)
+                            .then(
+                                if (showBorder) {
+                                    Modifier.border(0.75.dp, palette.keyBorder, RoundedCornerShape(keyRadius))
+                                } else Modifier
+                            )
                             .drawWithContent {
                                 if (config.keySnowCapsEnabled) {
                                     KeySnowCapRenderer.drawSnowCap(
@@ -232,12 +237,7 @@ internal fun KeyboardMiniPreview(
                                     )
                                 }
                                 drawContent()
-                            }
-                            .then(
-                                if (showBorder) {
-                                    Modifier.border(0.75.dp, palette.keyBorder, RoundedCornerShape(keyRadius))
-                                } else Modifier
-                            ),
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(k, color = palette.keyText, fontSize = fontSize, fontFamily = fontFamily, maxLines = 1)
@@ -261,6 +261,11 @@ internal fun KeyboardMiniPreview(
                             )
                             .clip(RoundedCornerShape(keyRadius))
                             .background(keyBg)
+                            .then(
+                                if (showBorder) {
+                                    Modifier.border(0.75.dp, palette.keyBorder, RoundedCornerShape(keyRadius))
+                                } else Modifier
+                            )
                             .drawWithContent {
                                 if (config.keySnowCapsEnabled) {
                                     KeySnowCapRenderer.drawSnowCap(
@@ -274,12 +279,7 @@ internal fun KeyboardMiniPreview(
                                     )
                                 }
                                 drawContent()
-                            }
-                            .then(
-                                if (showBorder) {
-                                    Modifier.border(0.75.dp, palette.keyBorder, RoundedCornerShape(keyRadius))
-                                } else Modifier
-                            ),
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(k, color = palette.keyText, fontSize = fontSize, fontFamily = fontFamily, maxLines = 1)
@@ -320,6 +320,11 @@ internal fun KeyboardMiniPreview(
                         .height(30.dp)
                         .clip(RoundedCornerShape(keyRadius))
                         .background(keyBg)
+                        .then(
+                            if (showBorder) {
+                                Modifier.border(0.75.dp, palette.keyBorder, RoundedCornerShape(keyRadius))
+                            } else Modifier
+                        )
                         .drawWithContent {
                             if (config.keySnowCapsEnabled) {
                                 KeySnowCapRenderer.drawSnowCap(
@@ -333,12 +338,7 @@ internal fun KeyboardMiniPreview(
                                 )
                             }
                             drawContent()
-                        }
-                        .then(
-                            if (showBorder) {
-                                Modifier.border(0.75.dp, palette.keyBorder, RoundedCornerShape(keyRadius))
-                            } else Modifier
-                        ),
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     if (config.showSpacebarLabel) {
