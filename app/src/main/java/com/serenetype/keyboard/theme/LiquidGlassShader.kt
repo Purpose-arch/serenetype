@@ -208,20 +208,20 @@ internal class LiquidGlassShaderController {
         val clampedBlur = if (blurPx > 0.75f) blurPx.coerceIn(0.75f, 72f) else 0f
 
         if (cachedFinalEffect != null &&
-            lastWidth == size.width &&
-            lastHeight == size.height &&
-            lastCorner == clampedCorner &&
-            lastBlur == clampedBlur &&
-            lastRefractionHeight == clampedRefrH &&
-            lastRefractionAmount == clampedRefrAmt &&
-            lastDomeZoom == clampedZoom &&
-            lastDispersion == clampedDisp &&
-            lastVibrancy == clampedVib &&
-            lastTouchX == touchPos.x &&
-            lastTouchY == touchPos.y &&
-            lastTouchStrength == clampedTouchStr &&
-            lastVelX == clampedVelX &&
-            lastVelY == clampedVelY &&
+            abs(lastWidth - size.width) < 0.5f &&
+            abs(lastHeight - size.height) < 0.5f &&
+            abs(lastCorner - clampedCorner) < 0.25f &&
+            abs(lastBlur - clampedBlur) < 0.25f &&
+            abs(lastRefractionHeight - clampedRefrH) < 0.25f &&
+            abs(lastRefractionAmount - clampedRefrAmt) < 0.25f &&
+            abs(lastDomeZoom - clampedZoom) < 0.002f &&
+            abs(lastDispersion - clampedDisp) < 0.001f &&
+            abs(lastVibrancy - clampedVib) < 0.01f &&
+            abs(lastTouchX - touchPos.x) < 0.5f &&
+            abs(lastTouchY - touchPos.y) < 0.5f &&
+            abs(lastTouchStrength - clampedTouchStr) < 0.01f &&
+            abs(lastVelX - clampedVelX) < 0.03f &&
+            abs(lastVelY - clampedVelY) < 0.03f &&
             lastIsDark == isDark
         ) {
             return cachedFinalEffect
@@ -283,9 +283,13 @@ internal class LiquidGlassShaderController {
 internal class LiquidGlassBackdropState(
     val graphicsLayer: GraphicsLayer,
 ) {
-    var originInRoot by mutableStateOf(Offset.Zero)
-    var hasRecorded by mutableStateOf(false)
+    var originInRoot: Offset = Offset.Zero
+    var hasRecorded: Boolean = false
 }
+
+private class LensOriginHolder(
+    var originInRoot: Offset = Offset.Zero,
+)
 
 internal val LocalLiquidGlassBackdrop = compositionLocalOf<LiquidGlassBackdropState?> { null }
 
@@ -338,6 +342,7 @@ internal fun Modifier.liquidGlassLens(
     velocity: Offset = Offset.Zero,
     touchPos: Offset = Offset(-1f, -1f),
     touchStrength: Float = 0f,
+    backdropOffsetProvider: (() -> Offset)? = null,
 ): Modifier {
     if (!enabled || backdropState == null) return this
     val density = LocalDensity.current
@@ -345,23 +350,31 @@ internal fun Modifier.liquidGlassLens(
     val controller = remember {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) LiquidGlassShaderController() else null
     }
-    var myOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    val originHolder = remember { LensOriginHolder() }
 
     return this
-        .onGloballyPositioned { coords ->
-            val pos = coords.positionInRoot()
-            if (abs(pos.x - myOriginInRoot.x) > 0.5f || abs(pos.y - myOriginInRoot.y) > 0.5f) {
-                myOriginInRoot = pos
+        .then(
+            if (backdropOffsetProvider == null) {
+                Modifier.onGloballyPositioned { coords ->
+                    originHolder.originInRoot = coords.positionInRoot()
+                }
+            } else {
+                Modifier
             }
-        }
+        )
         .drawBehind {
-            if (!backdropState.hasRecorded) return@drawBehind
+            if (!backdropState.hasRecorded) {
+                val fallback = if (tintColor.alpha > 0.005f) tintColor else Color.White.copy(alpha = if (isDark) 0.16f else 0.35f)
+                drawRect(color = fallback)
+                return@drawBehind
+            }
             val w = size.width.roundToInt()
             val h = size.height.roundToInt()
             if (w <= 2 || h <= 2) return@drawBehind
 
-            val offsetX = myOriginInRoot.x - backdropState.originInRoot.x
-            val offsetY = myOriginInRoot.y - backdropState.originInRoot.y
+            val relOffset = backdropOffsetProvider?.invoke()
+            val offsetX = relOffset?.x ?: (originHolder.originInRoot.x - backdropState.originInRoot.x)
+            val offsetY = relOffset?.y ?: (originHolder.originInRoot.y - backdropState.originInRoot.y)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && controller != null) {
                 val cornerPx = with(density) { cornerRadiusDp.toPx() }

@@ -161,7 +161,6 @@ internal fun KeyboardMiniPreview(
                                 .clip(btnShape)
                                 .background(funcBg)
                                 .drawWithContent {
-                                    drawContent()
                                     if (config.keySnowCapsEnabled) {
                                         val tl = (if (idx == 0) miniConcentric else miniTopBase).dp.toPx()
                                         val tr = (if (idx == previewBtns.lastIndex) miniConcentric else miniTopBase).dp.toPx()
@@ -175,6 +174,7 @@ internal fun KeyboardMiniPreview(
                                             isDarkKey = miniIsDark,
                                         )
                                     }
+                                    drawContent()
                                 }
                                 .then(
                                     if (showBorder) Modifier.border(0.75.dp, palette.keyBorder, btnShape)
@@ -220,7 +220,6 @@ internal fun KeyboardMiniPreview(
                             .clip(RoundedCornerShape(keyRadius))
                             .background(keyBg)
                             .drawWithContent {
-                                drawContent()
                                 if (config.keySnowCapsEnabled) {
                                     KeySnowCapRenderer.drawSnowCap(
                                         drawScope = this,
@@ -232,6 +231,7 @@ internal fun KeyboardMiniPreview(
                                         isDarkKey = miniIsDark,
                                     )
                                 }
+                                drawContent()
                             }
                             .then(
                                 if (showBorder) {
@@ -262,7 +262,6 @@ internal fun KeyboardMiniPreview(
                             .clip(RoundedCornerShape(keyRadius))
                             .background(keyBg)
                             .drawWithContent {
-                                drawContent()
                                 if (config.keySnowCapsEnabled) {
                                     KeySnowCapRenderer.drawSnowCap(
                                         drawScope = this,
@@ -274,6 +273,7 @@ internal fun KeyboardMiniPreview(
                                         isDarkKey = miniIsDark,
                                     )
                                 }
+                                drawContent()
                             }
                             .then(
                                 if (showBorder) {
@@ -297,7 +297,6 @@ internal fun KeyboardMiniPreview(
                         .clip(RoundedCornerShape(funcRadius))
                         .background(funcBg)
                         .drawWithContent {
-                            drawContent()
                             if (config.keySnowCapsEnabled) {
                                 KeySnowCapRenderer.drawSnowCap(
                                     drawScope = this,
@@ -309,6 +308,7 @@ internal fun KeyboardMiniPreview(
                                     isDarkKey = miniIsDark,
                                 )
                             }
+                            drawContent()
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -321,7 +321,6 @@ internal fun KeyboardMiniPreview(
                         .clip(RoundedCornerShape(keyRadius))
                         .background(keyBg)
                         .drawWithContent {
-                            drawContent()
                             if (config.keySnowCapsEnabled) {
                                 KeySnowCapRenderer.drawSnowCap(
                                     drawScope = this,
@@ -333,6 +332,7 @@ internal fun KeyboardMiniPreview(
                                     isDarkKey = miniIsDark,
                                 )
                             }
+                            drawContent()
                         }
                         .then(
                             if (showBorder) {
@@ -353,7 +353,6 @@ internal fun KeyboardMiniPreview(
                         .clip(RoundedCornerShape(funcRadius))
                         .background(accentBg)
                         .drawWithContent {
-                            drawContent()
                             if (config.keySnowCapsEnabled) {
                                 KeySnowCapRenderer.drawSnowCap(
                                     drawScope = this,
@@ -365,6 +364,7 @@ internal fun KeyboardMiniPreview(
                                     isDarkKey = miniIsDark,
                                 )
                             }
+                            drawContent()
                         },
                     contentAlignment = Alignment.Center
                 ) {

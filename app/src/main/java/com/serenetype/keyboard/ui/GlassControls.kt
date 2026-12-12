@@ -150,7 +150,6 @@ fun LiquidGlassSlider(
 
     val thumbWidthPx = with(density) { thumbWidth.toPx() }
     val usablePx = (trackWidthPx - thumbWidthPx).coerceAtLeast(1f)
-    val thumbOffsetX = (fraction * usablePx).roundToInt()
 
     val activeColor = MaterialTheme.colorScheme.primary
     val activeTrackBrush = remember(activeColor) {
@@ -260,11 +259,14 @@ fun LiquidGlassSlider(
         }
 
         val velStretch = (abs(animDragVelX) * 0.12f).coerceIn(0f, 0.20f)
+        val thumbOffsetXFloat = fraction * usablePx
+        val backdropHeightPx = with(density) { 28.dp.toPx() }
+        val thumbHeightPx = with(density) { thumbHeight.toPx() }
         Box(
             modifier = Modifier
-                .offset { IntOffset(thumbOffsetX, 0) }
                 .size(thumbWidth, thumbHeight)
                 .graphicsLayer {
+                    translationX = thumbOffsetXFloat
                     scaleX = thumbScale * (1f + velStretch)
                     scaleY = thumbScale * (1f - velStretch * 0.45f)
                 }
@@ -286,6 +288,7 @@ fun LiquidGlassSlider(
                     domeZoom = if (isDragging) 0.14f else 0.055f,
                     dispersion = 0.018f,
                     velocity = Offset(animDragVelX, 0f),
+                    backdropOffsetProvider = { Offset(thumbOffsetXFloat, (backdropHeightPx - thumbHeightPx) * 0.5f) },
                 )
                 .border(1.0.dp, rimBrush, CircleShape)
         )
@@ -359,10 +362,13 @@ fun LiquidGlassSwitch(
                 .background(trackColor, CircleShape)
                 .border(0.7.dp, Color.White.copy(alpha = 0.18f), CircleShape)
         )
+        val switchDensity = LocalDensity.current
         Box(
             modifier = Modifier
-                .offset(x = thumbOffset)
                 .size(width = thumbWidth, height = 24.dp)
+                .graphicsLayer {
+                    translationX = with(switchDensity) { thumbOffset.toPx() }
+                }
                 .shadow(3.dp, CircleShape)
                 .clip(CircleShape)
                 .liquidGlassLens(
@@ -376,6 +382,9 @@ fun LiquidGlassSwitch(
                     domeZoom = if (pressed) 0.11f else 0.05f,
                     dispersion = 0.016f,
                     velocity = Offset(if (pressed) (if (checked) -0.8f else 0.8f) else 0f, 0f),
+                    backdropOffsetProvider = {
+                        with(switchDensity) { Offset(thumbOffset.toPx(), 3.dp.toPx()) }
+                    },
                 )
                 .border(1.dp, rimBrush, CircleShape)
         )
@@ -797,6 +806,7 @@ fun <T> LiquidGlassSegmentedRow(
                         domeZoom = if (isDragging) 0.13f else 0.065f,
                         dispersion = 0.018f,
                         velocity = Offset(segVelocity, 0f),
+                        backdropOffsetProvider = { Offset(animatedIndex * segWidthPx, 0f) },
                     )
                     .border(0.9.dp, pillRim, CircleShape)
             )

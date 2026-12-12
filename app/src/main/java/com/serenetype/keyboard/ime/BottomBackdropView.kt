@@ -24,7 +24,7 @@ import android.os.SystemClock
 import android.view.Surface
 import android.view.TextureView
 import android.view.View
-import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.compose.foundation.Image
@@ -389,7 +389,7 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         alpha = 0f
     }
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val morphInterpolator = AccelerateDecelerateInterpolator()
+    private val morphInterpolator = LinearInterpolator()
     private var currentPath: String = ""
     private var activeIndex: Int = 0
     private var isPreRolling: Boolean = false
@@ -626,9 +626,9 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         val duration = runCatching { mp.duration }.getOrDefault(0)
         if (duration <= 0) return 40L
         val pos = runCatching { mp.currentPosition }.getOrDefault(0)
-        val morphMs = (duration * 0.36f).toLong().coerceIn(220L, 820L)
-        val preRollBudgetMs = 120L
-        val safetyTailMs = 150L
+        val morphMs = (duration * 0.32f).toLong().coerceIn(420L, 1100L).coerceAtMost((duration * 0.45f).toLong().coerceAtLeast(200L))
+        val preRollBudgetMs = 180L
+        val safetyTailMs = 350L
         val triggerPos = (duration - morphMs - preRollBudgetMs - safetyTailMs).coerceAtLeast((duration * 0.10f).toLong())
 
         if (pos >= triggerPos) {
@@ -652,6 +652,8 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
 
         isPreRolling = true
         toSlot.framesAfterStart = 0
+        // Keep both TextureViews non-clipped by HWUI during pre-roll so SurfaceTexture updates immediately
+        slots[1].view.alpha = if (toIdx == 1) 0.004f else 0.996f
         runCatching {
             if (!toPlayer.isPlaying) {
                 toPlayer.start()
@@ -664,6 +666,7 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         }
 
         val startWaitMs = SystemClock.uptimeMillis()
+        val fromPlayer = slots[fromIdx].player
         preRollPollRunnable?.let { mainHandler.removeCallbacks(it) }
         val waitTask = object : Runnable {
             override fun run() {
@@ -672,7 +675,10 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                     return
                 }
                 val elapsed = SystemClock.uptimeMillis() - startWaitMs
-                if (toSlot.framesAfterStart >= 1 || elapsed >= 130L) {
+                val fromRemaining = fromPlayer?.let {
+                    runCatching { it.duration - it.currentPosition }.getOrDefault(9999)
+                } ?: 9999
+                if (toSlot.framesAfterStart >= 2 || elapsed >= 180L || fromRemaining <= 200) {
                     preRollPollRunnable = null
                     beginOpticalMorph(fromIdx, toIdx, morphMs)
                 } else {
@@ -704,16 +710,12 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
             interpolator = morphInterpolator
             addUpdateListener { anim ->
                 val p = (anim.animatedValue as Float).coerceIn(0f, 1f)
-                val t = p * p * (3f - 2f * p)
-                val bell = kotlin.math.sin(p * Math.PI).toFloat().coerceIn(0f, 1f)
-                val blurPx = 14f * bell
+                val t = (0.5f - 0.5f * kotlin.math.cos(p * Math.PI)).toFloat().coerceIn(0f, 1f)
 
-                fromView.scaleX = 1f + 0.055f * t
-                fromView.scaleY = 1f + 0.055f * t
-                toView.scaleX = 1.055f - 0.055f * t
-                toView.scaleY = 1.055f - 0.055f * t
-                applyViewBlur(fromView, blurPx)
-                applyViewBlur(toView, blurPx)
+                fromView.scaleX = 1f
+                fromView.scaleY = 1f
+                toView.scaleX = 1f
+                toView.scaleY = 1f
 
                 topView.alpha = if (toIdx == 1) t else (1f - t)
             }
@@ -736,13 +738,18 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
 
     private fun finishOpticalMorph(fromIdx: Int, toIdx: Int) {
         val fromSlot = slots[fromIdx]
+        val toSlot = slots[toIdx]
+        toSlot.player?.runCatching {
+            if (visibility == VISIBLE && !isPlaying) start()
+        }
         resetViewMorphState(slots[0].view)
         resetViewMorphState(slots[1].view)
         slots[1].view.alpha = if (toIdx == 1) 1f else 0f
         fromSlot.seekReady = false
+        fromSlot.framesAfterStart = 0
         fromSlot.player?.runCatching {
             if (isPlaying) pause()
-            seekTo(0L, MediaPlayer.SEEK_PREVIOUS_SYNC)
+            seekTo(0L, MediaPlayer.SEEK_CLOSEST)
         }
         activeIndex = toIdx
         isMorphing = false
@@ -773,14 +780,11 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
             interpolator = morphInterpolator
             addUpdateListener { anim ->
                 val p = (anim.animatedValue as Float).coerceIn(0f, 1f)
-                val t = p * p * (3f - 2f * p)
-                val blurPx = 12f * kotlin.math.sin(p * Math.PI * 0.5).toFloat()
-                videoView.scaleX = 1f + 0.045f * t
-                videoView.scaleY = 1f + 0.045f * t
-                posterView.scaleX = 1.045f - 0.045f * t
-                posterView.scaleY = 1.045f - 0.045f * t
-                applyViewBlur(videoView, blurPx)
-                applyViewBlur(posterView, blurPx)
+                val t = (0.5f - 0.5f * kotlin.math.cos(p * Math.PI)).toFloat().coerceIn(0f, 1f)
+                videoView.scaleX = 1f
+                videoView.scaleY = 1f
+                posterView.scaleX = 1f
+                posterView.scaleY = 1f
                 posterView.alpha = t
             }
             addListener(object : AnimatorListenerAdapter() {
@@ -796,21 +800,21 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                     val slot = slots[idx]
                     slot.framesAfterStart = 0
                     slot.player?.runCatching {
-                        seekTo(0L, MediaPlayer.SEEK_PREVIOUS_SYNC)
+                        seekTo(0L, MediaPlayer.SEEK_CLOSEST)
                         if (visibility == VISIBLE && !isPlaying) start()
                     }
                     val waitStart = SystemClock.uptimeMillis()
                     val waitFrame = object : Runnable {
                         override fun run() {
                             if (posterMorphPhase != 2 || visibility != VISIBLE) return
-                            if (slot.framesAfterStart >= 1 || SystemClock.uptimeMillis() - waitStart >= 140L) {
+                            if (slot.framesAfterStart >= 1 || SystemClock.uptimeMillis() - waitStart >= 90L) {
                                 revealVideoFromPoster(idx, halfMorph)
                             } else {
-                                mainHandler.postDelayed(this, 16L)
+                                mainHandler.postDelayed(this, 12L)
                             }
                         }
                     }
-                    mainHandler.postDelayed(waitFrame, 16L)
+                    mainHandler.postDelayed(waitFrame, 12L)
                 }
             })
             start()
@@ -826,12 +830,9 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
             interpolator = morphInterpolator
             addUpdateListener { anim ->
                 val p = (anim.animatedValue as Float).coerceIn(0f, 1f)
-                val t = p * p * (3f - 2f * p)
-                val blurPx = 12f * kotlin.math.cos(p * Math.PI * 0.5).toFloat().coerceAtLeast(0f)
-                videoView.scaleX = 1.035f - 0.035f * t
-                videoView.scaleY = 1.035f - 0.035f * t
-                applyViewBlur(videoView, blurPx)
-                applyViewBlur(posterView, blurPx)
+                val t = (0.5f - 0.5f * kotlin.math.cos(p * Math.PI)).toFloat().coerceIn(0f, 1f)
+                videoView.scaleX = 1f
+                videoView.scaleY = 1f
                 posterView.alpha = 1f - t
             }
             addListener(object : AnimatorListenerAdapter() {
@@ -943,7 +944,7 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                             }
                         } else {
                             seekReady = false
-                            p.seekTo(0L, MediaPlayer.SEEK_PREVIOUS_SYNC)
+                            p.seekTo(0L, MediaPlayer.SEEK_CLOSEST)
                         }
                     }
                     setOnCompletionListener {

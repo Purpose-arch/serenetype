@@ -5,14 +5,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.onSizeChanged
 import com.serenetype.keyboard.data.SnowLayerMode
 import kotlin.math.PI
@@ -33,12 +34,13 @@ internal class SnowflakeParticle(
     val flutterAmp: Float,
     val flutterFreq: Float,
     val flutterPhase: Float,
-    val isCrystal: Boolean,
+    val secondaryPhase: Float,
+    val isBokeh: Boolean,
 )
 
 internal class KeyboardSnowfallState(
-    bgCount: Int = 40,
-    fgCount: Int = 26,
+    bgCount: Int = 36,
+    fgCount: Int = 22,
 ) {
     val bgFlakes: Array<SnowflakeParticle> = Array(bgCount) { createFlake(it * 17 + 3, isForeground = false) }
     val fgFlakes: Array<SnowflakeParticle> = Array(fgCount) { createFlake(it * 31 + 11, isForeground = true) }
@@ -50,16 +52,22 @@ internal class KeyboardSnowfallState(
 
     private fun createFlake(seed: Int, isForeground: Boolean): SnowflakeParticle {
         val rng = Random(seed)
-        val depth = if (isForeground) 0.45f + rng.nextFloat() * 0.55f else 0.12f + rng.nextFloat() * 0.52f
+        val isBokeh = isForeground && rng.nextFloat() > 0.78f
+        val depth = when {
+            isBokeh -> 0.78f + rng.nextFloat() * 0.22f
+            isForeground -> 0.38f + rng.nextFloat() * 0.50f
+            else -> 0.12f + rng.nextFloat() * 0.48f
+        }
         return SnowflakeParticle(
             nx = rng.nextFloat(),
             ny = rng.nextFloat(),
             depth = depth,
-            speedFactor = 0.72f + rng.nextFloat() * 0.56f,
-            flutterAmp = (0.015f + rng.nextFloat() * 0.025f) * (0.6f + depth * 0.5f),
-            flutterFreq = 0.9f + rng.nextFloat() * 1.4f,
+            speedFactor = 0.70f + rng.nextFloat() * 0.56f,
+            flutterAmp = (0.012f + rng.nextFloat() * 0.020f) * (0.65f + depth * 0.45f),
+            flutterFreq = 0.75f + rng.nextFloat() * 1.15f,
             flutterPhase = rng.nextFloat() * (2f * PI.toFloat()),
-            isCrystal = isForeground && depth > 0.72f && rng.nextFloat() > 0.45f,
+            secondaryPhase = rng.nextFloat() * (2f * PI.toFloat()),
+            isBokeh = isBokeh,
         )
     }
 
@@ -77,15 +85,15 @@ internal class KeyboardSnowfallState(
         elapsedSec += dtSec
         val rad = directionDeg.coerceIn(-45f, 45f) * (PI.toFloat() / 180f)
         val windTan = tan(rad)
-        val baseFallPxPerSec = 58f * speedMultiplier.coerceIn(0.3f, 2.5f)
-        val marginNormX = 24f / w
-        val marginNormY = 24f / h
+        val baseFallPxPerSec = 52f * speedMultiplier.coerceIn(0.3f, 2.5f)
+        val marginNormX = 28f / w
+        val marginNormY = 28f / h
 
         if (updateBg) {
-            stepArray(bgFlakes, dtSec, baseFallPxPerSec * 0.78f, windTan, w, h, marginNormX, marginNormY)
+            stepArray(bgFlakes, dtSec, baseFallPxPerSec * 0.72f, windTan, w, h, marginNormX, marginNormY)
         }
         if (updateFg) {
-            stepArray(fgFlakes, dtSec, baseFallPxPerSec * 1.12f, windTan, w, h, marginNormX, marginNormY)
+            stepArray(fgFlakes, dtSec, baseFallPxPerSec * 1.08f, windTan, w, h, marginNormX, marginNormY)
         }
         frameTick++
     }
@@ -102,9 +110,11 @@ internal class KeyboardSnowfallState(
     ) {
         for (i in flakes.indices) {
             val f = flakes[i]
-            val fallPx = baseFallPxPerSec * (0.55f + 0.65f * f.depth) * f.speedFactor
+            val fallPx = baseFallPxPerSec * (0.50f + 0.65f * f.depth) * f.speedFactor
             val dy = (fallPx * dtSec) / h
-            val flutterVx = sin(elapsedSec * f.flutterFreq + f.flutterPhase) * f.flutterAmp * f.speedFactor
+            val primarySway = sin(elapsedSec * f.flutterFreq + f.flutterPhase)
+            val secondarySway = 0.42f * sin(elapsedSec * (f.flutterFreq * 1.73f) + f.secondaryPhase)
+            val flutterVx = (primarySway + secondarySway) * f.flutterAmp * f.speedFactor
             val dx = ((fallPx * windTan) * dtSec) / w + flutterVx * dtSec
 
             var nx = f.nx + dx
@@ -165,8 +175,13 @@ internal fun rememberKeyboardSnowfallState(
     return state
 }
 
-private const val COS_30 = 0.8660254f
-private const val SIN_30 = 0.5f
+private const val FLAKE_BUCKET_COUNT = 10
+
+private class FlakeBrushBucket(
+    val radiusPx: Float,
+    val crispBrush: Brush,
+    val bokehBrush: Brush,
+)
 
 @Composable
 internal fun KeyboardSnowfallCanvas(
@@ -175,8 +190,38 @@ internal fun KeyboardSnowfallCanvas(
     isLightSurface: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val coreColor = Color.White
-    val haloColor = if (isLightSurface) Color(0xFF8FB8EA) else Color(0xFFD6E9FF)
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val buckets = remember(isLightSurface, density) {
+        val coreColor = if (isLightSurface) Color(0xFFFFFFFF) else Color(0xFFFAFDFF)
+        val midColor = if (isLightSurface) Color(0xFFD6EAFF) else Color(0xFFE6F3FF)
+        val minR = 1.6f * density
+        val maxR = 6.2f * density
+        Array(FLAKE_BUCKET_COUNT) { idx ->
+            val frac = idx.toFloat() / (FLAKE_BUCKET_COUNT - 1).toFloat()
+            val r = minR + (maxR - minR) * frac
+            val crisp = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.00f to coreColor,
+                    0.28f to coreColor.copy(alpha = 0.88f),
+                    0.58f to midColor.copy(alpha = if (isLightSurface) 0.42f else 0.30f),
+                    1.00f to Color.Transparent,
+                ),
+                center = Offset.Zero,
+                radius = r,
+            )
+            val bokeh = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.00f to coreColor.copy(alpha = 0.72f),
+                    0.45f to midColor.copy(alpha = 0.48f),
+                    0.78f to midColor.copy(alpha = 0.16f),
+                    1.00f to Color.Transparent,
+                ),
+                center = Offset.Zero,
+                radius = r,
+            )
+            FlakeBrushBucket(radiusPx = r, crispBrush = crisp, bokehBrush = bokeh)
+        }
+    }
 
     Canvas(
         modifier = modifier.onSizeChanged { sz ->
@@ -193,58 +238,29 @@ internal fun KeyboardSnowfallCanvas(
         if (w <= 1f || h <= 1f) return@Canvas
 
         val flakes = if (plane == SnowfallPlane.BACKGROUND) state.bgFlakes else state.fgFlakes
-        val baseRadiusPx = if (plane == SnowfallPlane.BACKGROUND) 1.35f * density else 1.75f * density
-        val maxAlpha = if (plane == SnowfallPlane.BACKGROUND) 0.62f else 0.88f
+        val maxAlpha = if (plane == SnowfallPlane.BACKGROUND) 0.58f else 0.84f
 
         for (i in flakes.indices) {
             val f = flakes[i]
             val cx = f.nx * w
             val cy = f.ny * h
-            val r = baseRadiusPx * (0.55f + 0.90f * f.depth)
-            val alpha = (0.35f + 0.65f * f.depth) * maxAlpha
+            val sizeNorm = when {
+                f.isBokeh -> 0.72f + 0.28f * f.depth
+                plane == SnowfallPlane.BACKGROUND -> 0.08f + 0.38f * f.depth
+                else -> 0.22f + 0.50f * f.depth
+            }.coerceIn(0f, 1f)
+            val bucketIdx = (sizeNorm * (FLAKE_BUCKET_COUNT - 1)).toInt().coerceIn(0, FLAKE_BUCKET_COUNT - 1)
+            val bucket = buckets[bucketIdx]
+            val baseAlpha = (0.34f + 0.66f * f.depth) * maxAlpha
+            val alpha = if (f.isBokeh) baseAlpha * 0.56f else baseAlpha
+            val brush = if (f.isBokeh) bucket.bokehBrush else bucket.crispBrush
 
-            // Soft outer winter halo
-            drawCircle(
-                color = haloColor,
-                radius = r * 2.15f,
-                center = Offset(cx, cy),
-                alpha = alpha * (if (isLightSurface) 0.34f else 0.22f),
-            )
-            // Crisp snowflake core
-            drawCircle(
-                color = coreColor,
-                radius = r,
-                center = Offset(cx, cy),
-                alpha = alpha,
-            )
-
-            // Delicate 6-point crystal glint on close foreground flakes
-            if (f.isCrystal) {
-                val arm = r * 1.9f
-                val strokeW = (0.65f * density).coerceAtLeast(1f)
-                val glintAlpha = alpha * 0.62f
-                drawLine(
-                    color = coreColor,
-                    start = Offset(cx, cy - arm),
-                    end = Offset(cx, cy + arm),
-                    strokeWidth = strokeW,
-                    alpha = glintAlpha,
-                )
-                val dx = arm * COS_30
-                val dy = arm * SIN_30
-                drawLine(
-                    color = coreColor,
-                    start = Offset(cx - dx, cy - dy),
-                    end = Offset(cx + dx, cy + dy),
-                    strokeWidth = strokeW,
-                    alpha = glintAlpha,
-                )
-                drawLine(
-                    color = coreColor,
-                    start = Offset(cx - dx, cy + dy),
-                    end = Offset(cx + dx, cy - dy),
-                    strokeWidth = strokeW,
-                    alpha = glintAlpha,
+            translate(left = cx, top = cy) {
+                drawCircle(
+                    brush = brush,
+                    radius = bucket.radiusPx,
+                    center = Offset.Zero,
+                    alpha = alpha,
                 )
             }
         }
