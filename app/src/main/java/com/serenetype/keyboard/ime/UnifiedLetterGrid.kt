@@ -65,7 +65,20 @@ import kotlin.math.hypot
 import com.serenetype.keyboard.input.KeyDetector
 import com.serenetype.keyboard.input.PointerTrackerQueue
 import com.serenetype.keyboard.input.TypingTimeRecorder
+import android.os.Build
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalGraphicsContext
+import androidx.compose.ui.unit.IntSize
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.LiquidGlassShaderController
+import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
+import kotlin.math.roundToInt
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -234,6 +247,9 @@ internal fun KeyRowsGrid(
 
     DisposableEffect(keyDetector) {
         onDispose {
+            keyGlassLayers.values.forEach { graphicsContext.releaseGraphicsLayer(it) }
+            keyGlassLayers.clear()
+            keyGlassControllers.clear()
             pointerQueue.clear()
             latestOnActivePointersChanged(0)
             pressedKeyCounts.clear()
@@ -258,6 +274,20 @@ internal fun KeyRowsGrid(
     val cornerPx = remember(density, config.cornerRadiusDp) { with(density) { config.cornerRadiusDp.dp.toPx() } }
     val shadowOffsetPx = remember(density) { with(density) { 1.5.dp.toPx() } }
     val shadowScratchPath = remember { Path() }
+    val glassClipPath = remember { Path() }
+    val graphicsContext = LocalGraphicsContext.current
+    val backdropState = LocalLiquidGlassBackdrop.current
+    val useRealGlass = config.realLiquidGlassEnabled && backdropState != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val glassIsDark = palette.keyBackground.luminance() < 0.48f
+    val glassRefrHPx = remember(density) { with(density) { 11.dp.toPx() } }
+    val glassClarity = config.liquidGlassTransparency.coerceIn(0f, 1f)
+    val glassRefrScale = 0.72f + 0.48f * glassClarity
+    val glassRefrAmtPx = remember(density, glassRefrScale) { with(density) { 22.dp.toPx() * glassRefrScale } }
+    val glassPressedRefrAmtPx = remember(density, glassRefrScale) { with(density) { 30.dp.toPx() * glassRefrScale } }
+    val keyGlassLayers = remember(keyDetector) { HashMap<String, GraphicsLayer>(40) }
+    val keyGlassControllers = remember(keyDetector) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) HashMap<String, LiquidGlassShaderController>(40) else HashMap()
+    }
     val borderWidthPx = remember(density) { with(density) { 0.75.dp.toPx() } }
     val gridCornerRad = remember(cornerPx) { CornerRadius(cornerPx, cornerPx) }
     val gridBorderStroke = remember(borderWidthPx) { Stroke(width = borderWidthPx) }
@@ -323,6 +353,45 @@ internal fun KeyRowsGrid(
                                         offsetPx = shadowOffsetPx,
                                         scratchPath = shadowScratchPath,
                                     )
+                                }
+                                if (useRealGlass && backdropState != null && backdropState.hasRecorded && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    val kw = sz.width.roundToInt()
+                                    val kh = sz.height.roundToInt()
+                                    if (kw > 2 && kh > 2) {
+                                        val layer = keyGlassLayers.getOrPut(keyId) { graphicsContext.createGraphicsLayer() }
+                                        val ctrl = keyGlassControllers.getOrPut(keyId) { LiquidGlassShaderController() }
+                                        val effect = ctrl.buildRenderEffect(
+                                            size = sz,
+                                            cornerRadiusPx = cornerPx,
+                                            blurPx = 0f,
+                                            refractionHeightPx = glassRefrHPx,
+                                            refractionAmountPx = glassRefrAmtPx,
+                                            domeZoom = 0.045f,
+                                            dispersion = 0.014f,
+                                            vibrancy = if (glassIsDark) 1.24f else 1.32f,
+                                            touchPos = Offset(-1f, -1f),
+                                            touchStrength = 0f,
+                                            velocity = Offset.Zero,
+                                            isDark = glassIsDark,
+                                        )
+                                        layer.renderEffect = effect?.asComposeRenderEffect()
+                                        val bx = rect.left - backdropState.originInRoot.x
+                                        val by = rect.top - backdropState.originInRoot.y
+                                        layer.record(this, layoutDirection, IntSize(kw, kh)) {
+                                            translate(-bx, -by) {
+                                                drawLayer(backdropState.graphicsLayer)
+                                            }
+                                        }
+                                        glassClipPath.rewind()
+                                        glassClipPath.addRoundRect(
+                                            RoundRect(left, top, left + sz.width, top + sz.height, cr)
+                                        )
+                                        clipPath(glassClipPath) {
+                                            translate(left, top) {
+                                                drawLayer(layer)
+                                            }
+                                        }
+                                    }
                                 }
                                 drawRoundRect(
                                     color = keyBg,
@@ -417,6 +486,45 @@ internal fun KeyRowsGrid(
                                 val left = rect.left - originX
                                 val top = rect.top - originY
                                 val sz = Size(rect.width, rect.height)
+                                if (useRealGlass && backdropState != null && backdropState.hasRecorded && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    val kw = sz.width.roundToInt()
+                                    val kh = sz.height.roundToInt()
+                                    if (kw > 2 && kh > 2) {
+                                        val layer = keyGlassLayers.getOrPut(e.key) { graphicsContext.createGraphicsLayer() }
+                                        val ctrl = keyGlassControllers.getOrPut(e.key) { LiquidGlassShaderController() }
+                                        val effect = ctrl.buildRenderEffect(
+                                            size = sz,
+                                            cornerRadiusPx = cornerPx,
+                                            blurPx = 0f,
+                                            refractionHeightPx = glassRefrHPx,
+                                            refractionAmountPx = glassPressedRefrAmtPx,
+                                            domeZoom = 0.09f,
+                                            dispersion = 0.018f,
+                                            vibrancy = if (glassIsDark) 1.28f else 1.36f,
+                                            touchPos = Offset(sz.width * 0.5f, sz.height * 0.5f),
+                                            touchStrength = 0.7f,
+                                            velocity = Offset.Zero,
+                                            isDark = glassIsDark,
+                                        )
+                                        layer.renderEffect = effect?.asComposeRenderEffect()
+                                        val bx = rect.left - backdropState.originInRoot.x
+                                        val by = rect.top - backdropState.originInRoot.y
+                                        layer.record(this, layoutDirection, IntSize(kw, kh)) {
+                                            translate(-bx, -by) {
+                                                drawLayer(backdropState.graphicsLayer)
+                                            }
+                                        }
+                                        glassClipPath.rewind()
+                                        glassClipPath.addRoundRect(
+                                            RoundRect(left, top, left + sz.width, top + sz.height, cr)
+                                        )
+                                        clipPath(glassClipPath) {
+                                            translate(left, top) {
+                                                drawLayer(layer)
+                                            }
+                                        }
+                                    }
+                                }
                                 drawRoundRect(
                                     color = pressedBg,
                                     topLeft = Offset(left, top),

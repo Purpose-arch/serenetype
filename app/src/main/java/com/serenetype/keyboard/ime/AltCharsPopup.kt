@@ -43,7 +43,13 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.serenetype.keyboard.theme.KeyboardPalette
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import com.serenetype.keyboard.theme.SereneMotion
+import com.serenetype.keyboard.theme.liquidGlassBackdropSource
+import com.serenetype.keyboard.theme.liquidGlassLens
+import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropState
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -263,87 +269,93 @@ internal fun AltCharsPopup(
                 }
                 .padding(horizontal = 6.dp, vertical = 8.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .graphicsLayer { alpha = contentAlphaAnim.value }
-                    .drawBehind {
-                    if (selectedIdx in alts.indices) {
-                        val baseLeft = pillIndexAnim.value * stepPx
-                        // Tanh sticky pull toward finger (asymptotically bounded, zero boundary jumps)
-                        val stickyPullPx = if (!touchRootX.isNaN() && alts.size > 1) {
-                            val contentStartX = clampedLeft + altPadPx
-                            val pillCenterInRoot = contentStartX + baseLeft + altCellPx / 2f
-                            val deltaPx = touchRootX - pillCenterInRoot
-                            val maxPullPx = altCellPx * 0.16f
-                            maxPullPx * tanh((deltaPx / (altCellPx * 0.75f)).toDouble()).toFloat()
-                        } else {
-                            0f
-                        }
+            val altBackdropState = rememberLiquidGlassBackdropState()
+            val rowWidthPx = (alts.size * altCellPx + (alts.size - 1).coerceAtLeast(0) * altGapPx).coerceAtLeast(altCellPx)
+            val baseLeft = pillIndexAnim.value * stepPx
+            val stickyPullPx = if (!touchRootX.isNaN() && alts.size > 1) {
+                val contentStartX = clampedLeft + altPadPx
+                val pillCenterInRoot = contentStartX + baseLeft + altCellPx / 2f
+                val deltaPx = touchRootX - pillCenterInRoot
+                val maxPullPx = altCellPx * 0.16f
+                maxPullPx * tanh((deltaPx / (altCellPx * 0.75f)).toDouble()).toFloat()
+            } else {
+                0f
+            }
+            val pillLeftPx = (baseLeft + stickyPullPx).coerceIn(0f, (rowWidthPx - altCellPx).coerceAtLeast(0f))
+            val velNorm = (pillIndexAnim.velocity / 10f).coerceIn(-1.5f, 1.5f)
+            val velFactor = (abs(pillIndexAnim.velocity) / 14f).coerceIn(0f, 0.20f)
+            val stretchX = (1f / (1f - velFactor * 0.75f)) * pressScale
+            val squashY = (1f - velFactor * 0.25f) * pressScale
+            val pillShape = remember { RoundedCornerShape(11.dp) }
 
-                        val left = (baseLeft + stickyPullPx).coerceIn(0f, (size.width - altCellPx).coerceAtLeast(0f))
-                        val h = size.height
-                        val cr = CornerRadius(pillRadiusPx, pillRadiusPx)
-                        val pillCenter = Offset(left + altCellPx / 2f, h / 2f)
-
-                        // Volume-preserving symmetric velocity squash & stretch around pillCenter
-                        val velFactor = (abs(pillIndexAnim.velocity) / 14f).coerceIn(0f, 0.20f)
-                        val stretchX = (1f / (1f - velFactor * 0.75f)) * pressScale
-                        val squashY = (1f - velFactor * 0.25f) * pressScale
-
-                        scale(scaleX = stretchX, scaleY = squashY, pivot = pillCenter) {
-                            drawRoundRect(
-                                color = palette.accent,
-                                topLeft = Offset(left, 0f),
-                                size = Size(altCellPx, h),
-                                cornerRadius = cr
+            Box(modifier = Modifier.graphicsLayer { alpha = contentAlphaAnim.value }) {
+                Row(
+                    modifier = Modifier.liquidGlassBackdropSource(altBackdropState),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    alts.forEachIndexed { idx, rawAlt ->
+                        val alt = if (uppercaseAlts) rawAlt.uppercase() else rawAlt
+                        val isSel = idx == selectedIdx
+                        val cellScale by animateFloatAsState(
+                            targetValue = if (isSel) 1.08f else 1f,
+                            animationSpec = spring(dampingRatio = 0.85f, stiffness = 520f),
+                            label = "AltCellScale"
+                        )
+                        val latestOnSelectAlt by rememberUpdatedState(onSelectAlt)
+                        val latestOnDismiss by rememberUpdatedState(onDismiss)
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .graphicsLayer { scaleX = cellScale; scaleY = cellScale }
+                                .clip(RoundedCornerShape(10.dp))
+                                .pointerInput(alt) {
+                                    detectTapGestures(onTap = {
+                                        latestOnSelectAlt(alt)
+                                        latestOnDismiss()
+                                    })
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = alt,
+                                color = if (isSel) palette.keyText else palette.keyText.copy(alpha = 0.86f),
+                                fontSize = 20.sp,
+                                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
+                                fontFamily = fontFamily,
+                                maxLines = 1,
+                                softWrap = false
                             )
-                            if (showPillRim) {
-                                drawRoundRect(
-                                    brush = pillRimBrush,
-                                    topLeft = Offset(left + pillStrokePx / 2f, pillStrokePx / 2f),
-                                    size = Size(altCellPx - pillStrokePx, h - pillStrokePx),
-                                    cornerRadius = cr,
-                                    style = Stroke(width = pillStrokePx)
-                                )
-                            }
                         }
                     }
-                },
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                alts.forEachIndexed { idx, rawAlt ->
-                    val alt = if (uppercaseAlts) rawAlt.uppercase() else rawAlt
-                    val isSel = idx == selectedIdx
-                    val cellScale by animateFloatAsState(
-                        targetValue = if (isSel) 1.06f else 1f,
-                        animationSpec = spring(dampingRatio = 0.85f, stiffness = 520f),
-                        label = "AltCellScale"
-                    )
-                    val latestOnSelectAlt by rememberUpdatedState(onSelectAlt)
-                    val latestOnDismiss by rememberUpdatedState(onDismiss)
+                }
+
+                if (selectedIdx in alts.indices) {
                     Box(
                         modifier = Modifier
+                            .offset { IntOffset(pillLeftPx.roundToInt(), 0) }
                             .size(40.dp)
-                            .graphicsLayer { scaleX = cellScale; scaleY = cellScale }
-                            .clip(RoundedCornerShape(10.dp))
-                            .pointerInput(alt) {
-                                detectTapGestures(onTap = {
-                                    latestOnSelectAlt(alt)
-                                    latestOnDismiss()
-                                })
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = alt,
-                            color = if (isSel) palette.accentText else palette.keyText,
-                            fontSize = 20.sp,
-                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
-                            fontFamily = fontFamily,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
+                            .graphicsLayer {
+                                scaleX = stretchX
+                                scaleY = squashY
+                            }
+                            .clip(pillShape)
+                            .liquidGlassLens(
+                                backdropState = altBackdropState,
+                                enabled = true,
+                                cornerRadiusDp = 11.dp,
+                                isDark = isDark,
+                                tintColor = palette.accent.copy(alpha = 0.24f),
+                                refractionHeightDp = 11.dp,
+                                refractionAmountDp = if (isDragging || velFactor > 0.02f) 24.dp else 16.dp,
+                                domeZoom = if (isDragging) 0.11f else 0.06f,
+                                dispersion = 0.018f,
+                                velocity = Offset(velNorm, 0f),
+                            )
+                            .then(
+                                if (showPillRim) Modifier.border(0.85.dp, pillRimBrush, pillShape)
+                                else Modifier
+                            )
+                    )
                 }
             }
         }

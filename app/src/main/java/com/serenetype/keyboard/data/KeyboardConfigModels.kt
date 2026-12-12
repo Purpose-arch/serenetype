@@ -401,6 +401,7 @@ data class KeyboardConfig(
     val cardBackdropBlurDp: Float = 0f,
     val keyOpacity: Float = 1.0f,
     val realLiquidGlassEnabled: Boolean = false,
+    val liquidGlassTransparency: Float = 0.75f,
     val appLanguage: String = AppLocaleManager.SYSTEM_CODE,
     val smoothVideoLoop: Boolean = true,
     val floatingModeEnabled: Boolean = false,

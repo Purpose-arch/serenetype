@@ -49,7 +49,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
+import com.serenetype.keyboard.theme.liquidGlassLens
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -154,6 +158,11 @@ internal fun CharKeyCap(
         buildLiquidGlassSheenBrush(palette)
     }
 
+    val backdropState = LocalLiquidGlassBackdrop.current
+    val useRealGlass = config.realLiquidGlassEnabled && backdropState != null && !externalTouchEnabled
+    val glassIsDark = palette.keyBackground.luminance() < 0.48f
+    val charShape = asymmetricShape ?: RoundedCornerShape(config.cornerRadiusDp.dp)
+
     Box(
         modifier = modifier
             .height(height)
@@ -180,6 +189,23 @@ internal fun CharKeyCap(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
+                    if (useRealGlass) {
+                        Modifier
+                            .clip(charShape)
+                            .liquidGlassLens(
+                                backdropState = backdropState,
+                                enabled = true,
+                                cornerRadiusDp = config.cornerRadiusDp.dp,
+                                isDark = glassIsDark,
+                                tintColor = bg,
+                                refractionHeightDp = 11.dp,
+                                refractionAmountDp = if (effectivePressed) 18.dp else 13.dp,
+                                domeZoom = if (effectivePressed) 0.085f else 0.045f,
+                                dispersion = 0.014f,
+                            )
+                    } else Modifier
+                )
+                .then(
                     if (!externalTouchEnabled) {
                         Modifier.drawBehind {
                             val asym = asymmetricShape
@@ -194,7 +220,7 @@ internal fun CharKeyCap(
                                         scratchPath = shadowScratchPath,
                                     )
                                 }
-                                drawOutline(outline = outline, color = bg)
+                                if (!useRealGlass) drawOutline(outline = outline, color = bg)
                                 drawLiquidGlassKeySheenOutline(
                                     sheenBrush = sheenBrush,
                                     innerHighlightColor = palette.keyInnerHighlight,
@@ -217,12 +243,14 @@ internal fun CharKeyCap(
                                         scratchPath = shadowScratchPath,
                                     )
                                 }
-                                drawRoundRect(
-                                    color = bg,
-                                    topLeft = Offset.Zero,
-                                    size = size,
-                                    cornerRadius = cr
-                                )
+                                if (!useRealGlass) {
+                                    drawRoundRect(
+                                        color = bg,
+                                        topLeft = Offset.Zero,
+                                        size = size,
+                                        cornerRadius = cr
+                                    )
+                                }
                                 drawLiquidGlassKeySheenRoundRect(
                                     sheenBrush = sheenBrush,
                                     innerHighlightColor = palette.keyInnerHighlight,

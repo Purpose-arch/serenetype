@@ -175,6 +175,7 @@ class SettingsRepository(private val context: Context) {
         val CARD_BACKDROP_DIM = floatPreferencesKey("card_backdrop_dim")
         val CARD_BACKDROP_BLUR = floatPreferencesKey("card_backdrop_blur")
         val KEY_OPACITY = floatPreferencesKey("key_opacity")
+        val LIQUID_GLASS_TRANSPARENCY = floatPreferencesKey("liquid_glass_transparency")
         val REAL_LIQUID_GLASS = booleanPreferencesKey("real_liquid_glass")
         val APP_LANGUAGE = stringPreferencesKey("app_language")
         val SMOOTH_VIDEO_LOOP = booleanPreferencesKey("smooth_video_loop")
@@ -352,6 +353,7 @@ class SettingsRepository(private val context: Context) {
                 cardBackdropBlurDp = (prefs[Keys.CARD_BACKDROP_BLUR] ?: default.cardBackdropBlurDp).coerceIn(0f, 24f),
                 keyOpacity = (prefs[Keys.KEY_OPACITY] ?: default.keyOpacity).coerceIn(0.12f, 1.0f),
                 realLiquidGlassEnabled = prefs[Keys.REAL_LIQUID_GLASS] ?: default.realLiquidGlassEnabled,
+                liquidGlassTransparency = (prefs[Keys.LIQUID_GLASS_TRANSPARENCY] ?: default.liquidGlassTransparency).coerceIn(0f, 1f),
                 appLanguage = prefs[Keys.APP_LANGUAGE] ?: default.appLanguage,
                 smoothVideoLoop = prefs[Keys.SMOOTH_VIDEO_LOOP] ?: default.smoothVideoLoop,
                 floatingModeEnabled = prefs[Keys.FLOATING_MODE_ENABLED] ?: default.floatingModeEnabled,
@@ -661,6 +663,12 @@ class SettingsRepository(private val context: Context) {
     suspend fun setRealLiquidGlass(enabled: Boolean) {
         context.keyboardDataStore.edit { prefs ->
             prefs[Keys.REAL_LIQUID_GLASS] = enabled
+        }
+    }
+
+    suspend fun setLiquidGlassTransparency(transparency: Float) {
+        context.keyboardDataStore.edit { prefs ->
+            prefs[Keys.LIQUID_GLASS_TRANSPARENCY] = transparency.coerceIn(0f, 1f)
         }
     }
 

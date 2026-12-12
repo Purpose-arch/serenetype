@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -60,6 +61,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -68,6 +70,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.AnimationPreset
@@ -80,7 +83,11 @@ import com.serenetype.keyboard.data.floatingCenterLabel
 import com.serenetype.keyboard.data.floatingDockLabel
 import com.serenetype.keyboard.data.oneHandedFlipLabel
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
 import com.serenetype.keyboard.theme.SereneMotion
+import com.serenetype.keyboard.theme.liquidGlassBackdropSource
+import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropModifier
+import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -122,6 +129,19 @@ internal fun FloatingKeyboardContainer(
     var isDraggingFloating by remember { mutableStateOf(false) }
     var floatingCardCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var handleCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var cardSizePx by remember { mutableStateOf(Size.Zero) }
+    var dragVelX by remember { mutableFloatStateOf(0f) }
+    var dragVelY by remember { mutableFloatStateOf(0f) }
+    val animDragVelX by animateFloatAsState(
+        targetValue = if (isDraggingFloating) dragVelX else 0f,
+        animationSpec = if (animEnabled) SereneMotion.AppleSnappy else tween(0),
+        label = "FloatingGlassVelX",
+    )
+    val animDragVelY by animateFloatAsState(
+        targetValue = if (isDraggingFloating) dragVelY else 0f,
+        animationSpec = if (animEnabled) SereneMotion.AppleSnappy else tween(0),
+        label = "FloatingGlassVelY",
+    )
 
     val statusTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding().value
     val effectiveHeightDp = if (rootHeightPx > 0f) with(densityForFloat) { rootHeightPx.toDp().value } else screenHeightDp.toFloat()
@@ -244,7 +264,7 @@ internal fun FloatingKeyboardContainer(
                 shape = cardShape
                 clip = cardRadiusDp > 0f
             }
-            .onSizeChanged { floatingCardHeightPx = it.height.toFloat() }
+            .onSizeChanged { floatingCardHeightPx = it.height.toFloat(); cardSizePx = it.toSize() }
             .onGloballyPositioned { coords ->
                 floatingCardCoords = coords
                 if (!isDraggingFloating && abs(floatingDragScale - 1f) < 0.002f) {
@@ -252,7 +272,9 @@ internal fun FloatingKeyboardContainer(
                 }
             }
     } else {
-        Modifier.fillMaxWidth()
+        Modifier
+            .fillMaxWidth()
+            .onSizeChanged { cardSizePx = it.toSize() }
     })
         .then(if (!isFloating && cardRadiusDp > 0f) Modifier.clip(cardShape) else Modifier)
         .then(if (config.cardBackdropType == BottomBackdropType.NONE) Modifier.background(palette.trayBackground, cardShape) else Modifier)
@@ -302,9 +324,26 @@ internal fun FloatingKeyboardContainer(
             } else Modifier
         )
 
+    val useRealLiquidGlass = config.realLiquidGlassEnabled && config.cardBackdropType != BottomBackdropType.NONE
+    val backdropState = if (useRealLiquidGlass) rememberLiquidGlassBackdropState() else null
+    val cardIsDark = palette.keyBackground.luminance() < 0.48f
+
     Box(modifier = cardModifier) {
         if (config.cardBackdropType != BottomBackdropType.NONE) {
-            val glassMod = if (config.cardBackdropBlurDp > 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val glassMod = if (useRealLiquidGlass) {
+                rememberLiquidGlassBackdropModifier(
+                    enabled = true,
+                    size = cardSizePx,
+                    cornerRadiusPx = cardRadiusPx,
+                    blurDp = config.cardBackdropBlurDp.dp,
+                    shape = cardShape,
+                    isDark = cardIsDark,
+                    touchPos = Offset(-1f, -1f),
+                    touchStrength = 0f,
+                    thickness = (0.75f + 0.50f * config.liquidGlassTransparency.coerceIn(0f, 1f)),
+                    velocity = Offset(animDragVelX, animDragVelY),
+                )
+            } else if (config.cardBackdropBlurDp > 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Modifier.blur(config.cardBackdropBlurDp.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
             } else {
                 Modifier
@@ -312,26 +351,33 @@ internal fun FloatingKeyboardContainer(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .then(glassMod)
+                    .then(if (backdropState != null) Modifier.liquidGlassBackdropSource(backdropState) else Modifier)
             ) {
-                BackdropLayer(
-                    backdropType = config.cardBackdropType,
-                    colorArgb = config.cardBackdropColorArgb,
-                    path = config.cardBackdropPath,
-                    palette = palette,
-                    smoothVideoLoop = config.smoothVideoLoop,
-                    onLightSample = onBackdropLightSample,
-                    modifier = Modifier.matchParentSize()
-                )
-                if (config.cardBackdropDimAlpha > 0.01f) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .background(palette.trayBackground.copy(alpha = config.cardBackdropDimAlpha.coerceIn(0f, 0.85f)))
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .then(glassMod)
+                ) {
+                    BackdropLayer(
+                        backdropType = config.cardBackdropType,
+                        colorArgb = config.cardBackdropColorArgb,
+                        path = config.cardBackdropPath,
+                        palette = palette,
+                        smoothVideoLoop = config.smoothVideoLoop,
+                        onLightSample = onBackdropLightSample,
+                        modifier = Modifier.matchParentSize()
                     )
+                    if (config.cardBackdropDimAlpha > 0.01f) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(palette.trayBackground.copy(alpha = config.cardBackdropDimAlpha.coerceIn(0f, 0.85f)))
+                        )
+                    }
                 }
             }
         }
+        CompositionLocalProvider(LocalLiquidGlassBackdrop provides backdropState) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 content()
@@ -369,6 +415,8 @@ internal fun FloatingKeyboardContainer(
                                                 val currentY = latestDragOffsetYDp
                                                 val shouldDock = currentY <= FLOATING_DOCK_SNAP_THRESHOLD_DP
                                                 isDraggingFloating = false
+                                                dragVelX = 0f
+                                                dragVelY = 0f
                                                 latestOnFloatingDraggingChanged(false)
                                                 if (shouldDock) {
                                                     latestOnToggleFloating()
@@ -413,6 +461,8 @@ internal fun FloatingKeyboardContainer(
                                             change.consume()
                                             val dxDp = with(densityForFloat) { delta.x.toDp().value }
                                             val dyDp = with(densityForFloat) { delta.y.toDp().value }
+                                            dragVelX = (dragVelX * 0.55f + (dxDp / 10f).coerceIn(-1.4f, 1.4f) * 0.45f)
+                                            dragVelY = (dragVelY * 0.55f + (dyDp / 10f).coerceIn(-1.4f, 1.4f) * 0.45f)
                                             dragOffsetXDp = (dragOffsetXDp + dxDp).coerceIn(-latestMaxFloatX, latestMaxFloatX)
                                             val curY = latestDragOffsetYDp
                                             val nextRawY = curY - dyDp
@@ -510,6 +560,7 @@ internal fun FloatingKeyboardContainer(
                     }
                 }
             }
+        }
         }
 
         if (isFloating) {

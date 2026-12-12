@@ -20,7 +20,12 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
+import com.serenetype.keyboard.theme.liquidGlassLens
 
 /**
  * Builds the specular / prismatic rim brush for Liquid Glass keycaps.
@@ -48,16 +53,11 @@ internal fun buildLiquidGlassRimBrush(palette: KeyboardPalette): Brush {
 internal fun buildLiquidGlassSheenBrush(palette: KeyboardPalette): Brush? {
     val inner = palette.keyInnerHighlight
     if (inner == Color.Transparent) return null
-    return if (palette.glassBottomCaustic != Color.Transparent) {
-        Brush.verticalGradient(
-            0.0f to inner.copy(alpha = (inner.alpha * 1.25f).coerceAtMost(0.55f)),
-            0.28f to inner.copy(alpha = inner.alpha * 0.42f),
-            0.58f to Color.Transparent,
-            1.0f to palette.glassBottomCaustic,
-        )
-    } else {
-        Brush.verticalGradient(listOf(inner, Color.Transparent))
-    }
+    return Brush.verticalGradient(
+        0.0f to inner.copy(alpha = (inner.alpha * 0.65f).coerceAtMost(0.18f)),
+        0.22f to Color.Transparent,
+        1.0f to Color.Transparent,
+    )
 }
 
 /**
@@ -183,20 +183,43 @@ internal fun DrawScope.drawLiquidGlassKeySheenOutline(
  * Unified Liquid Glass surface modifier for panels, cards, pills, and utility buttons
  * so every surface shares the exact same sheen, specular rim, and corner geometry.
  */
+@Composable
 internal fun Modifier.sereneGlassSurface(
     shape: Shape,
     backgroundColor: Color,
     palette: KeyboardPalette,
     showBorder: Boolean,
     isPressed: Boolean = false,
+    cornerRadiusDp: Dp = 14.dp,
 ): Modifier {
     val rimBrush = buildLiquidGlassRimBrush(palette)
     val sheenBrush = buildLiquidGlassSheenBrush(palette)
+    val backdropState = LocalLiquidGlassBackdrop.current
+    val isDark = palette.keyBackground.luminance() < 0.48f
     return this
         .clip(shape)
+        .then(
+            if (backdropState != null) {
+                Modifier.liquidGlassLens(
+                    backdropState = backdropState,
+                    enabled = true,
+                    cornerRadiusDp = cornerRadiusDp,
+                    isDark = isDark,
+                    tintColor = backgroundColor,
+                    refractionHeightDp = 12.dp,
+                    refractionAmountDp = if (isPressed) 18.dp else 13.dp,
+                    domeZoom = if (isPressed) 0.085f else 0.045f,
+                    dispersion = 0.015f,
+                )
+            } else {
+                Modifier.drawBehind {
+                    val outline = shape.createOutline(size, layoutDirection, this)
+                    drawOutline(outline = outline, color = backgroundColor)
+                }
+            }
+        )
         .drawBehind {
             val outline = shape.createOutline(size, layoutDirection, this)
-            drawOutline(outline = outline, color = backgroundColor)
             drawLiquidGlassKeySheenOutline(
                 sheenBrush = sheenBrush,
                 innerHighlightColor = palette.keyInnerHighlight,

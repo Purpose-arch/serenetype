@@ -70,7 +70,11 @@ import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.collapseLabel
 import com.serenetype.keyboard.data.expandLabel
+import androidx.compose.ui.geometry.Offset
 import com.serenetype.keyboard.theme.SereneMotion
+import com.serenetype.keyboard.theme.liquidGlassBackdropSource
+import com.serenetype.keyboard.theme.liquidGlassLens
+import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropState
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -105,8 +109,16 @@ fun LiquidGlassSlider(
 ) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
+    val isDark = isSystemInDarkTheme()
+    val sliderBackdropState = rememberLiquidGlassBackdropState()
     var trackWidthPx by remember { mutableIntStateOf(0) }
     var isDragging by remember { mutableStateOf(false) }
+    var dragVelX by remember { mutableFloatStateOf(0f) }
+    val animDragVelX by animateFloatAsState(
+        targetValue = if (isDragging) dragVelX else 0f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 480f),
+        label = "SliderGlassVelX"
+    )
 
     val latestValue by rememberUpdatedState(value)
     val latestOnChange by rememberUpdatedState(onValueChange)
@@ -126,7 +138,7 @@ fun LiquidGlassSlider(
         label = "GlassThumbH"
     )
     val thumbFillAlpha by animateFloatAsState(
-        targetValue = if (isDragging) 0.40f else 0.96f,
+        targetValue = if (isDragging) 0.06f else 0.86f,
         animationSpec = tween(140),
         label = "GlassThumbAlpha"
     )
@@ -202,9 +214,12 @@ fun LiquidGlassSlider(
                                     horizontalLocked = true
                                     isDragging = true
                                     change.consume()
+                                    dragVelX = ((change.position.x - down.position.x) / 14f).coerceIn(-1.4f, 1.4f)
                                     updateFromX(change.position.x)
                                 }
                             } else {
+                                val stepDx = change.position.x - change.previousPosition.x
+                                dragVelX = (dragVelX * 0.55f + (stepDx / 8f).coerceIn(-1.4f, 1.4f) * 0.45f)
                                 change.consume()
                                 updateFromX(change.position.x)
                             }
@@ -212,6 +227,7 @@ fun LiquidGlassSlider(
                     } finally {
                         if (horizontalLocked) {
                             isDragging = false
+                            dragVelX = 0f
                             latestOnFinished()
                         }
                     }
@@ -222,35 +238,56 @@ fun LiquidGlassSlider(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(7.dp)
-                .clip(CircleShape)
-                .background(trackBg)
-                .border(0.6.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                .height(28.dp)
+                .liquidGlassBackdropSource(sliderBackdropState),
+            contentAlignment = Alignment.CenterStart
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(fraction.coerceAtLeast(0.02f))
-                    .fillMaxHeight()
-                    .background(activeTrackBrush, CircleShape)
-            )
+                    .fillMaxWidth()
+                    .height(7.dp)
+                    .clip(CircleShape)
+                    .background(trackBg)
+                    .border(0.6.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(fraction.coerceAtLeast(0.02f))
+                        .fillMaxHeight()
+                        .background(activeTrackBrush, CircleShape)
+                )
+            }
         }
 
+        val velStretch = (abs(animDragVelX) * 0.12f).coerceIn(0f, 0.20f)
         Box(
             modifier = Modifier
                 .offset { IntOffset(thumbOffsetX, 0) }
                 .size(thumbWidth, thumbHeight)
                 .graphicsLayer {
-                    scaleX = thumbScale
-                    scaleY = thumbScale
+                    scaleX = thumbScale * (1f + velStretch)
+                    scaleY = thumbScale * (1f - velStretch * 0.45f)
                 }
                 .shadow(
                     elevation = if (isDragging) 8.dp else 4.dp,
                     shape = CircleShape,
-                    ambientColor = Color.Black.copy(alpha = 0.32f),
-                    spotColor = Color.Black.copy(alpha = 0.32f)
+                    ambientColor = Color.Black.copy(alpha = 0.28f),
+                    spotColor = Color.Black.copy(alpha = 0.28f)
                 )
-                .background(Color.White.copy(alpha = thumbFillAlpha), CircleShape)
-                .border(1.1.dp, rimBrush, CircleShape)
+                .clip(CircleShape)
+                .liquidGlassLens(
+                    backdropState = sliderBackdropState,
+                    enabled = true,
+                    cornerRadiusDp = 16.dp,
+                    isDark = isDark,
+                    tintColor = Color.White.copy(alpha = thumbFillAlpha),
+                    refractionHeightDp = 10.dp,
+                    refractionAmountDp = if (isDragging) 30.dp else 16.dp,
+                    domeZoom = if (isDragging) 0.14f else 0.055f,
+                    dispersion = 0.018f,
+                    velocity = Offset(animDragVelX, 0f),
+                )
+                .border(1.0.dp, rimBrush, CircleShape)
         )
     }
 }
@@ -264,6 +301,8 @@ fun LiquidGlassSwitch(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = isSystemInDarkTheme()
+    val switchBackdropState = rememberLiquidGlassBackdropState()
     var pressed by remember { mutableStateOf(false) }
     val latestChecked by rememberUpdatedState(checked)
     val latestOnCheckedChange by rememberUpdatedState(onCheckedChange)
@@ -283,7 +322,7 @@ fun LiquidGlassSwitch(
         label = "GlassSwitchThumbW"
     )
     val thumbAlpha by animateFloatAsState(
-        targetValue = if (pressed) 0.45f else 0.96f,
+        targetValue = if (pressed) 0.08f else 0.88f,
         animationSpec = tween(120),
         label = "GlassSwitchThumbAlpha"
     )
@@ -301,8 +340,6 @@ fun LiquidGlassSwitch(
         modifier = modifier
             .size(width = 51.dp, height = 30.dp)
             .clip(CircleShape)
-            .background(trackColor)
-            .border(0.7.dp, Color.White.copy(alpha = 0.18f), CircleShape)
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
@@ -317,10 +354,29 @@ fun LiquidGlassSwitch(
     ) {
         Box(
             modifier = Modifier
+                .matchParentSize()
+                .liquidGlassBackdropSource(switchBackdropState)
+                .background(trackColor, CircleShape)
+                .border(0.7.dp, Color.White.copy(alpha = 0.18f), CircleShape)
+        )
+        Box(
+            modifier = Modifier
                 .offset(x = thumbOffset)
                 .size(width = thumbWidth, height = 24.dp)
                 .shadow(3.dp, CircleShape)
-                .background(Color.White.copy(alpha = thumbAlpha), CircleShape)
+                .clip(CircleShape)
+                .liquidGlassLens(
+                    backdropState = switchBackdropState,
+                    enabled = true,
+                    cornerRadiusDp = 12.dp,
+                    isDark = isDark,
+                    tintColor = Color.White.copy(alpha = thumbAlpha),
+                    refractionHeightDp = 9.dp,
+                    refractionAmountDp = if (pressed) 20.dp else 12.dp,
+                    domeZoom = if (pressed) 0.11f else 0.05f,
+                    dispersion = 0.016f,
+                    velocity = Offset(if (pressed) (if (checked) -0.8f else 0.8f) else 0f, 0f),
+                )
                 .border(1.dp, rimBrush, CircleShape)
         )
     }
@@ -550,18 +606,28 @@ fun <T> LiquidGlassSegmentedRow(
     val innerWidthPx = (trackWidthPx - padPx * 2f).coerceAtLeast(1f)
     val segWidthPx = innerWidthPx / count.toFloat()
 
-    val animatedIndex by animateFloatAsState(
-        targetValue = if (isDragging) dragFraction else selectedIdx.toFloat(),
-        animationSpec = if (isDragging) {
-            spring(dampingRatio = 1.0f, stiffness = 1100f)
+    val segBackdropState = rememberLiquidGlassBackdropState()
+    val segAnim = remember { Animatable(selectedIdx.toFloat()) }
+    var dragVelX by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(isDragging, dragFraction, selectedIdx) {
+        if (isDragging) {
+            val prev = segAnim.value
+            segAnim.snapTo(dragFraction)
+            dragVelX = (dragVelX * 0.5f + ((dragFraction - prev) * 14f).coerceIn(-1.5f, 1.5f) * 0.5f)
         } else {
-            spring(dampingRatio = 0.94f, stiffness = 540f)
-        },
-        label = "FrostedSegPos"
-    )
+            dragVelX = 0f
+            segAnim.animateTo(
+                targetValue = selectedIdx.toFloat(),
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = 460f)
+            )
+        }
+    }
+    val animatedIndex = segAnim.value
+    val segVelocity = if (isDragging) dragVelX else (segAnim.velocity / 9f).coerceIn(-1.5f, 1.5f)
+    val segStretch = (abs(segVelocity) * 0.11f).coerceIn(0f, 0.18f)
     val pillScale by animateFloatAsState(
-        targetValue = if (isDragging) 1.04f else 1f,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (isDragging) 1.10f else 1f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 340f),
         label = "FrostedSegScale"
     )
 
@@ -596,9 +662,6 @@ fun <T> LiquidGlassSegmentedRow(
         modifier = modifier
             .fillMaxWidth()
             .height(42.dp)
-            .clip(CircleShape)
-            .background(trackBg)
-            .border(0.7.dp, Color.White.copy(alpha = if (isDark) 0.10f else 0.24f), CircleShape)
             .onSizeChanged { trackWidthPx = it.width }
             .pointerInput(count) {
                 awaitEachGesture {
@@ -660,32 +723,18 @@ fun <T> LiquidGlassSegmentedRow(
             }
             .padding(3.dp)
     ) {
-        if (trackWidthPx > 0) {
-            val pillWidthDp = with(density) { segWidthPx.toDp() }
-            Box(
-                modifier = Modifier
-                    .width(pillWidthDp)
-                    .fillMaxHeight()
-                    .graphicsLayer {
-                        translationX = animatedIndex * segWidthPx
-                        scaleX = pillScale
-                        scaleY = pillScale
-                    }
-                    .shadow(
-                        elevation = if (isDragging) 6.dp else 2.dp,
-                        shape = CircleShape,
-                        ambientColor = Color.Black.copy(alpha = 0.24f),
-                        spotColor = Color.Black.copy(alpha = 0.24f)
-                    )
-                    .clip(CircleShape)
-                    .background(pillBrush)
-                    .border(0.9.dp, pillRim, CircleShape)
-            )
-        }
-
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(CircleShape)
+                .background(trackBg)
+                .border(0.7.dp, Color.White.copy(alpha = if (isDark) 0.10f else 0.24f), CircleShape)
+        )
         val activeIdxFloat = if (isDragging) dragFraction.roundToInt().coerceIn(0, count - 1) else selectedIdx
         Row(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .liquidGlassBackdropSource(segBackdropState),
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEachIndexed { idx, item ->
@@ -712,6 +761,45 @@ fun <T> LiquidGlassSegmentedRow(
                     )
                 }
             }
+        }
+
+        if (trackWidthPx > 0) {
+            val pillWidthDp = with(density) { segWidthPx.toDp() }
+            val lensTint = if (isDragging || abs(segVelocity) > 0.08f) {
+                if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.10f)
+            } else {
+                if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.26f)
+            }
+            Box(
+                modifier = Modifier
+                    .width(pillWidthDp)
+                    .fillMaxHeight()
+                    .graphicsLayer {
+                        translationX = animatedIndex * segWidthPx
+                        scaleX = pillScale * (1f + segStretch)
+                        scaleY = pillScale * (1f - segStretch * 0.45f)
+                    }
+                    .shadow(
+                        elevation = if (isDragging) 6.dp else 2.dp,
+                        shape = CircleShape,
+                        ambientColor = Color.Black.copy(alpha = 0.22f),
+                        spotColor = Color.Black.copy(alpha = 0.22f)
+                    )
+                    .clip(CircleShape)
+                    .liquidGlassLens(
+                        backdropState = segBackdropState,
+                        enabled = true,
+                        cornerRadiusDp = 20.dp,
+                        isDark = isDark,
+                        tintColor = lensTint,
+                        refractionHeightDp = 12.dp,
+                        refractionAmountDp = if (isDragging || abs(segVelocity) > 0.08f) 32.dp else 18.dp,
+                        domeZoom = if (isDragging) 0.13f else 0.065f,
+                        dispersion = 0.018f,
+                        velocity = Offset(segVelocity, 0f),
+                    )
+                    .border(0.9.dp, pillRim, CircleShape)
+            )
         }
     }
 }

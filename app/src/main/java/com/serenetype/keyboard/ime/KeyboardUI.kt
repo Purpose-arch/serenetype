@@ -71,6 +71,7 @@ import com.serenetype.keyboard.input.TypingTimeRecorder
 import com.serenetype.keyboard.data.floatingDockLabel
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.KeyboardThemeEngine
+import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropModifier
 import com.serenetype.keyboard.theme.SereneMotion
 
 private val WHITESPACE_REGEX = Regex("\\s+")
@@ -414,11 +415,37 @@ fun KeyboardUI(
                 .onGloballyPositioned { rootCoords = it }
                 .onSizeChanged { rootWidthPx = it.width.toFloat(); rootHeightPx = it.height.toFloat() }
         ) {
-            val stripBlurMod = if (
-                config.realLiquidGlassEnabled &&
-                config.cardBackdropBlurDp > 0.5f &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            ) {
+            var topStripSize by remember { mutableStateOf(Size.Zero) }
+            var bottomStripSize by remember { mutableStateOf(Size.Zero) }
+            val stripIsDark = livePalette.keyBackground.luminance() < 0.48f
+            val topStripGlassMod = if (config.realLiquidGlassEnabled && config.topBackdropType != BottomBackdropType.NONE) {
+                rememberLiquidGlassBackdropModifier(
+                    enabled = true,
+                    size = topStripSize,
+                    cornerRadiusPx = cardRadiusPx,
+                    blurDp = config.cardBackdropBlurDp.dp,
+                    shape = topBackdropShape,
+                    isDark = stripIsDark,
+                    touchPos = Offset(-1f, -1f),
+                    touchStrength = 0f,
+                    thickness = 1.0f,
+                )
+            } else if (config.cardBackdropBlurDp > 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Modifier.blur(config.cardBackdropBlurDp.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
+            } else Modifier
+            val bottomStripGlassMod = if (config.realLiquidGlassEnabled && config.bottomBackdropType != BottomBackdropType.NONE) {
+                rememberLiquidGlassBackdropModifier(
+                    enabled = true,
+                    size = bottomStripSize,
+                    cornerRadiusPx = cardRadiusPx,
+                    blurDp = config.cardBackdropBlurDp.dp,
+                    shape = backdropShape,
+                    isDark = stripIsDark,
+                    touchPos = Offset(-1f, -1f),
+                    touchStrength = 0f,
+                    thickness = 1.0f,
+                )
+            } else if (config.cardBackdropBlurDp > 0.5f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Modifier.blur(config.cardBackdropBlurDp.dp, edgeTreatment = BlurredEdgeTreatment.Rectangle)
             } else Modifier
 
@@ -433,9 +460,10 @@ fun KeyboardUI(
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
                         .height(effectiveTopDp + cardRadiusDp.dp)
+                        .onSizeChanged { topStripSize = Size(it.width.toFloat(), it.height.toFloat()) }
                         .clip(topBackdropShape)
                         .clipToBounds()
-                        .then(if (config.topBackdropType != BottomBackdropType.NONE) stripBlurMod else Modifier)
+                        .then(if (config.topBackdropType != BottomBackdropType.NONE) topStripGlassMod else Modifier)
                 )
             }
 
@@ -447,9 +475,10 @@ fun KeyboardUI(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(effectiveBottomDp + cardRadiusDp.dp)
+                        .onSizeChanged { bottomStripSize = Size(it.width.toFloat(), it.height.toFloat()) }
                         .clip(backdropShape)
                         .clipToBounds()
-                        .then(if (config.bottomBackdropType != BottomBackdropType.NONE) stripBlurMod else Modifier)
+                        .then(if (config.bottomBackdropType != BottomBackdropType.NONE) bottomStripGlassMod else Modifier)
                 )
             }
 

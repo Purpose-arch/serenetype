@@ -115,72 +115,54 @@ object KeyboardThemeEngine {
         val opacity = config.keyOpacity.coerceIn(0.12f, 1.0f)
         if (config.realLiquidGlassEnabled) {
             val hasMediaBg = config.cardBackdropType != com.serenetype.keyboard.data.BottomBackdropType.NONE
-            val effectiveBgLum = if (hasBackdropSample) backdropLuminance else resolved.trayBackground.luminance()
+            val effectiveBgLum = if (hasBackdropSample) backdropLuminance else if (isDark) 0.12f else 0.88f
             val glassIsDark = effectiveBgLum < 0.46f
-            val glassAlpha = if (opacity < 0.99f) opacity else (if (glassIsDark) 0.36f else 0.28f)
-            val funcAlpha = (glassAlpha + 0.12f).coerceAtMost(0.88f)
-            val pressedAlpha = (glassAlpha + 0.24f).coerceAtMost(0.94f)
-            val glassTone = if (hasBackdropSample) backdropTint else resolved.keyBackground
-            val frostedNeutral = if (glassIsDark) Color(0xFF151820) else Color(0xFFFFFFFF)
-            val keyBase = if (hasBackdropSample) {
-                lerp(frostedNeutral, glassTone, 0.10f)
-            } else {
-                resolved.keyBackground
-            }
-            val funcBase = if (hasBackdropSample) {
-                lerp(if (glassIsDark) Color(0xFF222631) else Color(0xFFEAF0FA), glassTone, 0.12f)
-            } else {
-                resolved.funcKeyBackground
-            }
-            val effectiveKeySurface = if (hasBackdropSample) lerp(glassTone, keyBase, glassAlpha) else resolved.keyBackground
-            val adaptiveText = if (hasBackdropSample) {
-                val targetText = if (glassIsDark) Color.White else Color(0xFF0E1117)
-                ensureReadableContrast(targetText, effectiveKeySurface, minRatio = 5.4f)
-            } else {
-                resolved.keyText
-            }
-            val adaptiveRimTop = Color.White.copy(alpha = if (glassIsDark) 0.42f else 0.78f)
-            val adaptiveRimBot = if (hasBackdropSample) {
-                Color.White.copy(alpha = if (glassIsDark) 0.14f else 0.28f)
-            } else {
-                resolved.glassRimBottom
-            }
-            val adaptiveInner = Color.White.copy(alpha = if (glassIsDark) 0.16f else 0.36f)
-            val iridescentTint = Color.White.copy(alpha = if (glassIsDark) 0.26f else 0.56f)
-            val bottomCaustic = Color.White.copy(alpha = if (glassIsDark) 0.12f else 0.24f)
+            val clarity = config.liquidGlassTransparency.coerceIn(0f, 1f)
+            val glassAlpha = (0.68f + (0.07f - 0.68f) * clarity).coerceIn(0.06f, 0.76f)
+            val funcAlpha = (0.78f + (0.14f - 0.78f) * clarity).coerceIn(0.12f, 0.84f)
+            val enterAlpha = (0.84f + (0.22f - 0.84f) * clarity).coerceIn(0.18f, 0.90f)
+            val pressedAlpha = (glassAlpha + 0.18f).coerceAtMost(0.90f)
+            val trayAlpha = (0.86f + (0.26f - 0.86f) * clarity).coerceIn(0.22f, 0.90f)
 
-            val enterAlpha = (funcAlpha + 0.16f).coerceIn(0.48f, 0.84f)
-            val enterBase = if (hasBackdropSample) {
-                lerp(resolved.accent, glassTone, 0.10f)
-            } else {
-                resolved.accent
-            }
-            val effectiveEnterBg = if (hasBackdropSample) {
-                lerp(glassTone, enterBase, enterAlpha)
-            } else {
-                lerp(resolved.trayBackground, enterBase, enterAlpha)
-            }
-            val adaptiveEnterText = ensureReadableContrast(resolved.accentText, effectiveEnterBg, minRatio = 4.8f)
+            // Strictly colorless neutral glass: zero theme color influence
+            val keyBase = if (glassIsDark) Color(0xFF14161A) else Color(0xFFFFFFFF)
+            val funcBase = if (glassIsDark) Color(0xFF22252C) else Color(0xFFECEEF2)
+            val enterBase = if (glassIsDark) Color(0xFF323640) else Color(0xFFE0E3EA)
+            val neutralTray = if (glassIsDark) Color(0xFF0E1014) else Color(0xFFF3F4F8)
+            val neutralAccent = if (glassIsDark) Color(0xFF424652) else Color(0xFFD4D8E2)
+            val glassTone = if (hasBackdropSample) backdropTint else neutralTray
 
-            val adaptiveShadow = if (hasMediaBg) {
-                Color.Transparent
-            } else {
-                resolved.keyShadow
-            }
+            val effectiveKeySurface = lerp(glassTone, keyBase, glassAlpha)
+            val targetText = if (glassIsDark) Color.White else Color(0xFF0E1117)
+            val adaptiveText = ensureReadableContrast(targetText, effectiveKeySurface, minRatio = 5.4f)
+            val effectiveEnterBg = lerp(glassTone, enterBase, enterAlpha)
+            val adaptiveEnterText = ensureReadableContrast(targetText, effectiveEnterBg, minRatio = 5.0f)
+
+            val adaptiveRimTop = Color.White.copy(alpha = if (glassIsDark) 0.36f else 0.68f)
+            val adaptiveRimBot = Color.White.copy(alpha = if (glassIsDark) 0.10f else 0.22f)
+            val adaptiveInner = Color.White.copy(alpha = if (glassIsDark) 0.05f else 0.12f)
+            val iridescentTint = Color.White.copy(alpha = if (glassIsDark) 0.16f else 0.34f)
+            val bottomCaustic = Color.White.copy(alpha = if (glassIsDark) 0.06f else 0.14f)
+
             resolved = resolved.copy(
-                keyShadow = adaptiveShadow,
-                trayBackground = if (hasMediaBg) Color.Transparent else resolved.trayBackground.copy(alpha = 0.72f),
-                topBarBackground = funcBase.copy(alpha = (funcAlpha * 0.9f).coerceIn(0.16f, 0.90f)),
+                keyShadow = if (hasMediaBg) Color.Transparent else Color.Black.copy(alpha = if (glassIsDark) 0.24f else 0.08f),
+                trayBackground = if (hasMediaBg) Color.Transparent else neutralTray.copy(alpha = trayAlpha),
+                topBarBackground = funcBase.copy(alpha = (funcAlpha * 0.9f).coerceIn(0.10f, 0.86f)),
                 keyBackground = keyBase.copy(alpha = glassAlpha),
-                keyPressedBackground = lerp(keyBase, Color.White, if (glassIsDark) 0.22f else 0.35f).copy(alpha = pressedAlpha),
+                keyPressedBackground = lerp(keyBase, Color.White, if (glassIsDark) 0.22f else 0.32f).copy(alpha = pressedAlpha),
                 funcKeyBackground = funcBase.copy(alpha = funcAlpha),
-                funcKeyPressedBackground = lerp(funcBase, Color.White, if (glassIsDark) 0.20f else 0.30f).copy(alpha = pressedAlpha),
+                funcKeyPressedBackground = lerp(funcBase, Color.White, if (glassIsDark) 0.20f else 0.28f).copy(alpha = pressedAlpha),
                 keyText = adaptiveText,
                 secondaryText = adaptiveText.copy(alpha = 0.72f),
                 keyBorder = adaptiveRimTop.copy(alpha = adaptiveRimTop.alpha * 0.78f),
                 topSpecularHighlight = adaptiveRimTop,
+                accent = neutralAccent,
+                accentText = adaptiveText,
                 enterBackground = enterBase.copy(alpha = enterAlpha),
                 enterText = adaptiveEnterText,
+                popupBackground = (if (glassIsDark) Color(0xFF1C1F26) else Color(0xFFF8F9FC)).copy(alpha = (funcAlpha + 0.12f).coerceIn(0.28f, 0.92f)),
+                popupText = adaptiveText,
+                divider = (if (glassIsDark) Color.White else Color.Black).copy(alpha = 0.10f),
                 glassRimTop = adaptiveRimTop,
                 glassRimBottom = adaptiveRimBot,
                 keyInnerHighlight = adaptiveInner,

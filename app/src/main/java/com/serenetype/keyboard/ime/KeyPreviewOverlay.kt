@@ -41,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
+import com.serenetype.keyboard.theme.liquidGlassLens
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -239,14 +241,20 @@ internal fun KeyPreviewOverlay(
         else -> 18.sp
     }
 
+    val backdropState = LocalLiquidGlassBackdrop.current
+    val previewShape = remember { RoundedCornerShape(14.dp) }
+    val previewVelX = (animCenterX.velocity / 1400f).coerceIn(-1.5f, 1.5f)
+    val previewVelY = (animTopY.velocity / 1400f).coerceIn(-1.5f, 1.5f)
+    val previewStretch = (kotlin.math.abs(previewVelX) * 0.12f).coerceIn(0f, 0.16f)
+
     Box(
         modifier = modifier
             .graphicsLayer {
                 val a = animAlpha.value
                 alpha = a
                 val s = popScale.value
-                scaleX = s
-                scaleY = s
+                scaleX = s * (1f + previewStretch)
+                scaleY = s * (1f - previewStretch * 0.45f)
                 if (a > 0.001f) {
                     val maxXPx = if (containerWidthPx > boxWPx + minXPx * 2f) {
                         containerWidthPx - boxWPx - minXPx
@@ -259,6 +267,24 @@ internal fun KeyPreviewOverlay(
             }
             .width(boxW)
             .height(boxH)
+            .then(
+                if (backdropState != null) {
+                    Modifier
+                        .clip(previewShape)
+                        .liquidGlassLens(
+                            backdropState = backdropState,
+                            enabled = true,
+                            cornerRadiusDp = 14.dp,
+                            isDark = isDark,
+                            tintColor = palette.keyBackground,
+                            refractionHeightDp = 12.dp,
+                            refractionAmountDp = 18.dp,
+                            domeZoom = 0.085f,
+                            dispersion = 0.016f,
+                            velocity = Offset(previewVelX, previewVelY),
+                        )
+                } else Modifier
+            )
             .drawBehind {
                 val cr = CornerRadius(cornerRadPx, cornerRadPx)
                 drawRoundRect(
@@ -267,12 +293,14 @@ internal fun KeyPreviewOverlay(
                     size = Size(size.width, size.height),
                     cornerRadius = cr
                 )
-                drawRoundRect(
-                    color = palette.keyBackground,
-                    topLeft = Offset.Zero,
-                    size = size,
-                    cornerRadius = cr
-                )
+                if (backdropState == null) {
+                    drawRoundRect(
+                        color = palette.keyBackground,
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = cr
+                    )
+                }
                 if (glassRimEnabled) {
                     drawRoundRect(
                         brush = glassSheenBrush,

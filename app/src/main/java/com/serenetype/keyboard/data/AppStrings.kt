@@ -1241,6 +1241,11 @@ internal fun AppStrings.realLiquidGlassTitle(): String = pick(
     "реальный liquid glass"
 )
 
+internal fun AppStrings.liquidGlassTransparencyLabel(): String = pick(
+    "liquid glass transparency",
+    "прозрачность liquid glass"
+)
+
 internal fun AppStrings.realLiquidGlassSub(): String = pick(
     "keys refract and adapt live to photo or animated video background",
     "клавиши реагируют на фото и анимированный видео-фон в реальном времени"

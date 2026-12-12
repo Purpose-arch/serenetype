@@ -61,6 +61,7 @@ import com.serenetype.keyboard.data.cardBackdropBlurLabel
 import com.serenetype.keyboard.data.cardBackdropTitle
 import com.serenetype.keyboard.data.keyOpacityLabel
 import com.serenetype.keyboard.data.realLiquidGlassSub
+import com.serenetype.keyboard.data.liquidGlassTransparencyLabel
 import com.serenetype.keyboard.data.realLiquidGlassTitle
 import com.serenetype.keyboard.data.cornerRadiusHintLabel
 import com.serenetype.keyboard.data.statusOffLabel
@@ -145,6 +146,7 @@ internal fun CardBackdropSettingsSection(
     var dimDraft by remember(config.cardBackdropDimAlpha) { mutableFloatStateOf(config.cardBackdropDimAlpha) }
     var blurDraft by remember(config.cardBackdropBlurDp) { mutableFloatStateOf(config.cardBackdropBlurDp) }
     var opacityDraft by remember(config.keyOpacity) { mutableFloatStateOf(config.keyOpacity) }
+    var glassTransDraft by remember(config.liquidGlassTransparency) { mutableFloatStateOf(config.liquidGlassTransparency) }
 
     val backdropLabel: (BottomBackdropType) -> String = { type ->
         when (type) {
@@ -194,14 +196,25 @@ internal fun CardBackdropSettingsSection(
             }
         )
 
-        SliderItem(
-            title = s.keyOpacityLabel(),
-            valueText = "${(opacityDraft * 100f).roundToInt()}%",
-            value = opacityDraft,
-            range = 0.12f..1.0f,
-            onChange = { opacityDraft = it },
-            onChangeFinished = { scope.launch { repository.setKeyOpacity(opacityDraft) } }
-        )
+        if (config.realLiquidGlassEnabled) {
+            SliderItem(
+                title = s.liquidGlassTransparencyLabel(),
+                valueText = "${(glassTransDraft * 100f).roundToInt()}%",
+                value = glassTransDraft,
+                range = 0f..1f,
+                onChange = { glassTransDraft = it },
+                onChangeFinished = { scope.launch { repository.setLiquidGlassTransparency(glassTransDraft) } }
+            )
+        } else {
+            SliderItem(
+                title = s.keyOpacityLabel(),
+                valueText = "${(opacityDraft * 100f).roundToInt()}%",
+                value = opacityDraft,
+                range = 0.12f..1.0f,
+                onChange = { opacityDraft = it },
+                onChangeFinished = { scope.launch { repository.setKeyOpacity(opacityDraft) } }
+            )
+        }
 
         if (config.cardBackdropType != BottomBackdropType.NONE) {
             SliderItem(
