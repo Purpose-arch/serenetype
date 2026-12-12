@@ -284,6 +284,10 @@ class SereneInputMethodService : InputMethodService(),
                     config.activeCustomThemeId,
                     config.customThemes,
                     config.glassSpecularRim,
+                    config.realLiquidGlassEnabled,
+                    config.liquidGlassTransparency,
+                    config.keyOpacity,
+                    config.cardBackdropType,
                     isDark
                 ) {
                     KeyboardThemeEngine.resolve(applicationContext, config, isDark)

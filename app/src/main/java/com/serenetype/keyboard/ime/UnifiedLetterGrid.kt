@@ -535,10 +535,19 @@ internal fun KeyRowsGrid(
                                 )
                                 if (innerHighlight != Color.Transparent) {
                                     drawRoundRect(
-                                        color = innerHighlight.copy(alpha = (innerHighlight.alpha * 1.35f).coerceAtMost(0.45f)),
+                                        color = innerHighlight.copy(alpha = (innerHighlight.alpha * 1.55f).coerceAtMost(0.52f)),
                                         topLeft = Offset(left, top),
                                         size = sz,
                                         cornerRadius = cr
+                                    )
+                                }
+                                if (useRealGlass) {
+                                    drawRoundRect(
+                                        color = Color.White.copy(alpha = if (glassIsDark) 0.24f else 0.42f),
+                                        topLeft = Offset(left, top),
+                                        size = sz,
+                                        cornerRadius = cr,
+                                        style = gridBorderStroke
                                     )
                                 }
                                 if (showBorder) {

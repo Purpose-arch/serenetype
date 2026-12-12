@@ -125,15 +125,15 @@ object KeyboardThemeEngine {
             val trayAlpha = (0.86f + (0.26f - 0.86f) * clarity).coerceIn(0.22f, 0.90f)
 
             // Strictly colorless neutral glass: zero theme color influence
-            val keyBase = if (glassIsDark) Color(0xFF14161A) else Color(0xFFFFFFFF)
-            val funcBase = if (glassIsDark) Color(0xFF22252C) else Color(0xFFECEEF2)
-            val enterBase = if (glassIsDark) Color(0xFF323640) else Color(0xFFE0E3EA)
-            val neutralTray = if (glassIsDark) Color(0xFF0E1014) else Color(0xFFF3F4F8)
-            val neutralAccent = if (glassIsDark) Color(0xFF424652) else Color(0xFFD4D8E2)
+            val keyBase = if (glassIsDark) Color(0xFF141414) else Color(0xFFFFFFFF)
+            val funcBase = if (glassIsDark) Color(0xFF242424) else Color(0xFFECECEC)
+            val enterBase = if (glassIsDark) Color(0xFF343434) else Color(0xFFE2E2E2)
+            val neutralTray = if (glassIsDark) Color(0xFF0E0E0E) else Color(0xFFF4F4F4)
+            val neutralAccent = if (glassIsDark) Color(0xFF444444) else Color(0xFFD6D6D6)
             val glassTone = if (hasBackdropSample) backdropTint else neutralTray
 
             val effectiveKeySurface = lerp(glassTone, keyBase, glassAlpha)
-            val targetText = if (glassIsDark) Color.White else Color(0xFF0E1117)
+            val targetText = if (glassIsDark) Color.White else Color(0xFF101010)
             val adaptiveText = ensureReadableContrast(targetText, effectiveKeySurface, minRatio = 5.4f)
             val effectiveEnterBg = lerp(glassTone, enterBase, enterAlpha)
             val adaptiveEnterText = ensureReadableContrast(targetText, effectiveEnterBg, minRatio = 5.0f)
@@ -160,7 +160,7 @@ object KeyboardThemeEngine {
                 accentText = adaptiveText,
                 enterBackground = enterBase.copy(alpha = enterAlpha),
                 enterText = adaptiveEnterText,
-                popupBackground = (if (glassIsDark) Color(0xFF1C1F26) else Color(0xFFF8F9FC)).copy(alpha = (funcAlpha + 0.12f).coerceIn(0.28f, 0.92f)),
+                popupBackground = (if (glassIsDark) Color(0xFF1E1E1E) else Color(0xFFFAFAFA)).copy(alpha = (funcAlpha + 0.12f).coerceIn(0.28f, 0.92f)),
                 popupText = adaptiveText,
                 divider = (if (glassIsDark) Color.White else Color.Black).copy(alpha = 0.10f),
                 glassRimTop = adaptiveRimTop,

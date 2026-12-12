@@ -2,6 +2,9 @@ package com.serenetype.keyboard.ime
 
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -381,17 +384,23 @@ private fun CenterCroppedVideoView(
  */
 private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(context) {
     private val slots = Array(2) { idx -> VideoSlot(idx) }
+    private val posterView = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        alpha = 0f
+    }
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val fadeInterpolator = AccelerateDecelerateInterpolator()
+    private val morphInterpolator = AccelerateDecelerateInterpolator()
     private var currentPath: String = ""
     private var activeIndex: Int = 0
     private var isPreRolling: Boolean = false
-    private var isCrossfading: Boolean = false
+    private var isMorphing: Boolean = false
     private var smoothLoopEnabled: Boolean = true
     private var singlePlayerFallback: Boolean = false
     private var videoW: Int = 0
     private var videoH: Int = 0
-    private var pendingFadeRunnable: Runnable? = null
+    private var preRollPollRunnable: Runnable? = null
+    private var morphAnimator: ValueAnimator? = null
+    private var posterMorphPhase: Int = 0 // 0=idle, 1=morphing to poster, 2=seeking, 3=morphing from poster
     private var lightSampleListener: ((BackdropLightSample) -> Unit)? = null
     private var sampleBitmap: Bitmap? = null
     private val samplePixels = IntArray(48)
@@ -452,8 +461,8 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
 
     private val pollRunnable = object : Runnable {
         override fun run() {
-            val nextDelay = checkCrossfadeTrigger()
-            if (nextDelay > 0L && isAttachedToWindow && visibility == VISIBLE && !singlePlayerFallback) {
+            val nextDelay = checkMorphTrigger()
+            if (nextDelay > 0L && isAttachedToWindow && visibility == VISIBLE) {
                 mainHandler.postDelayed(this, nextDelay)
             }
         }
@@ -466,15 +475,20 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                 LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
             )
         }
+        addView(
+            posterView,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        )
         slots[0].view.alpha = 1f
         slots[1].view.alpha = 0f
+        posterView.alpha = 0f
     }
 
     fun setSmoothLoopEnabled(enabled: Boolean) {
         if (smoothLoopEnabled == enabled) return
         smoothLoopEnabled = enabled
         if (!enabled) {
-            enableSinglePlayerFallback()
+            enableStandardSingleLoop()
         } else if (currentPath.isNotBlank()) {
             val savedPath = currentPath
             currentPath = ""
@@ -488,11 +502,36 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         releasePlayers()
         activeIndex = 0
         isPreRolling = false
-        isCrossfading = false
-        singlePlayerFallback = !smoothLoopEnabled
+        isMorphing = false
+        posterMorphPhase = 0
+        singlePlayerFallback = false
         slots[0].view.alpha = 1f
         slots[1].view.alpha = 0f
+        resetViewMorphState(slots[0].view)
+        resetViewMorphState(slots[1].view)
+        resetViewMorphState(posterView)
+        posterView.alpha = 0f
+        loadPosterAsync(path)
         slots.forEach { it.prepareIfSurfaceReady() }
+    }
+
+    private fun loadPosterAsync(path: String) {
+        if (path.isBlank()) return
+        val cached = VideoFrameCache.get(path)
+        if (cached != null) {
+            posterView.setImageBitmap(cached)
+            return
+        }
+        Thread {
+            val bmp = extractVideoFirstFrame(path)
+            if (bmp != null && currentPath == path) {
+                mainHandler.post {
+                    if (currentPath == path) {
+                        posterView.setImageBitmap(bmp)
+                    }
+                }
+            }
+        }.start()
     }
 
     override fun onAttachedToWindow() {
@@ -502,8 +541,7 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
 
     override fun onDetachedFromWindow() {
         stopPolling()
-        cancelPendingFade()
-        slots[1].view.animate().cancel()
+        cancelPreRollAndMorph()
         super.onDetachedFromWindow()
     }
 
@@ -517,27 +555,25 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                 active.prepareIfSurfaceReady()
             }
             val standby = slots[1 - activeIndex]
-            if (!singlePlayerFallback && standby.player == null) {
+            if (smoothLoopEnabled && !singlePlayerFallback && standby.player == null) {
                 standby.prepareIfSurfaceReady()
             }
             startPolling()
         } else {
             stopPolling()
-            cancelPendingFade()
-            slots[1].view.animate().cancel()
+            cancelPreRollAndMorph()
             slots.forEach { slot ->
                 slot.player?.runCatching { if (isPlaying) pause() }
             }
-            isPreRolling = false
-            isCrossfading = false
             slots[1].view.alpha = if (activeIndex == 1) 1f else 0f
+            posterView.alpha = 0f
         }
     }
 
     private fun startPolling() {
         mainHandler.removeCallbacks(pollRunnable)
-        if (isAttachedToWindow && visibility == VISIBLE && !singlePlayerFallback) {
-            mainHandler.postDelayed(pollRunnable, 32L)
+        if (isAttachedToWindow && visibility == VISIBLE && smoothLoopEnabled) {
+            mainHandler.postDelayed(pollRunnable, 24L)
         }
         if (lightSampleListener != null && isAttachedToWindow && visibility == VISIBLE) {
             mainHandler.removeCallbacks(sampleRunnable)
@@ -550,111 +586,275 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         mainHandler.removeCallbacks(sampleRunnable)
     }
 
-    private fun cancelPendingFade() {
-        pendingFadeRunnable?.let { mainHandler.removeCallbacks(it) }
-        pendingFadeRunnable = null
+    private fun cancelPreRollAndMorph() {
+        preRollPollRunnable?.let { mainHandler.removeCallbacks(it) }
+        preRollPollRunnable = null
+        morphAnimator?.cancel()
+        morphAnimator = null
+        isPreRolling = false
+        isMorphing = false
+        posterMorphPhase = 0
+        resetViewMorphState(slots[0].view)
+        resetViewMorphState(slots[1].view)
+        resetViewMorphState(posterView)
     }
 
-    private fun checkCrossfadeTrigger(): Long {
-        if (isPreRolling || isCrossfading || singlePlayerFallback || visibility != VISIBLE) return -1L
+    private fun applyViewBlur(v: View, blurPx: Float) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (blurPx >= 1.0f) {
+                v.setRenderEffect(RenderEffect.createBlurEffect(blurPx, blurPx, Shader.TileMode.CLAMP))
+            } else {
+                v.setRenderEffect(null)
+            }
+        }
+    }
+
+    private fun resetViewMorphState(v: View) {
+        v.scaleX = 1f
+        v.scaleY = 1f
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            v.setRenderEffect(null)
+        }
+    }
+
+    private fun checkMorphTrigger(): Long {
+        if (!smoothLoopEnabled || isPreRolling || isMorphing || posterMorphPhase != 0 || visibility != VISIBLE) return -1L
         val active = slots[activeIndex]
-        val standbyIndex = 1 - activeIndex
-        val standby = slots[standbyIndex]
         val mp = active.player ?: return -1L
-        if (!active.prepared || !standby.prepared) return 120L
+        if (!active.prepared) return 80L
 
         val duration = runCatching { mp.duration }.getOrDefault(0)
-        if (duration <= 0) return 60L
+        if (duration <= 0) return 40L
         val pos = runCatching { mp.currentPosition }.getOrDefault(0)
-        val fadeMs = (duration * 0.36f).toLong().coerceIn(140L, 760L)
-        val preRollLeadMs = (duration * 0.14f).toLong().coerceIn(45L, 150L)
-        val triggerPos = (duration - fadeMs - preRollLeadMs).coerceAtLeast((duration * 0.12f).toLong())
+        val morphMs = (duration * 0.36f).toLong().coerceIn(220L, 820L)
+        val preRollBudgetMs = 120L
+        val safetyTailMs = 150L
+        val triggerPos = (duration - morphMs - preRollBudgetMs - safetyTailMs).coerceAtLeast((duration * 0.10f).toLong())
+
         if (pos >= triggerPos) {
-            startPreRollThenCrossfade(activeIndex, standbyIndex, fadeMs, preRollLeadMs)
+            val standbyIndex = 1 - activeIndex
+            val standby = slots[standbyIndex]
+            if (!singlePlayerFallback && standby.prepared && standby.seekReady) {
+                startPreRollThenMorph(activeIndex, standbyIndex, morphMs)
+            } else {
+                startPosterMorphBridge(activeIndex, morphMs)
+            }
             return -1L
         }
-        return (triggerPos - pos - 20L).coerceIn(16L, 350L)
+        return (triggerPos - pos - 24L).coerceIn(16L, 280L)
     }
 
-    private fun startPreRollThenCrossfade(fromIdx: Int, toIdx: Int, fadeMs: Long, preRollLeadMs: Long) {
-        if (isPreRolling || isCrossfading) return
+    private fun startPreRollThenMorph(fromIdx: Int, toIdx: Int, morphMs: Long) {
+        if (isPreRolling || isMorphing) return
         val toSlot = slots[toIdx]
         val toPlayer = toSlot.player ?: return
         if (!toSlot.prepared) return
 
         isPreRolling = true
+        toSlot.framesAfterStart = 0
         runCatching {
             if (!toPlayer.isPlaying) {
                 toPlayer.start()
             }
         }.onFailure {
             isPreRolling = false
-            enableSinglePlayerFallback()
+            singlePlayerFallback = true
+            startPosterMorphBridge(fromIdx, morphMs)
             return
         }
 
-        cancelPendingFade()
-        val fadeTask = Runnable {
-            pendingFadeRunnable = null
-            beginAlphaDissolve(fromIdx, toIdx, fadeMs)
+        val startWaitMs = SystemClock.uptimeMillis()
+        preRollPollRunnable?.let { mainHandler.removeCallbacks(it) }
+        val waitTask = object : Runnable {
+            override fun run() {
+                if (!isPreRolling || visibility != VISIBLE) {
+                    preRollPollRunnable = null
+                    return
+                }
+                val elapsed = SystemClock.uptimeMillis() - startWaitMs
+                if (toSlot.framesAfterStart >= 1 || elapsed >= 130L) {
+                    preRollPollRunnable = null
+                    beginOpticalMorph(fromIdx, toIdx, morphMs)
+                } else {
+                    mainHandler.postDelayed(this, 16L)
+                }
+            }
         }
-        pendingFadeRunnable = fadeTask
-        mainHandler.postDelayed(fadeTask, preRollLeadMs)
+        preRollPollRunnable = waitTask
+        mainHandler.postDelayed(waitTask, 16L)
     }
 
-    private fun beginAlphaDissolve(fromIdx: Int, toIdx: Int, fadeMs: Long) {
-        if (isCrossfading || visibility != VISIBLE) {
+    private fun beginOpticalMorph(fromIdx: Int, toIdx: Int, morphMs: Long) {
+        if (isMorphing || visibility != VISIBLE) {
             isPreRolling = false
             return
         }
         isPreRolling = false
-        isCrossfading = true
+        isMorphing = true
 
-        val targetAlpha = if (toIdx == 1) 1f else 0f
-        var fadeCancelled = false
-        slots[1].view.animate().setListener(null).cancel()
-        slots[1].view.animate()
-            .alpha(targetAlpha)
-            .setDuration(fadeMs)
-            .setInterpolator(fadeInterpolator)
-            .setListener(object : AnimatorListenerAdapter() {
+        val fromView = slots[fromIdx].view
+        val toView = slots[toIdx].view
+        val topView = slots[1].view
+        slots[0].view.alpha = 1f
+        topView.alpha = if (toIdx == 1) 0f else 1f
+
+        morphAnimator?.cancel()
+        morphAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = morphMs
+            interpolator = morphInterpolator
+            addUpdateListener { anim ->
+                val p = (anim.animatedValue as Float).coerceIn(0f, 1f)
+                val t = p * p * (3f - 2f * p)
+                val bell = kotlin.math.sin(p * Math.PI).toFloat().coerceIn(0f, 1f)
+                val blurPx = 14f * bell
+
+                fromView.scaleX = 1f + 0.055f * t
+                fromView.scaleY = 1f + 0.055f * t
+                toView.scaleX = 1.055f - 0.055f * t
+                toView.scaleY = 1.055f - 0.055f * t
+                applyViewBlur(fromView, blurPx)
+                applyViewBlur(toView, blurPx)
+
+                topView.alpha = if (toIdx == 1) t else (1f - t)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
+                    isMorphing = false
+                }
+
                 override fun onAnimationEnd(animation: Animator) {
-                    if (!fadeCancelled && isCrossfading) {
-                        finishCrossfade(fromIdx, toIdx)
+                    if (!cancelled && isMorphing) {
+                        finishOpticalMorph(fromIdx, toIdx)
                     }
                 }
-
-                override fun onAnimationCancel(animation: Animator) {
-                    fadeCancelled = true
-                    isCrossfading = false
-                }
             })
-            .start()
+            start()
+        }
     }
 
-    private fun finishCrossfade(fromIdx: Int, toIdx: Int) {
+    private fun finishOpticalMorph(fromIdx: Int, toIdx: Int) {
         val fromSlot = slots[fromIdx]
+        resetViewMorphState(slots[0].view)
+        resetViewMorphState(slots[1].view)
+        slots[1].view.alpha = if (toIdx == 1) 1f else 0f
+        fromSlot.seekReady = false
         fromSlot.player?.runCatching {
             if (isPlaying) pause()
-            seekTo(0L, MediaPlayer.SEEK_CLOSEST_SYNC)
+            seekTo(0L, MediaPlayer.SEEK_PREVIOUS_SYNC)
         }
-        slots[1].view.alpha = if (toIdx == 1) 1f else 0f
         activeIndex = toIdx
-        isCrossfading = false
+        isMorphing = false
         startPolling()
     }
 
-    private fun enableSinglePlayerFallback() {
-        if (singlePlayerFallback) return
+    /**
+     * Morph-bridge fallback using the cached first-frame poster when a device cannot decode
+     * two concurrent streams or standby hasn't finished seeking. Never snaps/jerks.
+     */
+    private fun startPosterMorphBridge(idx: Int, morphMs: Long) {
+        if (posterMorphPhase != 0 || posterView.drawable == null) {
+            // If no poster drawable yet, still perform gentle seek
+            slots[idx].player?.runCatching {
+                seekTo(0L, MediaPlayer.SEEK_PREVIOUS_SYNC)
+                if (visibility == VISIBLE && !isPlaying) start()
+            }
+            startPolling()
+            return
+        }
+        posterMorphPhase = 1
+        val videoView = slots[idx].view
+        val halfMorph = (morphMs / 2L).coerceIn(140L, 420L)
+
+        morphAnimator?.cancel()
+        morphAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = halfMorph
+            interpolator = morphInterpolator
+            addUpdateListener { anim ->
+                val p = (anim.animatedValue as Float).coerceIn(0f, 1f)
+                val t = p * p * (3f - 2f * p)
+                val blurPx = 12f * kotlin.math.sin(p * Math.PI * 0.5).toFloat()
+                videoView.scaleX = 1f + 0.045f * t
+                videoView.scaleY = 1f + 0.045f * t
+                posterView.scaleX = 1.045f - 0.045f * t
+                posterView.scaleY = 1.045f - 0.045f * t
+                applyViewBlur(videoView, blurPx)
+                applyViewBlur(posterView, blurPx)
+                posterView.alpha = t
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
+                    posterMorphPhase = 0
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    if (cancelled || posterMorphPhase != 1) return
+                    posterMorphPhase = 2
+                    val slot = slots[idx]
+                    slot.framesAfterStart = 0
+                    slot.player?.runCatching {
+                        seekTo(0L, MediaPlayer.SEEK_PREVIOUS_SYNC)
+                        if (visibility == VISIBLE && !isPlaying) start()
+                    }
+                    val waitStart = SystemClock.uptimeMillis()
+                    val waitFrame = object : Runnable {
+                        override fun run() {
+                            if (posterMorphPhase != 2 || visibility != VISIBLE) return
+                            if (slot.framesAfterStart >= 1 || SystemClock.uptimeMillis() - waitStart >= 140L) {
+                                revealVideoFromPoster(idx, halfMorph)
+                            } else {
+                                mainHandler.postDelayed(this, 16L)
+                            }
+                        }
+                    }
+                    mainHandler.postDelayed(waitFrame, 16L)
+                }
+            })
+            start()
+        }
+    }
+
+    private fun revealVideoFromPoster(idx: Int, halfMorph: Long) {
+        posterMorphPhase = 3
+        val videoView = slots[idx].view
+        morphAnimator?.cancel()
+        morphAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = halfMorph
+            interpolator = morphInterpolator
+            addUpdateListener { anim ->
+                val p = (anim.animatedValue as Float).coerceIn(0f, 1f)
+                val t = p * p * (3f - 2f * p)
+                val blurPx = 12f * kotlin.math.cos(p * Math.PI * 0.5).toFloat().coerceAtLeast(0f)
+                videoView.scaleX = 1.035f - 0.035f * t
+                videoView.scaleY = 1.035f - 0.035f * t
+                applyViewBlur(videoView, blurPx)
+                applyViewBlur(posterView, blurPx)
+                posterView.alpha = 1f - t
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    resetViewMorphState(videoView)
+                    resetViewMorphState(posterView)
+                    posterView.alpha = 0f
+                    posterMorphPhase = 0
+                    startPolling()
+                }
+            })
+            start()
+        }
+    }
+
+    private fun enableStandardSingleLoop() {
         singlePlayerFallback = true
-        isPreRolling = false
-        isCrossfading = false
-        cancelPendingFade()
+        cancelPreRollAndMorph()
         stopPolling()
         val standbyIdx = 1 - activeIndex
         slots[standbyIdx].release()
-        slots[1].view.animate().cancel()
         slots[1].view.alpha = if (activeIndex == 1) 1f else 0f
+        posterView.alpha = 0f
         slots[activeIndex].player?.runCatching {
             isLooping = true
             if (visibility == VISIBLE && !isPlaying) start()
@@ -663,10 +863,7 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
 
     fun releasePlayers() {
         stopPolling()
-        cancelPendingFade()
-        isPreRolling = false
-        isCrossfading = false
-        slots[1].view.animate().cancel()
+        cancelPreRollAndMorph()
         sampleBitmap?.let { if (!it.isRecycled) it.recycle() }
         sampleBitmap = null
         lastSampleR = -999
@@ -679,6 +876,8 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         var player: MediaPlayer? = null
         var surface: Surface? = null
         var prepared: Boolean = false
+        var seekReady: Boolean = false
+        var framesAfterStart: Int = 0
 
         val view = TextureView(context).apply {
             isOpaque = false
@@ -699,14 +898,16 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                     return true
                 }
 
-                override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
+                    framesAfterStart++
+                }
             }
         }
 
         fun prepareIfSurfaceReady() {
             val s = surface ?: return
             if (currentPath.isBlank() || !File(currentPath).exists()) return
-            if (index != activeIndex && singlePlayerFallback) return
+            if (index != activeIndex && (!smoothLoopEnabled || singlePlayerFallback)) return
             release()
             runCatching {
                 val mp = MediaPlayer().apply {
@@ -721,6 +922,9 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                             applyCenterCropTransform(view, view.width, view.height)
                         }
                     }
+                    setOnSeekCompleteListener {
+                        seekReady = true
+                    }
                     setOnPreparedListener { p ->
                         prepared = true
                         if (p.videoWidth > 0 && p.videoHeight > 0) {
@@ -729,7 +933,8 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                         }
                         applyCenterCropTransform(view, view.width, view.height)
                         if (index == activeIndex) {
-                            if (singlePlayerFallback) {
+                            seekReady = true
+                            if (!smoothLoopEnabled) {
                                 p.isLooping = true
                             }
                             if (visibility == VISIBLE && isAttachedToWindow) {
@@ -737,28 +942,26 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                                 startPolling()
                             }
                         } else {
-                            p.seekTo(0L, MediaPlayer.SEEK_CLOSEST_SYNC)
+                            seekReady = false
+                            p.seekTo(0L, MediaPlayer.SEEK_PREVIOUS_SYNC)
                         }
                     }
                     setOnCompletionListener {
-                        if (!singlePlayerFallback && index == activeIndex && !isCrossfading && !isPreRolling) {
+                        if (smoothLoopEnabled && index == activeIndex && !isMorphing && !isPreRolling && posterMorphPhase == 0) {
+                            val d = runCatching { duration }.getOrDefault(1000).coerceAtLeast(220)
+                            val morphMs = (d * 0.36f).toLong().coerceIn(220L, 680L)
                             val standby = slots[1 - index]
-                            if (standby.prepared) {
-                                val d = runCatching { duration }.getOrDefault(1000).coerceAtLeast(200)
-                                val fadeMs = (d * 0.36f).toLong().coerceIn(140L, 650L)
-                                val leadMs = (d * 0.14f).toLong().coerceIn(45L, 140L)
-                                startPreRollThenCrossfade(index, 1 - index, fadeMs, leadMs)
+                            if (!singlePlayerFallback && standby.prepared && standby.seekReady) {
+                                startPreRollThenMorph(index, 1 - index, morphMs)
                             } else {
-                                runCatching {
-                                    seekTo(0L, MediaPlayer.SEEK_PREVIOUS_SYNC)
-                                    if (visibility == VISIBLE) start()
-                                }
+                                startPosterMorphBridge(index, morphMs)
                             }
                         }
                     }
                     setOnErrorListener { _, _, _ ->
                         if (index != activeIndex) {
-                            enableSinglePlayerFallback()
+                            singlePlayerFallback = true
+                            slots[index].release()
                         }
                         true
                     }
@@ -767,13 +970,15 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                 player = mp
             }.onFailure {
                 if (index != activeIndex) {
-                    enableSinglePlayerFallback()
+                    singlePlayerFallback = true
                 }
             }
         }
 
         fun release() {
             prepared = false
+            seekReady = false
+            framesAfterStart = 0
             player?.runCatching {
                 if (isPlaying) stop()
                 release()

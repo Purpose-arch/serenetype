@@ -371,7 +371,7 @@ internal fun FloatingKeyboardContainer(
                         Box(
                             modifier = Modifier
                                 .matchParentSize()
-                                .background(palette.trayBackground.copy(alpha = config.cardBackdropDimAlpha.coerceIn(0f, 0.85f)))
+                                .background((if (config.realLiquidGlassEnabled) (if (cardIsDark) Color.Black else Color.White) else palette.trayBackground).copy(alpha = config.cardBackdropDimAlpha.coerceIn(0f, 0.85f)))
                         )
                     }
                 }
