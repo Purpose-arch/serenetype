@@ -206,8 +206,43 @@ internal fun BackdropLayer(
 
 private object VideoFrameCache {
     private val cache = object : LruCache<String, Bitmap>(4) {}
+    private val introCache = object : LruCache<String, List<Bitmap>>(2) {}
     fun get(path: String): Bitmap? = cache.get(path)?.takeIf { !it.isRecycled }
     fun put(path: String, bmp: Bitmap) { cache.put(path, bmp) }
+    fun getIntro(path: String): List<Bitmap>? =
+        introCache.get(path)?.takeIf { list -> list.isNotEmpty() && list.all { !it.isRecycled } }
+    fun putIntro(path: String, frames: List<Bitmap>) {
+        if (frames.isNotEmpty()) introCache.put(path, frames)
+    }
+}
+
+private fun extractVideoIntroFrames(path: String): List<Bitmap> {
+    VideoFrameCache.getIntro(path)?.let { return it }
+    val retriever = MediaMetadataRetriever()
+    val result = mutableListOf<Bitmap>()
+    runCatching {
+        retriever.setDataSource(path)
+        val durMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+            ?.toLongOrNull()?.coerceAtLeast(100L) ?: 1000L
+        val stepMs = (durMs / 10L).coerceIn(45L, 70L)
+        val maxDim = 540
+        for (i in 0 until 6) {
+            val tUs = (i * stepMs).coerceAtMost((durMs - 30L).coerceAtLeast(0L)) * 1000L
+            val opt = if (i == 0) MediaMetadataRetriever.OPTION_CLOSEST_SYNC else MediaMetadataRetriever.OPTION_CLOSEST
+            val frame = retriever.getFrameAtTime(tUs, opt) ?: continue
+            val w = frame.width.coerceAtLeast(1)
+            val h = frame.height.coerceAtLeast(1)
+            val scaled = if (w > maxDim || h > maxDim) {
+                val scale = maxDim.toFloat() / maxOf(w, h).toFloat()
+                Bitmap.createScaledBitmap(frame, (w * scale).toInt().coerceAtLeast(1), (h * scale).toInt().coerceAtLeast(1), true)
+                    .also { if (it !== frame) frame.recycle() }
+            } else frame
+            result.add(scaled)
+        }
+        VideoFrameCache.putIntro(path, result)
+    }
+    runCatching { retriever.release() }
+    return result
 }
 
 private fun extractVideoFirstFrame(path: String): Bitmap? {
@@ -401,6 +436,7 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
     private var preRollPollRunnable: Runnable? = null
     private var morphAnimator: ValueAnimator? = null
     private var posterMorphPhase: Int = 0 // 0=idle, 1=morphing to poster, 2=seeking, 3=morphing from poster
+    private var introFrames: List<Bitmap> = emptyList()
     private var lightSampleListener: ((BackdropLightSample) -> Unit)? = null
     private var sampleBitmap: Bitmap? = null
     private val samplePixels = IntArray(48)
@@ -518,16 +554,25 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
     private fun loadPosterAsync(path: String) {
         if (path.isBlank()) return
         val cached = VideoFrameCache.get(path)
+        val cachedIntro = VideoFrameCache.getIntro(path)
         if (cached != null) {
             posterView.setImageBitmap(cached)
+        }
+        if (cachedIntro != null) {
+            introFrames = cachedIntro
+            if (cached == null) posterView.setImageBitmap(cachedIntro.first())
             return
         }
+        introFrames = emptyList()
         Thread {
-            val bmp = extractVideoFirstFrame(path)
-            if (bmp != null && currentPath == path) {
+            val bmp = cached ?: extractVideoFirstFrame(path)
+            val intro = extractVideoIntroFrames(path)
+            if (currentPath == path) {
                 mainHandler.post {
                     if (currentPath == path) {
-                        posterView.setImageBitmap(bmp)
+                        introFrames = intro
+                        val first = bmp ?: intro.firstOrNull()
+                        if (first != null) posterView.setImageBitmap(first)
                     }
                 }
             }
@@ -627,24 +672,28 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         if (duration <= 0) return 40L
         val pos = runCatching { mp.currentPosition }.getOrDefault(0)
         val morphMs = if (duration < 2500) {
-            (duration * 0.24f).toLong().coerceIn(240L, 520L)
+            (duration * 0.22f).toLong().coerceIn(220L, 480L)
         } else {
             (duration * 0.22f).toLong().coerceIn(420L, 780L)
         }
-        val preRollBudgetMs = 180L
-        val safetyTailMs = 200L
+        val preRollBudgetMs = if (duration < 1800) 140L else 200L
+        val safetyTailMs = if (duration < 1800) 140L else 260L
         val triggerPos = (duration - morphMs - preRollBudgetMs - safetyTailMs).coerceAtLeast((duration * 0.15f).toLong())
 
         if (pos >= triggerPos) {
             val standbyIndex = 1 - activeIndex
             val standby = slots[standbyIndex]
             if (!singlePlayerFallback && standby.prepared) {
-                if (standby.seekReady || (duration - pos) <= morphMs + 140L) {
+                if (standby.seekReady) {
                     startPreRollThenMorph(activeIndex, standbyIndex, morphMs)
                     return -1L
                 }
-                // Give standby a brief moment to finish seekTo(0) instead of falling back to static poster
-                return 32L
+                if ((duration - pos) <= morphMs + 120L) {
+                    startPosterMorphBridge(activeIndex, morphMs)
+                    return -1L
+                }
+                // Give standby a brief moment to finish seekTo(0) instead of starting mid-seek
+                return 24L
             } else {
                 startPosterMorphBridge(activeIndex, morphMs)
                 return -1L
@@ -660,6 +709,8 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         if (!toSlot.prepared) return
 
         isPreRolling = true
+        toSlot.pendingPauseAfterSeek = false
+        toSlot.renderingStarted = false
         toSlot.framesAfterStart = 0
         // Keep both TextureViews non-clipped by HWUI during pre-roll so SurfaceTexture updates immediately
         slots[1].view.alpha = if (toIdx == 1) 0.004f else 0.996f
@@ -687,7 +738,9 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                 val fromRemaining = fromPlayer?.let {
                     runCatching { it.duration - it.currentPosition }.getOrDefault(9999)
                 } ?: 9999
-                if (toSlot.framesAfterStart >= 3 || elapsed >= 240L || fromRemaining <= 240) {
+                val toPos = runCatching { toPlayer.currentPosition }.getOrDefault(0)
+                val readyToBlend = (toSlot.renderingStarted || toSlot.framesAfterStart >= 3) && toPos > 15
+                if (readyToBlend || elapsed >= 320L || fromRemaining <= 200) {
                     preRollPollRunnable = null
                     beginOpticalMorph(fromIdx, toIdx, morphMs)
                 } else {
@@ -720,16 +773,6 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
             addUpdateListener { anim ->
                 val p = (anim.animatedValue as Float).coerceIn(0f, 1f)
                 val t = (0.5f - 0.5f * kotlin.math.cos(p * Math.PI)).toFloat().coerceIn(0f, 1f)
-                val bell = kotlin.math.sin(p * Math.PI).toFloat().coerceIn(0f, 1f)
-                val blurPx = 5.5f * bell
-
-                fromView.scaleX = 1f + 0.012f * t
-                fromView.scaleY = 1f + 0.012f * t
-                toView.scaleX = 1.012f - 0.012f * t
-                toView.scaleY = 1.012f - 0.012f * t
-                applyViewBlur(fromView, blurPx)
-                applyViewBlur(toView, blurPx)
-
                 topView.alpha = if (toIdx == 1) t else (1f - t)
             }
             addListener(object : AnimatorListenerAdapter() {
@@ -759,14 +802,21 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         resetViewMorphState(slots[1].view)
         slots[1].view.alpha = if (toIdx == 1) 1f else 0f
         fromSlot.seekReady = false
+        fromSlot.renderingStarted = false
         fromSlot.framesAfterStart = 0
+        fromSlot.pendingPauseAfterSeek = true
         fromSlot.player?.runCatching {
-            if (isPlaying) pause()
-            seekTo(0L, MediaPlayer.SEEK_CLOSEST)
+            // Android NuPlayer executes seekTo(0) reliably when Started, then pauses in onSeekComplete
+            if (!isPlaying) start()
+            seekTo(0L, MediaPlayer.SEEK_PREVIOUS_SYNC)
         }
         mainHandler.postDelayed({
             if (fromSlot.prepared && !fromSlot.seekReady) {
                 fromSlot.seekReady = true
+                if (fromSlot.pendingPauseAfterSeek && fromIdx != activeIndex) {
+                    fromSlot.pendingPauseAfterSeek = false
+                    fromSlot.player?.runCatching { if (isPlaying) pause() }
+                }
             }
         }, 280L)
         activeIndex = toIdx
@@ -799,6 +849,12 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
             addUpdateListener { anim ->
                 val p = (anim.animatedValue as Float).coerceIn(0f, 1f)
                 val t = (0.5f - 0.5f * kotlin.math.cos(p * Math.PI)).toFloat().coerceIn(0f, 1f)
+                val frames = introFrames
+                if (frames.size > 1) {
+                    val fIdx = (p * (frames.size - 1)).toInt().coerceIn(0, frames.lastIndex)
+                    val bmp = frames[fIdx]
+                    if (!bmp.isRecycled) posterView.setImageBitmap(bmp)
+                }
                 videoView.scaleX = 1f
                 videoView.scaleY = 1f
                 posterView.scaleX = 1f
@@ -818,7 +874,7 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                     val slot = slots[idx]
                     slot.framesAfterStart = 0
                     slot.player?.runCatching {
-                        seekTo(0L, MediaPlayer.SEEK_CLOSEST)
+                        seekTo(0L, MediaPlayer.SEEK_PREVIOUS_SYNC)
                         if (visibility == VISIBLE && !isPlaying) start()
                     }
                     val waitStart = SystemClock.uptimeMillis()
@@ -896,6 +952,8 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         var surface: Surface? = null
         var prepared: Boolean = false
         var seekReady: Boolean = false
+        var pendingPauseAfterSeek: Boolean = false
+        var renderingStarted: Boolean = false
         var framesAfterStart: Int = 0
 
         val view = TextureView(context).apply {
@@ -941,8 +999,20 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                             applyCenterCropTransform(view, view.width, view.height)
                         }
                     }
-                    setOnSeekCompleteListener {
+                    setOnInfoListener { _, what, _ ->
+                        if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                            renderingStarted = true
+                        }
+                        false
+                    }
+                    setOnSeekCompleteListener { mp ->
                         seekReady = true
+                        if (pendingPauseAfterSeek) {
+                            pendingPauseAfterSeek = false
+                            if (index != activeIndex) {
+                                runCatching { if (mp.isPlaying) mp.pause() }
+                            }
+                        }
                     }
                     setOnPreparedListener { p ->
                         prepared = true
@@ -997,6 +1067,8 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         fun release() {
             prepared = false
             seekReady = false
+            pendingPauseAfterSeek = false
+            renderingStarted = false
             framesAfterStart = 0
             player?.runCatching {
                 if (isPlaying) stop()

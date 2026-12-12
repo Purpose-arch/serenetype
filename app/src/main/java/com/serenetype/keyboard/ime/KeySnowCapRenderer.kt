@@ -12,9 +12,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import kotlin.math.atan2
 import kotlin.math.exp
-import kotlin.math.pow
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 internal object KeySnowCapRenderer {
@@ -33,10 +31,10 @@ internal object KeySnowCapRenderer {
     private const val MAX_CACHE_ENTRIES = 256
     private val cache = LruCache<Long, SnowCapEntry>(MAX_CACHE_ENTRIES)
 
-    private val darkShadow = Color(0x3D000816)
-    private val lightShadow = Color(0x2B1A3B68)
-    private val darkRimFeather = Color(0x40CBE0FA)
-    private val lightRimFeather = Color(0x55AEC9EE)
+    private val darkShadow = Color(0x3B000816)
+    private val lightShadow = Color(0x281A3B68)
+    private val darkRimFeather = Color(0x3ACBE0FA)
+    private val lightRimFeather = Color(0x4EAEC9EE)
 
     fun drawSnowCap(
         drawScope: DrawScope,
@@ -75,7 +73,6 @@ internal object KeySnowCapRenderer {
 
         val a = alpha.coerceIn(0f, 1f)
         drawScope.translate(left = left, top = top) {
-            // Soft ambient contact shadow under the snow drift
             translate(left = 0f, top = entry.shadowDy) {
                 drawPath(
                     path = entry.capPath,
@@ -83,20 +80,17 @@ internal object KeySnowCapRenderer {
                     alpha = a,
                 )
             }
-            // Fluffy multi-tone snow drift body
             drawPath(
                 path = entry.capPath,
                 brush = if (isDarkKey) entry.bodyBrushDark else entry.bodyBrushLight,
                 alpha = a,
             )
-            // Soft icy feather along the bottom snow contour
             drawPath(
                 path = entry.bottomEdgePath,
                 color = if (isDarkKey) darkRimFeather else lightRimFeather,
                 alpha = a,
                 style = entry.featherStroke,
             )
-            // Luminous upper snow pillow highlight
             drawPath(
                 path = entry.highlightPath,
                 brush = entry.highlightBrush,
@@ -112,6 +106,11 @@ internal object KeySnowCapRenderer {
         return z xor (z ushr 16)
     }
 
+    private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
+        val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+        return t * t * (3f - 2f * t)
+    }
+
     private fun buildSnowCapEntry(
         width: Float,
         height: Float,
@@ -120,8 +119,8 @@ internal object KeySnowCapRenderer {
         seed: Int,
         density: Float,
     ): SnowCapEntry {
-        val rL = topLeftRadiusPx.coerceIn(0f, minOf(width * 0.46f, height * 0.46f))
-        val rR = topRightRadiusPx.coerceIn(0f, minOf(width * 0.46f, height * 0.46f))
+        val rL = topLeftRadiusPx.coerceIn(0f, minOf(width * 0.44f, height * 0.44f))
+        val rR = topRightRadiusPx.coerceIn(0f, minOf(width * 0.44f, height * 0.44f))
 
         var rng = mix32(seed)
         fun nextFloat(): Float {
@@ -133,38 +132,33 @@ internal object KeySnowCapRenderer {
             return (out.toDouble() / 4294967296.0).toFloat()
         }
 
-        // Richer, thicker snow pillow that stays safely above central key labels
-        val baseDepth = (height * 0.215f).coerceIn(5.0f * density, 10.8f * density)
+        // Lush, rounded snow pillow that stays cleanly above central labels
+        val baseDepth = (height * 0.21f).coerceIn(4.8f * density, 10.4f * density)
         val isWide = width > height * 2.2f
-        val nodeCount = if (isWide) 13 else 8
+        val nodeCount = if (isWide) 13 else 9
 
-        // Distinct per-key drift silhouette: asymmetric wind bias + 2..3 smooth Gaussian mounds
-        val windTilt = (nextFloat() - 0.5f) * 0.65f
-        val moundCount = if (isWide) 3 else (if (nextFloat() > 0.45f) 2 else 1)
+        // 1..2 broad, gentle Gaussian mounds (3 on wide keys) + slight wind bias — zero high-frequency jitter
+        val windTilt = (nextFloat() - 0.5f) * 0.42f
+        val moundCount = if (isWide) 3 else (if (nextFloat() > 0.40f) 2 else 1)
         val moundCenters = FloatArray(moundCount)
         val moundSigmas = FloatArray(moundCount)
         val moundAmps = FloatArray(moundCount)
         for (k in 0 until moundCount) {
             val baseC = (k + 0.5f) / moundCount.toFloat()
-            moundCenters[k] = (baseC + (nextFloat() - 0.5f) * 0.42f).coerceIn(0.10f, 0.90f)
-            moundSigmas[k] = (if (isWide) 0.14f else 0.19f) + nextFloat() * 0.18f
-            moundAmps[k] = 0.25f + nextFloat() * 0.55f
+            moundCenters[k] = (baseC + (nextFloat() - 0.5f) * 0.34f).coerceIn(0.18f, 0.82f)
+            moundSigmas[k] = (if (isWide) 0.18f else 0.24f) + nextFloat() * 0.16f
+            moundAmps[k] = 0.28f + nextFloat() * 0.48f
         }
-        val wavePhase = nextFloat() * 6.28318f
-        val waveFreq = 1.4f + nextFloat() * 1.5f
-        val waveAmp = 0.08f + nextFloat() * 0.12f
 
         val ctrlX = FloatArray(nodeCount)
         val ctrlY = FloatArray(nodeCount)
         val hiCtrlY = FloatArray(nodeCount)
         var maxY = 1f
 
-        // Hug further down the rounded shoulders so the top border/corners of the key are covered
-        val startX = (rL * 0.06f).coerceIn(0f, width * 0.06f)
-        val endX = (width - rR * 0.06f).coerceAtLeast(startX + 2f)
-
-        // Slight upward bleed hides any top key border or AA seam
-        val topBleed = 0.75f * density
+        // Start & end smoothly along the rounded top shoulders
+        val startX = (rL * 0.10f).coerceIn(0f, width * 0.08f)
+        val endX = (width - rR * 0.10f).coerceAtLeast(startX + 2f)
+        val topBleed = 0.65f * density
 
         for (i in 0 until nodeCount) {
             val u = i.toFloat() / (nodeCount - 1).toFloat()
@@ -183,25 +177,8 @@ internal object KeySnowCapRenderer {
                 else -> 0f
             }
 
-            // Gentle shoulder wrap instead of pinching to zero across the whole key
-            val repose = when {
-                rL > 0.5f && x < rL -> {
-                    val d = ((rL - x) / rL).coerceIn(0f, 1f)
-                    sqrt((1f - d * d * 0.72f).coerceAtLeast(0.15f))
-                }
-                rR > 0.5f && x > width - rR -> {
-                    val d = ((x - (width - rR)) / rR).coerceIn(0f, 1f)
-                    sqrt((1f - d * d * 0.72f).coerceAtLeast(0.15f))
-                }
-                else -> 1f
-            }
-
-            // Soft tip taper only at the very ends (first/last 8%)
-            val tipFade = when {
-                u < 0.08f -> (u / 0.08f).pow(0.75f)
-                u > 0.92f -> ((1f - u) / 0.08f).pow(0.75f)
-                else -> 1f
-            }
+            // Smooth S-curve taper to 0 exactly at both endpoints so there are ZERO sharp corner spikes
+            val tipFade = smoothstep(0f, 0.16f, u) * smoothstep(1f, 0.84f, u)
 
             var moundSum = 0f
             for (k in 0 until moundCount) {
@@ -209,26 +186,45 @@ internal object KeySnowCapRenderer {
                 val s = moundSigmas[k]
                 moundSum += moundAmps[k] * exp(-(dist * dist) / (2f * s * s))
             }
-            val wave = sin(u * Math.PI * waveFreq + wavePhase).toFloat() * waveAmp
-            val profile = (0.58f + moundSum * 0.65f + windTilt * (u - 0.5f) + wave).coerceIn(0.32f, 1.55f)
+            val profile = (0.64f + moundSum * 0.58f + windTilt * (u - 0.5f)).coerceIn(0.42f, 1.48f)
 
             val thickness = if (i == 0 || i == nodeCount - 1) {
-                baseDepth * 0.14f
+                0f
             } else {
-                (baseDepth * profile * repose * tipFade).coerceIn(1.5f * density, height * 0.30f)
+                (baseDepth * profile * tipFade).coerceIn(0f, height * 0.30f)
             }
             val y = (topArcY + thickness).coerceAtMost(height * 0.32f)
             ctrlY[i] = y
-            hiCtrlY[i] = (topArcY - topBleed * 0.45f) + thickness * 0.50f
+            hiCtrlY[i] = if (i == 0 || i == nodeCount - 1) topArcY else (topArcY - topBleed * 0.35f) + thickness * 0.48f
             if (y > maxY) maxY = y
+        }
+
+        fun traceSmoothBottomQuadratic(path: Path, xs: FloatArray, ys: FloatArray) {
+            val endIdx = xs.lastIndex
+            // Traverse right-to-left using midpoint quadratic B-spline (guaranteed convex-hull smooth, zero overshoot)
+            var prevX = xs[endIdx]
+            var prevY = ys[endIdx]
+            path.lineTo(prevX, prevY)
+            for (i in (endIdx - 1) downTo 1) {
+                val curX = xs[i]
+                val curY = ys[i]
+                val nextX = xs[i - 1]
+                val nextY = ys[i - 1]
+                val midX = (curX + nextX) * 0.5f
+                val midY = (curY + nextY) * 0.5f
+                path.quadraticTo(curX, curY, midX, midY)
+                prevX = midX
+                prevY = midY
+            }
+            path.quadraticTo(xs[1], ys[1], xs[0], ys[0])
         }
 
         fun buildSmoothTopPath(bottomXs: FloatArray, bottomYs: FloatArray): Path = Path().apply {
             val bleedTop = -topBleed
             val startTopY = if (rL > 0.5f) {
                 val dx = (rL - bottomXs[0]).coerceAtLeast(0f)
-                rL - sqrt((rL * rL - dx * dx).coerceAtLeast(0f)) - topBleed * 0.45f
-            } else bleedTop
+                rL - sqrt((rL * rL - dx * dx).coerceAtLeast(0f))
+            } else 0f
 
             moveTo(bottomXs[0], startTopY)
             if (rL > 0.5f) {
@@ -238,7 +234,7 @@ internal object KeySnowCapRenderer {
                 val sweep = (270f - startDeg).coerceIn(0f, 90f)
                 if (sweep > 0.5f) {
                     arcTo(
-                        rect = Rect(-topBleed * 0.35f, bleedTop, rL * 2f, rL * 2f),
+                        rect = Rect(0f, bleedTop, rL * 2f, rL * 2f),
                         startAngleDegrees = startDeg,
                         sweepAngleDegrees = sweep,
                         forceMoveTo = false,
@@ -253,8 +249,8 @@ internal object KeySnowCapRenderer {
             val endIdx = bottomXs.lastIndex
             val endTopY = if (rR > 0.5f) {
                 val dx = (bottomXs[endIdx] - (width - rR)).coerceAtLeast(0f)
-                rR - sqrt((rR * rR - dx * dx).coerceAtLeast(0f)) - topBleed * 0.45f
-            } else bleedTop
+                rR - sqrt((rR * rR - dx * dx).coerceAtLeast(0f))
+            } else 0f
 
             if (rR > 0.5f) {
                 val endDeg = Math.toDegrees(
@@ -263,7 +259,7 @@ internal object KeySnowCapRenderer {
                 val sweep = (endDeg - (-90f)).coerceIn(0f, 90f)
                 if (sweep > 0.5f) {
                     arcTo(
-                        rect = Rect(width - rR * 2f, bleedTop, width + topBleed * 0.35f, rR * 2f),
+                        rect = Rect(width - rR * 2f, bleedTop, width, rR * 2f),
                         startAngleDegrees = 270f,
                         sweepAngleDegrees = sweep,
                         forceMoveTo = false,
@@ -273,50 +269,23 @@ internal object KeySnowCapRenderer {
                 lineTo(width, bleedTop)
             }
 
-            // Catmull-Rom -> Cubic Bezier right-to-left (C1-smooth, zero spikes)
-            lineTo(bottomXs[endIdx], bottomYs[endIdx])
-            val tension = 0.48f / 6f
-            for (i in endIdx downTo 1) {
-                val p0x = bottomXs[(i + 1).coerceAtMost(endIdx)]
-                val p0y = bottomYs[(i + 1).coerceAtMost(endIdx)]
-                val p1x = bottomXs[i]
-                val p1y = bottomYs[i]
-                val p2x = bottomXs[i - 1]
-                val p2y = bottomYs[i - 1]
-                val p3x = bottomXs[(i - 2).coerceAtLeast(0)]
-                val p3y = bottomYs[(i - 2).coerceAtLeast(0)]
-
-                val c1x = p1x + (p2x - p0x) * tension * 3f
-                val c1y = p1y + (p2y - p0y) * tension * 3f
-                val c2x = p2x - (p3x - p1x) * tension * 3f
-                val c2y = p2y - (p3y - p1y) * tension * 3f
-
-                cubicTo(c1x, c1y, c2x, c2y, p2x, p2y)
-            }
+            traceSmoothBottomQuadratic(this, bottomXs, bottomYs)
             close()
         }
 
         fun buildBottomEdgePath(bottomXs: FloatArray, bottomYs: FloatArray): Path = Path().apply {
             val endIdx = bottomXs.lastIndex
             moveTo(bottomXs[endIdx], bottomYs[endIdx])
-            val tension = 0.48f / 6f
-            for (i in endIdx downTo 1) {
-                val p0x = bottomXs[(i + 1).coerceAtMost(endIdx)]
-                val p0y = bottomYs[(i + 1).coerceAtMost(endIdx)]
-                val p1x = bottomXs[i]
-                val p1y = bottomYs[i]
-                val p2x = bottomXs[i - 1]
-                val p2y = bottomYs[i - 1]
-                val p3x = bottomXs[(i - 2).coerceAtLeast(0)]
-                val p3y = bottomYs[(i - 2).coerceAtLeast(0)]
-
-                val c1x = p1x + (p2x - p0x) * tension * 3f
-                val c1y = p1y + (p2y - p0y) * tension * 3f
-                val c2x = p2x - (p3x - p1x) * tension * 3f
-                val c2y = p2y - (p3y - p1y) * tension * 3f
-
-                cubicTo(c1x, c1y, c2x, c2y, p2x, p2y)
+            for (i in (endIdx - 1) downTo 1) {
+                val curX = bottomXs[i]
+                val curY = bottomYs[i]
+                val nextX = bottomXs[i - 1]
+                val nextY = bottomYs[i - 1]
+                val midX = (curX + nextX) * 0.5f
+                val midY = (curY + nextY) * 0.5f
+                quadraticTo(curX, curY, midX, midY)
             }
+            quadraticTo(bottomXs[1], bottomYs[1], bottomXs[0], bottomYs[0])
         }
 
         val capPath = buildSmoothTopPath(ctrlX, ctrlY)
@@ -356,7 +325,7 @@ internal object KeySnowCapRenderer {
                 cap = StrokeCap.Round,
                 join = StrokeJoin.Round,
             ),
-            shadowDy = 1.15f * density,
+            shadowDy = 1.1f * density,
         )
     }
 }
