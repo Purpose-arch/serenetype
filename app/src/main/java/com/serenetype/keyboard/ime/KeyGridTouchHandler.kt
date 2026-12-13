@@ -94,7 +94,7 @@ internal fun Modifier.unifiedGridPointerInput(
                     val (bestKey, rect) = best
                     val label = if (latestShiftStateProvider() > 0) bestKey.uppercase() else bestKey
                     typingRecorder.onKeyInput(nowMs)
-                    latestOnTapEffect(rect.center.x, rect.center.y)
+                    latestOnTapEffect(rootPos.x, rootPos.y)
 
                     pressedKeyCounts[bestKey] = (pressedKeyCounts[bestKey] ?: 0) + 1
                     previewController.show(

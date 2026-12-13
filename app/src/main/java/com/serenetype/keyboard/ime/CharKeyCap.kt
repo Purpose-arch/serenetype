@@ -282,8 +282,8 @@ internal fun CharKeyCap(
                                 val down = awaitFirstDown(requireUnconsumed = false)
                                 pressed = true
                                 tapEffectController?.emitTap(
-                                    keyRootOrigin.x + keySizePx.width * 0.5f,
-                                    keyRootOrigin.y + keySizePx.height * 0.5f,
+                                    keyRootOrigin.x + down.position.x,
+                                    keyRootOrigin.y + down.position.y,
                                 )
                                 previewController.show(
                                     pointerId = down.id,

@@ -42,6 +42,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
@@ -128,11 +129,15 @@ internal fun SpacebarKeyCap(
     val shadowOffsetPx = with(density) { 1.5.dp.toPx() }
     val shadowScratchPath = remember { Path() }
     val tapEffectController = LocalKeyTapEffectController.current
+    var keyRootOrigin by remember { mutableStateOf(Offset.Zero) }
     var keyRootCenter by remember { mutableStateOf(Offset.Zero) }
     Box(
         modifier = modifier
             .height(height)
-            .onPlaced { keyRootCenter = it.boundsInRoot().center }
+            .onPlaced {
+                keyRootOrigin = it.positionInRoot()
+                keyRootCenter = it.boundsInRoot().center
+            }
             .graphicsLayer { scaleX = scale; scaleY = scale }
     ) {
         Box(
@@ -191,7 +196,10 @@ internal fun SpacebarKeyCap(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         pressed = true
-                        tapEffectController?.emitTap(keyRootCenter.x, keyRootCenter.y)
+                        tapEffectController?.emitTap(
+                            keyRootOrigin.x + down.position.x,
+                            keyRootOrigin.y + down.position.y,
+                        )
                         cursorMode = false
                         var totalDx = 0f
                         var totalDy = 0f

@@ -26,9 +26,14 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.zIndex
 import com.serenetype.keyboard.data.BottomBackdropType
@@ -189,18 +194,28 @@ private fun BottomSideIconButton(
     }
 
     val tapEffectController = LocalKeyTapEffectController.current
+    var btnRootOrigin by remember { mutableStateOf(Offset.Zero) }
     var btnRootCenter by remember { mutableStateOf(Offset.Zero) }
     Box(
         modifier = Modifier
             .size(width = 48.dp, height = 40.dp)
-            .onPlaced { btnRootCenter = it.boundsInRoot().center }
+            .onPlaced {
+                btnRootOrigin = it.positionInRoot()
+                btnRootCenter = it.boundsInRoot().center
+            }
+            .pointerInput(tapEffectController) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    tapEffectController?.emitTap(
+                        btnRootOrigin.x + down.position.x,
+                        btnRootOrigin.y + down.position.y,
+                    )
+                }
+            }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = {
-                    tapEffectController?.emitTap(btnRootCenter.x, btnRootCenter.y)
-                    onClick()
-                }
+                onClick = onClick
             ),
         contentAlignment = Alignment.Center
     ) {

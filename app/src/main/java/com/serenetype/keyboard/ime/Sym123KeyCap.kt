@@ -229,7 +229,10 @@ internal fun Sym123KeyCap(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         pressed = true
-                        tapEffectController?.emitTap(keyRootCenter.x, keyRootCenter.y)
+                        tapEffectController?.emitTap(
+                            keyRootOrigin.x + down.position.x,
+                            keyRootOrigin.y + down.position.y,
+                        )
                         val syms = latestQuickSymbols
                         val enablePopup = latestIsLettersLayer && latestPopupEnabled && syms.isNotEmpty()
                         if (!enablePopup) {
