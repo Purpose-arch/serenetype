@@ -46,8 +46,11 @@ import com.serenetype.keyboard.ime.KeySnowCapRenderer
 import com.serenetype.keyboard.ime.KeyboardSnowfallCanvas
 import com.serenetype.keyboard.ime.SnowfallPlane
 import com.serenetype.keyboard.ime.rememberKeyboardSnowfallState
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.luminance
+import com.serenetype.keyboard.ime.drawKeyShadowOutline
 
 @Composable
 internal fun KeyboardMiniPreview(
@@ -115,6 +118,8 @@ internal fun KeyboardMiniPreview(
         directionDeg = config.snowfallDirectionDeg,
     )
     val miniIsDark = palette.keyBackground.luminance() < 0.48f
+    val shadowScratchPath = remember { Path() }
+    val keyShape = RoundedCornerShape(keyRadius)
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -131,7 +136,7 @@ internal fun KeyboardMiniPreview(
                     } else Modifier
                 )
         ) {
-            if (config.snowfallEnabled && (config.snowfallLayer == SnowLayerMode.BACKGROUND || config.snowfallLayer == SnowLayerMode.BOTH)) {
+            if (config.snowfallEnabled && config.animPreset != AnimationPreset.OFF && (config.snowfallLayer == SnowLayerMode.BACKGROUND || config.snowfallLayer == SnowLayerMode.BOTH)) {
                 KeyboardSnowfallCanvas(
                     state = miniSnowState,
                     plane = SnowfallPlane.BACKGROUND,
@@ -216,17 +221,23 @@ internal fun KeyboardMiniPreview(
                             .height(30.dp)
                             .then(
                                 if (config.showKeyShadow) {
-                                    Modifier
-                                        .offset(y = 1.5.dp)
-                                        .background(palette.keyShadow, RoundedCornerShape(keyRadius))
-                                        .offset(y = (-1.5).dp)
+                                    Modifier.drawBehind {
+                                        val outline = keyShape.createOutline(size, layoutDirection, this)
+                                        drawKeyShadowOutline(
+                                            shadowColor = palette.keyShadow,
+                                            keyBgAlpha = keyBg.alpha,
+                                            outline = outline,
+                                            offsetPx = 1.5.dp.toPx(),
+                                            scratchPath = shadowScratchPath,
+                                        )
+                                    }
                                 } else Modifier
                             )
-                            .clip(RoundedCornerShape(keyRadius))
+                            .clip(keyShape)
                             .background(keyBg)
                             .then(
                                 if (showBorder) {
-                                    Modifier.border(0.75.dp, palette.keyBorder, RoundedCornerShape(keyRadius))
+                                    Modifier.border(0.75.dp, palette.keyBorder, keyShape)
                                 } else Modifier
                             )
                             .drawWithContent {
@@ -258,17 +269,23 @@ internal fun KeyboardMiniPreview(
                             .height(30.dp)
                             .then(
                                 if (config.showKeyShadow) {
-                                    Modifier
-                                        .offset(y = 1.5.dp)
-                                        .background(palette.keyShadow, RoundedCornerShape(keyRadius))
-                                        .offset(y = (-1.5).dp)
+                                    Modifier.drawBehind {
+                                        val outline = keyShape.createOutline(size, layoutDirection, this)
+                                        drawKeyShadowOutline(
+                                            shadowColor = palette.keyShadow,
+                                            keyBgAlpha = keyBg.alpha,
+                                            outline = outline,
+                                            offsetPx = 1.5.dp.toPx(),
+                                            scratchPath = shadowScratchPath,
+                                        )
+                                    }
                                 } else Modifier
                             )
-                            .clip(RoundedCornerShape(keyRadius))
+                            .clip(keyShape)
                             .background(keyBg)
                             .then(
                                 if (showBorder) {
-                                    Modifier.border(0.75.dp, palette.keyBorder, RoundedCornerShape(keyRadius))
+                                    Modifier.border(0.75.dp, palette.keyBorder, keyShape)
                                 } else Modifier
                             )
                             .drawWithContent {
@@ -318,10 +335,16 @@ internal fun KeyboardMiniPreview(
                         .height(30.dp)
                         .then(
                             if (config.showKeyShadow) {
-                                Modifier
-                                    .offset(y = 1.5.dp)
-                                    .background(palette.keyShadow, mini123Shape)
-                                    .offset(y = (-1.5).dp)
+                                Modifier.drawBehind {
+                                    val outline = mini123Shape.createOutline(size, layoutDirection, this)
+                                    drawKeyShadowOutline(
+                                        shadowColor = palette.keyShadow,
+                                        keyBgAlpha = funcBg.alpha,
+                                        outline = outline,
+                                        offsetPx = 1.5.dp.toPx(),
+                                        scratchPath = shadowScratchPath,
+                                    )
+                                }
                             } else Modifier
                         )
                         .clip(mini123Shape)
@@ -355,17 +378,23 @@ internal fun KeyboardMiniPreview(
                         .height(30.dp)
                         .then(
                             if (config.showKeyShadow) {
-                                Modifier
-                                    .offset(y = 1.5.dp)
-                                    .background(palette.keyShadow, RoundedCornerShape(keyRadius))
-                                    .offset(y = (-1.5).dp)
+                                Modifier.drawBehind {
+                                    val outline = keyShape.createOutline(size, layoutDirection, this)
+                                    drawKeyShadowOutline(
+                                        shadowColor = palette.keyShadow,
+                                        keyBgAlpha = keyBg.alpha,
+                                        outline = outline,
+                                        offsetPx = 1.5.dp.toPx(),
+                                        scratchPath = shadowScratchPath,
+                                    )
+                                }
                             } else Modifier
                         )
-                        .clip(RoundedCornerShape(keyRadius))
+                        .clip(keyShape)
                         .background(keyBg)
                         .then(
                             if (showBorder) {
-                                Modifier.border(0.75.dp, palette.keyBorder, RoundedCornerShape(keyRadius))
+                                Modifier.border(0.75.dp, palette.keyBorder, keyShape)
                             } else Modifier
                         )
                         .drawWithContent {
@@ -395,10 +424,16 @@ internal fun KeyboardMiniPreview(
                         .height(30.dp)
                         .then(
                             if (config.showKeyShadow) {
-                                Modifier
-                                    .offset(y = 1.5.dp)
-                                    .background(palette.keyShadow, miniEnterShape)
-                                    .offset(y = (-1.5).dp)
+                                Modifier.drawBehind {
+                                    val outline = miniEnterShape.createOutline(size, layoutDirection, this)
+                                    drawKeyShadowOutline(
+                                        shadowColor = palette.keyShadow,
+                                        keyBgAlpha = accentBg.alpha,
+                                        outline = outline,
+                                        offsetPx = 1.5.dp.toPx(),
+                                        scratchPath = shadowScratchPath,
+                                    )
+                                }
                             } else Modifier
                         )
                         .clip(miniEnterShape)
@@ -485,7 +520,7 @@ internal fun KeyboardMiniPreview(
                 )
             }
         }
-            if (config.snowfallEnabled && (config.snowfallLayer == SnowLayerMode.FOREGROUND || config.snowfallLayer == SnowLayerMode.BOTH)) {
+            if (config.snowfallEnabled && config.animPreset != AnimationPreset.OFF && (config.snowfallLayer == SnowLayerMode.FOREGROUND || config.snowfallLayer == SnowLayerMode.BOTH)) {
                 KeyboardSnowfallCanvas(
                     state = miniSnowState,
                     plane = SnowfallPlane.FOREGROUND,

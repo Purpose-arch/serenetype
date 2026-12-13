@@ -519,14 +519,14 @@ void accumWave(
         totalGlow += env1 * amp * 0.22;
     } else if (styleMode < 1.5) {
         // GLOW: soft localized bioluminescent pool
-        float rad = max(w.z, 18.0);
-        if (dist > rad * 1.9) return;
+        float rad = max(w.z, 26.0);
+        if (dist > rad * 2.1) return;
         float normD = dist / rad;
-        float bloom = exp(-normD * normD * 2.6) * amp;
-        totalHeight += bloom * 0.35;
-        totalSlope -= dir * (bloom * 0.25 * min(normD, 1.0));
-        totalGlow += bloom * 0.72;
-        totalEnergy += bloom * 0.25;
+        float bloom = exp(-normD * normD * 2.1) * amp;
+        totalHeight += bloom * 0.48;
+        totalSlope -= dir * (bloom * 0.32 * min(normD, 1.0));
+        totalGlow += bloom * 1.15;
+        totalEnergy += bloom * 0.35;
     } else if (styleMode < 2.5) {
         // LIQUID: smooth convex glass-lens wave with interference
         float dr = dist - w.z;
@@ -596,7 +596,7 @@ half4 main(float2 fragCoord) {
     float lumaLift = softGlow * (isDark > 0.5 ? 0.12 : 0.08);
     float3 glowTint = tintColor * (softGlow * (isDark > 0.5 ? 0.24 : 0.14));
 
-    rgb = clamp(rgb + glowTint + float3(lumaLift + spec), 0.0, 1.0);
+    rgb = clamp(rgb + (glowTint + float3(lumaLift + spec)) * gSample.a, 0.0, gSample.a);
     return half4(half3(rgb), gSample.a);
 }
 """

@@ -428,7 +428,9 @@ internal fun FloatingKeyboardContainer(
             }
         }
         if (config.keyTapEffectEnabled && config.animPreset != AnimationPreset.OFF &&
-            (config.keyTapEffectOnBackdrop || config.keyTapEffectStyle == KeyTapEffectStyle.LIQUID) &&
+            (config.keyTapEffectOnBackdrop ||
+                config.keyTapEffectStyle == KeyTapEffectStyle.LIQUID ||
+                config.keyTapEffectStyle == KeyTapEffectStyle.GLOW) &&
             tapEffectController != null
         ) {
             KeyboardTapEffectCanvas(
@@ -440,7 +442,9 @@ internal fun FloatingKeyboardContainer(
                 modifier = Modifier.matchParentSize(),
             )
         }
-        if (config.snowfallEnabled && (config.snowfallLayer == SnowLayerMode.BACKGROUND || config.snowfallLayer == SnowLayerMode.BOTH)) {
+        if (config.snowfallEnabled && config.animPreset != AnimationPreset.OFF &&
+            (config.snowfallLayer == SnowLayerMode.BACKGROUND || config.snowfallLayer == SnowLayerMode.BOTH)
+        ) {
             KeyboardSnowfallCanvas(
                 state = snowfallState,
                 plane = SnowfallPlane.BACKGROUND,
@@ -595,7 +599,9 @@ internal fun FloatingKeyboardContainer(
             )
         }
 
-        if (config.snowfallEnabled && (config.snowfallLayer == SnowLayerMode.FOREGROUND || config.snowfallLayer == SnowLayerMode.BOTH)) {
+        if (config.snowfallEnabled && config.animPreset != AnimationPreset.OFF &&
+            (config.snowfallLayer == SnowLayerMode.FOREGROUND || config.snowfallLayer == SnowLayerMode.BOTH)
+        ) {
             KeyboardSnowfallCanvas(
                 state = snowfallState,
                 plane = SnowfallPlane.FOREGROUND,

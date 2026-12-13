@@ -13,10 +13,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.onSizeChanged
 import com.serenetype.keyboard.data.SnowLayerMode
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.tan
 import kotlin.random.Random
@@ -36,6 +40,9 @@ internal class SnowflakeParticle(
     val flutterPhase: Float,
     val secondaryPhase: Float,
     val isBokeh: Boolean,
+    val tumbleFreq: Float,
+    val tumblePhase: Float,
+    val spinDir: Float,
 )
 
 internal class KeyboardSnowfallState(
@@ -68,6 +75,9 @@ internal class KeyboardSnowfallState(
             flutterPhase = rng.nextFloat() * (2f * PI.toFloat()),
             secondaryPhase = rng.nextFloat() * (2f * PI.toFloat()),
             isBokeh = isBokeh,
+            tumbleFreq = 1.4f + rng.nextFloat() * 2.2f,
+            tumblePhase = rng.nextFloat() * (2f * PI.toFloat()),
+            spinDir = if (rng.nextBoolean()) 1f else -1f,
         )
     }
 
@@ -111,11 +121,15 @@ internal class KeyboardSnowfallState(
         for (i in flakes.indices) {
             val f = flakes[i]
             val fallPx = baseFallPxPerSec * (0.50f + 0.65f * f.depth) * f.speedFactor
-            val dy = (fallPx * dtSec) / h
+            val gust = 0.55f * sin(elapsedSec * 0.42f + f.ny * 1.9f) +
+                0.35f * sin(elapsedSec * 0.91f + f.nx * 2.4f)
+            val gustLift = 0.08f * sin(elapsedSec * 0.68f + f.nx * 3.1f) * (1f - f.depth * 0.55f)
+            val dy = ((fallPx * (1f - gustLift)) * dtSec) / h
             val primarySway = sin(elapsedSec * f.flutterFreq + f.flutterPhase)
             val secondarySway = 0.42f * sin(elapsedSec * (f.flutterFreq * 1.73f) + f.secondaryPhase)
             val flutterVx = (primarySway + secondarySway) * f.flutterAmp * f.speedFactor
-            val dx = ((fallPx * windTan) * dtSec) / w + flutterVx * dtSec
+            val gustVx = gust * (0.018f + 0.022f * f.depth)
+            val dx = ((fallPx * windTan) * dtSec) / w + (flutterVx + gustVx) * dtSec
 
             var nx = f.nx + dx
             var ny = f.ny + dy
@@ -211,9 +225,10 @@ internal fun KeyboardSnowfallCanvas(
             )
             val bokeh = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0.00f to coreColor.copy(alpha = if (isLightSurface) 0.78f else 0.72f),
-                    0.45f to midColor.copy(alpha = if (isLightSurface) 0.62f else 0.48f),
-                    0.78f to midColor.copy(alpha = if (isLightSurface) 0.24f else 0.16f),
+                    0.00f to coreColor.copy(alpha = if (isLightSurface) 0.42f else 0.38f),
+                    0.46f to midColor.copy(alpha = if (isLightSurface) 0.46f else 0.40f),
+                    0.68f to coreColor.copy(alpha = if (isLightSurface) 0.62f else 0.56f),
+                    0.86f to midColor.copy(alpha = if (isLightSurface) 0.20f else 0.14f),
                     1.00f to Color.Transparent,
                 ),
                 center = Offset.Zero,
@@ -237,11 +252,19 @@ internal fun KeyboardSnowfallCanvas(
         val h = size.height
         if (w <= 1f || h <= 1f) return@Canvas
 
+        val elapsed = state.elapsedSec
         val flakes = if (plane == SnowfallPlane.BACKGROUND) state.bgFlakes else state.fgFlakes
         val maxAlpha = if (plane == SnowfallPlane.BACKGROUND) 0.58f else 0.84f
 
         for (i in flakes.indices) {
             val f = flakes[i]
+            val topFade = (f.ny / 0.08f).coerceIn(0f, 1f)
+            val botFade = ((1f - f.ny) / 0.08f).coerceIn(0f, 1f)
+            val edgeFade = (topFade * topFade * (3f - 2f * topFade)) * (botFade * botFade * (3f - 2f * botFade))
+            val baseAlpha = (0.34f + 0.66f * f.depth) * maxAlpha
+            val alpha = (if (f.isBokeh) baseAlpha * 0.56f else baseAlpha) * edgeFade
+            if (alpha <= 0.01f) continue
+
             val cx = f.nx * w
             val cy = f.ny * h
             val sizeNorm = when {
@@ -251,17 +274,34 @@ internal fun KeyboardSnowfallCanvas(
             }.coerceIn(0f, 1f)
             val bucketIdx = (sizeNorm * (FLAKE_BUCKET_COUNT - 1)).toInt().coerceIn(0, FLAKE_BUCKET_COUNT - 1)
             val bucket = buckets[bucketIdx]
-            val baseAlpha = (0.34f + 0.66f * f.depth) * maxAlpha
-            val alpha = if (f.isBokeh) baseAlpha * 0.56f else baseAlpha
             val brush = if (f.isBokeh) bucket.bokehBrush else bucket.crispBrush
 
-            translate(left = cx, top = cy) {
-                drawCircle(
-                    brush = brush,
-                    radius = bucket.radiusPx,
-                    center = Offset.Zero,
-                    alpha = alpha,
-                )
+            if (plane == SnowfallPlane.FOREGROUND && !f.isBokeh) {
+                val tumbleAngle = elapsed * f.tumbleFreq * f.spinDir + f.tumblePhase
+                val scaleX = 0.72f + 0.28f * abs(cos(tumbleAngle))
+                val scaleY = 0.86f + 0.14f * sin(tumbleAngle * 0.7f)
+                val rotDeg = sin(tumbleAngle * 0.5f) * 18f
+                translate(left = cx, top = cy) {
+                    rotate(degrees = rotDeg, pivot = Offset.Zero) {
+                        scale(scaleX = scaleX, scaleY = scaleY, pivot = Offset.Zero) {
+                            drawCircle(
+                                brush = brush,
+                                radius = bucket.radiusPx,
+                                center = Offset.Zero,
+                                alpha = alpha,
+                            )
+                        }
+                    }
+                }
+            } else {
+                translate(left = cx, top = cy) {
+                    drawCircle(
+                        brush = brush,
+                        radius = bucket.radiusPx,
+                        center = Offset.Zero,
+                        alpha = alpha,
+                    )
+                }
             }
         }
     }

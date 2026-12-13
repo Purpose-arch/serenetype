@@ -250,6 +250,8 @@ object SettingsBackupManager {
             "smart_tap_mode" -> runCatching { SmartTapMode.valueOf(value) }.isSuccess
             "candidate_bar_mode" -> runCatching { CandidateBarMode.valueOf(value) }.isSuccess
             "snowfall_layer" -> SnowLayerMode.entries.any { it.id == value }
+            "key_tap_effect_style" -> KeyTapEffectStyle.entries.any { it.id == value }
+            "key_tap_effect_color_mode" -> KeyTapEffectColorMode.entries.any { it.id == value }
             "bottom_left_button_action", "bottom_right_button_action" -> BottomSideButtonAction.entries.any { it.id == value }
             "voice_input_source" -> VoiceInputSource.entries.any { it.id == value }
             "voice_dictation_style" -> VoiceDictationStyle.entries.any { it.id == value }

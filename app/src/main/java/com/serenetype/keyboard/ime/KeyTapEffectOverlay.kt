@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -49,6 +51,16 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+internal class SparkParticle {
+    var xDp: Float = 0f
+    var yDp: Float = 0f
+    var vxDp: Float = 0f
+    var vyDp: Float = 0f
+    var lifeRatio: Float = 1f
+    var sizeMul: Float = 1f
+    var curlSign: Float = 1f
+}
+
 internal class TapEffectPulse {
     var active: Boolean = false
     var rootX: Float = 0f
@@ -56,6 +68,7 @@ internal class TapEffectPulse {
     var ageSec: Float = 0f
     var durationSec: Float = 0.78f
     var seed: Int = 0
+    val sparks: Array<SparkParticle> = Array(14) { SparkParticle() }
 }
 
 internal class WaveReactionSample {
@@ -72,16 +85,16 @@ private fun localizedMaxRadiusDp(style: KeyTapEffectStyle, intensity: Float): Fl
     return when (style) {
         KeyTapEffectStyle.RIPPLE -> 46f + 60f * norm
         KeyTapEffectStyle.LIQUID -> 48f + 54f * norm
-        KeyTapEffectStyle.GLOW -> 36f + 44f * norm
-        KeyTapEffectStyle.PARTICLES -> 28f + 24f * norm
+        KeyTapEffectStyle.GLOW -> 44f + 46f * norm
+        KeyTapEffectStyle.PARTICLES -> 46f + 42f * norm
     }
 }
 
 private fun styleDurationSec(style: KeyTapEffectStyle): Float = when (style) {
     KeyTapEffectStyle.RIPPLE -> 0.78f
     KeyTapEffectStyle.LIQUID -> 0.74f
-    KeyTapEffectStyle.GLOW -> 0.56f
-    KeyTapEffectStyle.PARTICLES -> 0.46f
+    KeyTapEffectStyle.GLOW -> 0.62f
+    KeyTapEffectStyle.PARTICLES -> 0.58f
 }
 
 private fun smoothPulseEnvelope(t: Float): Float {
@@ -114,7 +127,9 @@ internal class KeyTapEffectController {
     var backdropImpulse by mutableFloatStateOf(0f)
         private set
 
-    fun emitTap(rootX: Float, rootY: Float, durationSec: Float = 0.78f) {
+    var defaultDurationSec: Float = 0.78f
+
+    fun emitTap(rootX: Float, rootY: Float, durationSec: Float = defaultDurationSec) {
         if (!rootX.isFinite() || !rootY.isFinite()) return
         val p = pulses[nextIndex]
         p.active = true
@@ -123,6 +138,28 @@ internal class KeyTapEffectController {
         p.ageSec = 0f
         p.durationSec = durationSec
         p.seed = (rootX.toInt() * 73856093) xor (rootY.toInt() * 19349663) xor (nextIndex * 83492791)
+        val twoPi = 2f * PI.toFloat()
+        val baseAngle = ((p.seed and 0xFF) / 255f) * twoPi
+        val sector = twoPi / p.sparks.size
+        var rng = p.seed xor 0x517CC1B7
+        for (s in p.sparks.indices) {
+            rng = rng * 1664525 + 1013904223
+            val j1 = ((rng ushr 16) and 0xFF) / 255f
+            rng = rng * 1664525 + 1013904223
+            val j2 = ((rng ushr 16) and 0xFF) / 255f
+            rng = rng * 1664525 + 1013904223
+            val j3 = ((rng ushr 16) and 0xFF) / 255f
+            val angle = baseAngle + s * sector + (j1 - 0.5f) * sector * 0.72f
+            val speed = 135f + j2 * 115f
+            val sp = p.sparks[s]
+            sp.xDp = cos(angle) * 4f
+            sp.yDp = sin(angle) * 4f
+            sp.vxDp = cos(angle) * speed
+            sp.vyDp = sin(angle) * speed - 26f
+            sp.lifeRatio = 0.70f + j3 * 0.30f
+            sp.sizeMul = 0.80f + j2 * 0.55f
+            sp.curlSign = if ((s and 1) == 0) 1f else -1f
+        }
         nextIndex = (nextIndex + 1) % pulses.size
 
         lastTapRootX = rootX
@@ -147,6 +184,8 @@ internal class KeyTapEffectController {
 
     fun step(dtSec: Float) {
         var count = 0
+        val drag = exp(-3.8f * dtSec)
+        val gravDp = 210f * dtSec
         for (i in pulses.indices) {
             val p = pulses[i]
             if (!p.active) continue
@@ -154,6 +193,19 @@ internal class KeyTapEffectController {
             if (p.ageSec >= p.durationSec) {
                 p.active = false
             } else {
+                for (s in p.sparks.indices) {
+                    val sp = p.sparks[s]
+                    val speed = hypot(sp.vxDp, sp.vyDp)
+                    if (speed > 1f) {
+                        val curl = sin(p.ageSec * 12f + s * 1.3f) * 55f * sp.curlSign * dtSec
+                        sp.vxDp += (-sp.vyDp / speed) * curl
+                        sp.vyDp += (sp.vxDp / speed) * curl
+                    }
+                    sp.vxDp *= drag
+                    sp.vyDp = sp.vyDp * drag + gravDp
+                    sp.xDp += sp.vxDp * dtSec
+                    sp.yDp += sp.vyDp * dtSec
+                }
                 count++
             }
         }
@@ -278,10 +330,10 @@ internal class KeyTapEffectController {
                 }
                 KeyTapEffectStyle.GLOW -> {
                     val norm = dist / waveR.coerceAtLeast(1f)
-                    val bloom = exp(-norm * norm * 2.5f) * fade
-                    h = bloom * 0.45f
-                    e = bloom * 0.55f
-                    g = bloom
+                    val bloom = exp(-norm * norm * 2.2f) * fade
+                    h = bloom * 0.55f
+                    e = bloom * 0.72f
+                    g = bloom * 1.15f
                 }
                 KeyTapEffectStyle.PARTICLES -> {
                     val dr = dist - waveR
@@ -327,6 +379,7 @@ internal fun rememberKeyTapEffectController(
     config: KeyboardConfig,
 ): KeyTapEffectController {
     val controller = remember { KeyTapEffectController() }
+    controller.defaultDurationSec = styleDurationSec(config.keyTapEffectStyle)
     val enabled = config.keyTapEffectEnabled && config.animPreset != AnimationPreset.OFF
 
     LaunchedEffect(enabled, controller.hasActivePulses) {
@@ -539,7 +592,15 @@ internal fun KeyboardTapEffectCanvas(
         )
     }
 
-    Canvas(modifier = modifier) {
+    Canvas(
+        modifier = modifier.graphicsLayer {
+            compositingStrategy = if (controller.hasActivePulses) {
+                CompositingStrategy.Offscreen
+            } else {
+                CompositingStrategy.Auto
+            }
+        }
+    ) {
         if (!controller.hasActivePulses) return@Canvas
         controller.frameTick
         val origin = cardRootOriginProvider()
@@ -549,11 +610,16 @@ internal fun KeyboardTapEffectCanvas(
         val maxRadiusPx = localizedMaxRadiusDp(style, intensity).dp.toPx()
         val dur = styleDurationSec(style)
         val crowd = controller.crowdDamping()
-        val blend = if (isDarkSurface) BlendMode.Plus else BlendMode.SrcOver
+        val blend = if (isDarkSurface) BlendMode.Screen else BlendMode.SrcOver
         val minRad = 10.dp.toPx()
-        val tailBase = 7.dp.toPx()
-        val gravMax = 9.dp.toPx()
-        val strokeBase = 2.0.dp.toPx()
+        val glowMinRad = 18.dp.toPx()
+        val fgGlowMinRad = 16.dp.toPx()
+        val fgGlowExpand = 22.dp.toPx()
+        val flashRad = 18.dp.toPx()
+        val sparkHaloStroke = 3.8.dp.toPx()
+        val sparkCoreStroke = 1.5.dp.toPx()
+        val sparkTipRad = 1.25.dp.toPx()
+        val scaleByIntensity = 0.62f + 0.48f * intensity
 
         for (i in controller.pulses.indices) {
             val p = controller.pulses[i]
@@ -573,10 +639,20 @@ internal fun KeyboardTapEffectCanvas(
             val prismIdx = ((p.seed ushr 4) and 0xFF) % 12
 
             if (isBackdropLayer) {
-                // Soft localized illumination in key gaps (kept subtle when AGSL shader is active)
-                val scaleDown = if (hasAgslBackdrop) 0.22f else 0.72f
-                val bgRadius = minRad + maxRadiusPx * easeOut
-                val bgAlpha = (0.28f * fade * intensity * scaleDown).coerceIn(0f, 0.34f)
+                val isGlow = style == KeyTapEffectStyle.GLOW
+                val scaleDown = when {
+                    isGlow && hasAgslBackdrop -> 0.62f
+                    isGlow -> 0.95f
+                    hasAgslBackdrop -> 0.22f
+                    else -> 0.72f
+                }
+                val bgRadius = if (isGlow) {
+                    glowMinRad + maxRadiusPx * (0.35f + 0.65f * easeOut)
+                } else {
+                    minRad + maxRadiusPx * easeOut
+                }
+                val baseAlpha = if (isGlow) 0.62f else 0.28f
+                val bgAlpha = (baseAlpha * fade * intensity * scaleDown).coerceIn(0f, 0.68f)
                 if (bgAlpha <= 0.005f) continue
 
                 val isRing = style == KeyTapEffectStyle.RIPPLE || style == KeyTapEffectStyle.LIQUID
@@ -597,8 +673,6 @@ internal fun KeyboardTapEffectCanvas(
                     }
                 }
             } else {
-                // Foreground layer: NO cheap 2D circles over keys!
-                // Only ultra-subtle caustic shimmer (or delicate micro-sparks for PARTICLES).
                 when (style) {
                     KeyTapEffectStyle.RIPPLE, KeyTapEffectStyle.LIQUID -> {
                         val shimmerScale = if (hasCustomBackdrop) 0.45f else 0.85f
@@ -627,41 +701,95 @@ internal fun KeyboardTapEffectCanvas(
                     }
 
                     KeyTapEffectStyle.GLOW -> {
-                        // Glow stays behind the keys in isBackdropLayer so it never washes out labels
+                        val fgRadius = fgGlowMinRad + fgGlowExpand * easeOut
+                        val fgAlpha = ((if (isDarkSurface) 0.24f else 0.15f) * fade * intensity).coerceIn(0f, 0.26f)
+                        if (fgAlpha > 0.005f) {
+                            val unitBrush = when (colorMode) {
+                                KeyTapEffectColorMode.ACCENT -> brushCache.accentGlow
+                                KeyTapEffectColorMode.ICE -> brushCache.iceGlow
+                                KeyTapEffectColorMode.PRISM -> brushCache.prismGlows[prismIdx]
+                            }
+                            translate(left = cx, top = cy) {
+                                scale(scaleX = fgRadius, scaleY = fgRadius, pivot = Offset.Zero) {
+                                    drawCircle(
+                                        brush = unitBrush,
+                                        radius = 1f,
+                                        center = Offset.Zero,
+                                        alpha = fgAlpha,
+                                        blendMode = blend,
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     KeyTapEffectStyle.PARTICLES -> {
-                        val count = 8
-                        val goldenAngle = 2.3999632f
-                        val baseAngle = ((p.seed and 0xFF) / 255f) * (2f * PI.toFloat())
+                        if (t < 0.22f) {
+                            val flashAlpha = ((1f - t / 0.22f) * 0.42f * intensity * crowd).coerceIn(0f, 0.45f)
+                            val flashBrush = when (colorMode) {
+                                KeyTapEffectColorMode.ACCENT -> brushCache.accentGlow
+                                KeyTapEffectColorMode.ICE -> brushCache.iceGlow
+                                KeyTapEffectColorMode.PRISM -> brushCache.prismGlows[prismIdx]
+                            }
+                            translate(left = cx, top = cy) {
+                                scale(scaleX = flashRad, scaleY = flashRad, pivot = Offset.Zero) {
+                                    drawCircle(
+                                        brush = flashBrush,
+                                        radius = 1f,
+                                        center = Offset.Zero,
+                                        alpha = flashAlpha,
+                                        blendMode = blend,
+                                    )
+                                }
+                            }
+                        }
                         val baseColor = when (colorMode) {
                             KeyTapEffectColorMode.ACCENT -> accentBase
                             KeyTapEffectColorMode.ICE -> Color(0xFF9AD8FF)
                             KeyTapEffectColorMode.PRISM -> brushCache.prismColors[prismIdx]
                         }
-                        val particleAlpha = (0.50f * fade * intensity).coerceIn(0f, 0.55f)
-                        val strokeW = (strokeBase * (1f - t * 0.55f)).coerceAtLeast(0.75f)
-                        val grav = t * t * gravMax
-                        for (k in 0 until count) {
-                            val angle = baseAngle + k * goldenAngle
-                            val speedMul = 0.65f + ((k * 37 + (p.seed ushr 3)) and 0x7) / 12f
-                            val dist = maxRadiusPx * easeOut * speedMul
-                            val tailDist = (dist - tailBase * (1f - t * 0.55f) * speedMul).coerceAtLeast(0f)
-                            val cosA = cos(angle)
-                            val sinA = sin(angle)
-                            val head = Offset(cx + cosA * dist, cy + sinA * dist + grav)
-                            val tail = Offset(cx + cosA * tailDist, cy + sinA * tailDist + grav * 0.72f)
+                        for (k in p.sparks.indices) {
+                            val sp = p.sparks[k]
+                            val localT = (t / sp.lifeRatio).coerceIn(0f, 1f)
+                            if (localT >= 1f) continue
+                            val lifeFade = (1f - localT).pow(1.35f) * crowd
+                            val haloAlpha = (0.38f * lifeFade * intensity).coerceIn(0f, 0.45f)
+                            val coreAlpha = (0.92f * lifeFade * intensity).coerceIn(0f, 0.96f)
+                            if (coreAlpha <= 0.01f) continue
+
+                            val headX = cx + sp.xDp * density * scaleByIntensity
+                            val headY = cy + sp.yDp * density * scaleByIntensity
+                            val tailX = headX - sp.vxDp * density * scaleByIntensity * 0.028f
+                            val tailY = headY - sp.vyDp * density * scaleByIntensity * 0.028f
+                            val head = Offset(headX, headY)
+                            val tail = Offset(tailX, tailY)
                             val pColor = if (colorMode == KeyTapEffectColorMode.PRISM) {
-                                brushCache.prismColors[(prismIdx + k * 2) % 12]
+                                brushCache.prismColors[(prismIdx + k) % 12]
                             } else {
                                 baseColor
                             }
+                            val coreColor = lerp(pColor, Color.White, 0.45f)
+                            val shrink = (1f - localT * 0.45f) * sp.sizeMul
                             drawLine(
-                                color = pColor.copy(alpha = particleAlpha),
+                                color = pColor.copy(alpha = haloAlpha),
                                 start = tail,
                                 end = head,
-                                strokeWidth = strokeW,
+                                strokeWidth = (sparkHaloStroke * shrink).coerceAtLeast(1.2f),
                                 cap = StrokeCap.Round,
+                                blendMode = blend,
+                            )
+                            drawLine(
+                                color = coreColor.copy(alpha = coreAlpha),
+                                start = tail,
+                                end = head,
+                                strokeWidth = (sparkCoreStroke * shrink).coerceAtLeast(0.75f),
+                                cap = StrokeCap.Round,
+                                blendMode = blend,
+                            )
+                            drawCircle(
+                                color = Color.White.copy(alpha = (coreAlpha * 0.85f).coerceIn(0f, 0.9f)),
+                                radius = (sparkTipRad * shrink).coerceAtLeast(0.6f),
+                                center = head,
                                 blendMode = blend,
                             )
                         }

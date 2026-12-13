@@ -75,6 +75,7 @@ internal fun Modifier.unifiedGridCanvas(
         for (i in entries.indices) {
             val e = entries[i]
             val keyId = e.key
+            if ((pressedKeyCounts[keyId] ?: 0) > 0) continue
             val rect = e.rect
             val left = rect.left - originX
             val top = rect.top - originY
@@ -174,8 +175,8 @@ internal fun Modifier.unifiedGridCanvas(
                 drawText(mainLayout, topLeft = Offset(tx, ty))
                 val hintLayout = layouts.second
                 if (hintLayout != null) {
-                    val hx = left + sz.width - hintLayout.size.width - 4.5f
-                    val hy = top + if (config.keySnowCapsEnabled) 5.5f else 2.5f
+                    val hx = left + sz.width - hintLayout.size.width - 3.5f * densityPx
+                    val hy = top + (if (config.keySnowCapsEnabled) 5.5f else 2.0f) * densityPx
                     drawText(hintLayout, topLeft = Offset(hx, hy))
                 }
             }
@@ -185,6 +186,7 @@ internal fun Modifier.unifiedGridCanvas(
         if (pressedKeyCounts.isEmpty()) return@drawBehind
         val entries = keyDetector.getDrawEntries()
         val cr = gridCornerRad
+        val showShadow = config.showKeyShadow
         val showBorder = (config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent
         val originX = gridRootOriginProvider().x
         val originY = gridRootOriginProvider().y
@@ -196,6 +198,17 @@ internal fun Modifier.unifiedGridCanvas(
             val left = rect.left - originX
             val top = rect.top - originY
             val sz = Size(rect.width, rect.height)
+            if (showShadow) {
+                drawKeyShadowRoundRect(
+                    shadowColor = palette.keyShadow,
+                    keyBgAlpha = pressedBg.alpha,
+                    topLeft = Offset(left, top),
+                    size = sz,
+                    cornerRadius = cr,
+                    offsetPx = shadowOffsetPx,
+                    scratchPath = shadowScratchPath,
+                )
+            }
             drawRoundRect(
                 color = pressedBg,
                 topLeft = Offset(left, top),
@@ -248,8 +261,8 @@ internal fun Modifier.unifiedGridCanvas(
                 drawText(mainLayout, topLeft = Offset(tx, ty))
                 val hintLayout = layouts.second
                 if (hintLayout != null) {
-                    val hx = left + sz.width - hintLayout.size.width - 4.5f
-                    val hy = top + if (config.keySnowCapsEnabled) 5.5f else 2.5f
+                    val hx = left + sz.width - hintLayout.size.width - 3.5f * densityPx
+                    val hy = top + (if (config.keySnowCapsEnabled) 5.5f else 2.0f) * densityPx
                     drawText(hintLayout, topLeft = Offset(hx, hy))
                 }
             }
