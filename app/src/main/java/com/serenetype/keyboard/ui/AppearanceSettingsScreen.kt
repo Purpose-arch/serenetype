@@ -395,6 +395,10 @@ internal fun AppearanceSettingsScreen(
         }
 
         item {
+            KeyTapEffectsSettingsSection(config = config, repository = repository)
+        }
+
+        item {
             WinterSnowSettingsSection(config = config, repository = repository)
         }
 

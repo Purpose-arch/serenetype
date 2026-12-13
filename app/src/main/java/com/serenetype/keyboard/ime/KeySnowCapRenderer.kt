@@ -32,9 +32,9 @@ internal object KeySnowCapRenderer {
     private val cache = LruCache<Long, SnowCapEntry>(MAX_CACHE_ENTRIES)
 
     private val darkShadow = Color(0x3B000816)
-    private val lightShadow = Color(0x281A3B68)
+    private val lightShadow = Color(0x36133460)
     private val darkRimFeather = Color(0x3ACBE0FA)
-    private val lightRimFeather = Color(0x4EAEC9EE)
+    private val lightRimFeather = Color(0x6692B6E6)
 
     fun drawSnowCap(
         drawScope: DrawScope,
@@ -53,11 +53,13 @@ internal object KeySnowCapRenderer {
         val hQ = (height * 2f).roundToInt().coerceIn(1, 1023)
         val rlQ = (topLeftRadiusPx * 2f).roundToInt().coerceIn(0, 255)
         val rrQ = (topRightRadiusPx * 2f).roundToInt().coerceIn(0, 255)
-        val seedBits = mix32(seed) and 0x3FFFF
-        val key = (wQ.toLong() shl 44) or
-            (hQ.toLong() shl 34) or
-            (rlQ.toLong() shl 26) or
-            (rrQ.toLong() shl 18) or
+        val densQ = (drawScope.density * 10f).roundToInt().coerceIn(1, 63)
+        val seedBits = mix32(seed) and 0xFFFFF
+        val key = (wQ.toLong() shl 52) or
+            (hQ.toLong() shl 42) or
+            (rlQ.toLong() shl 34) or
+            (rrQ.toLong() shl 26) or
+            (densQ.toLong() shl 20) or
             seedBits.toLong()
 
         val entry = cache.get(key) ?: buildSnowCapEntry(
@@ -234,7 +236,7 @@ internal object KeySnowCapRenderer {
                 val sweep = (270f - startDeg).coerceIn(0f, 90f)
                 if (sweep > 0.5f) {
                     arcTo(
-                        rect = Rect(0f, bleedTop, rL * 2f, rL * 2f),
+                        rect = Rect(0f, bleedTop, rL * 2f, bleedTop + rL * 2f),
                         startAngleDegrees = startDeg,
                         sweepAngleDegrees = sweep,
                         forceMoveTo = false,
@@ -259,7 +261,7 @@ internal object KeySnowCapRenderer {
                 val sweep = (endDeg - (-90f)).coerceIn(0f, 90f)
                 if (sweep > 0.5f) {
                     arcTo(
-                        rect = Rect(width - rR * 2f, bleedTop, width, rR * 2f),
+                        rect = Rect(width - rR * 2f, bleedTop, width, bleedTop + rR * 2f),
                         startAngleDegrees = 270f,
                         sweepAngleDegrees = sweep,
                         forceMoveTo = false,
@@ -302,7 +304,7 @@ internal object KeySnowCapRenderer {
         val bodyBrushLight = Brush.verticalGradient(
             0.0f to Color(0xFFFFFFFF),
             0.48f to Color(0xFFECF4FF),
-            1.0f to Color(0xFFBED7F7),
+            1.0f to Color(0xFFB2D0F7),
             startY = -topBleed,
             endY = maxY,
         )

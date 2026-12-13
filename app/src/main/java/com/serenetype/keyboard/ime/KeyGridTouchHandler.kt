@@ -69,6 +69,7 @@ internal fun Modifier.unifiedGridPointerInput(
     latestGlideActiveProvider: () -> Boolean,
     latestOnGlideSwipe: (List<GlidePoint>, Map<Char, KeyGeometry>, Float) -> Unit,
     latestOnCharWithPos: (String, Float?, Float?) -> Unit,
+    latestOnTapEffect: (Float, Float) -> Unit = { _, _ -> },
     commitPointerKey: (ActivePointer, Offset) -> Unit,
     releaseVisualForPointer: (ActivePointer) -> Unit,
 ): Modifier = this.pointerInput(keyDetector, pointerQueue) {
@@ -93,6 +94,7 @@ internal fun Modifier.unifiedGridPointerInput(
                     val (bestKey, rect) = best
                     val label = if (latestShiftStateProvider() > 0) bestKey.uppercase() else bestKey
                     typingRecorder.onKeyInput(nowMs)
+                    latestOnTapEffect(rect.center.x, rect.center.y)
 
                     pressedKeyCounts[bestKey] = (pressedKeyCounts[bestKey] ?: 0) + 1
                     previewController.show(

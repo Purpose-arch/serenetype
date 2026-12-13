@@ -231,6 +231,10 @@ internal fun KeyRowsGrid(
     val latestOnHaptic by rememberUpdatedState(onHaptic)
     val latestGlideActive by rememberUpdatedState(useUnifiedGrid && glideAvailable && config.glideTypingEnabled && config.activeLanguage != "zh")
     val latestOnGlideSwipe by rememberUpdatedState(onGlideSwipe)
+    val tapEffectController = LocalKeyTapEffectController.current
+    val latestOnTapEffect by rememberUpdatedState<(Float, Float) -> Unit> { x, y ->
+        tapEffectController?.emitTap(x, y)
+    }
 
     DisposableEffect(keyDetector) {
         onDispose {
@@ -363,6 +367,7 @@ internal fun KeyRowsGrid(
                         latestGlideActiveProvider = { latestGlideActive },
                         latestOnGlideSwipe = latestOnGlideSwipe,
                         latestOnCharWithPos = latestOnCharWithPos,
+                        latestOnTapEffect = { x, y -> latestOnTapEffect(x, y) },
                         commitPointerKey = ::commitPointerKey,
                         releaseVisualForPointer = ::releaseVisualForPointer,
                     )

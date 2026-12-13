@@ -192,8 +192,8 @@ internal fun KeyboardSnowfallCanvas(
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     val buckets = remember(isLightSurface, density) {
-        val coreColor = if (isLightSurface) Color(0xFFFFFFFF) else Color(0xFFFAFDFF)
-        val midColor = if (isLightSurface) Color(0xFFD6EAFF) else Color(0xFFE6F3FF)
+        val coreColor = if (isLightSurface) Color(0xFFF6FAFF) else Color(0xFFFAFDFF)
+        val midColor = if (isLightSurface) Color(0xFF9AC5F4) else Color(0xFFE6F3FF)
         val minR = 1.6f * density
         val maxR = 6.2f * density
         Array(FLAKE_BUCKET_COUNT) { idx ->
@@ -202,8 +202,8 @@ internal fun KeyboardSnowfallCanvas(
             val crisp = Brush.radialGradient(
                 colorStops = arrayOf(
                     0.00f to coreColor,
-                    0.28f to coreColor.copy(alpha = 0.88f),
-                    0.58f to midColor.copy(alpha = if (isLightSurface) 0.42f else 0.30f),
+                    0.28f to coreColor.copy(alpha = 0.90f),
+                    0.58f to midColor.copy(alpha = if (isLightSurface) 0.56f else 0.30f),
                     1.00f to Color.Transparent,
                 ),
                 center = Offset.Zero,
@@ -211,9 +211,9 @@ internal fun KeyboardSnowfallCanvas(
             )
             val bokeh = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0.00f to coreColor.copy(alpha = 0.72f),
-                    0.45f to midColor.copy(alpha = 0.48f),
-                    0.78f to midColor.copy(alpha = 0.16f),
+                    0.00f to coreColor.copy(alpha = if (isLightSurface) 0.78f else 0.72f),
+                    0.45f to midColor.copy(alpha = if (isLightSurface) 0.62f else 0.48f),
+                    0.78f to midColor.copy(alpha = if (isLightSurface) 0.24f else 0.16f),
                     1.00f to Color.Transparent,
                 ),
                 center = Offset.Zero,

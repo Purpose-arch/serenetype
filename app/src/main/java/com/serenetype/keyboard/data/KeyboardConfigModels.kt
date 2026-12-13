@@ -325,6 +325,27 @@ enum class SnowLayerMode(val id: String, val label: String) {
     }
 }
 
+enum class KeyTapEffectStyle(val id: String) {
+    RIPPLE("ripple"),
+    GLOW("glow"),
+    LIQUID("liquid"),
+    PARTICLES("particles");
+
+    companion object {
+        fun fromId(id: String?): KeyTapEffectStyle = entries.firstOrNull { it.id == id } ?: RIPPLE
+    }
+}
+
+enum class KeyTapEffectColorMode(val id: String) {
+    ACCENT("accent"),
+    ICE("ice"),
+    PRISM("prism");
+
+    companion object {
+        fun fromId(id: String?): KeyTapEffectColorMode = entries.firstOrNull { it.id == id } ?: ACCENT
+    }
+}
+
 @Immutable
 data class KeyboardConfig(
     val themeMode: ThemeMode = ThemeMode.IOS_26_GLASS,
@@ -481,6 +502,11 @@ data class KeyboardConfig(
     val snowfallDirectionDeg: Float = 12f,
     val snowfallSpeed: Float = 1.0f,
     val keySnowCapsEnabled: Boolean = false,
+    val keyTapEffectEnabled: Boolean = false,
+    val keyTapEffectStyle: KeyTapEffectStyle = KeyTapEffectStyle.RIPPLE,
+    val keyTapEffectColorMode: KeyTapEffectColorMode = KeyTapEffectColorMode.ACCENT,
+    val keyTapEffectOnBackdrop: Boolean = true,
+    val keyTapEffectIntensity: Float = 0.72f,
     val hasSeenIntro: Boolean = false
 ) {
     companion object {

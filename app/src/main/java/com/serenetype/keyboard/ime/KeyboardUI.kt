@@ -278,7 +278,11 @@ fun KeyboardUI(
         onClearBackdropSample = { backdropSample = BackdropLightSample.Empty },
     )
     val cardRimBrush = rememberKeyboardCardRimBrush(config.cardBorderMode, livePalette)
-    CompositionLocalProvider(LocalAppStrings provides appStrings) {
+    val tapEffectController = rememberKeyTapEffectController(config)
+    CompositionLocalProvider(
+        LocalAppStrings provides appStrings,
+        LocalKeyTapEffectController provides tapEffectController,
+    ) {
         var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
         Box(
             modifier = Modifier

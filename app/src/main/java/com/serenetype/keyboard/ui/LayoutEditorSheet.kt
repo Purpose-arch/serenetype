@@ -9,12 +9,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.RestartAlt
 import com.serenetype.keyboard.ime.KeyboardIcons
 import androidx.compose.material3.*
@@ -630,48 +633,71 @@ private fun LayoutBottomSideButtonPickerTile(
             onDismissRequest = { showPicker = false },
             title = { Text(label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) },
             content = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CURATED_BOTTOM_SIDE_ACTIONS.chunked(3).forEach { rowActions ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    CURATED_BOTTOM_SIDE_ACTIONS.forEachIndexed { idx, action ->
+                        val isSel = action == selected
+                        val icon = KeyboardIcons.bottomSideIcon(action)
+                        val rowShape = expressiveShape(idx, CURATED_BOTTOM_SIDE_ACTIONS.size)
+                        Surface(
+                            onClick = {
+                                showPicker = false
+                                onSelect(action)
+                            },
+                            shape = rowShape,
+                            color = if (isSel) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (isSel) Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), rowShape)
+                                    else Modifier
+                                ),
                         ) {
-                            rowActions.forEach { action ->
-                                val isSel = action == selected
-                                val icon = KeyboardIcons.bottomSideIcon(action)
-                                Surface(
-                                    onClick = {
-                                        showPicker = false
-                                        onSelect(action)
-                                    },
-                                    shape = SereneTokens.InnerShape,
-                                    color = if (isSel) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Box(
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .then(
-                                            if (isSel) Modifier.border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), SereneTokens.InnerShape)
-                                            else Modifier
-                                        )
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isSel) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                            else MaterialTheme.colorScheme.surfaceContainer
+                                        ),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        val tint = if (isSel) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                        if (icon != null) {
-                                            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-                                        } else {
-                                            Text("—", color = tint, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                                        }
-                                        AutoShrinkSingleLineText(
-                                            text = labelProvider(action),
-                                            color = if (isSel) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-                                            maxFontSize = 11.sp,
-                                            minFontSize = 8.5.sp,
-                                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                                        )
+                                    val tint = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    if (icon != null) {
+                                        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp))
+                                    } else {
+                                        Text("—", color = tint, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                                     }
+                                }
+                                Text(
+                                    text = labelProvider(action),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (isSel) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (isSel) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
                                 }
                             }
                         }

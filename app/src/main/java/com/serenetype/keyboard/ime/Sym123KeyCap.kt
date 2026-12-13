@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -164,11 +165,14 @@ internal fun Sym123KeyCap(
 
     val shadowOffsetPx = with(LocalDensity.current) { 1.5.dp.toPx() }
     val shadowScratchPath = remember { Path() }
+    val tapEffectController = LocalKeyTapEffectController.current
+    var keyRootCenter by remember { mutableStateOf(Offset.Zero) }
     Box(
         modifier = modifier
             .height(height)
             .onPlaced { coords ->
                 keyRootOrigin = coords.positionInRoot()
+                keyRootCenter = coords.boundsInRoot().center
                 onAnchorXChange(keyRootOrigin.x)
             }
             .graphicsLayer { scaleX = scale; scaleY = scale }
@@ -219,6 +223,7 @@ internal fun Sym123KeyCap(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         pressed = true
+                        tapEffectController?.emitTap(keyRootCenter.x, keyRootCenter.y)
                         val syms = latestQuickSymbols
                         val enablePopup = latestIsLettersLayer && latestPopupEnabled && syms.isNotEmpty()
                         if (!enablePopup) {

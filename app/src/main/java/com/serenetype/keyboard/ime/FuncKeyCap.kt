@@ -33,6 +33,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -114,9 +117,12 @@ internal fun FuncKeyCap(
 
     val shadowOffsetPx = with(LocalDensity.current) { 1.5.dp.toPx() }
     val shadowScratchPath = remember { Path() }
+    val tapEffectController = LocalKeyTapEffectController.current
+    var keyRootCenter by remember { mutableStateOf(Offset.Zero) }
     Box(
         modifier = modifier
             .height(height)
+            .onPlaced { keyRootCenter = it.boundsInRoot().center }
             .graphicsLayer {
                 val wp = waveProgress.value
                 val waveScale = 0.80f + 0.20f * wp
@@ -183,6 +189,7 @@ internal fun FuncKeyCap(
                                 val down = awaitFirstDown(requireUnconsumed = false)
                                 down.consume()
                                 pressed = true
+                                tapEffectController?.emitTap(keyRootCenter.x, keyRootCenter.y)
                                 latestOnClick()
                                 waitForUpOrCancellation()
                                 pressed = false
@@ -198,6 +205,7 @@ internal fun FuncKeyCap(
                                 }
                                 down.consume()
                                 pressed = true
+                                tapEffectController?.emitTap(keyRootCenter.x, keyRootCenter.y)
                                 val downPos = down.position
                                 var upInside = false
                                 try {
@@ -236,6 +244,7 @@ internal fun FuncKeyCap(
                             }
                             down.consume()
                             pressed = true
+                            tapEffectController?.emitTap(keyRootCenter.x, keyRootCenter.y)
                             val downPos = down.position
                             var longTriggered = false
                             var upInside = false

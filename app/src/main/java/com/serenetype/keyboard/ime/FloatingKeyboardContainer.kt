@@ -71,11 +71,13 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.BottomBackdropType
+import com.serenetype.keyboard.data.KeyTapEffectStyle
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.OneHandedMode
@@ -332,15 +334,39 @@ internal fun FloatingKeyboardContainer(
     val useBorderGlassStretch = config.borderGlassStretchEnabled && config.cardBackdropType != BottomBackdropType.NONE
     val backdropState = if (useBorderGlassStretch) rememberLiquidGlassBackdropState() else null
     val cardIsDark = palette.keyBackground.luminance() < 0.48f
+    val tapEffectController = LocalKeyTapEffectController.current
+    var cardRootOrigin by remember { mutableStateOf(Offset.Zero) }
     val snowfallState = rememberKeyboardSnowfallState(
-        enabled = config.snowfallEnabled,
+        enabled = config.snowfallEnabled && config.animPreset != AnimationPreset.OFF,
         layerMode = config.snowfallLayer,
         speed = config.snowfallSpeed,
         directionDeg = config.snowfallDirectionDeg,
     )
 
-    Box(modifier = cardModifier) {
+    Box(
+        modifier = cardModifier.onGloballyPositioned { coords ->
+            cardRootOrigin = coords.positionInRoot()
+        }
+    ) {
         if (config.cardBackdropType != BottomBackdropType.NONE) {
+            val tapActiveOnBackdrop = config.keyTapEffectEnabled &&
+                config.animPreset != AnimationPreset.OFF &&
+                (config.keyTapEffectStyle == KeyTapEffectStyle.LIQUID || config.keyTapEffectOnBackdrop) &&
+                tapEffectController != null &&
+                tapEffectController.backdropImpulse > 0.005f
+            val glassTouchPos = if (tapActiveOnBackdrop && tapEffectController != null) {
+                Offset(
+                    tapEffectController.lastTapRootX - cardRootOrigin.x,
+                    tapEffectController.lastTapRootY - cardRootOrigin.y,
+                )
+            } else {
+                Offset(-1f, -1f)
+            }
+            val glassTouchStrength = if (tapActiveOnBackdrop && tapEffectController != null) {
+                (tapEffectController.backdropImpulse * config.keyTapEffectIntensity).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
             val glassMod = if (useBorderGlassStretch) {
                 rememberLiquidGlassBackdropModifier(
                     enabled = true,
@@ -349,8 +375,8 @@ internal fun FloatingKeyboardContainer(
                     blurDp = config.cardBackdropBlurDp.dp,
                     shape = cardShape,
                     isDark = cardIsDark,
-                    touchPos = Offset(-1f, -1f),
-                    touchStrength = 0f,
+                    touchPos = glassTouchPos,
+                    touchStrength = glassTouchStrength,
                     thickness = (0.75f + 0.50f * config.borderGlassIntensity.coerceIn(0f, 1f)),
                     velocity = Offset(animDragVelX, animDragVelY),
                 )
@@ -387,6 +413,19 @@ internal fun FloatingKeyboardContainer(
                     }
                 }
             }
+        }
+        if (config.keyTapEffectEnabled && config.animPreset != AnimationPreset.OFF &&
+            (config.keyTapEffectOnBackdrop || config.keyTapEffectStyle == KeyTapEffectStyle.LIQUID) &&
+            tapEffectController != null
+        ) {
+            KeyboardTapEffectCanvas(
+                controller = tapEffectController,
+                cardRootOriginProvider = { cardRootOrigin },
+                config = config,
+                palette = palette,
+                isBackdropLayer = true,
+                modifier = Modifier.matchParentSize(),
+            )
         }
         if (config.snowfallEnabled && (config.snowfallLayer == SnowLayerMode.BACKGROUND || config.snowfallLayer == SnowLayerMode.BOTH)) {
             KeyboardSnowfallCanvas(
@@ -528,6 +567,17 @@ internal fun FloatingKeyboardContainer(
                 }
             }
         }
+        }
+
+        if (config.keyTapEffectEnabled && config.animPreset != AnimationPreset.OFF && tapEffectController != null) {
+            KeyboardTapEffectCanvas(
+                controller = tapEffectController,
+                cardRootOriginProvider = { cardRootOrigin },
+                config = config,
+                palette = palette,
+                isBackdropLayer = false,
+                modifier = Modifier.matchParentSize(),
+            )
         }
 
         if (config.snowfallEnabled && (config.snowfallLayer == SnowLayerMode.FOREGROUND || config.snowfallLayer == SnowLayerMode.BOTH)) {

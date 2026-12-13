@@ -122,6 +122,7 @@ internal fun CharKeyCap(
     val latestAltDelayMs by rememberUpdatedState(config.altCharPopupDelayMs)
     val latestInstantCommit by rememberUpdatedState(config.instantKeyCommit && alts.isEmpty())
     val latestOnCommit by rememberUpdatedState(onCommit)
+    val tapEffectController = LocalKeyTapEffectController.current
 
     val waveProgress = remember(waveKey) { Animatable(if (waveKey != null) 0f else 1f) }
     LaunchedEffect(waveKey) {
@@ -264,6 +265,10 @@ internal fun CharKeyCap(
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
                                 pressed = true
+                                tapEffectController?.emitTap(
+                                    keyRootOrigin.x + keySizePx.width * 0.5f,
+                                    keyRootOrigin.y + keySizePx.height * 0.5f,
+                                )
                                 previewController.show(
                                     pointerId = down.id,
                                     label = latestLabel,

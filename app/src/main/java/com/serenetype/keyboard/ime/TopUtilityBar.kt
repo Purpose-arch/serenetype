@@ -471,11 +471,12 @@ internal fun CompactTopBarButton(
             .drawWithContent {
                 if (config.keySnowCapsEnabled) {
                     val rPx = config.topBarCornerRadiusDp.dp.toPx()
+                    val tlPx = (topStartOverrideDp ?: config.topBarCornerRadiusDp).dp.toPx()
                     KeySnowCapRenderer.drawSnowCap(
                         drawScope = this,
                         width = size.width,
                         height = size.height,
-                        topLeftRadiusPx = rPx,
+                        topLeftRadiusPx = tlPx,
                         topRightRadiusPx = rPx,
                         seed = 0x544F5042,
                         isDarkKey = palette.keyBackground.luminance() < 0.48f,

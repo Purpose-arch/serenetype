@@ -210,6 +210,11 @@ internal fun Preferences.toKeyboardConfig(
         snowfallDirectionDeg = (prefs[SettingsKeys.SNOWFALL_DIRECTION] ?: default.snowfallDirectionDeg).coerceIn(-45f, 45f),
         snowfallSpeed = (prefs[SettingsKeys.SNOWFALL_SPEED] ?: default.snowfallSpeed).coerceIn(0.3f, 2.5f),
         keySnowCapsEnabled = prefs[SettingsKeys.KEY_SNOW_CAPS_ENABLED] ?: default.keySnowCapsEnabled,
+        keyTapEffectEnabled = prefs[SettingsKeys.KEY_TAP_EFFECT_ENABLED] ?: default.keyTapEffectEnabled,
+        keyTapEffectStyle = KeyTapEffectStyle.fromId(prefs[SettingsKeys.KEY_TAP_EFFECT_STYLE]),
+        keyTapEffectColorMode = KeyTapEffectColorMode.fromId(prefs[SettingsKeys.KEY_TAP_EFFECT_COLOR_MODE]),
+        keyTapEffectOnBackdrop = prefs[SettingsKeys.KEY_TAP_EFFECT_ON_BACKDROP] ?: default.keyTapEffectOnBackdrop,
+        keyTapEffectIntensity = (prefs[SettingsKeys.KEY_TAP_EFFECT_INTENSITY] ?: default.keyTapEffectIntensity).coerceIn(0.25f, 1.0f),
         hasSeenIntro = prefs[SettingsKeys.HAS_SEEN_INTRO] ?: default.hasSeenIntro
     )
 }

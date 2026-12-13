@@ -36,6 +36,8 @@ import com.serenetype.keyboard.data.visualDetailsTitle
 import com.serenetype.keyboard.data.winterSnowTitle
 import com.serenetype.keyboard.data.snowfallTitle
 import com.serenetype.keyboard.data.keySnowCapsTitle
+import com.serenetype.keyboard.data.keyTapEffectsTitle
+import com.serenetype.keyboard.data.keyTapEffectBackdropTitle
 
 internal data class SettingsSearchItem(
     val id: String,
@@ -96,6 +98,8 @@ internal fun buildSettingsSearchIndex(
     SettingsSearchItem("key_opacity", s.keyOpacityLabel(), SettingsRoute.APPEARANCE, Icons.Rounded.Tune, "key transparency opacity alpha glass прозрачность клавиш стекло"),
     SettingsSearchItem("card_backdrop", s.cardBackdropTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.Tune, "keyboard wallpaper live background photo image video gif color dim обои клавиатуры живые обои фон фото видео гиф"),
     SettingsSearchItem("glide_trail", s.glideTrailAppearanceTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.Gesture, "glide trail swipe particles emoji symbols line след свайпа частицы эмодзи символы линия"),
+    SettingsSearchItem("key_tap_effects", s.keyTapEffectsTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "key tap effects ripple glow liquid sparks backdrop video эффекты нажатия волна свечение линза искры фон видео ефекти натискання"),
+    SettingsSearchItem("key_tap_backdrop", s.keyTapEffectBackdropTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "tap background video photo reaction ripple реакция заднего фона видео фото волна"),
     SettingsSearchItem("winter_snow", s.winterSnowTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "winter new year snow snowfall flakes wind speed key caps новогодний снег снежинки ветер скорость шапочки на клавишах новорічний сніг"),
     SettingsSearchItem("snowfall", s.snowfallTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "falling snow background foreground layer direction speed падающий снег передний задний план направление скорость"),
     SettingsSearchItem("key_snow_caps", s.keySnowCapsTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "snow on keys caps winter снег на клавишах кнопках шапочки сніг на клавішах"),

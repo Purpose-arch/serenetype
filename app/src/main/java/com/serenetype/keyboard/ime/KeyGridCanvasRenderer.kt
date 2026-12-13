@@ -172,7 +172,7 @@ internal fun Modifier.unifiedGridCanvas(
                 val hintLayout = layouts.second
                 if (hintLayout != null) {
                     val hx = left + sz.width - hintLayout.size.width - 4.5f
-                    val hy = top + 2.5f
+                    val hy = top + if (config.keySnowCapsEnabled) 5.5f else 2.5f
                     drawText(hintLayout, topLeft = Offset(hx, hy))
                 }
             }
@@ -246,7 +246,7 @@ internal fun Modifier.unifiedGridCanvas(
                 val hintLayout = layouts.second
                 if (hintLayout != null) {
                     val hx = left + sz.width - hintLayout.size.width - 4.5f
-                    val hy = top + 2.5f
+                    val hy = top + if (config.keySnowCapsEnabled) 5.5f else 2.5f
                     drawText(hintLayout, topLeft = Offset(hx, hy))
                 }
             }

@@ -432,3 +432,25 @@ suspend fun SettingsRepository.setCustomAnimation(
     emojiScroll?.let { prefs[SettingsKeys.EMOJI_SCROLL_ANIM] = it.name }
     clipboardScroll?.let { prefs[SettingsKeys.CLIPBOARD_SCROLL_ANIM] = it.name }
 }
+
+suspend fun SettingsRepository.setKeyTapEffectEnabled(enabled: Boolean) {
+    appContext.keyboardDataStore.edit { it[SettingsKeys.KEY_TAP_EFFECT_ENABLED] = enabled }
+}
+
+suspend fun SettingsRepository.setKeyTapEffectStyle(style: KeyTapEffectStyle) {
+    appContext.keyboardDataStore.edit { it[SettingsKeys.KEY_TAP_EFFECT_STYLE] = style.id }
+}
+
+suspend fun SettingsRepository.setKeyTapEffectColorMode(mode: KeyTapEffectColorMode) {
+    appContext.keyboardDataStore.edit { it[SettingsKeys.KEY_TAP_EFFECT_COLOR_MODE] = mode.id }
+}
+
+suspend fun SettingsRepository.setKeyTapEffectOnBackdrop(enabled: Boolean) {
+    appContext.keyboardDataStore.edit { it[SettingsKeys.KEY_TAP_EFFECT_ON_BACKDROP] = enabled }
+}
+
+suspend fun SettingsRepository.setKeyTapEffectIntensity(intensity: Float) {
+    appContext.keyboardDataStore.edit {
+        it[SettingsKeys.KEY_TAP_EFFECT_INTENSITY] = intensity.coerceIn(0.25f, 1.0f)
+    }
+}

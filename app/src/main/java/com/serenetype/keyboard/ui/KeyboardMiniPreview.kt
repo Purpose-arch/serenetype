@@ -109,7 +109,7 @@ internal fun KeyboardMiniPreview(
     val isSplitPreview = config.oneHandedMode == OneHandedMode.OFF && config.splitKeyboardMode == SplitKeyboardMode.ON
 
     val miniSnowState = rememberKeyboardSnowfallState(
-        enabled = config.snowfallEnabled,
+        enabled = config.snowfallEnabled && config.animPreset != AnimationPreset.OFF,
         layerMode = config.snowfallLayer,
         speed = config.snowfallSpeed,
         directionDeg = config.snowfallDirectionDeg,
