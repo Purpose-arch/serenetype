@@ -157,8 +157,6 @@ internal fun CharKeyCap(
         buildLiquidGlassSheenBrush(palette)
     }
 
-    val charShape = asymmetricShape ?: RoundedCornerShape(config.cornerRadiusDp.dp)
-
     Box(
         modifier = modifier
             .height(height)

@@ -122,6 +122,32 @@ object KeyboardThemeEngine {
                 enterBackground = resolved.enterBackground.copy(alpha = (resolved.enterBackground.alpha * (opacity + 0.16f)).coerceAtMost(1f)),
                 topBarBackground = resolved.topBarBackground.copy(alpha = resolved.topBarBackground.alpha * opacity)
             )
+            if (hasBackdropSample && backdropTint != Color.Transparent) {
+                val tintMix = ((1f - opacity) * 0.24f).coerceIn(0.06f, 0.22f)
+                val opaqueTint = backdropTint.copy(alpha = 1f)
+                val tintedKeyBg = lerp(resolved.keyBackground, opaqueTint.copy(alpha = resolved.keyBackground.alpha), tintMix)
+                val tintedFuncBg = lerp(resolved.funcKeyBackground, opaqueTint.copy(alpha = resolved.funcKeyBackground.alpha), tintMix)
+                val effectiveBgForContrast = lerp(
+                    opaqueTint,
+                    tintedKeyBg.copy(alpha = 1f),
+                    tintedKeyBg.alpha.coerceIn(0.12f, 1f)
+                )
+                val safeKeyText = ensureReadableContrast(resolved.keyText, effectiveBgForContrast, minRatio = 4.5f)
+                val safeSecText = ensureReadableContrast(
+                    resolved.secondaryText.copy(alpha = 1f),
+                    effectiveBgForContrast,
+                    minRatio = 3.2f
+                ).copy(alpha = resolved.secondaryText.alpha)
+                resolved = resolved.copy(
+                    keyBackground = tintedKeyBg,
+                    keyPressedBackground = lerp(resolved.keyPressedBackground, opaqueTint.copy(alpha = resolved.keyPressedBackground.alpha), tintMix * 0.7f),
+                    funcKeyBackground = tintedFuncBg,
+                    funcKeyPressedBackground = lerp(resolved.funcKeyPressedBackground, opaqueTint.copy(alpha = resolved.funcKeyPressedBackground.alpha), tintMix * 0.7f),
+                    topBarBackground = lerp(resolved.topBarBackground, opaqueTint.copy(alpha = resolved.topBarBackground.alpha), tintMix * 0.6f),
+                    keyText = safeKeyText,
+                    secondaryText = safeSecText,
+                )
+            }
         }
         return resolved
     }

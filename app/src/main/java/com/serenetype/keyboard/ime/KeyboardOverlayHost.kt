@@ -519,25 +519,28 @@ internal fun rememberKeyboardLivePalette(
             onClearBackdropSample()
         }
     }
+    val useBackdropSampling = config.keyOpacity < 0.99f && backdropSample.isActive
     val animBackdropTint by animateColorAsState(
-        targetValue = if (backdropSample.isActive) backdropSample.tint else palette.keyBackground,
+        targetValue = if (useBackdropSampling) backdropSample.tint else palette.keyBackground,
         animationSpec = tween(360),
         label = "BackdropTint"
     )
     val animBackdropLum by animateFloatAsState(
-        targetValue = if (backdropSample.isActive) backdropSample.luminance else 0.5f,
+        targetValue = if (useBackdropSampling) backdropSample.luminance else 0.5f,
         animationSpec = tween(360),
         label = "BackdropLum"
     )
     return if (config.keyOpacity < 0.99f) {
-        remember(config, systemDark, palette, animBackdropTint, animBackdropLum, backdropSample.isActive) {
+        val effectiveTint = if (useBackdropSampling) animBackdropTint else Color.Transparent
+        val effectiveLum = if (useBackdropSampling) animBackdropLum else 0.5f
+        remember(config, systemDark, palette, effectiveTint, effectiveLum, useBackdropSampling) {
             KeyboardThemeEngine.resolve(
                 context = uiContext,
                 config = config,
                 isSystemDark = systemDark,
-                backdropTint = animBackdropTint,
-                backdropLuminance = animBackdropLum,
-                hasBackdropSample = backdropSample.isActive,
+                backdropTint = effectiveTint,
+                backdropLuminance = effectiveLum,
+                hasBackdropSample = useBackdropSampling,
                 preResolvedBase = palette
             )
         }

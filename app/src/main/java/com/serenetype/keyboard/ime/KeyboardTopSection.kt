@@ -240,6 +240,7 @@ internal fun KeyboardTopSection(
                             engineState = voiceEngineState,
                             showNoModelPrompt = showVoiceNoModelPrompt,
                             palette = palette,
+                            modifier = Modifier.padding(horizontal = topBarExtraSideDp.dp),
                             onStop = onStopVoiceDictation,
                             onDismissNoModel = onDismissVoiceNoModel,
                             onOpenModelImport = onOpenVoiceModelSettings,

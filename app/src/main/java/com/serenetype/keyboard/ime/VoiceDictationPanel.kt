@@ -53,6 +53,7 @@ internal fun IosDictationTopBar(
     showNoModelPrompt: Boolean,
     palette: KeyboardPalette,
     heightDp: Dp = 44.dp,
+    modifier: Modifier = Modifier,
     onStop: () -> Unit,
     onDismissNoModel: () -> Unit,
     onOpenModelImport: () -> Unit,
@@ -61,7 +62,7 @@ internal fun IosDictationTopBar(
     val s = LocalAppStrings.current
     if (showNoModelPrompt) {
         Row(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .height(heightDp)
                 .padding(horizontal = 8.dp),
@@ -131,7 +132,7 @@ internal fun IosDictationTopBar(
     val isProcessing = engineState is VoiceEngineState.Processing
     val errorState = engineState as? VoiceEngineState.Error
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(heightDp)
             .padding(horizontal = 10.dp),

@@ -314,7 +314,7 @@ internal fun Modifier.unifiedGridPointerInput(
                     }
                 } else if (!change.pressed) {
                     val rootPos = state.gridRootOrigin + change.position
-                    val notCancelled = true
+                    val notCancelled = !change.isConsumed
                     if (notCancelled) {
                         pointerQueue.recordUp(rootPos, nowMs)
                         pointerQueue.releaseOlderThan(change.id) { older ->

@@ -68,7 +68,7 @@ internal object ImeServiceHelpers {
                     val ic = inputConnectionProvider() ?: return@launch
                     val cfg = latestConfigProvider()
                     val beforeText = runCatching { ic.getTextBeforeCursor(120, 0) }.getOrNull()
-                    val enablePostProcess = (cfg.neuralT9Enabled || cfg.autoCorrect) && !isNoSuggestionsProvider()
+                    val enablePostProcess = (cfg.neuralT9Enabled || cfg.autocorrectEnabled) && !isNoSuggestionsProvider()
                     val processed = withContext(Dispatchers.Default) {
                         val priorWords = VoiceTranscriptPostProcessor.extractPriorWords(beforeText)
                         val lang = cfg.activeLanguage.lowercase().substringBefore('-').substringBefore('_')

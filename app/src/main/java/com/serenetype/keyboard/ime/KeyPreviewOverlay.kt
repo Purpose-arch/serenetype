@@ -239,9 +239,7 @@ internal fun KeyPreviewOverlay(
         displayLabel.length == 2 -> 24.sp
         else -> 18.sp
     }
-    val previewShape = remember { RoundedCornerShape(14.dp) }
     val previewVelX = (animCenterX.velocity / 1400f).coerceIn(-1.5f, 1.5f)
-    val previewVelY = (animTopY.velocity / 1400f).coerceIn(-1.5f, 1.5f)
     val previewStretch = (kotlin.math.abs(previewVelX) * 0.12f).coerceIn(0f, 0.16f)
 
     Box(

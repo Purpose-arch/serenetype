@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import com.serenetype.keyboard.theme.KeyboardPalette
@@ -191,8 +192,18 @@ internal fun Modifier.sereneGlassSurface(
     isPressed: Boolean = false,
     cornerRadiusDp: Dp = 14.dp,
 ): Modifier {
-    val rimBrush = buildLiquidGlassRimBrush(palette)
-    val sheenBrush = buildLiquidGlassSheenBrush(palette)
+    val rimBrush = remember(
+        palette.glassRimTop,
+        palette.glassRimBottom,
+        palette.keyBorder,
+        palette.glassIridescentTint,
+        palette.glassBottomCaustic,
+    ) {
+        buildLiquidGlassRimBrush(palette)
+    }
+    val sheenBrush = remember(palette.keyInnerHighlight) {
+        buildLiquidGlassSheenBrush(palette)
+    }
     return this
         .clip(shape)
         .drawBehind {

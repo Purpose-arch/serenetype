@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.sqrt
 
 class VoiceAudioRecorder(
@@ -78,13 +80,14 @@ class VoiceAudioRecorder(
     @Volatile
     private var running: Boolean = false
 
+    private val whisperMutex = Mutex()
     private var recordThread: Thread? = null
     private var partialJob: Job? = null
     private var transcribeJob: Job? = null
 
     @SuppressLint("MissingPermission")
     override fun start(config: KeyboardConfig) {
-        if (running) return
+        if (running || recordThread != null) return
         val appCtx = context.applicationContext
         val modelFile = VoiceModelManager.resolveActiveModelFile(appCtx, config.activeVoiceModelId)
         if (modelFile == null) {
@@ -110,20 +113,25 @@ class VoiceAudioRecorder(
                 _state.value = VoiceEngineState.Error("whisper_native_unavailable")
                 return@launch
             }
-            if (activeHandle == 0L || activeModelPath != modelFile.absolutePath) {
-                if (activeHandle != 0L) {
-                    WhisperNativeBridge.release(activeHandle)
-                    activeHandle = 0L
+            val loadOk = whisperMutex.withLock {
+                if (!running) return@withLock false
+                if (activeHandle == 0L || activeModelPath != modelFile.absolutePath) {
+                    if (activeHandle != 0L) {
+                        WhisperNativeBridge.release(activeHandle)
+                        activeHandle = 0L
+                    }
+                    val loaded = WhisperNativeBridge.loadModel(modelFile.absolutePath)
+                    if (loaded == 0L) {
+                        running = false
+                        _state.value = VoiceEngineState.Error("whisper_load_failed")
+                        return@withLock false
+                    }
+                    activeHandle = loaded
+                    activeModelPath = modelFile.absolutePath
                 }
-                val loaded = WhisperNativeBridge.loadModel(modelFile.absolutePath)
-                if (loaded == 0L) {
-                    running = false
-                    _state.value = VoiceEngineState.Error("whisper_load_failed")
-                    return@launch
-                }
-                activeHandle = loaded
-                activeModelPath = modelFile.absolutePath
+                true
             }
+            if (!loadOk) return@launch
 
             if (!running) return@launch
             startAudioLoop(config)
@@ -211,15 +219,19 @@ class VoiceAudioRecorder(
                         }
                         if (config.voiceStreamingPreview &&
                             partialJob?.isActive != true &&
+                            !whisperMutex.isLocked &&
                             speechFrames.size - lastPartialFrameCount >= partialIntervalFrames
                         ) {
                             lastPartialFrameCount = speechFrames.size
                             val snapshot = prepareAudioForWhisper(flattenTailFrames(speechFrames, PARTIAL_PREVIEW_WINDOW_FRAMES))
                             val handle = activeHandle
-                            partialJob = scope.launch(Dispatchers.Default) {
-                                val partial = sanitizeTranscript(
-                                    WhisperNativeBridge.transcribePcm(handle, snapshot, config.voiceAutoPunctuation, whisperLang)
-                                )
+                            partialJob = scope.launch(Dispatchers.IO) {
+                                val partial = whisperMutex.withLock {
+                                    if (!running || activeHandle != handle || handle == 0L) ""
+                                    else sanitizeTranscript(
+                                        WhisperNativeBridge.transcribePcm(handle, snapshot, config.voiceAutoPunctuation, whisperLang)
+                                    )
+                                }
                                 if (running && partial.isNotEmpty()) {
                                     onPartialText(partial)
                                 }
@@ -287,15 +299,19 @@ class VoiceAudioRecorder(
         if (handle == 0L || samples.isEmpty()) return false
         val prepared = prepareAudioForWhisper(samples)
         partialJob?.cancel()
-        transcribeJob?.cancel()
+        val prevJob = transcribeJob
         if (transitionIdleOnDone) {
             _state.value = VoiceEngineState.Processing("")
         }
-        transcribeJob = scope.launch(Dispatchers.Default) {
+        transcribeJob = scope.launch(Dispatchers.IO) {
+            prevJob?.join()
             try {
-                val text = sanitizeTranscript(
-                    WhisperNativeBridge.transcribePcm(handle, prepared, autoPunctuation, language)
-                )
+                val text = whisperMutex.withLock {
+                    if (activeHandle != handle || handle == 0L) ""
+                    else sanitizeTranscript(
+                        WhisperNativeBridge.transcribePcm(handle, prepared, autoPunctuation, language)
+                    )
+                }
                 if (text.isNotEmpty()) {
                     onFinalSegment(text)
                 } else {
@@ -367,7 +383,11 @@ class VoiceAudioRecorder(
         activeHandle = 0L
         activeModelPath = ""
         if (h != 0L) {
-            WhisperNativeBridge.release(h)
+            scope.launch(Dispatchers.IO) {
+                whisperMutex.withLock {
+                    WhisperNativeBridge.release(h)
+                }
+            }
         }
     }
 }

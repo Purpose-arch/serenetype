@@ -31,7 +31,6 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -368,36 +367,40 @@ fun KeyboardUI(
                         Column(
                             modifier = if (effectiveOneHandedMode == OneHandedMode.OFF) Modifier.fillMaxWidth() else Modifier.weight(0.86f)
                         ) {
-                            val latestLayer by rememberUpdatedState(layer)
-                            val latestIsSplitActive by rememberUpdatedState(isSplitActive)
-                            val latestSwitchLayer by rememberUpdatedState(switchLayer)
-                            val latestToggleOneHanded by rememberUpdatedState(toggleOneHanded)
-                            val latestTriggerVoice by rememberUpdatedState(onTriggerVoiceInput)
-                            val latestOpenSettings by rememberUpdatedState(onOpenSettings)
-                            val latestOnHaptic by rememberUpdatedState(onHaptic)
-                            val latestLightHaptic by rememberUpdatedState(onLightHaptic)
-                            val latestOnHideKeyboard by rememberUpdatedState(onHideKeyboard)
-                            val latestOnToggleFloating by rememberUpdatedState(onToggleFloating)
-                            val latestOnToggleSplit by rememberUpdatedState(onToggleSplit)
-                            val latestOnTopAction by rememberUpdatedState(onTopAction)
-                            val dispatchTopAction: (String) -> Unit = { actId ->
-                                dispatchKeyboardTopAction(
-                                    actId = actId,
-                                    layer = layer,
-                                    isEmojiSearchActive = isEmojiSearchActive,
-                                    isClipboardSearchActive = isClipboardSearchActive,
-                                    onSetEmojiSearch = { a, q -> isEmojiSearchActive = a; emojiSearchQuery = q },
-                                    onSetClipboardSearch = { a, q -> isClipboardSearchActive = a; clipboardSearchQuery = q },
-                                    onSwitchLayer = switchLayer,
-                                    onTriggerVoiceInput = latestTriggerVoice,
-                                    onOpenSettings = latestOpenSettings,
-                                    onToggleOneHanded = latestToggleOneHanded,
-                                    onToggleFloating = latestOnToggleFloating,
-                                    onToggleSplit = { latestOnToggleSplit(!latestIsSplitActive) },
-                                    onTopAction = latestOnTopAction,
-                                    onHaptic = latestOnHaptic,
-                                    onLightHaptic = latestLightHaptic,
-                                )
+                            val dispatchTopAction: (String) -> Unit = remember(
+                                layer,
+                                isSplitActive,
+                                isEmojiSearchActive,
+                                isClipboardSearchActive,
+                                switchLayer,
+                                onTriggerVoiceInput,
+                                onOpenSettings,
+                                toggleOneHanded,
+                                onToggleFloating,
+                                onToggleSplit,
+                                onTopAction,
+                                onHaptic,
+                                onLightHaptic,
+                            ) {
+                                { actId ->
+                                    dispatchKeyboardTopAction(
+                                        actId = actId,
+                                        layer = layer,
+                                        isEmojiSearchActive = isEmojiSearchActive,
+                                        isClipboardSearchActive = isClipboardSearchActive,
+                                        onSetEmojiSearch = { a, q -> isEmojiSearchActive = a; emojiSearchQuery = q },
+                                        onSetClipboardSearch = { a, q -> isClipboardSearchActive = a; clipboardSearchQuery = q },
+                                        onSwitchLayer = switchLayer,
+                                        onTriggerVoiceInput = onTriggerVoiceInput,
+                                        onOpenSettings = onOpenSettings,
+                                        onToggleOneHanded = toggleOneHanded,
+                                        onToggleFloating = onToggleFloating,
+                                        onToggleSplit = { onToggleSplit(!isSplitActive) },
+                                        onTopAction = onTopAction,
+                                        onHaptic = onHaptic,
+                                        onLightHaptic = onLightHaptic,
+                                    )
+                                }
                             }
                             KeyboardTopSection(
                                 layer = layer,
@@ -556,7 +559,7 @@ fun KeyboardUI(
                                 onToggleSplit = { onToggleSplit(!isSplitActive) },
                                 onToggleFloating = onToggleFloating,
                                 onToggleOneHanded = toggleOneHanded,
-                                onTriggerVoice = latestTriggerVoice,
+                                onTriggerVoice = onTriggerVoiceInput,
                                 onPasteClip = onPasteClip,
                                 onRemoveClip = onRemoveClip,
                                 onClearClips = onClearClips,
