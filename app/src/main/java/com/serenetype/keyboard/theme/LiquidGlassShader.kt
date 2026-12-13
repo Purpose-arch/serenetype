@@ -471,6 +471,8 @@ uniform float4 wave0;
 uniform float4 wave1;
 uniform float4 wave2;
 uniform float4 wave3;
+uniform float4 wave4;
+uniform float4 wave5;
 uniform float styleMode;
 uniform float intensity;
 uniform float isDark;
@@ -480,9 +482,9 @@ uniform float bandWidth;
 void accumWave(
     float2 fragCoord,
     float4 w,
-    inout float2 totalOffset,
-    inout float totalCaustic,
-    inout float totalDisp,
+    inout float2 totalSlope,
+    inout float totalHeight,
+    inout float totalEnergy,
     inout float totalGlow
 ) {
     if (w.w <= 0.002) return;
@@ -492,51 +494,58 @@ void accumWave(
     float amp = w.w * intensity;
 
     if (styleMode < 0.5) {
-        // RIPPLE: realistic water wave packet (primary crest + trailing secondary ripple)
+        // RIPPLE: true signed-height wave interference (primary + trailing harmonic)
         float dr = dist - w.z;
-        float bw = max(bandWidth, 12.0);
+        float bw = max(bandWidth, 10.0);
+        if (abs(dr) > bw * 4.2 && dist > w.z + bw * 2.0) return;
+
         float env1 = exp(-(dr * dr) / (2.0 * bw * bw));
-        float wave1Slope = sin(dr * 0.16) * env1;
+        float phase1 = dr * (2.6 / bw);
+        float h1 = cos(phase1) * env1;
+        float dh1 = (-sin(phase1) * (2.6 / bw) - (dr / (bw * bw)) * cos(phase1)) * env1;
 
-        float dr2 = dist - max(0.0, w.z - bw * 1.35);
+        float dr2 = dist - max(0.0, w.z - bw * 1.45);
         float bw2 = bw * 0.72;
-        float env2 = exp(-(dr2 * dr2) / (2.0 * bw2 * bw2)) * 0.45;
-        float wave2Slope = sin(dr2 * 0.22) * env2;
+        float env2 = exp(-(dr2 * dr2) / (2.0 * bw2 * bw2)) * 0.42;
+        float phase2 = dr2 * (3.2 / bw2);
+        float h2 = cos(phase2) * env2;
+        float dh2 = (-sin(phase2) * (3.2 / bw2) - (dr2 / (bw2 * bw2)) * cos(phase2)) * env2;
 
-        float combined = (wave1Slope + wave2Slope) * amp;
-        totalOffset -= dir * (combined * 28.0);
-
-        float crest = exp(-(dr * dr) / (2.0 * (bw * 0.34) * (bw * 0.34))) * amp;
-        float crest2 = exp(-(dr2 * dr2) / (2.0 * (bw2 * 0.34) * (bw2 * 0.34))) * amp * 0.45;
-        totalCaustic += crest + crest2;
-        totalDisp += (env1 + env2) * amp * 0.90;
-        totalGlow += env1 * amp * 0.28;
+        float h = (h1 + h2) * amp;
+        float dh = (dh1 + dh2) * amp * bw;
+        totalHeight += h;
+        totalSlope += dir * dh;
+        totalEnergy += (env1 + env2) * amp;
+        totalGlow += env1 * amp * 0.22;
     } else if (styleMode < 1.5) {
-        // GLOW: soft bioluminescent radial bloom + gentle optical lift
-        float rad = max(w.z, 24.0);
+        // GLOW: soft localized bioluminescent pool
+        float rad = max(w.z, 18.0);
+        if (dist > rad * 1.9) return;
         float normD = dist / rad;
-        float bloom = exp(-normD * normD * 2.2) * amp;
-        totalOffset -= dir * (bloom * 6.0 * (1.0 - min(normD, 1.0)));
-        totalGlow += bloom * 0.85;
-        totalCaustic += bloom * 0.18;
+        float bloom = exp(-normD * normD * 2.6) * amp;
+        totalHeight += bloom * 0.35;
+        totalSlope -= dir * (bloom * 0.25 * min(normD, 1.0));
+        totalGlow += bloom * 0.72;
+        totalEnergy += bloom * 0.25;
     } else if (styleMode < 2.5) {
-        // LIQUID: viscous convex glass-lens wave
+        // LIQUID: smooth convex glass-lens wave with interference
         float dr = dist - w.z;
-        float bw = max(bandWidth * 1.25, 16.0);
+        float bw = max(bandWidth * 1.15, 12.0);
+        if (abs(dr) > bw * 3.8 && dist > w.z + bw * 2.0) return;
         float env = exp(-(dr * dr) / (2.0 * bw * bw));
-        float slope = -dr / bw * env * 1.65;
-        totalOffset -= dir * (slope * amp * 30.0);
-        float crest = exp(-(dr * dr) / (2.0 * (bw * 0.38) * (bw * 0.38))) * amp;
-        totalCaustic += crest * 1.15;
-        totalDisp += env * amp * 1.15;
-        totalGlow += env * amp * 0.32;
+        float dh = (-dr / bw) * env * 1.35 * amp;
+        totalHeight += env * amp;
+        totalSlope += dir * dh;
+        totalEnergy += env * amp * 0.90;
+        totalGlow += env * amp * 0.24;
     } else {
-        // PARTICLES: crisp shock impulse on tap
+        // PARTICLES: subtle micro-shock ripple
         float dr = dist - w.z;
-        float bw = max(bandWidth * 0.85, 10.0);
+        float bw = max(bandWidth * 0.85, 9.0);
+        if (abs(dr) > bw * 3.2) return;
         float env = exp(-(dr * dr) / (2.0 * bw * bw));
-        totalOffset -= dir * (sin(dr * 0.18) * env * amp * 14.0);
-        totalGlow += env * amp * 0.30;
+        totalSlope -= dir * (sin(dr * (2.8 / bw)) * env * amp * 0.55);
+        totalGlow += env * amp * 0.22;
     }
 }
 
@@ -544,23 +553,33 @@ half4 main(float2 fragCoord) {
     float2 safeRes = max(resolution, float2(2.0));
     float2 maxCoord = safeRes - float2(1.0);
 
-    float2 totalOffset = float2(0.0);
-    float totalCaustic = 0.0;
-    float totalDisp = 0.0;
+    float2 totalSlope = float2(0.0);
+    float totalHeight = 0.0;
+    float totalEnergy = 0.0;
     float totalGlow = 0.0;
 
-    accumWave(fragCoord, wave0, totalOffset, totalCaustic, totalDisp, totalGlow);
-    accumWave(fragCoord, wave1, totalOffset, totalCaustic, totalDisp, totalGlow);
-    accumWave(fragCoord, wave2, totalOffset, totalCaustic, totalDisp, totalGlow);
-    accumWave(fragCoord, wave3, totalOffset, totalCaustic, totalDisp, totalGlow);
+    accumWave(fragCoord, wave0, totalSlope, totalHeight, totalEnergy, totalGlow);
+    accumWave(fragCoord, wave1, totalSlope, totalHeight, totalEnergy, totalGlow);
+    accumWave(fragCoord, wave2, totalSlope, totalHeight, totalEnergy, totalGlow);
+    accumWave(fragCoord, wave3, totalSlope, totalHeight, totalEnergy, totalGlow);
+    accumWave(fragCoord, wave4, totalSlope, totalHeight, totalEnergy, totalGlow);
+    accumWave(fragCoord, wave5, totalSlope, totalHeight, totalEnergy, totalGlow);
 
-    float2 baseCoord = clamp(fragCoord + totalOffset, float2(1.0), maxCoord);
+    // Soft-clamp interference so fast typing never blows out or flickers
+    float slopeLen = length(totalSlope);
+    float2 softSlope = slopeLen > 0.001
+        ? (totalSlope / slopeLen) * (slopeLen / (1.0 + slopeLen * 0.75))
+        : float2(0.0);
+    float2 refractOffset = -softSlope * 18.0;
+
+    float2 baseCoord = clamp(fragCoord + refractOffset, float2(1.0), maxCoord);
     half4 gSample = content.eval(baseCoord);
     float3 rgb;
 
-    if (totalDisp > 0.005) {
-        float2 dispDir = length(totalOffset) > 0.001 ? normalize(totalOffset) : float2(1.0, 0.0);
-        float dispPx = min(totalDisp * 4.0, 7.5);
+    float dispMag = clamp(totalEnergy / (1.0 + totalEnergy * 0.65), 0.0, 1.0);
+    if (dispMag > 0.01 && slopeLen > 0.01) {
+        float2 dispDir = softSlope / max(length(softSlope), 0.001);
+        float dispPx = min(dispMag * 2.4, 3.6);
         float2 rCoord = clamp(baseCoord - dispDir * dispPx, float2(1.0), maxCoord);
         float2 bCoord = clamp(baseCoord + dispDir * dispPx, float2(1.0), maxCoord);
         rgb = float3(content.eval(rCoord).r, gSample.g, content.eval(bCoord).b);
@@ -568,11 +587,16 @@ half4 main(float2 fragCoord) {
         rgb = float3(gSample.rgb);
     }
 
-    float lumaBoost = clamp(totalGlow, 0.0, 1.0) * (isDark > 0.5 ? 0.22 : 0.14);
-    float3 glowTint = tintColor * (clamp(totalGlow, 0.0, 1.0) * (isDark > 0.5 ? 0.34 : 0.20));
-    float causticWhite = clamp(totalCaustic, 0.0, 1.0) * (isDark > 0.5 ? 0.26 : 0.32);
+    // Directional water-surface specular reflection (key light from top-left)
+    float2 lightDir = normalize(float2(-0.55, -0.83));
+    float spec = max(dot(softSlope, lightDir), 0.0);
+    spec = pow(spec, 2.2) * (isDark > 0.5 ? 0.16 : 0.20);
 
-    rgb = clamp(rgb + glowTint + float3(lumaBoost + causticWhite), 0.0, 1.0);
+    float softGlow = totalGlow / (1.0 + totalGlow * 0.85);
+    float lumaLift = softGlow * (isDark > 0.5 ? 0.12 : 0.08);
+    float3 glowTint = tintColor * (softGlow * (isDark > 0.5 ? 0.24 : 0.14));
+
+    rgb = clamp(rgb + glowTint + float3(lumaLift + spec), 0.0, 1.0);
     return half4(half3(rgb), gSample.a);
 }
 """
@@ -583,10 +607,7 @@ internal class TapWaveBackdropShaderController {
 
     fun buildRenderEffect(
         size: Size,
-        w0: FloatArray,
-        w1: FloatArray,
-        w2: FloatArray,
-        w3: FloatArray,
+        waves: Array<FloatArray>,
         styleMode: Float,
         intensity: Float,
         isDark: Boolean,
@@ -594,19 +615,26 @@ internal class TapWaveBackdropShaderController {
         bandWidthPx: Float,
     ): RenderEffect? {
         if (size.width <= 2f || size.height <= 2f) return null
-        if (w0[3] <= 0.002f && w1[3] <= 0.002f && w2[3] <= 0.002f && w3[3] <= 0.002f) {
-            return null
+        var anyActive = false
+        for (i in 0 until 6) {
+            if (waves[i][3] > 0.002f) {
+                anyActive = true
+                break
+            }
         }
+        if (!anyActive) return null
         shader.setFloatUniform("resolution", size.width, size.height)
-        shader.setFloatUniform("wave0", w0[0], w0[1], w0[2], w0[3])
-        shader.setFloatUniform("wave1", w1[0], w1[1], w1[2], w1[3])
-        shader.setFloatUniform("wave2", w2[0], w2[1], w2[2], w2[3])
-        shader.setFloatUniform("wave3", w3[0], w3[1], w3[2], w3[3])
+        shader.setFloatUniform("wave0", waves[0][0], waves[0][1], waves[0][2], waves[0][3])
+        shader.setFloatUniform("wave1", waves[1][0], waves[1][1], waves[1][2], waves[1][3])
+        shader.setFloatUniform("wave2", waves[2][0], waves[2][1], waves[2][2], waves[2][3])
+        shader.setFloatUniform("wave3", waves[3][0], waves[3][1], waves[3][2], waves[3][3])
+        shader.setFloatUniform("wave4", waves[4][0], waves[4][1], waves[4][2], waves[4][3])
+        shader.setFloatUniform("wave5", waves[5][0], waves[5][1], waves[5][2], waves[5][3])
         shader.setFloatUniform("styleMode", styleMode)
-        shader.setFloatUniform("intensity", intensity.coerceIn(0.2f, 1.2f))
+        shader.setFloatUniform("intensity", intensity.coerceIn(0.2f, 1.0f))
         shader.setFloatUniform("isDark", if (isDark) 1f else 0f)
         shader.setFloatUniform("tintColor", tintColor.red, tintColor.green, tintColor.blue)
-        shader.setFloatUniform("bandWidth", bandWidthPx.coerceIn(10f, 64f))
+        shader.setFloatUniform("bandWidth", bandWidthPx.coerceIn(8f, 44f))
         return RenderEffect.createRuntimeShaderEffect(shader, "content")
     }
 }

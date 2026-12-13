@@ -276,10 +276,11 @@ internal fun Modifier.unifiedGridCanvas(
                     rootY = rect.center.y,
                     density = densityPx,
                     style = config.keyTapEffectStyle,
+                    intensity = intensity,
                     out = waveSample,
                 )
-                val c = waveSample.crest.coerceAtMost(1f)
-                val g = waveSample.glow.coerceAtMost(1f)
+                val c = waveSample.crest
+                val g = waveSample.glow
                 if (c <= 0.01f && g <= 0.01f) continue
 
                 val left = rect.left - originX
@@ -289,7 +290,7 @@ internal fun Modifier.unifiedGridCanvas(
                 val hw = w * 0.5f
                 val hh = h * 0.5f
                 val tint = resolveTapEffectColor(config.keyTapEffectColorMode, palette.accent, waveSample.colorSeed)
-                val sheenAlpha = ((c * 0.24f + g * 0.14f) * intensity).coerceIn(0f, 0.42f)
+                val sheenAlpha = ((c * 0.13f + g * 0.09f) * intensity).coerceIn(0f, 0.22f)
                 val leadColor = if (glassIsDark) Color.White else tint
                 drawRoundRect(
                     brush = Brush.linearGradient(
@@ -303,15 +304,6 @@ internal fun Modifier.unifiedGridCanvas(
                     size = Size(w, h),
                     cornerRadius = cr,
                 )
-                if (c > 0.04f) {
-                    drawRoundRect(
-                        color = leadColor.copy(alpha = (c * 0.38f * intensity).coerceIn(0f, 0.50f)),
-                        topLeft = Offset(left, top),
-                        size = Size(w, h),
-                        cornerRadius = cr,
-                        style = waveBorderStroke,
-                    )
-                }
             }
         }
         if (glideTrailVersionProvider() >= 0) {
