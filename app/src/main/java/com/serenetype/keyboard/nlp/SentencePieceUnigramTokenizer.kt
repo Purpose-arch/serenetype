@@ -116,28 +116,45 @@ class SentencePieceUnigramTokenizer private constructor(
     fun encodeCandidate(word: String): IntArray = encode(word)
 
     /**
-     * Encodes conversation/input history into a fixed-length `[maxSeqLen]` tensor row:
-     * `[pad, ..., pad, bos, tok_1, ..., tok_k]`.
+     * Encodes conversation/input history into raw token IDs (truncated to the last [maxCtxTokens]).
      */
-    fun encodeHistory(history: List<String>, maxSeqLen: Int = DEFAULT_SEQ_LEN): LongArray {
-        val out = LongArray(maxSeqLen) // zero-initialized to PAD_ID = 0
+    fun encodeHistoryTokens(history: List<String>, maxCtxTokens: Int = DEFAULT_SEQ_LEN - 1): IntArray {
         val joined = history.asSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .joinToString(" ")
+        if (joined.isEmpty()) return IntArray(0)
+        val tokens = encode(joined)
+        if (tokens.size <= maxCtxTokens) return tokens
+        return tokens.copyOfRange(tokens.size - maxCtxTokens, tokens.size)
+    }
 
-        val tokens = if (joined.isEmpty()) IntArray(0) else encode(joined)
+    /**
+     * Converts raw context token IDs into a fixed-length `[maxSeqLen]` tensor row:
+     * `[pad, ..., pad, bos, tok_1, ..., tok_k]`.
+     */
+    fun encodeTokenIdsToInput(ctxTokens: IntArray, maxSeqLen: Int = DEFAULT_SEQ_LEN): LongArray {
+        val out = LongArray(maxSeqLen) // zero-initialized to PAD_ID = 0
         val maxCtxTokens = (maxSeqLen - 1).coerceAtLeast(0)
-        val takeCount = min(tokens.size, maxCtxTokens)
+        val takeCount = min(ctxTokens.size, maxCtxTokens)
         val totalLen = 1 + takeCount
         val startOut = maxSeqLen - totalLen
         out[startOut] = BOS_ID.toLong()
 
-        val srcStart = tokens.size - takeCount
+        val srcStart = ctxTokens.size - takeCount
         for (i in 0 until takeCount) {
-            out[startOut + 1 + i] = tokens[srcStart + i].toLong()
+            out[startOut + 1 + i] = ctxTokens[srcStart + i].toLong()
         }
         return out
+    }
+
+    /**
+     * Encodes conversation/input history into a fixed-length `[maxSeqLen]` tensor row:
+     * `[pad, ..., pad, bos, tok_1, ..., tok_k]`.
+     */
+    fun encodeHistory(history: List<String>, maxSeqLen: Int = DEFAULT_SEQ_LEN): LongArray {
+        val tokens = encodeHistoryTokens(history, (maxSeqLen - 1).coerceAtLeast(0))
+        return encodeTokenIdsToInput(tokens, maxSeqLen)
     }
 
     companion object {
