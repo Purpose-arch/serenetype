@@ -154,6 +154,8 @@ internal fun buildSettingsSearchIndex(
     SettingsSearchItem("github", s.openGithub, SettingsRoute.ABOUT, Icons.Rounded.Info, "github source code license version исходный код версия гитхаб"),
 )
 
+private val SEARCH_WHITESPACE_REGEX = Regex("\\s+")
+
 internal fun searchSettings(
     query: String,
     items: List<SettingsSearchItem>,
@@ -161,7 +163,7 @@ internal fun searchSettings(
 ): List<SettingsSearchMatch> {
     val norm = query.trim().lowercase()
     if (norm.isEmpty()) return emptyList()
-    val tokens = norm.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val tokens = norm.split(SEARCH_WHITESPACE_REGEX).filter { it.isNotEmpty() }
     if (tokens.isEmpty()) return emptyList()
 
     val results = ArrayList<SettingsSearchMatch>()
@@ -197,7 +199,7 @@ internal fun highlightQueryMatch(
     query: String,
     highlightColor: Color,
 ): AnnotatedString {
-    val tokens = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val tokens = query.trim().lowercase().split(SEARCH_WHITESPACE_REGEX).filter { it.isNotEmpty() }
     if (tokens.isEmpty()) return AnnotatedString(text)
     val lower = text.lowercase()
     return buildAnnotatedString {

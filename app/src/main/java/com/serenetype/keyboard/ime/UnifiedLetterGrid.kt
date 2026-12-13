@@ -267,7 +267,6 @@ internal fun KeyRowsGrid(
     val gridCornerRad = remember(cornerPx) { CornerRadius(cornerPx, cornerPx) }
     val gridBorderStroke = remember(borderWidthPx) { Stroke(width = borderWidthPx) }
     val waveSample = remember { WaveReactionSample() }
-    val waveBorderStroke = remember(density) { Stroke(width = with(density) { 1.05.dp.toPx() }) }
 
     fun commitPointerKey(p: ActivePointer, rootPos: Offset) {
         if (p.committed || p.altsTriggered) return
@@ -334,7 +333,6 @@ internal fun KeyRowsGrid(
                             tapEffectController = tapEffectController,
                             densityPx = density.density,
                             waveSample = waveSample,
-                            waveBorderStroke = waveBorderStroke,
                         )
                 } else Modifier
             )

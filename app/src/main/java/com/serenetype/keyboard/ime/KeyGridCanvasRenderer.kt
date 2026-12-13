@@ -62,7 +62,6 @@ internal fun Modifier.unifiedGridCanvas(
     tapEffectController: KeyTapEffectController? = null,
     densityPx: Float = 1f,
     waveSample: WaveReactionSample = WaveReactionSample(),
-    waveBorderStroke: Stroke = Stroke(width = 1.2f * densityPx),
 ): Modifier = this
     .drawBehind {
         keyDetector.boundsVersion
@@ -285,23 +284,12 @@ internal fun Modifier.unifiedGridCanvas(
 
                 val left = rect.left - originX
                 val top = rect.top - originY
-                val w = rect.width
-                val h = rect.height
-                val hw = w * 0.5f
-                val hh = h * 0.5f
                 val tint = resolveTapEffectColor(config.keyTapEffectColorMode, palette.accent, waveSample.colorSeed)
-                val sheenAlpha = ((c * 0.13f + g * 0.09f) * intensity).coerceIn(0f, 0.22f)
-                val leadColor = if (glassIsDark) Color.White else tint
+                val sheenAlpha = ((c * 0.12f + g * 0.08f) * intensity).coerceIn(0f, 0.20f)
                 drawRoundRect(
-                    brush = Brush.linearGradient(
-                        0.0f to tint.copy(alpha = sheenAlpha * 0.85f),
-                        0.45f to leadColor.copy(alpha = sheenAlpha * 0.45f),
-                        1.0f to Color.Transparent,
-                        start = Offset(left + hw - waveSample.dirX * hw, top + hh - waveSample.dirY * hh),
-                        end = Offset(left + hw + waveSample.dirX * hw, top + hh + waveSample.dirY * hh),
-                    ),
+                    color = tint.copy(alpha = sheenAlpha),
                     topLeft = Offset(left, top),
-                    size = Size(w, h),
+                    size = Size(rect.width, rect.height),
                     cornerRadius = cr,
                 )
             }
