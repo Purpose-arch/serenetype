@@ -72,6 +72,18 @@ fun DictionaryEngine.suggestStarterWords(lang: String, maxResults: Int = 3): Lis
     return out.take(maxResults).toList()
 }
 
+private fun matchesLanguageScript(word: String, lang: String): Boolean {
+    if (word.isEmpty()) return false
+    return when (lang) {
+        "ru" -> word.all { it in '\u0400'..'\u04FF' || it == '-' } &&
+            word.none { it == 'і' || it == 'ї' || it == 'є' || it == 'ґ' }
+        "uk" -> word.all { it in '\u0400'..'\u04FF' || it == '\'' || it == '-' } &&
+            word.none { it == 'ы' || it == 'э' || it == 'ъ' || it == 'ё' }
+        "en" -> word.all { it in 'a'..'z' || it in 'A'..'Z' || it == '\'' || it == '-' }
+        else -> true
+    }
+}
+
 fun DictionaryEngine.suggestNextWords(
     lang: String,
     prevWord1: String?,
@@ -122,8 +134,18 @@ fun DictionaryEngine.suggestNextWords(
             if (base > prev) scored[nx] = base
         }
     }
-    if (scored.isEmpty()) return emptyList()
     val hist = if (!p2.isNullOrEmpty()) listOf(p2, p1) else listOf(p1)
+    if (NeuralOnnxEngine.isT9ProLoaded) {
+        val neuralPreds = NeuralOnnxEngine.predictNextWords(hist, maxResults = (maxResults * 3).coerceAtLeast(8))
+        neuralPreds.forEachIndexed { idx, (nx, logProb) ->
+            if (!isBlocked(nx) && matchesLanguageScript(nx, lang)) {
+                val neuralBase = (1900 + (logProb + 4.0f) * 260f - idx * 70f).toInt().coerceIn(500, 2600)
+                val prev = scored[nx]
+                scored[nx] = if (prev == null) neuralBase else (prev + 450).coerceAtLeast(neuralBase)
+            }
+        }
+    }
+    if (scored.isEmpty()) return emptyList()
     return scored.entries
         .map { (cand, baseScore) ->
             val gram = GrammarContextScorer.score(cand, lang, p1, p2)
@@ -411,4 +433,3 @@ internal fun DictionaryEngine.isPhoneticOrHomophone1Edit(a: String, b: String): 
         (c1 == 'e' && c2 == 'i') || (c1 == 'i' && c2 == 'e') ||
         (c1 == 'c' && c2 == 's') || (c1 == 's' && c2 == 'c')
 }
-

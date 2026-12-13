@@ -9,37 +9,58 @@ import java.io.File
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
 import java.util.Collections
+import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.hypot
+import kotlin.math.ln
 import kotlin.math.min
 import kotlin.math.sqrt
+import kotlin.math.tanh
 
 /**
  * Hardware-accelerated ONNX Runtime Mobile inference engine for SereneType Pro neural models:
- * 1. `serene_t9_pro.onnx`: 4-head Self-Attention Transformer context rescorer (24,576 FNV-1a buckets, 128d).
+ * 1. `serene_lm_next_int8.onnx` + `serene_sp.vocab`: Causal Transformer LM (32K SentencePiece Unigram, seq_len=32).
  * 2. `serene_glide_pro.onnx`: Layout-agnostic Cross-Attention trajectory-to-key swipe aligner (96d).
  *
- * Optimized for midrange devices via batched inference, thread-safe LRU caching, and mmap loading.
+ * Runs B=1 causal LM inference once per unique context and caches the 32K log-probability distribution,
+ * enabling microsecond batch rescoring and true neural next-word prediction.
  * Gracefully degrades to null/no-op if native `.so` is unavailable (e.g., headless JVM unit tests).
  */
 object NeuralOnnxEngine {
 
-    private const val T9_NUM_BUCKETS = 24576
-    private const val T9_CTX_LEN = 6
+    private const val LM_SEQ_LEN = 32
     private const val T9_SUB_LEN = 6
+    private const val LOG_PROB_NEUTRAL = -7.5f
+    private const val LOG_PROB_SCALE = 0.35f
+    private const val SCORE_AMP = 1.45f
+    private const val MULTI_SUBWORD_PENALTY = 0.35f
 
     private const val GLIDE_PATH_STEPS = 32
     private const val GLIDE_MAX_WORD_LEN = 16
+
+    private val SINGLE_CHAR_WORDS = setOf(
+        "я", "в", "и", "с", "к", "у", "о", "а", "з", "й", "і", "i", "a"
+    )
 
     private val ortEnv: OrtEnvironment? by lazy {
         runCatching { OrtEnvironment.getEnvironment() }.getOrNull()
     }
 
     @Volatile
-    private var t9Session: OrtSession? = null
+    private var lmSession: OrtSession? = null
+
+    @Volatile
+    private var spTokenizer: SentencePieceUnigramTokenizer? = null
 
     @Volatile
     private var glideSession: OrtSession? = null
+
+    private val contextLogProbsCache: MutableMap<String, FloatArray> = Collections.synchronizedMap(
+        object : LinkedHashMap<String, FloatArray>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, FloatArray>?): Boolean =
+                size > 16
+        }
+    )
 
     private val t9ScoreCache: MutableMap<String, Float> = Collections.synchronizedMap(
         object : LinkedHashMap<String, Float>(512, 0.75f, true) {
@@ -49,14 +70,16 @@ object NeuralOnnxEngine {
     )
 
     val isT9ProLoaded: Boolean
-        get() = t9Session != null
+        get() = lmSession != null && spTokenizer != null
 
     val isGlideProLoaded: Boolean
         get() = glideSession != null
 
-    fun loadT9Pro(modelFile: File): Boolean {
+    fun loadT9Pro(modelFile: File, vocabFile: File? = null): Boolean {
         val env = ortEnv ?: return false
         if (!modelFile.exists() || modelFile.length() < 10_000L) return false
+        val resolvedVocab = vocabFile ?: File(modelFile.parentFile, "serene_sp.vocab")
+        val tokenizer = SentencePieceUnigramTokenizer.loadFromFile(resolvedVocab) ?: return false
         return runCatching {
             val opts = OrtSession.SessionOptions().apply {
                 setIntraOpNumThreads(2)
@@ -64,8 +87,10 @@ object NeuralOnnxEngine {
                 setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
             }
             val session = env.createSession(modelFile.absolutePath, opts)
-            t9Session?.close()
-            t9Session = session
+            lmSession?.close()
+            lmSession = session
+            spTokenizer = tokenizer
+            contextLogProbsCache.clear()
             t9ScoreCache.clear()
             true
         }.getOrDefault(false)
@@ -88,21 +113,80 @@ object NeuralOnnxEngine {
     }
 
     fun unloadAll() {
-        runCatching { t9Session?.close() }
+        runCatching { lmSession?.close() }
         runCatching { glideSession?.close() }
-        t9Session = null
+        lmSession = null
+        spTokenizer = null
         glideSession = null
+        contextLogProbsCache.clear()
         t9ScoreCache.clear()
     }
 
-    private fun buildCacheKey(history: List<String>, candidate: String, nextWord: String): String {
-        val sb = StringBuilder(48)
-        val start = (history.size - 5).coerceAtLeast(0)
+    private fun buildContextKey(history: List<String>): String {
+        val start = (history.size - 16).coerceAtLeast(0)
+        val sb = StringBuilder(64)
         for (i in start until history.size) {
-            sb.append(history[i].lowercase()).append('\t')
+            if (i > start) sb.append('\t')
+            sb.append(history[i].trim().lowercase())
         }
-        sb.append('|').append(candidate.lowercase()).append('|').append(nextWord.lowercase())
         return sb.toString()
+    }
+
+    private fun buildCandidateCacheKey(ctxKey: String, candidate: String, nextWord: String): String =
+        "$ctxKey|${candidate.lowercase()}|${nextWord.lowercase()}"
+
+    private fun getOrComputeLogProbs(history: List<String>): FloatArray? {
+        val session = lmSession ?: return null
+        val tokenizer = spTokenizer ?: return null
+        val env = ortEnv ?: return null
+
+        val ctxKey = buildContextKey(history)
+        contextLogProbsCache[ctxKey]?.let { return it }
+
+        return runCatching {
+            val inputIds = tokenizer.encodeHistory(history, LM_SEQ_LEN)
+            val tensor = OnnxTensor.createTensor(
+                env,
+                LongBuffer.wrap(inputIds),
+                longArrayOf(1L, LM_SEQ_LEN.toLong()),
+            )
+            tensor.use { t ->
+                session.run(mapOf("input_ids" to t)).use { results ->
+                    val raw = results[0].value as? Array<*> ?: return@runCatching null
+                    val logits = raw.getOrNull(0) as? FloatArray ?: return@runCatching null
+                    val logProbs = toLogProbs(logits)
+                    contextLogProbsCache[ctxKey] = logProbs
+                    logProbs
+                }
+            }
+        }.getOrNull()
+    }
+
+    private fun toLogProbs(logits: FloatArray): FloatArray {
+        val n = logits.size
+        if (n == 0) return FloatArray(0)
+        var maxVal = Float.NEGATIVE_INFINITY
+        for (i in 0 until n) {
+            val v = logits[i]
+            if (v > maxVal) maxVal = v
+        }
+        var sumExp = 0.0
+        for (i in 0 until n) {
+            sumExp += exp((logits[i] - maxVal).toDouble())
+        }
+        val logZ = maxVal + ln(sumExp.coerceAtLeast(1e-12)).toFloat()
+        return FloatArray(n) { i -> logits[i] - logZ }
+    }
+
+    private fun scoreTokensFromLogProbs(
+        tokens: IntArray,
+        logProbs: FloatArray,
+    ): Float {
+        if (tokens.isEmpty()) return 0f
+        val firstId = tokens[0]
+        if (firstId !in logProbs.indices) return 0f
+        val baseLogProb = logProbs[firstId] - MULTI_SUBWORD_PENALTY * (tokens.size - 1).coerceAtLeast(0)
+        return tanh(((baseLogProb - LOG_PROB_NEUTRAL) * LOG_PROB_SCALE).toDouble()).toFloat() * SCORE_AMP
     }
 
     fun scoreT9Context(
@@ -111,12 +195,17 @@ object NeuralOnnxEngine {
         nextWord: String = "",
     ): Float {
         if (candidate.isBlank()) return 0f
-        if (t9Session == null || ortEnv == null) return 0f
-        val key = buildCacheKey(history, candidate, nextWord)
-        t9ScoreCache[key]?.let { return it }
-        val res = scoreT9ContextBatch(history, listOf(candidate), nextWord)
-        val sc = res.firstOrNull() ?: 0f
-        t9ScoreCache[key] = sc
+        val tokenizer = spTokenizer ?: return 0f
+        if (lmSession == null || ortEnv == null) return 0f
+
+        val ctxKey = buildContextKey(history)
+        val candKey = buildCandidateCacheKey(ctxKey, candidate, nextWord)
+        t9ScoreCache[candKey]?.let { return it }
+
+        val logProbs = getOrComputeLogProbs(history) ?: return 0f
+        val tokens = tokenizer.encodeCandidate(candidate)
+        val sc = scoreTokensFromLogProbs(tokens, logProbs)
+        t9ScoreCache[candKey] = sc
         return sc
     }
 
@@ -127,9 +216,10 @@ object NeuralOnnxEngine {
     ): FloatArray {
         val n = candidates.size
         if (n == 0) return FloatArray(0)
-        val session = t9Session ?: return FloatArray(n)
-        val env = ortEnv ?: return FloatArray(n)
+        val tokenizer = spTokenizer ?: return FloatArray(n)
+        if (lmSession == null || ortEnv == null) return FloatArray(n)
 
+        val ctxKey = buildContextKey(history)
         val outScores = FloatArray(n)
         val missIndices = ArrayList<Int>(n)
         val missKeys = ArrayList<String>(n)
@@ -137,7 +227,7 @@ object NeuralOnnxEngine {
         for (i in 0 until n) {
             val c = candidates[i]
             if (c.isBlank()) continue
-            val key = buildCacheKey(history, c, nextWord)
+            val key = buildCandidateCacheKey(ctxKey, c, nextWord)
             val cached = t9ScoreCache[key]
             if (cached != null) {
                 outScores[i] = cached
@@ -146,47 +236,60 @@ object NeuralOnnxEngine {
                 missKeys.add(key)
             }
         }
-        val m = missIndices.size
-        if (m == 0) return outScores
+        if (missIndices.isEmpty()) return outScores
 
-        return runCatching {
-            val singleCtx = LongArray(T9_CTX_LEN * T9_SUB_LEN)
-            fillContextSlots(history, nextWord, singleCtx, 0)
+        val logProbs = getOrComputeLogProbs(history) ?: return outScores
+        for (k in missIndices.indices) {
+            val idx = missIndices[k]
+            val tokens = tokenizer.encodeCandidate(candidates[idx])
+            val sc = scoreTokensFromLogProbs(tokens, logProbs)
+            outScores[idx] = sc
+            t9ScoreCache[missKeys[k]] = sc
+        }
+        return outScores
+    }
 
-            val ctxBatch = LongArray(m * T9_CTX_LEN * T9_SUB_LEN)
-            val candBatch = LongArray(m * T9_SUB_LEN)
+    /**
+     * Predicts the most likely next whole words given [history] using the causal LM distribution.
+     * Returns `(word, logProb)` pairs sorted by descending probability.
+     */
+    fun predictNextWords(
+        history: List<String>,
+        maxResults: Int = 5,
+    ): List<Pair<String, Float>> {
+        if (maxResults <= 0) return emptyList()
+        val tokenizer = spTokenizer ?: return emptyList()
+        val logProbs = getOrComputeLogProbs(history) ?: return emptyList()
 
-            for (b in 0 until m) {
-                System.arraycopy(singleCtx, 0, ctxBatch, b * T9_CTX_LEN * T9_SUB_LEN, T9_CTX_LEN * T9_SUB_LEN)
-                wordToBuckets(candidates[missIndices[b]], candBatch, b * T9_SUB_LEN)
+        val topIds = IntArray(maxResults) { -1 }
+        val topScores = FloatArray(maxResults) { Float.NEGATIVE_INFINITY }
+        val limit = min(tokenizer.vocabSize, logProbs.size)
+
+        for (id in 4 until limit) {
+            val lp = logProbs[id]
+            if (lp <= topScores[maxResults - 1]) continue
+            if (!tokenizer.isWordStart(id)) continue
+            val word = tokenizer.wordText(id)
+            if (word.length < 2 && word !in SINGLE_CHAR_WORDS) continue
+            if (!word.all { it.isLetter() || it == '\'' || it == '-' }) continue
+
+            var pos = maxResults - 1
+            while (pos > 0 && lp > topScores[pos - 1]) {
+                topScores[pos] = topScores[pos - 1]
+                topIds[pos] = topIds[pos - 1]
+                pos--
             }
+            topScores[pos] = lp
+            topIds[pos] = id
+        }
 
-            val ctxTensor = OnnxTensor.createTensor(
-                env,
-                LongBuffer.wrap(ctxBatch),
-                longArrayOf(m.toLong(), T9_CTX_LEN.toLong(), T9_SUB_LEN.toLong()),
-            )
-            val candTensor = OnnxTensor.createTensor(
-                env,
-                LongBuffer.wrap(candBatch),
-                longArrayOf(m.toLong(), T9_SUB_LEN.toLong()),
-            )
-            ctxTensor.use { ct ->
-                candTensor.use { dt ->
-                    val inputs = mapOf("ctx_ids" to ct, "cand_ids" to dt)
-                    session.run(inputs).use { results ->
-                        val raw = results[0].value as? Array<*> ?: return@runCatching outScores
-                        for (b in 0 until m) {
-                            val row = raw.getOrNull(b) as? FloatArray
-                            val sc = kotlin.math.tanh(((row?.firstOrNull() ?: 0f) * 0.45f).toDouble()).toFloat() * 1.45f
-                            outScores[missIndices[b]] = sc
-                            t9ScoreCache[missKeys[b]] = sc
-                        }
-                        outScores
-                    }
-                }
-            }
-        }.getOrDefault(outScores)
+        val out = ArrayList<Pair<String, Float>>(maxResults)
+        for (i in 0 until maxResults) {
+            val id = topIds[i]
+            if (id < 0) break
+            out.add(tokenizer.wordText(id) to topScores[i])
+        }
+        return out
     }
 
     fun scoreGlideCandidates(
@@ -264,7 +367,7 @@ object NeuralOnnxEngine {
                             val raw = results[0].value as? Array<*> ?: return@runCatching FloatArray(n)
                             FloatArray(n) { i ->
                                 val row = raw.getOrNull(i) as? FloatArray
-                                kotlin.math.tanh(((row?.firstOrNull() ?: 0f) * 0.14f).toDouble()).toFloat() * 2.20f
+                                tanh(((row?.firstOrNull() ?: 0f) * 0.14f).toDouble()).toFloat() * 2.20f
                             }
                         }
                     }
@@ -273,58 +376,16 @@ object NeuralOnnxEngine {
         }.getOrElse { FloatArray(n) }
     }
 
-    private fun fillContextSlots(
-        history: List<String>,
-        nextWord: String,
-        out: LongArray,
-        offset: Int,
-    ) {
-        val leftCount = min(5, history.size)
-        val startHist = history.size - leftCount
-        val padSlots = 5 - leftCount
-        for (slot in 0 until 5) {
-            val w = if (slot < padSlots) "" else history[startHist + (slot - padSlots)]
-            wordToBuckets(w, out, offset + slot * T9_SUB_LEN)
-        }
-        wordToBuckets(nextWord, out, offset + 5 * T9_SUB_LEN)
-    }
-
     internal fun wordToBuckets(word: String, out: LongArray, offset: Int) {
-        val w = word.trim().lowercase()
-        if (w.isEmpty()) {
+        val tokenizer = spTokenizer
+        if (tokenizer == null) {
             for (i in 0 until T9_SUB_LEN) out[offset + i] = 0L
             return
         }
-        out[offset] = 1L + (fnv1a32Unsigned(w) % (T9_NUM_BUCKETS - 1))
-        val subs = ArrayList<String>(5)
-        val len = w.length
-        if (len >= 2) {
-            subs.add("^${w.substring(0, 2)}")
-            subs.add("${w.substring(len - 2)}$")
+        val tokens = tokenizer.encodeCandidate(word)
+        for (i in 0 until T9_SUB_LEN) {
+            out[offset + i] = if (i < tokens.size) tokens[i].toLong() else 0L
         }
-        if (len >= 3) {
-            subs.add("^${w.substring(0, 3)}")
-            subs.add("${w.substring(len - 3)}$")
-        }
-        if (len >= 4) {
-            subs.add("^${w.substring(0, 4)}")
-        }
-        while (subs.size < 5) {
-            subs.add(if (subs.isNotEmpty()) subs[0] else w)
-        }
-        for (i in 0 until 5) {
-            out[offset + 1 + i] = 1L + (fnv1a32Unsigned(subs[i]) % (T9_NUM_BUCKETS - 1))
-        }
-    }
-
-    private fun fnv1a32Unsigned(s: String): Long {
-        var h = 0x811c9dc5.toInt()
-        val bytes = s.toByteArray(Charsets.UTF_8)
-        for (b in bytes) {
-            h = h xor (b.toInt() and 0xFF)
-            h *= 0x01000193
-        }
-        return h.toLong() and 0xFFFFFFFFL
     }
 
     private fun buildNormalizedPathFeatures(

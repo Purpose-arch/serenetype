@@ -20,7 +20,8 @@ import java.net.URL
 
 object NeuralModelManager {
     private const val LITE_FILENAME = "serene_neural_v2.bin"
-    private const val T9_PRO_FILENAME = "serene_t9_pro.onnx"
+    private const val T9_PRO_FILENAME = "serene_lm_next_int8.onnx"
+    private const val SP_VOCAB_FILENAME = "serene_sp.vocab"
     private const val GLIDE_PRO_FILENAME = "serene_glide_pro.onnx"
 
     private val LITE_URLS = listOf(
@@ -36,8 +37,13 @@ object NeuralModelManager {
         "https://github.com/Purpose-arch/serenetype/releases/latest/download/$GLIDE_PRO_FILENAME",
     )
 
+    private val SP_VOCAB_URLS: List<String> by lazy {
+        LITE_URLS.map { it.replace(LITE_FILENAME, SP_VOCAB_FILENAME) }
+    }
+
     private const val MIN_LITE_BYTES = 100_000L
     private const val MIN_T9_PRO_BYTES = 500_000L
+    private const val MIN_SP_VOCAB_BYTES = 50_000L
     private const val MIN_GLIDE_PRO_BYTES = 30_000L
 
     private val mutex = Mutex()
@@ -94,8 +100,10 @@ object NeuralModelManager {
     fun isDownloaded(context: Context): Boolean {
         if (BuildConfig.HAS_BUNDLED_PRO_NEURAL_MODELS) return true
         val t9 = modelFile(context, T9_PRO_FILENAME)
+        val vocab = modelFile(context, SP_VOCAB_FILENAME)
         val glide = modelFile(context, GLIDE_PRO_FILENAME)
         if (t9.exists() && t9.length() >= MIN_T9_PRO_BYTES &&
+            vocab.exists() && vocab.length() >= MIN_SP_VOCAB_BYTES &&
             glide.exists() && glide.length() >= MIN_GLIDE_PRO_BYTES
         ) {
             return true
@@ -137,10 +145,12 @@ object NeuralModelManager {
             // 2. Load Pro ONNX models (bundled in offlineLite/offlineFull, downloadable in online)
             val t9File = ensureAssetExtracted(appCtx, T9_PRO_FILENAME, MIN_T9_PRO_BYTES)
                 ?: modelFile(appCtx, T9_PRO_FILENAME).takeIf { it.exists() && it.length() >= MIN_T9_PRO_BYTES }
+            val vocabFile = ensureAssetExtracted(appCtx, SP_VOCAB_FILENAME, MIN_SP_VOCAB_BYTES)
+                ?: modelFile(appCtx, SP_VOCAB_FILENAME).takeIf { it.exists() && it.length() >= MIN_SP_VOCAB_BYTES }
             val glideFile = ensureAssetExtracted(appCtx, GLIDE_PRO_FILENAME, MIN_GLIDE_PRO_BYTES)
                 ?: modelFile(appCtx, GLIDE_PRO_FILENAME).takeIf { it.exists() && it.length() >= MIN_GLIDE_PRO_BYTES }
 
-            val t9Ok = if (t9File != null) NeuralOnnxEngine.loadT9Pro(t9File) else false
+            val t9Ok = if (t9File != null && vocabFile != null) NeuralOnnxEngine.loadT9Pro(t9File, vocabFile) else false
             val glideOk = if (glideFile != null) NeuralOnnxEngine.loadGlidePro(glideFile) else false
 
             _isProActiveFlow.value = t9Ok || glideOk
@@ -267,13 +277,15 @@ object NeuralModelManager {
 
             // Download Pro ONNX models only when native ONNX Runtime is available
             val t9Target = modelFile(appCtx, T9_PRO_FILENAME)
+            val vocabTarget = modelFile(appCtx, SP_VOCAB_FILENAME)
             val glideTarget = modelFile(appCtx, GLIDE_PRO_FILENAME)
             var t9Loaded = false
             var glideLoaded = false
             if (BuildConfig.HAS_BUNDLED_PRO_NEURAL_MODELS || BuildConfig.IS_OFFLINE_BUILD) {
-                val t9Downloaded = downloadSingleFile(T9_PRO_URLS, t9Target, MIN_T9_PRO_BYTES, 0.12f, 0.78f, onProgress)
+                val t9Downloaded = downloadSingleFile(T9_PRO_URLS, t9Target, MIN_T9_PRO_BYTES, 0.12f, 0.72f, onProgress)
+                val vocabDownloaded = downloadSingleFile(SP_VOCAB_URLS, vocabTarget, MIN_SP_VOCAB_BYTES, 0.84f, 0.06f, onProgress)
                 val glideDownloaded = downloadSingleFile(GLIDE_PRO_URLS, glideTarget, MIN_GLIDE_PRO_BYTES, 0.90f, 0.10f, onProgress)
-                t9Loaded = if (t9Downloaded) NeuralOnnxEngine.loadT9Pro(t9Target) else false
+                t9Loaded = if (t9Downloaded && vocabDownloaded) NeuralOnnxEngine.loadT9Pro(t9Target, vocabTarget) else false
                 glideLoaded = if (glideDownloaded) NeuralOnnxEngine.loadGlidePro(glideTarget) else false
             }
 
@@ -294,6 +306,7 @@ object NeuralModelManager {
             val appCtx = context.applicationContext
             if (!BuildConfig.HAS_BUNDLED_PRO_NEURAL_MODELS) {
                 modelFile(appCtx, T9_PRO_FILENAME).delete()
+                modelFile(appCtx, SP_VOCAB_FILENAME).delete()
                 modelFile(appCtx, GLIDE_PRO_FILENAME).delete()
                 NeuralOnnxEngine.unloadAll()
             }

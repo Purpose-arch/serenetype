@@ -12,7 +12,7 @@ object NeuralOnnxEngine {
     val isT9ProLoaded: Boolean = false
     val isGlideProLoaded: Boolean = false
 
-    fun loadT9Pro(file: File): Boolean = false
+    fun loadT9Pro(file: File, vocabFile: File? = null): Boolean = false
     fun loadGlidePro(file: File): Boolean = false
     fun unloadAll() {}
 
@@ -27,6 +27,11 @@ object NeuralOnnxEngine {
         candidates: List<String>,
         nextWord: String = "",
     ): FloatArray = FloatArray(candidates.size)
+
+    fun predictNextWords(
+        history: List<String>,
+        maxResults: Int = 5,
+    ): List<Pair<String, Float>> = emptyList()
 
     fun scoreGlideCandidates(
         rawPoints: List<GlidePoint>,
