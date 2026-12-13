@@ -32,9 +32,11 @@ import com.serenetype.keyboard.ui.VoiceBridgeEvent
 import com.serenetype.keyboard.ui.VoiceBridgeEvents
 import com.serenetype.keyboard.ui.VoicePermissionActivity
 import com.serenetype.keyboard.voice.VoiceAudioRecorder
+import com.serenetype.keyboard.voice.VoiceTranscriptPostProcessor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal data class InputSessionFlags(
     val isPasswordField: Boolean,
@@ -48,6 +50,9 @@ internal object ImeServiceHelpers {
     fun createServiceVoiceRecorder(
         service: SereneInputMethodService,
         serviceScope: CoroutineScope,
+        dictionary: DictionaryEngine,
+        latestConfigProvider: () -> KeyboardConfig,
+        isNoSuggestionsProvider: () -> Boolean,
         inputConnectionProvider: () -> InputConnection?,
         onNoModelFound: () -> Unit,
     ): VoiceAudioRecorder {
@@ -61,8 +66,27 @@ internal object ImeServiceHelpers {
             onFinalSegment = { finalText ->
                 serviceScope.launch(Dispatchers.Main) {
                     val ic = inputConnectionProvider() ?: return@launch
-                    val spaced = if (finalText.endsWith(" ")) finalText else "$finalText "
-                    ic.commitText(spaced, 1)
+                    val cfg = latestConfigProvider()
+                    val beforeText = runCatching { ic.getTextBeforeCursor(120, 0) }.getOrNull()
+                    val enablePostProcess = (cfg.neuralT9Enabled || cfg.autoCorrect) && !isNoSuggestionsProvider()
+                    val processed = withContext(Dispatchers.Default) {
+                        val priorWords = VoiceTranscriptPostProcessor.extractPriorWords(beforeText)
+                        val lang = cfg.activeLanguage.lowercase().substringBefore('-').substringBefore('_')
+                        VoiceTranscriptPostProcessor.process(
+                            rawText = finalText,
+                            priorWords = priorWords,
+                            lang = lang,
+                            enableNeural = enablePostProcess,
+                            bigramScore = { p, c ->
+                                val userBg = dictionary.wordBigramsByLang[lang]?.get(p)?.get(c) ?: 0
+                                val neuralBg = NeuralModelManager.loadedModel?.scoreBigram(p, c) ?: 0
+                                userBg * 25 + neuralBg
+                            },
+                        )
+                    }
+                    val finalOut = processed.ifBlank { finalText }
+                    val spaced = if (finalOut.endsWith(" ")) finalOut else "$finalOut "
+                    inputConnectionProvider()?.commitText(spaced, 1)
                 }
             },
             onNoModelFound = {

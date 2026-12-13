@@ -4,6 +4,7 @@ import android.content.Context
 import com.serenetype.keyboard.BuildConfig
 import com.serenetype.keyboard.nlp.NeuralLanguageModel
 import com.serenetype.keyboard.nlp.NeuralOnnxEngine
+import com.serenetype.keyboard.nlp.OnnxRuntimeDynamicLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +41,8 @@ object NeuralModelManager {
     private val SP_VOCAB_URLS: List<String> by lazy {
         LITE_URLS.map { it.replace(LITE_FILENAME, SP_VOCAB_FILENAME) }
     }
+    private val ORT_AAR_URL: String =
+        "https://" + "repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.20.0/onnxruntime-android-1.20.0.aar"
 
     private const val MIN_LITE_BYTES = 100_000L
     private const val MIN_T9_PRO_BYTES = 500_000L
@@ -104,7 +107,8 @@ object NeuralModelManager {
         val glide = modelFile(context, GLIDE_PRO_FILENAME)
         if (t9.exists() && t9.length() >= MIN_T9_PRO_BYTES &&
             vocab.exists() && vocab.length() >= MIN_SP_VOCAB_BYTES &&
-            glide.exists() && glide.length() >= MIN_GLIDE_PRO_BYTES
+            glide.exists() && glide.length() >= MIN_GLIDE_PRO_BYTES &&
+            OnnxRuntimeDynamicLoader.isInstalled(context)
         ) {
             return true
         }
@@ -150,8 +154,11 @@ object NeuralModelManager {
             val glideFile = ensureAssetExtracted(appCtx, GLIDE_PRO_FILENAME, MIN_GLIDE_PRO_BYTES)
                 ?: modelFile(appCtx, GLIDE_PRO_FILENAME).takeIf { it.exists() && it.length() >= MIN_GLIDE_PRO_BYTES }
 
-            val t9Ok = if (t9File != null && vocabFile != null) NeuralOnnxEngine.loadT9Pro(t9File, vocabFile) else false
-            val glideOk = if (glideFile != null) NeuralOnnxEngine.loadGlidePro(glideFile) else false
+            val ortReady = if ((t9File != null && vocabFile != null) || glideFile != null) {
+                OnnxRuntimeDynamicLoader.ensureLoaded(appCtx)
+            } else false
+            val t9Ok = if (ortReady && t9File != null && vocabFile != null) NeuralOnnxEngine.loadT9Pro(t9File, vocabFile) else false
+            val glideOk = if (ortReady && glideFile != null) NeuralOnnxEngine.loadGlidePro(glideFile) else false
 
             _isProActiveFlow.value = t9Ok || glideOk
             _isActiveFlow.value = liteModel != null || t9Ok || glideOk
@@ -275,29 +282,29 @@ object NeuralModelManager {
                 loadedModel = cachedModel
             }
 
-            // Download Pro ONNX models only when native ONNX Runtime is available
+            // Download Pro ONNX Runtime (.so) + SereneLM-Next + Glide Pro in online builds
             val t9Target = modelFile(appCtx, T9_PRO_FILENAME)
             val vocabTarget = modelFile(appCtx, SP_VOCAB_FILENAME)
             val glideTarget = modelFile(appCtx, GLIDE_PRO_FILENAME)
-            var t9Loaded = false
-            var glideLoaded = false
-            if (BuildConfig.HAS_BUNDLED_PRO_NEURAL_MODELS || BuildConfig.IS_OFFLINE_BUILD) {
-                val t9Downloaded = downloadSingleFile(T9_PRO_URLS, t9Target, MIN_T9_PRO_BYTES, 0.12f, 0.72f, onProgress)
-                val vocabDownloaded = downloadSingleFile(SP_VOCAB_URLS, vocabTarget, MIN_SP_VOCAB_BYTES, 0.84f, 0.06f, onProgress)
-                val glideDownloaded = downloadSingleFile(GLIDE_PRO_URLS, glideTarget, MIN_GLIDE_PRO_BYTES, 0.90f, 0.10f, onProgress)
-                t9Loaded = if (t9Downloaded && vocabDownloaded) NeuralOnnxEngine.loadT9Pro(t9Target, vocabTarget) else false
-                glideLoaded = if (glideDownloaded) NeuralOnnxEngine.loadGlidePro(glideTarget) else false
+            val ortDownloaded = OnnxRuntimeDynamicLoader.ensureDownloaded(appCtx, ORT_AAR_URL) { frac ->
+                onProgress((0.08f + frac * 0.16f).coerceIn(0f, 1f))
             }
+            val ortLoaded = if (ortDownloaded) OnnxRuntimeDynamicLoader.ensureLoaded(appCtx) else false
+            val t9Downloaded = downloadSingleFile(T9_PRO_URLS, t9Target, MIN_T9_PRO_BYTES, 0.24f, 0.58f, onProgress)
+            val vocabDownloaded = downloadSingleFile(SP_VOCAB_URLS, vocabTarget, MIN_SP_VOCAB_BYTES, 0.82f, 0.06f, onProgress)
+            val glideDownloaded = downloadSingleFile(GLIDE_PRO_URLS, glideTarget, MIN_GLIDE_PRO_BYTES, 0.88f, 0.12f, onProgress)
+            val t9Loaded = if (ortLoaded && t9Downloaded && vocabDownloaded) NeuralOnnxEngine.loadT9Pro(t9Target, vocabTarget) else false
+            val glideLoaded = if (ortLoaded && glideDownloaded) NeuralOnnxEngine.loadGlidePro(glideTarget) else false
 
             val proOk = t9Loaded || glideLoaded
             val anyOk = loadedModel != null || proOk
             _isProActiveFlow.value = proOk
             _isActiveFlow.value = anyOk
             initialized = true
-            if (anyOk) {
+            if (proOk) {
                 withContext(Dispatchers.Main) { onProgress(1f) }
             }
-            anyOk
+            proOk
         }
     }
 
@@ -309,6 +316,7 @@ object NeuralModelManager {
                 modelFile(appCtx, SP_VOCAB_FILENAME).delete()
                 modelFile(appCtx, GLIDE_PRO_FILENAME).delete()
                 NeuralOnnxEngine.unloadAll()
+                OnnxRuntimeDynamicLoader.deleteNativeLibs(appCtx)
             }
             if (!BuildConfig.HAS_BUNDLED_NEURAL_MODEL) {
                 modelFile(appCtx, LITE_FILENAME).delete()

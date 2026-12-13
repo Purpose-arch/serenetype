@@ -197,6 +197,9 @@ class SereneInputMethodService : InputMethodService(),
         voiceRecorder = ImeServiceHelpers.createServiceVoiceRecorder(
             service = this,
             serviceScope = serviceScope,
+            dictionary = dictionary,
+            latestConfigProvider = { latestConfig },
+            isNoSuggestionsProvider = { isNoSuggestions },
             inputConnectionProvider = { currentInputConnection },
             onNoModelFound = { showVoiceNoModelPrompt = true },
         )

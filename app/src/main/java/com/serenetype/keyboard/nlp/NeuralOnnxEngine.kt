@@ -46,9 +46,16 @@ object NeuralOnnxEngine {
         "я", "в", "и", "с", "к", "у", "о", "а", "з", "й", "і", "i", "a"
     )
 
-    private val ortEnv: OrtEnvironment? by lazy {
-        runCatching { OrtEnvironment.getEnvironment() }.getOrNull()
-    }
+    @Volatile
+    private var cachedOrtEnv: OrtEnvironment? = null
+
+    private val ortEnv: OrtEnvironment?
+        get() {
+            cachedOrtEnv?.let { return it }
+            return runCatching { OrtEnvironment.getEnvironment() }.getOrNull()?.also {
+                cachedOrtEnv = it
+            }
+        }
 
     @Volatile
     private var lmSession: OrtSession? = null

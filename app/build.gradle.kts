@@ -65,6 +65,10 @@ android {
             dimension = "distribution"
             if (devTestSuffix != null) applicationIdSuffix = devTestSuffix
             if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST Online $devTestTag"
+            ndk {
+                abiFilters.clear()
+                abiFilters += "arm64-v8a"
+            }
             buildConfigField("boolean", "IS_OFFLINE_BUILD", "false")
             buildConfigField("String", "BUILD_TIER", "\"online\"")
             buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "false")
@@ -197,14 +201,24 @@ android {
     }
 }
 
+androidComponents {
+    onVariants(selector().withFlavor("distribution" to "online")) { variant ->
+        variant.packaging.jniLibs.excludes.add("**/libonnxruntime*.so")
+        variant.packaging.resources.excludes.addAll(
+            "**/baseline.prof",
+            "**/baseline.profm",
+        )
+    }
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
-    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-    "offlineLiteImplementation"("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
-    "offlineFullImplementation"("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+    "offlineLiteImplementation"("androidx.profileinstaller:profileinstaller:1.4.1")
+    "offlineFullImplementation"("androidx.profileinstaller:profileinstaller:1.4.1")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
 
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")

@@ -31,6 +31,7 @@ class VoiceAudioRecorder(
         const val FRAME_SAMPLES = 480 // 30 ms at 16 kHz
         const val PRE_BUFFER_FRAMES = 14 // ~420 ms pre-speech ring buffer
         const val MAX_UTTERANCE_FRAMES = 833 // ~25 seconds
+        private const val PARTIAL_PREVIEW_WINDOW_FRAMES = 267 // ~8 seconds trailing window for live preview
         private const val VAD_THRESHOLD = 0.18f
         private const val SILENCE_PAD_SAMPLES = 2560 // 160 ms leading/trailing pad for Whisper
         private const val LONG_SILENCE_AUTO_STOP_MS = 6_500L
@@ -203,12 +204,17 @@ class VoiceAudioRecorder(
                         }
                         speechFrames.add(frameCopy)
 
+                        val partialIntervalFrames = when {
+                            speechFrames.size >= 500 -> 67 // ~2.0 s for long utterances (>15 s)
+                            speechFrames.size >= 200 -> 50 // ~1.5 s for medium utterances (>6 s)
+                            else -> 34 // ~1.0 s for short utterances
+                        }
                         if (config.voiceStreamingPreview &&
                             partialJob?.isActive != true &&
-                            speechFrames.size - lastPartialFrameCount >= 34
+                            speechFrames.size - lastPartialFrameCount >= partialIntervalFrames
                         ) {
                             lastPartialFrameCount = speechFrames.size
-                            val snapshot = prepareAudioForWhisper(flattenFrames(speechFrames))
+                            val snapshot = prepareAudioForWhisper(flattenTailFrames(speechFrames, PARTIAL_PREVIEW_WINDOW_FRAMES))
                             val handle = activeHandle
                             partialJob = scope.launch(Dispatchers.Default) {
                                 val partial = sanitizeTranscript(
@@ -319,12 +325,18 @@ class VoiceAudioRecorder(
         return padded
     }
 
-    private fun flattenFrames(frames: List<FloatArray>): FloatArray {
+    private fun flattenFrames(frames: List<FloatArray>): FloatArray =
+        flattenTailFrames(frames, frames.size)
+
+    private fun flattenTailFrames(frames: List<FloatArray>, maxFrames: Int): FloatArray {
+        if (frames.isEmpty() || maxFrames <= 0) return FloatArray(0)
+        val startIdx = (frames.size - maxFrames).coerceAtLeast(0)
         var total = 0
-        for (f in frames) total += f.size
+        for (i in startIdx until frames.size) total += frames[i].size
         val out = FloatArray(total)
         var offset = 0
-        for (f in frames) {
+        for (i in startIdx until frames.size) {
+            val f = frames[i]
             f.copyInto(out, offset)
             offset += f.size
         }
