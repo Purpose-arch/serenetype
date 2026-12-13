@@ -1,5 +1,6 @@
 package com.serenetype.keyboard.nlp
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -45,6 +46,16 @@ class SentencePieceUnigramTokenizerTest {
             assertEquals("Expected left-padding with PAD_ID=0", 0L, seq[i])
         }
         assertTrue("Expected context tokens after BOS", bosIndex < 31)
+    }
+
+    @Test
+    fun encodeHistoryTokensAndEncodeTokenIdsToInputMatchEncodeHistory() {
+        val tokenizer = SentencePieceUnigramTokenizer.loadFromFile(resolveVocabFile())!!
+        val history = listOf("она", "сказала", "что", "скоро", "придет")
+        val direct = tokenizer.encodeHistory(history, maxSeqLen = 32)
+        val rawTokens = tokenizer.encodeHistoryTokens(history, maxCtxTokens = 31)
+        val fromTokens = tokenizer.encodeTokenIdsToInput(rawTokens, maxSeqLen = 32)
+        assertArrayEquals(direct, fromTokens)
     }
 
     @Test

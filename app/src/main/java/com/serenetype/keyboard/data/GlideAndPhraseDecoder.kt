@@ -398,13 +398,14 @@ fun DictionaryEngine.decodeGlide(
         val hist = if (p2 != null) listOf(p2, p1) else listOf(p1)
         NeuralOnnxEngine.scoreT9ContextBatch(hist, mappedList.map { it.second })
     }
+    val neuralCtxCap = if (NeuralOnnxEngine.isT9ProLoaded) 0.85f else 0.45f
     val ranked = mappedList
         .sortedByDescending { (cand, w) ->
             val rawNeuralCtx = if (p1 != null) {
                 val hist = if (p2 != null) listOf(p2, p1) else listOf(p1)
                 NeuralContextEngine.scoreLongContext(w, hist, lang)
             } else 0f
-            val neuralCtx = (kotlin.math.tanh((rawNeuralCtx * 0.45f).toDouble()).toFloat()) * 0.45f
+            val neuralCtx = (kotlin.math.tanh((rawNeuralCtx * 0.45f).toDouble()).toFloat()) * neuralCtxCap
             cand.score + contextBonus(w, lang, p1, p2) * 0.00075f + neuralCtx
         }
         .map { (_, w) -> w }

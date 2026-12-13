@@ -24,8 +24,8 @@ import kotlin.math.tanh
  * 2. `serene_glide_pro.onnx`: Layout-agnostic Cross-Attention trajectory-to-key swipe aligner (96d).
  *
  * Runs B=1 causal LM inference per unique context/prefix and caches the 32K log-probability distribution.
- * Multi-subword candidates use length-normalized joint subword scoring (`sum(logP) / len^0.75`),
- * resolving prefix-sharing pairs (e.g. `quiet` vs `quite`) with minimal extra passes.
+ * Supports length-normalized joint subword scoring (`sum(logP) / len^0.75`) and bidirectional
+ * right-context (`nextWord`) evaluation when editing or disambiguating mid-sentence.
  * Gracefully degrades to null/no-op if native `.so` is unavailable (e.g., headless JVM unit tests).
  */
 object NeuralOnnxEngine {
@@ -34,6 +34,7 @@ object NeuralOnnxEngine {
     private const val T9_SUB_LEN = 6
     private const val LOG_PROB_NEUTRAL = -8.0f
     private const val LOG_PROB_SCALE = 0.40f
+    private const val RIGHT_CTX_WEIGHT = 0.55f
     private const val SCORE_AMP = 1.45f
     private const val SUBWORD_LEN_ALPHA = 0.75
     private const val MAX_SUBWORDS_PER_CAND = 4
@@ -192,32 +193,52 @@ object NeuralOnnxEngine {
         return FloatArray(n) { i -> logits[i] - logZ }
     }
 
-    private fun scoreCandidateTokens(
+    private fun normalizedSequenceLogProb(
         ctxTokens: IntArray,
-        candTokens: IntArray,
-        baseLogProbs: FloatArray,
-    ): Float {
-        if (candTokens.isEmpty()) return 0f
-        val evalCount = min(candTokens.size, MAX_SUBWORDS_PER_CAND)
-        val firstId = candTokens[0]
-        if (firstId !in baseLogProbs.indices) return 0f
+        targetTokens: IntArray,
+        firstStepLogProbs: FloatArray?,
+    ): Float? {
+        if (targetTokens.isEmpty()) return null
+        val evalCount = min(targetTokens.size, MAX_SUBWORDS_PER_CAND)
+        val firstProbs = firstStepLogProbs ?: getOrComputeLogProbsForTokens(ctxTokens) ?: return null
+        val firstId = targetTokens[0]
+        if (firstId !in firstProbs.indices) return null
 
-        var sumLogProb = baseLogProbs[firstId].toDouble()
+        var sumLogProb = firstProbs[firstId].toDouble()
         if (evalCount > 1) {
             val ext = IntArray(ctxTokens.size + evalCount - 1)
             System.arraycopy(ctxTokens, 0, ext, 0, ctxTokens.size)
             for (k in 1 until evalCount) {
-                ext[ctxTokens.size + k - 1] = candTokens[k - 1]
+                ext[ctxTokens.size + k - 1] = targetTokens[k - 1]
                 val prefixSlice = ext.copyOf(ctxTokens.size + k)
                 val stepProbs = getOrComputeLogProbsForTokens(prefixSlice) ?: break
-                val tid = candTokens[k]
+                val tid = targetTokens[k]
                 if (tid in stepProbs.indices) {
                     sumLogProb += stepProbs[tid].toDouble()
                 }
             }
         }
-        val normLogProb = (sumLogProb / evalCount.toDouble().pow(SUBWORD_LEN_ALPHA)).toFloat()
-        return tanh(((normLogProb - LOG_PROB_NEUTRAL) * LOG_PROB_SCALE).toDouble()).toFloat() * SCORE_AMP
+        return (sumLogProb / evalCount.toDouble().pow(SUBWORD_LEN_ALPHA)).toFloat()
+    }
+
+    private fun scoreCandidateTokens(
+        ctxTokens: IntArray,
+        candTokens: IntArray,
+        baseLogProbs: FloatArray,
+        nextWordTokens: IntArray,
+    ): Float {
+        val leftLogProb = normalizedSequenceLogProb(ctxTokens, candTokens, baseLogProbs) ?: return 0f
+        var combined = leftLogProb
+        if (nextWordTokens.isNotEmpty()) {
+            val rightCtx = IntArray(ctxTokens.size + candTokens.size)
+            System.arraycopy(ctxTokens, 0, rightCtx, 0, ctxTokens.size)
+            System.arraycopy(candTokens, 0, rightCtx, ctxTokens.size, candTokens.size)
+            val rightLogProb = normalizedSequenceLogProb(rightCtx, nextWordTokens, null)
+            if (rightLogProb != null) {
+                combined += RIGHT_CTX_WEIGHT * (rightLogProb - LOG_PROB_NEUTRAL)
+            }
+        }
+        return tanh(((combined - LOG_PROB_NEUTRAL) * LOG_PROB_SCALE).toDouble()).toFloat() * SCORE_AMP
     }
 
     fun scoreT9Context(
@@ -236,7 +257,8 @@ object NeuralOnnxEngine {
         val ctxTokens = tokenizer.encodeHistoryTokens(history, LM_SEQ_LEN - 1)
         val baseLogProbs = getOrComputeLogProbsForTokens(ctxTokens) ?: return 0f
         val candTokens = tokenizer.encodeCandidate(candidate)
-        val sc = scoreCandidateTokens(ctxTokens, candTokens, baseLogProbs)
+        val nextTokens = if (nextWord.isNotBlank()) tokenizer.encodeCandidate(nextWord) else IntArray(0)
+        val sc = scoreCandidateTokens(ctxTokens, candTokens, baseLogProbs, nextTokens)
         t9ScoreCache[candKey] = sc
         return sc
     }
@@ -272,10 +294,11 @@ object NeuralOnnxEngine {
 
         val ctxTokens = tokenizer.encodeHistoryTokens(history, LM_SEQ_LEN - 1)
         val baseLogProbs = getOrComputeLogProbsForTokens(ctxTokens) ?: return outScores
+        val nextTokens = if (nextWord.isNotBlank()) tokenizer.encodeCandidate(nextWord) else IntArray(0)
         for (k in missIndices.indices) {
             val idx = missIndices[k]
             val candTokens = tokenizer.encodeCandidate(candidates[idx])
-            val sc = scoreCandidateTokens(ctxTokens, candTokens, baseLogProbs)
+            val sc = scoreCandidateTokens(ctxTokens, candTokens, baseLogProbs, nextTokens)
             outScores[idx] = sc
             t9ScoreCache[missKeys[k]] = sc
         }
@@ -401,7 +424,13 @@ object NeuralOnnxEngine {
                             val raw = results[0].value as? Array<*> ?: return@runCatching FloatArray(n)
                             FloatArray(n) { i ->
                                 val row = raw.getOrNull(i) as? FloatArray
-                                tanh(((row?.firstOrNull() ?: 0f) * 0.14f).toDouble()).toFloat() * 2.20f
+                                val baseScore = tanh(((row?.firstOrNull() ?: 0f) * 0.14f).toDouble()).toFloat() * 2.20f
+                                val letterCount = candidates[i].count { it.isLetter() }
+                                if (letterCount > GLIDE_MAX_WORD_LEN) {
+                                    baseScore * (GLIDE_MAX_WORD_LEN.toFloat() / letterCount.toFloat())
+                                } else {
+                                    baseScore
+                                }
                             }
                         }
                     }
@@ -431,19 +460,43 @@ object NeuralOnnxEngine {
         out: FloatArray,
     ) {
         val count = rawPoints.size
-        val step = (count - 1).toFloat() / (GLIDE_PATH_STEPS - 1).toFloat()
         val xs = FloatArray(GLIDE_PATH_STEPS)
         val ys = FloatArray(GLIDE_PATH_STEPS)
-        for (i in 0 until GLIDE_PATH_STEPS) {
-            val pos = i * step
-            val lo = floor(pos).toInt().coerceIn(0, count - 1)
-            val hi = (lo + 1).coerceAtMost(count - 1)
-            val alpha = pos - lo
-            val px = rawPoints[lo].x * (1f - alpha) + rawPoints[hi].x * alpha
-            val py = rawPoints[lo].y * (1f - alpha) + rawPoints[hi].y * alpha
-            xs[i] = (px - minX) / spanX
-            ys[i] = (py - minY) / spanY
+
+        val cumLen = FloatArray(count)
+        for (i in 1 until count) {
+            cumLen[i] = cumLen[i - 1] + hypot(rawPoints[i].x - rawPoints[i - 1].x, rawPoints[i].y - rawPoints[i - 1].y)
         }
+        val totalLen = cumLen[count - 1]
+
+        if (totalLen > 1e-3f) {
+            var seg = 0
+            for (i in 0 until GLIDE_PATH_STEPS) {
+                val targetDist = totalLen * i.toFloat() / (GLIDE_PATH_STEPS - 1).toFloat()
+                while (seg < count - 2 && cumLen[seg + 1] < targetDist) {
+                    seg++
+                }
+                val segLen = cumLen[seg + 1] - cumLen[seg]
+                val alpha = if (segLen > 1e-5f) ((targetDist - cumLen[seg]) / segLen).coerceIn(0f, 1f) else 0f
+                val px = rawPoints[seg].x * (1f - alpha) + rawPoints[seg + 1].x * alpha
+                val py = rawPoints[seg].y * (1f - alpha) + rawPoints[seg + 1].y * alpha
+                xs[i] = (px - minX) / spanX
+                ys[i] = (py - minY) / spanY
+            }
+        } else {
+            val step = (count - 1).toFloat() / (GLIDE_PATH_STEPS - 1).toFloat()
+            for (i in 0 until GLIDE_PATH_STEPS) {
+                val pos = i * step
+                val lo = floor(pos).toInt().coerceIn(0, count - 1)
+                val hi = (lo + 1).coerceAtMost(count - 1)
+                val alpha = pos - lo
+                val px = rawPoints[lo].x * (1f - alpha) + rawPoints[hi].x * alpha
+                val py = rawPoints[lo].y * (1f - alpha) + rawPoints[hi].y * alpha
+                xs[i] = (px - minX) / spanX
+                ys[i] = (py - minY) / spanY
+            }
+        }
+
         for (i in 0 until GLIDE_PATH_STEPS) {
             val base = i * 6
             out[base] = xs[i]

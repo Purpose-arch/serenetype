@@ -355,8 +355,48 @@ object NeuralContextEngine {
             else -> null
         }
 
-        if (replacement == null) return null
-        return preserveCase(prevWord, replacement)
+        if (replacement != null) {
+            return preserveCase(prevWord, replacement)
+        }
+        val onnxReplacement = pickRetroactiveOnnxReplacement(prevLower, currLower, earlierLower, lang, bigramScore)
+        return onnxReplacement?.let { preserveCase(prevWord, it) }
+    }
+
+    private fun pickRetroactiveOnnxReplacement(
+        prevLower: String,
+        currLower: String,
+        earlierLower: String?,
+        lang: String,
+        bigramScore: (String, String) -> Int,
+    ): String? {
+        if (!NeuralOnnxEngine.isT9ProLoaded) return null
+        val alts = when (lang) {
+            "ru", "uk" -> CONFUSABLES_RU[prevLower]
+            "en" -> CONFUSABLES_EN[prevLower]
+            else -> null
+        } ?: return null
+
+        if (prevLower == "пищу" && earlierLower in RU_PISCHU_FOOD_CUES) return null
+        if (prevLower == "но" && earlierLower in setOf("да", "а", "ну")) return null
+        if (prevLower == "form" && earlierLower in setOf("fill", "out", "the", "a")) return null
+
+        val history = if (!earlierLower.isNullOrEmpty()) listOf(earlierLower) else emptyList()
+        val origScore = NeuralOnnxEngine.scoreT9Context(history, prevLower, nextWord = currLower)
+        val origBi = bigramScore(prevLower, currLower)
+
+        var bestAlt: String? = null
+        var bestGain = 0f
+        for (alt in alts) {
+            val altScore = NeuralOnnxEngine.scoreT9Context(history, alt, nextWord = currLower)
+            val gain = altScore - origScore
+            val altBi = bigramScore(alt, currLower)
+            val passes = (gain >= 0.90f && altBi >= origBi) || gain >= 1.25f
+            if (passes && gain > bestGain) {
+                bestGain = gain
+                bestAlt = alt
+            }
+        }
+        return bestAlt
     }
 
     private fun preserveCase(original: String, target: String): String {
