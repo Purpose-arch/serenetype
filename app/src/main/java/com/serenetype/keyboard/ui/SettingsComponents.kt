@@ -40,13 +40,6 @@ import com.serenetype.keyboard.data.dictDisabledLabel
 import com.serenetype.keyboard.ime.KeyboardIcons
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
-import com.serenetype.keyboard.data.SnowLayerMode
-import com.serenetype.keyboard.ime.KeySnowCapRenderer
-import com.serenetype.keyboard.ime.KeyboardSnowfallCanvas
-import com.serenetype.keyboard.ime.SnowfallPlane
-import com.serenetype.keyboard.ime.rememberKeyboardSnowfallState
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.luminance
 
 internal fun expressiveShape(index: Int, count: Int, outerRadius: androidx.compose.ui.unit.Dp = SereneTokens.RadiusOuter): Shape {
     if (count <= 1) return RoundedCornerShape(outerRadius)

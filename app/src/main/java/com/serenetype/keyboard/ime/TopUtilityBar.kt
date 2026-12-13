@@ -39,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -68,7 +67,6 @@ import com.serenetype.keyboard.data.topBarDismissDesc
 import com.serenetype.keyboard.data.topBarSearchLabel
 import com.serenetype.keyboard.data.topBarPastePasswordLabel
 import com.serenetype.keyboard.data.topBarSensitiveDesc
-import androidx.compose.ui.graphics.luminance
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
 import com.serenetype.keyboard.theme.SereneMotion
@@ -246,20 +244,6 @@ internal fun TopUtilityBar(
                                 Modifier.border(0.85.dp, rimBrush, shape)
                             } else Modifier
                         )
-                        .drawWithContent {
-                            if (config.keySnowCapsEnabled) {
-                                KeySnowCapRenderer.drawSnowCap(
-                                    drawScope = this,
-                                    width = size.width,
-                                    height = size.height,
-                                    topLeftRadiusPx = (if (isFirst) concentricOuterDp else baseR).dp.toPx(),
-                                    topRightRadiusPx = (if (isLast) concentricOuterDp else baseR).dp.toPx(),
-                                    seed = id.hashCode(),
-                                    isDarkKey = palette.keyBackground.luminance() < 0.48f,
-                                )
-                            }
-                            drawContent()
-                        }
                         .pointerInput(id) {
                             val touchSlop = viewConfiguration.touchSlop
                             awaitEachGesture {
@@ -498,22 +482,6 @@ internal fun CompactTopBarButton(
                     Modifier.border(0.85.dp, rimBrush, shape)
                 } else Modifier
             )
-            .drawWithContent {
-                if (config.keySnowCapsEnabled) {
-                    val rPx = config.topBarCornerRadiusDp.dp.toPx()
-                    val tlPx = (topStartOverrideDp ?: config.topBarCornerRadiusDp).dp.toPx()
-                    KeySnowCapRenderer.drawSnowCap(
-                        drawScope = this,
-                        width = size.width,
-                        height = size.height,
-                        topLeftRadiusPx = tlPx,
-                        topRightRadiusPx = rPx,
-                        seed = 0x544F5042,
-                        isDarkKey = palette.keyBackground.luminance() < 0.48f,
-                    )
-                }
-                drawContent()
-            }
             .pointerInput(id) {
                 val touchSlop = viewConfiguration.touchSlop
                 awaitEachGesture {

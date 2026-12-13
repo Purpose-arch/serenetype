@@ -40,7 +40,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (project.findProperty("versionCodeOverride") as String?)?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("versionNameOverride") as String?) ?: "1.2.1"
+        versionName = (project.findProperty("versionNameOverride") as String?) ?: "1.3"
         resourceConfigurations += listOf("en", "ru")
         manifestPlaceholders["appLabel"] = "@string/app_name"
         ndk {

@@ -34,7 +34,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Path
@@ -52,7 +51,6 @@ import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.luminance
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
 import com.serenetype.keyboard.theme.SereneMotion
@@ -210,21 +208,6 @@ internal fun Sym123KeyCap(
                         Modifier.border(0.75.dp, rimBrush, shape)
                     } else Modifier
                 )
-                .drawWithContent {
-                    if (config.keySnowCapsEnabled) {
-                        val rPx = radius.toPx()
-                        KeySnowCapRenderer.drawSnowCap(
-                            drawScope = this,
-                            width = size.width,
-                            height = size.height,
-                            topLeftRadiusPx = rPx,
-                            topRightRadiusPx = rPx,
-                            seed = label.hashCode() xor 0x313233,
-                            isDarkKey = palette.keyBackground.luminance() < 0.48f,
-                        )
-                    }
-                    drawContent()
-                }
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)

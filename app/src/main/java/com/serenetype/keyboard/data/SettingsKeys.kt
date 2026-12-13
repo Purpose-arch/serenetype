@@ -187,7 +187,6 @@ internal object SettingsKeys {
     val SNOWFALL_LAYER = stringPreferencesKey("snowfall_layer")
     val SNOWFALL_DIRECTION = floatPreferencesKey("snowfall_direction")
     val SNOWFALL_SPEED = floatPreferencesKey("snowfall_speed")
-    val KEY_SNOW_CAPS_ENABLED = booleanPreferencesKey("key_snow_caps_enabled")
     val KEY_TAP_EFFECT_ENABLED = booleanPreferencesKey("key_tap_effect_enabled")
     val KEY_TAP_EFFECT_STYLE = stringPreferencesKey("key_tap_effect_style")
     val KEY_TAP_EFFECT_COLOR_MODE = stringPreferencesKey("key_tap_effect_color_mode")

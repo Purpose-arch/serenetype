@@ -42,12 +42,10 @@ import com.serenetype.keyboard.ime.KeyboardIcons
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
 import com.serenetype.keyboard.data.SnowLayerMode
-import com.serenetype.keyboard.ime.KeySnowCapRenderer
 import com.serenetype.keyboard.ime.KeyboardSnowfallCanvas
 import com.serenetype.keyboard.ime.SnowfallPlane
 import com.serenetype.keyboard.ime.rememberKeyboardSnowfallState
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.luminance
 import com.serenetype.keyboard.ime.drawKeyShadowOutline
@@ -173,23 +171,7 @@ internal fun KeyboardMiniPreview(
                                 .then(
                                     if (showBorder) Modifier.border(0.75.dp, palette.keyBorder, btnShape)
                                     else Modifier
-                                )
-                                .drawWithContent {
-                                    if (config.keySnowCapsEnabled) {
-                                        val tl = (if (idx == 0) miniConcentric else miniTopBase).dp.toPx()
-                                        val tr = (if (idx == previewBtns.lastIndex) miniConcentric else miniTopBase).dp.toPx()
-                                        KeySnowCapRenderer.drawSnowCap(
-                                            drawScope = this,
-                                            width = size.width,
-                                            height = size.height,
-                                            topLeftRadiusPx = tl,
-                                            topRightRadiusPx = tr,
-                                            seed = btnId.hashCode(),
-                                            isDarkKey = miniIsDark,
-                                        )
-                                    }
-                                    drawContent()
-                                },
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -239,21 +221,7 @@ internal fun KeyboardMiniPreview(
                                 if (showBorder) {
                                     Modifier.border(0.75.dp, palette.keyBorder, keyShape)
                                 } else Modifier
-                            )
-                            .drawWithContent {
-                                if (config.keySnowCapsEnabled) {
-                                    KeySnowCapRenderer.drawSnowCap(
-                                        drawScope = this,
-                                        width = size.width,
-                                        height = size.height,
-                                        topLeftRadiusPx = keyRadius.toPx(),
-                                        topRightRadiusPx = keyRadius.toPx(),
-                                        seed = k.hashCode(),
-                                        isDarkKey = miniIsDark,
-                                    )
-                                }
-                                drawContent()
-                            },
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(k, color = palette.keyText, fontSize = fontSize, fontFamily = fontFamily, maxLines = 1)
@@ -287,21 +255,7 @@ internal fun KeyboardMiniPreview(
                                 if (showBorder) {
                                     Modifier.border(0.75.dp, palette.keyBorder, keyShape)
                                 } else Modifier
-                            )
-                            .drawWithContent {
-                                if (config.keySnowCapsEnabled) {
-                                    KeySnowCapRenderer.drawSnowCap(
-                                        drawScope = this,
-                                        width = size.width,
-                                        height = size.height,
-                                        topLeftRadiusPx = keyRadius.toPx(),
-                                        topRightRadiusPx = keyRadius.toPx(),
-                                        seed = k.hashCode(),
-                                        isDarkKey = miniIsDark,
-                                    )
-                                }
-                                drawContent()
-                            },
+                            ),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(k, color = palette.keyText, fontSize = fontSize, fontFamily = fontFamily, maxLines = 1)
@@ -353,21 +307,7 @@ internal fun KeyboardMiniPreview(
                             if (showBorder) {
                                 Modifier.border(0.75.dp, palette.keyBorder, mini123Shape)
                             } else Modifier
-                        )
-                        .drawWithContent {
-                            if (config.keySnowCapsEnabled) {
-                                KeySnowCapRenderer.drawSnowCap(
-                                    drawScope = this,
-                                    width = size.width,
-                                    height = size.height,
-                                    topLeftRadiusPx = funcRadius.toPx(),
-                                    topRightRadiusPx = funcRadius.toPx(),
-                                    seed = 0x313233,
-                                    isDarkKey = miniIsDark,
-                                )
-                            }
-                            drawContent()
-                        },
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Text("123", color = palette.keyText, fontSize = 11.sp, fontWeight = FontWeight.Medium)
@@ -396,21 +336,7 @@ internal fun KeyboardMiniPreview(
                             if (showBorder) {
                                 Modifier.border(0.75.dp, palette.keyBorder, keyShape)
                             } else Modifier
-                        )
-                        .drawWithContent {
-                            if (config.keySnowCapsEnabled) {
-                                KeySnowCapRenderer.drawSnowCap(
-                                    drawScope = this,
-                                    width = size.width,
-                                    height = size.height,
-                                    topLeftRadiusPx = keyRadius.toPx(),
-                                    topRightRadiusPx = keyRadius.toPx(),
-                                    seed = 0x53504143,
-                                    isDarkKey = miniIsDark,
-                                )
-                            }
-                            drawContent()
-                        },
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     if (config.showSpacebarLabel) {
@@ -442,21 +368,7 @@ internal fun KeyboardMiniPreview(
                             if (showBorder) {
                                 Modifier.border(0.75.dp, palette.keyBorder, miniEnterShape)
                             } else Modifier
-                        )
-                        .drawWithContent {
-                            if (config.keySnowCapsEnabled) {
-                                KeySnowCapRenderer.drawSnowCap(
-                                    drawScope = this,
-                                    width = size.width,
-                                    height = size.height,
-                                    topLeftRadiusPx = funcRadius.toPx(),
-                                    topRightRadiusPx = funcRadius.toPx(),
-                                    seed = 0x454E5452,
-                                    isDarkKey = miniIsDark,
-                                )
-                            }
-                            drawContent()
-                        },
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(

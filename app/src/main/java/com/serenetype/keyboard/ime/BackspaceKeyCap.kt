@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -42,7 +41,6 @@ import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.luminance
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
 import com.serenetype.keyboard.theme.SereneMotion
@@ -190,21 +188,6 @@ internal fun BackspaceKeyCap(
                         Modifier.border(0.75.dp, rimBrush, shape)
                     } else Modifier
                 )
-                .drawWithContent {
-                    if (config.keySnowCapsEnabled) {
-                        val rPx = radius.toPx()
-                        KeySnowCapRenderer.drawSnowCap(
-                            drawScope = this,
-                            width = size.width,
-                            height = size.height,
-                            topLeftRadiusPx = rPx,
-                            topRightRadiusPx = rPx,
-                            seed = 0x4241434B,
-                            isDarkKey = palette.keyBackground.luminance() < 0.48f,
-                        )
-                    }
-                    drawContent()
-                }
                 .pointerInput(Unit) {
                     val touchSlop = viewConfiguration.touchSlop
                     awaitEachGesture {

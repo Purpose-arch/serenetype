@@ -589,6 +589,9 @@ internal fun KeyboardTapEffectCanvas(
             prismRings = Array(12) { idx -> ringBrush(prismColors[idx]) },
             prismGlows = Array(12) { idx -> glowBrush(prismColors[idx]) },
             prismColors = prismColors,
+            accentCore = lerp(accentBase, Color.White, 0.45f),
+            iceCore = lerp(iceColor, Color.White, 0.45f),
+            prismCores = Array(12) { idx -> lerp(prismColors[idx], Color.White, 0.45f) },
         )
     }
 
@@ -748,6 +751,11 @@ internal fun KeyboardTapEffectCanvas(
                             KeyTapEffectColorMode.ICE -> Color(0xFF9AD8FF)
                             KeyTapEffectColorMode.PRISM -> brushCache.prismColors[prismIdx]
                         }
+                        val fixedCoreColor = when (colorMode) {
+                            KeyTapEffectColorMode.ACCENT -> brushCache.accentCore
+                            KeyTapEffectColorMode.ICE -> brushCache.iceCore
+                            KeyTapEffectColorMode.PRISM -> Color.White
+                        }
                         for (k in p.sparks.indices) {
                             val sp = p.sparks[k]
                             val localT = (t / sp.lifeRatio).coerceIn(0f, 1f)
@@ -768,7 +776,11 @@ internal fun KeyboardTapEffectCanvas(
                             } else {
                                 baseColor
                             }
-                            val coreColor = lerp(pColor, Color.White, 0.45f)
+                            val coreColor = if (colorMode == KeyTapEffectColorMode.PRISM) {
+                                brushCache.prismCores[(prismIdx + k) % 12]
+                            } else {
+                                fixedCoreColor
+                            }
                             val shrink = (1f - localT * 0.45f) * sp.sizeMul
                             drawLine(
                                 color = pColor.copy(alpha = haloAlpha),
@@ -809,4 +821,7 @@ private class TapEffectBrushCache(
     val prismRings: Array<Brush>,
     val prismGlows: Array<Brush>,
     val prismColors: Array<Color>,
+    val accentCore: Color,
+    val iceCore: Color,
+    val prismCores: Array<Color>,
 )

@@ -27,7 +27,6 @@ import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.data.SnowLayerMode
-import com.serenetype.keyboard.data.keySnowCapsTitle
 import com.serenetype.keyboard.data.snowDirectionLabel
 import com.serenetype.keyboard.data.snowDirectionLeft
 import com.serenetype.keyboard.data.snowDirectionRight
@@ -61,10 +60,7 @@ internal fun WinterSnowSettingsSection(
         mutableFloatStateOf(config.snowfallSpeed)
     }
 
-    val summaryText = buildList {
-        if (config.snowfallEnabled) add(s.snowfallTitle())
-        if (config.keySnowCapsEnabled) add(s.keySnowCapsTitle())
-    }.ifEmpty { listOf(s.statusOffLabel()) }.joinToString(" · ")
+    val summaryText = if (config.snowfallEnabled) s.snowfallTitle() else s.statusOffLabel()
 
     ExpandableGlassSection(
         title = s.winterSnowTitle(),
@@ -72,7 +68,7 @@ internal fun WinterSnowSettingsSection(
         expanded = expanded,
         onToggle = { expanded = !expanded },
     ) {
-        val rowCount = if (config.snowfallEnabled) 3 else 2
+        val rowCount = if (config.snowfallEnabled) 2 else 1
 
         ExpressiveSwitchRow(
             title = s.snowfallTitle(),
@@ -148,14 +144,5 @@ internal fun WinterSnowSettingsSection(
                 }
             }
         }
-
-        ExpressiveSwitchRow(
-            title = s.keySnowCapsTitle(),
-            checked = config.keySnowCapsEnabled,
-            shape = expressiveShape(if (config.snowfallEnabled) 2 else 1, rowCount),
-            onCheckedChange = { enabled ->
-                scope.launch { repository.setBool("keySnowCapsEnabled", enabled) }
-            },
-        )
     }
 }

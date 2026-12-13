@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/Purpose-arch/serenetype)](https://github.com/Purpose-arch/serenetype/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Lightweight multilingual Android keyboard written in Kotlin and Jetpack Compose, engineered to stay **under 2 MB** for the online release APK. Supports Android 8.0+ (API 26–35) with full **EN / RU / UK** UI and typing support.
+Lightweight multilingual Android keyboard written in Kotlin and Jetpack Compose, engineered to stay **~3 MB** for the online release APK. Supports Android 8.0+ (API 26–35) with full **EN / RU / UK** UI and typing support.
 
 ## Download
 
@@ -23,7 +23,7 @@ Both flavors use separate application IDs so you can keep them installed side by
 | `INTERNET` permission | Yes (downloads optional assets) | Removed from manifest |
 | Extended dictionaries | Downloaded on demand | Bundled in APK |
 | Apple Color Emoji font | Downloaded on demand | Bundled in APK |
-| Release APK footprint | **< 2 MB** (~1.6 MB) | Larger (includes bundled assets) |
+| Release APK footprint | **~3 MB** (includes voice lib) | Larger (includes bundled assets) |
 
 ## Features
 
@@ -118,8 +118,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs unit tests, builds both APKs, g
 
 ## FAQ & Troubleshooting
 
-- **Why is the online APK under 2 MB?**
-  SereneType uses R8 full-mode shrinking, zero heavy native/ML libraries, Canvas-drawn key grids, and on-demand downloads for extended `.sdict` dictionaries and the Apple Color Emoji font.
+- **Why is the online APK ~3 MB?**
+  SereneType uses R8 full-mode shrinking, Canvas-drawn key grids, and on-demand downloads for ONNX Runtime, extended `.sdict` dictionaries, and the Apple Color Emoji font, while bundling only the compact native Whisper voice library.
 - **Does it work before unlocking the phone (DirectBoot)?**
   Yes. Preferences (`DirectBootDataStoreHolder`), clipboard dismissed state, and touch-bias calibration all use `deviceProtectedStorage` so the keyboard works on lock-screen inputs.
 - **System back gesture triggers when swiping clipboard cards or emoji pages**

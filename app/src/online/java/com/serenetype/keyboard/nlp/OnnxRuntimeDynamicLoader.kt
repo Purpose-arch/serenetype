@@ -15,7 +15,7 @@ import java.util.zip.ZipInputStream
 
 /**
  * Dynamically downloads and loads `libonnxruntime.so` + `libonnxruntime4j_jni.so`
- * for the `online` flavor so the base APK stays <= 2 MB while still supporting
+ * for the `online` flavor so the base APK stays ~3 MB while still supporting
  * full `SereneLM-Next` and `serene_glide_pro.onnx` inference on demand.
  */
 object OnnxRuntimeDynamicLoader {

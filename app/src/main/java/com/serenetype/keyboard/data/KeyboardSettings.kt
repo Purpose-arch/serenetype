@@ -249,7 +249,6 @@ class SettingsRepository(private val context: Context) {
             "bottomStripEnabled" -> prefs[SettingsKeys.BOTTOM_STRIP_ENABLED] = value
             "bottomSideButtonsEnabled" -> prefs[SettingsKeys.BOTTOM_SIDE_BUTTONS_ENABLED] = value
             "snowfallEnabled" -> prefs[SettingsKeys.SNOWFALL_ENABLED] = value
-            "keySnowCapsEnabled" -> prefs[SettingsKeys.KEY_SNOW_CAPS_ENABLED] = value
         }
     }
 

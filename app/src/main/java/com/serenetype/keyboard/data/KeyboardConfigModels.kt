@@ -501,7 +501,6 @@ data class KeyboardConfig(
     val snowfallLayer: SnowLayerMode = SnowLayerMode.BOTH,
     val snowfallDirectionDeg: Float = 12f,
     val snowfallSpeed: Float = 1.0f,
-    val keySnowCapsEnabled: Boolean = false,
     val keyTapEffectEnabled: Boolean = false,
     val keyTapEffectStyle: KeyTapEffectStyle = KeyTapEffectStyle.RIPPLE,
     val keyTapEffectColorMode: KeyTapEffectColorMode = KeyTapEffectColorMode.ACCENT,

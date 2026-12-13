@@ -30,7 +30,6 @@ class KeyboardSettingsTest {
     fun `snow settings default off and SnowLayerMode resolves cleanly`() {
         val cfg = KeyboardConfig()
         assertFalse(cfg.snowfallEnabled)
-        assertFalse(cfg.keySnowCapsEnabled)
         assertEquals(SnowLayerMode.BOTH, cfg.snowfallLayer)
         assertEquals(12f, cfg.snowfallDirectionDeg)
         assertEquals(1.0f, cfg.snowfallSpeed)

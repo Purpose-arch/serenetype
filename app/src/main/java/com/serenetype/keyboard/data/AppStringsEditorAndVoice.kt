@@ -360,16 +360,6 @@ internal fun AppStrings.snowSpeedLabel(): String = pick(
     "скорость"
 )
 
-internal fun AppStrings.keySnowCapsTitle(): String = pick(
-    "snow on keys",
-    "снег на клавишах"
-)
-
-internal fun AppStrings.keySnowCapsSub(): String = pick(
-    "sculpted snow caps on every key",
-    "объёмные снежные шапочки на всех кнопках"
-)
-
 internal fun AppStrings.bottomSideButtonsTitle(): String = pick(
     "bottom side buttons",
     "нижние боковые кнопки",

@@ -26,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -43,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.luminance
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
 import com.serenetype.keyboard.theme.SereneMotion
@@ -175,24 +173,6 @@ internal fun FuncKeyCap(
                         Modifier.border(0.75.dp, rimBrush, shape)
                     } else Modifier
                 )
-                .drawWithContent {
-                    if (config.keySnowCapsEnabled) {
-                        val rPx = radius.toPx()
-                        val seed = (if (isActive) 131 else 37) +
-                            ((bottomStartOverrideDp ?: 0f).toBits() * 17) +
-                            ((bottomEndOverrideDp ?: 0f).toBits() * 31)
-                        KeySnowCapRenderer.drawSnowCap(
-                            drawScope = this,
-                            width = size.width,
-                            height = size.height,
-                            topLeftRadiusPx = rPx,
-                            topRightRadiusPx = rPx,
-                            seed = seed,
-                            isDarkKey = palette.keyBackground.luminance() < 0.48f,
-                        )
-                    }
-                    drawContent()
-                }
                 .pointerInput(onLongClick != null, commitOnRelease) {
                     if (onLongClick == null) {
                         if (!commitOnRelease) {

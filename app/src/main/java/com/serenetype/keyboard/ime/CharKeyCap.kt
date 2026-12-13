@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.luminance
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
 import com.serenetype.keyboard.theme.SereneMotion
@@ -260,17 +259,6 @@ internal fun CharKeyCap(
                                         style = borderStroke
                                     )
                                 }
-                            }
-                            if (config.keySnowCapsEnabled) {
-                                KeySnowCapRenderer.drawSnowCap(
-                                    drawScope = this,
-                                    width = size.width,
-                                    height = size.height,
-                                    topLeftRadiusPx = radiusPx,
-                                    topRightRadiusPx = radiusPx,
-                                    seed = label.hashCode(),
-                                    isDarkKey = palette.keyBackground.luminance() < 0.48f,
-                                )
                             }
                         }
                     } else Modifier

@@ -61,7 +61,7 @@ internal fun PluginsSettingsScreen(
                     val tierLabel = when (BuildConfig.BUILD_TIER) {
                         "offline_full" -> "offline full (all bundled)"
                         "offline_lite" -> "offline lite (base languages + glide)"
-                        else -> "online (< 2 MB core + plugins)"
+                        else -> "online (~3 MB core + plugins)"
                     }
                     Text(
                         text = "build: $tierLabel",

@@ -154,19 +154,6 @@ internal fun Modifier.unifiedGridCanvas(
                     style = gridBorderStroke
                 )
             }
-            if (config.keySnowCapsEnabled) {
-                KeySnowCapRenderer.drawSnowCap(
-                    drawScope = this,
-                    left = left,
-                    top = top,
-                    width = sz.width,
-                    height = sz.height,
-                    topLeftRadiusPx = cornerPx,
-                    topRightRadiusPx = cornerPx,
-                    seed = keyId.hashCode(),
-                    isDarkKey = glassIsDark,
-                )
-            }
             val layouts = labelLayouts[keyId]
             if (layouts != null) {
                 val mainLayout = layouts.first
@@ -176,7 +163,7 @@ internal fun Modifier.unifiedGridCanvas(
                 val hintLayout = layouts.second
                 if (hintLayout != null) {
                     val hx = left + sz.width - hintLayout.size.width - 3.5f * densityPx
-                    val hy = top + (if (config.keySnowCapsEnabled) 5.5f else 2.0f) * densityPx
+                    val hy = top + 2.0f * densityPx
                     drawText(hintLayout, topLeft = Offset(hx, hy))
                 }
             }
@@ -240,19 +227,6 @@ internal fun Modifier.unifiedGridCanvas(
                     )
                 }
             }
-            if (config.keySnowCapsEnabled) {
-                KeySnowCapRenderer.drawSnowCap(
-                    drawScope = this,
-                    left = left,
-                    top = top,
-                    width = sz.width,
-                    height = sz.height,
-                    topLeftRadiusPx = cornerPx,
-                    topRightRadiusPx = cornerPx,
-                    seed = e.key.hashCode(),
-                    isDarkKey = glassIsDark,
-                )
-            }
             val layouts = labelLayouts[e.key]
             if (layouts != null) {
                 val mainLayout = layouts.first
@@ -262,7 +236,7 @@ internal fun Modifier.unifiedGridCanvas(
                 val hintLayout = layouts.second
                 if (hintLayout != null) {
                     val hx = left + sz.width - hintLayout.size.width - 3.5f * densityPx
-                    val hy = top + (if (config.keySnowCapsEnabled) 5.5f else 2.0f) * densityPx
+                    val hy = top + 2.0f * densityPx
                     drawText(hintLayout, topLeft = Offset(hx, hy))
                 }
             }
