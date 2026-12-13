@@ -390,6 +390,17 @@ internal fun FloatingKeyboardContainer(
                     .matchParentSize()
                     .then(if (backdropState != null) Modifier.liquidGlassBackdropSource(backdropState) else Modifier)
             ) {
+                val tapWaveMod = rememberTapWaveBackdropModifier(
+                    enabled = config.keyTapEffectEnabled &&
+                        config.animPreset != AnimationPreset.OFF &&
+                        (config.keyTapEffectOnBackdrop || config.keyTapEffectStyle == KeyTapEffectStyle.RIPPLE || config.keyTapEffectStyle == KeyTapEffectStyle.LIQUID),
+                    size = cardSizePx,
+                    cardRootOriginProvider = { cardRootOrigin },
+                    controller = tapEffectController,
+                    config = config,
+                    palette = palette,
+                    isDark = cardIsDark,
+                )
                 Box(
                     modifier = Modifier
                         .matchParentSize()
@@ -402,7 +413,9 @@ internal fun FloatingKeyboardContainer(
                         palette = palette,
                         smoothVideoLoop = config.smoothVideoLoop,
                         onLightSample = onBackdropLightSample,
-                        modifier = Modifier.matchParentSize()
+                        modifier = Modifier
+                            .matchParentSize()
+                            .then(tapWaveMod)
                     )
                     if (config.cardBackdropDimAlpha > 0.01f) {
                         Box(
@@ -576,7 +589,9 @@ internal fun FloatingKeyboardContainer(
                 config = config,
                 palette = palette,
                 isBackdropLayer = false,
-                modifier = Modifier.matchParentSize(),
+                modifier = Modifier
+                    .matchParentSize()
+                    .then(if (cardRadiusDp > 0f) Modifier.clip(cardShape) else Modifier),
             )
         }
 

@@ -180,6 +180,12 @@ internal fun Sym123KeyCap(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .keyTapWaveReaction(
+                    shape = shape,
+                    config = config,
+                    palette = palette,
+                    keyCenterProvider = { keyRootCenter },
+                )
                 .drawBehind {
                     val outline = shape.createOutline(size, layoutDirection, this)
                     if (config.showKeyShadow) {

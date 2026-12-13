@@ -180,9 +180,25 @@ internal fun CharKeyCap(
                 } else Modifier
             )
     ) {
+        val waveShape = asymmetricShape ?: remember(radius) { RoundedCornerShape(radius) }
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(
+                    if (!externalTouchEnabled) {
+                        Modifier.keyTapWaveReaction(
+                            shape = waveShape,
+                            config = config,
+                            palette = palette,
+                            keyCenterProvider = {
+                                Offset(
+                                    keyRootOrigin.x + keySizePx.width * 0.5f,
+                                    keyRootOrigin.y + keySizePx.height * 0.5f,
+                                )
+                            },
+                        )
+                    } else Modifier
+                )
                 .then(
                     if (!externalTouchEnabled) {
                         Modifier.drawBehind {

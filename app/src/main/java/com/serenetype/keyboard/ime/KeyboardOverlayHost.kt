@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.zIndex
@@ -186,13 +188,19 @@ private fun BottomSideIconButton(
         else -> Modifier
     }
 
+    val tapEffectController = LocalKeyTapEffectController.current
+    var btnRootCenter by remember { mutableStateOf(Offset.Zero) }
     Box(
         modifier = Modifier
             .size(width = 48.dp, height = 40.dp)
+            .onPlaced { btnRootCenter = it.boundsInRoot().center }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    tapEffectController?.emitTap(btnRootCenter.x, btnRootCenter.y)
+                    onClick()
+                }
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -213,6 +221,12 @@ private fun BottomSideIconButton(
             modifier = Modifier
                 .size(width = 42.dp, height = 32.dp)
                 .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+                .keyTapWaveReaction(
+                    shape = CircleShape,
+                    config = config,
+                    palette = palette,
+                    keyCenterProvider = { btnRootCenter },
+                )
                 .clip(CircleShape)
                 .background(pillBackground)
                 .then(rimModifier),

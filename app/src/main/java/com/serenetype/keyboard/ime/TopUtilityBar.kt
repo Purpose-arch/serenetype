@@ -53,6 +53,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.AnimationPreset
@@ -190,15 +192,24 @@ internal fun TopUtilityBar(
             val sheenBrush = remember(palette.keyInnerHighlight, palette.glassBottomCaustic) {
                 buildLiquidGlassSheenBrush(palette)
             }
+            val tapEffectController = LocalKeyTapEffectController.current
+            var btnRootCenter by remember { mutableStateOf(Offset.Zero) }
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .onPlaced { btnRootCenter = it.boundsInRoot().center }
                     .graphicsLayer { scaleX = scale; scaleY = scale }
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .keyTapWaveReaction(
+                            shape = shape,
+                            config = config,
+                            palette = palette,
+                            keyCenterProvider = { btnRootCenter },
+                        )
                         .drawBehind {
                             val outline = shape.createOutline(size, layoutDirection, this)
                             if (config.showKeyShadow) {
@@ -255,6 +266,7 @@ internal fun TopUtilityBar(
                                     return@awaitEachGesture
                                 }
                                 pressed = true
+                                tapEffectController?.emitTap(btnRootCenter.x, btnRootCenter.y)
                                 var cancelled = false
                                 var upInside = false
                                 try {
@@ -442,10 +454,19 @@ internal fun CompactTopBarButton(
     val latestCanTrigger by rememberUpdatedState(canTriggerAction)
     val shadowOffsetPx = with(LocalDensity.current) { 1.5.dp.toPx() }
     val shadowScratchPath = remember { Path() }
+    val tapEffectController = LocalKeyTapEffectController.current
+    var btnRootCenter by remember { mutableStateOf(Offset.Zero) }
     Box(
         modifier = Modifier
             .size(34.dp)
+            .onPlaced { btnRootCenter = it.boundsInRoot().center }
             .graphicsLayer { scaleX = scale; scaleY = scale }
+            .keyTapWaveReaction(
+                shape = shape,
+                config = config,
+                palette = palette,
+                keyCenterProvider = { btnRootCenter },
+            )
             .drawBehind {
                 val outline = shape.createOutline(size, layoutDirection, this)
                 val bgColor = bgState.value
@@ -495,6 +516,7 @@ internal fun CompactTopBarButton(
                         return@awaitEachGesture
                     }
                     pressed = true
+                    tapEffectController?.emitTap(btnRootCenter.x, btnRootCenter.y)
                     var cancelled = false
                     var upInside = false
                     try {

@@ -136,6 +136,12 @@ internal fun FuncKeyCap(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .keyTapWaveReaction(
+                    shape = shape,
+                    config = config,
+                    palette = palette,
+                    keyCenterProvider = { keyRootCenter },
+                )
                 .drawBehind {
                     val outline = shape.createOutline(size, layoutDirection, this)
                     val bgColor = bgState.value

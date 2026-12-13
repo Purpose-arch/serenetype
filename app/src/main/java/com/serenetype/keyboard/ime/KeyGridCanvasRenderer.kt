@@ -59,6 +59,10 @@ internal fun Modifier.unifiedGridCanvas(
     isGlidingProvider: () -> Boolean,
     glidePoints: List<Offset>,
     glideTrailPath: Path,
+    tapEffectController: KeyTapEffectController? = null,
+    densityPx: Float = 1f,
+    waveSample: WaveReactionSample = WaveReactionSample(),
+    waveBorderStroke: Stroke = Stroke(width = 1.2f * densityPx),
 ): Modifier = this
     .drawBehind {
         keyDetector.boundsVersion
@@ -254,6 +258,62 @@ internal fun Modifier.unifiedGridCanvas(
     }
     .drawWithContent {
         drawContent()
+        if (tapEffectController != null &&
+            config.keyTapEffectEnabled &&
+            config.animPreset != com.serenetype.keyboard.data.AnimationPreset.OFF &&
+            tapEffectController.hasActivePulses
+        ) {
+            tapEffectController.frameTick
+            val entries = keyDetector.getDrawEntries()
+            val originX = gridRootOriginProvider().x
+            val originY = gridRootOriginProvider().y
+            val intensity = config.keyTapEffectIntensity.coerceIn(0.25f, 1.0f)
+            val cr = gridCornerRad
+            for (i in entries.indices) {
+                val rect = entries[i].rect
+                tapEffectController.sampleWaveAt(
+                    rootX = rect.center.x,
+                    rootY = rect.center.y,
+                    density = densityPx,
+                    style = config.keyTapEffectStyle,
+                    out = waveSample,
+                )
+                val c = waveSample.crest.coerceAtMost(1f)
+                val g = waveSample.glow.coerceAtMost(1f)
+                if (c <= 0.01f && g <= 0.01f) continue
+
+                val left = rect.left - originX
+                val top = rect.top - originY
+                val w = rect.width
+                val h = rect.height
+                val hw = w * 0.5f
+                val hh = h * 0.5f
+                val tint = resolveTapEffectColor(config.keyTapEffectColorMode, palette.accent, waveSample.colorSeed)
+                val sheenAlpha = ((c * 0.24f + g * 0.14f) * intensity).coerceIn(0f, 0.42f)
+                val leadColor = if (glassIsDark) Color.White else tint
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        0.0f to tint.copy(alpha = sheenAlpha * 0.85f),
+                        0.45f to leadColor.copy(alpha = sheenAlpha * 0.45f),
+                        1.0f to Color.Transparent,
+                        start = Offset(left + hw - waveSample.dirX * hw, top + hh - waveSample.dirY * hh),
+                        end = Offset(left + hw + waveSample.dirX * hw, top + hh + waveSample.dirY * hh),
+                    ),
+                    topLeft = Offset(left, top),
+                    size = Size(w, h),
+                    cornerRadius = cr,
+                )
+                if (c > 0.04f) {
+                    drawRoundRect(
+                        color = leadColor.copy(alpha = (c * 0.38f * intensity).coerceIn(0f, 0.50f)),
+                        topLeft = Offset(left, top),
+                        size = Size(w, h),
+                        cornerRadius = cr,
+                        style = waveBorderStroke,
+                    )
+                }
+            }
+        }
         if (glideTrailVersionProvider() >= 0) {
             with(glideTrailController) {
                 drawTrail(

@@ -266,6 +266,8 @@ internal fun KeyRowsGrid(
     val borderWidthPx = remember(density) { with(density) { 0.75.dp.toPx() } }
     val gridCornerRad = remember(cornerPx) { CornerRadius(cornerPx, cornerPx) }
     val gridBorderStroke = remember(borderWidthPx) { Stroke(width = borderWidthPx) }
+    val waveSample = remember { WaveReactionSample() }
+    val waveBorderStroke = remember(density) { Stroke(width = with(density) { 1.05.dp.toPx() }) }
 
     fun commitPointerKey(p: ActivePointer, rootPos: Offset) {
         if (p.committed || p.altsTriggered) return
@@ -329,6 +331,10 @@ internal fun KeyRowsGrid(
                             isGlidingProvider = { gridState.isGliding },
                             glidePoints = glidePoints,
                             glideTrailPath = glideTrailPath,
+                            tapEffectController = tapEffectController,
+                            densityPx = density.density,
+                            waveSample = waveSample,
+                            waveBorderStroke = waveBorderStroke,
                         )
                 } else Modifier
             )
