@@ -176,6 +176,7 @@ private fun SereneSettingsApp(
         config.activeCustomThemeId,
         config.customThemes,
         config.glassSpecularRim,
+        config.keyOpacity,
         isDark,
     ) {
         KeyboardThemeEngine.resolve(context, config, isDark)

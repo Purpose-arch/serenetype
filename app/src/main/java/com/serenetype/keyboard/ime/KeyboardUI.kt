@@ -654,7 +654,13 @@ fun KeyboardUI(
                 quickSymOverlayBounds = quickSymOverlayBounds,
                 quickSymAnchorX = quickSymAnchorX,
                 onQuickSymBoundsChange = { quickSymOverlayBounds = it },
-                bottomClearanceDp = (if (isFloating) cardBottomPadDp + FLOATING_HANDLE_HEIGHT_DP + floatingBottomRestDp + dragOffsetYDp.coerceAtLeast(0f) else if (!showBottomStrip && showBottomSideButtons) maxOf(config.bottomPaddingDp, navBottomDp.value + BOTTOM_SIDE_BUTTONS_BOTTOM_EXTRA_DP) + BOTTOM_SIDE_BUTTONS_BAR_HEIGHT_DP + cardBottomPadDp else effectiveBottomDp.value) + effectiveConfig.keyHeightDp + effectiveConfig.verticalGapDp + 8f,
+                bottomClearanceDp = (when {
+                    isFloating -> cardBottomPadDp + FLOATING_HANDLE_HEIGHT_DP + floatingBottomRestDp + dragOffsetYDp.coerceAtLeast(0f)
+                    !showBottomStrip && showBottomSideButtons -> maxOf(config.bottomPaddingDp, navBottomDp.value + BOTTOM_SIDE_BUTTONS_BOTTOM_EXTRA_DP) + BOTTOM_SIDE_BUTTONS_BAR_HEIGHT_DP + cardBottomPadDp
+                    showBottomStrip && showBottomSideButtons -> maxOf(effectiveBottomDp.value, BOTTOM_SIDE_BUTTONS_BAR_HEIGHT_DP) + cardBottomPadDp
+                    showBottomStrip -> effectiveBottomDp.value + cardBottomPadDp
+                    else -> effectiveBottomDp.value
+                }) + effectiveConfig.keyHeightDp + effectiveConfig.verticalGapDp + 8f,
             )
         }
     }

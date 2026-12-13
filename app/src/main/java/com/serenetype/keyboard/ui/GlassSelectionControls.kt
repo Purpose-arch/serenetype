@@ -295,7 +295,9 @@ fun <T> LiquidGlassSegmentedRow(
     val isDark = isSystemInDarkTheme()
 
     val count = items.size
-    val selectedIdx = items.indexOf(selectedItem).coerceIn(0, count - 1)
+    val rawSelectedIdx = if (selectedItem != null) items.indexOf(selectedItem) else -1
+    val hasSelection = rawSelectedIdx >= 0
+    val selectedIdx = if (hasSelection) rawSelectedIdx else 0
     var trackWidthPx by remember { mutableIntStateOf(0) }
     var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(selectedIdx.toFloat()) }
@@ -439,7 +441,7 @@ fun <T> LiquidGlassSegmentedRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEachIndexed { idx, item ->
-                val isCurrent = idx == activeIdxFloat
+                val isCurrent = if (isDragging) idx == activeIdxFloat else (hasSelection && idx == selectedIdx)
                 val textColor by animateColorAsState(
                     targetValue = if (isCurrent) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     animationSpec = tween(140),
@@ -464,7 +466,7 @@ fun <T> LiquidGlassSegmentedRow(
             }
         }
 
-        if (trackWidthPx > 0) {
+        if (trackWidthPx > 0 && (hasSelection || isDragging)) {
             val pillWidthDp = with(density) { segWidthPx.toDp() }
             val lensTint = if (isDragging || abs(segVelocity) > 0.08f) {
                 if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.10f)

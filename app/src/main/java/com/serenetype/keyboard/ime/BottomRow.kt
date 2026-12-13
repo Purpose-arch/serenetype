@@ -120,6 +120,7 @@ internal fun KeyboardBottomRow(
                             selectedIdx = quickSymSelectedIdx,
                             overlayBounds = quickSymOverlayBounds,
                             bottomStartOverrideDp = if (isFirst) concentricBottomStartDp else null,
+                            bottomEndOverrideDp = if (isLast) concentricBottomEndDp else null,
                             onShowOverlayChange = onShowQuickSymOverlayChange,
                             onSelectedIdxChange = onQuickSymSelectedIdxChange,
                             onAnchorXChange = onQuickSymAnchorXChange,
@@ -367,6 +368,7 @@ internal fun KeyboardBottomRow(
                             palette = palette,
                             isActive = true,
                             activeColor = palette.enterBackground,
+                            bottomStartOverrideDp = if (isFirst) concentricBottomStartDp else null,
                             bottomEndOverrideDp = if (isLast) concentricBottomEndDp else null,
                             onClick = onEnter
                         ) {

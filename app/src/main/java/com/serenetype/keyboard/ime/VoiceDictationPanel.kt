@@ -222,7 +222,6 @@ internal fun Ios15VoiceOverlay(
         modifier = Modifier
             .fillMaxWidth()
             .height(heightDp)
-            .background(palette.trayBackground, RoundedCornerShape(16.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally

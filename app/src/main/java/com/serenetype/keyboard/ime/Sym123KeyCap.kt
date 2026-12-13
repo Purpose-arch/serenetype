@@ -73,6 +73,7 @@ internal fun Sym123KeyCap(
     selectedIdx: Int,
     overlayBounds: Rect?,
     bottomStartOverrideDp: Float? = null,
+    bottomEndOverrideDp: Float? = null,
     onShowOverlayChange: (Boolean) -> Unit,
     onSelectedIdxChange: (Int) -> Unit,
     onAnchorXChange: (Float) -> Unit,
@@ -83,8 +84,9 @@ internal fun Sym123KeyCap(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val bs = (bottomStartOverrideDp ?: radius.value).dp
-    val shape = remember(radius, bs) {
-        RoundedCornerShape(topStart = radius, topEnd = radius, bottomStart = bs, bottomEnd = radius)
+    val be = (bottomEndOverrideDp ?: radius.value).dp
+    val shape = remember(radius, bs, be) {
+        RoundedCornerShape(topStart = radius, topEnd = radius, bottomStart = bs, bottomEnd = be)
     }
 
     val latestShowOverlay by rememberUpdatedState(showOverlay)

@@ -60,8 +60,11 @@ internal fun KeyboardMiniPreview(
     val hGap = (config.horizontalGapDp * 0.85f).dp
     val vGap = (config.verticalGapDp * 0.85f).dp
     val fontSize = (config.keyTextSizeSp * 0.62f).sp
-    val topRadius = if (config.topCornerRadiusDp > 0f) (config.topCornerRadiusDp * 0.85f).dp else SereneTokens.RadiusOuter
-    val bottomPreviewRadius = if (config.floatingModeEnabled) topRadius else SereneTokens.RadiusOuter
+    val topRadius = if (config.topCornerRadiusDp > 0f) (config.topCornerRadiusDp * 0.85f).dp else 0.dp
+    val showMiniBottomSideButtons = !config.floatingModeEnabled && config.bottomSideButtonsEnabled &&
+        (config.bottomLeftButtonAction != BottomSideButtonAction.OFF || config.bottomRightButtonAction != BottomSideButtonAction.OFF)
+    val showMiniBottomStrip = !config.floatingModeEnabled && config.bottomStripEnabled
+    val bottomPreviewRadius = if (config.floatingModeEnabled || showMiniBottomStrip) topRadius else 0.dp
     val previewShape = RoundedCornerShape(
         topStart = topRadius,
         topEnd = topRadius,
@@ -288,6 +291,23 @@ internal fun KeyboardMiniPreview(
                     }
                 }
             }
+            val miniBottomConcentric = if (showMiniBottomStrip && !showMiniBottomSideButtons && bottomPreviewRadius > 0.dp) {
+                (bottomPreviewRadius.value - miniPad).coerceAtLeast(funcRadius.value).dp
+            } else {
+                funcRadius
+            }
+            val mini123Shape = RoundedCornerShape(
+                topStart = funcRadius,
+                topEnd = funcRadius,
+                bottomStart = miniBottomConcentric,
+                bottomEnd = funcRadius,
+            )
+            val miniEnterShape = RoundedCornerShape(
+                topStart = funcRadius,
+                topEnd = funcRadius,
+                bottomStart = funcRadius,
+                bottomEnd = miniBottomConcentric,
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(hGap)
@@ -296,8 +316,21 @@ internal fun KeyboardMiniPreview(
                     modifier = Modifier
                         .weight(1.4f)
                         .height(30.dp)
-                        .clip(RoundedCornerShape(funcRadius))
+                        .then(
+                            if (config.showKeyShadow) {
+                                Modifier
+                                    .offset(y = 1.5.dp)
+                                    .background(palette.keyShadow, mini123Shape)
+                                    .offset(y = (-1.5).dp)
+                            } else Modifier
+                        )
+                        .clip(mini123Shape)
                         .background(funcBg)
+                        .then(
+                            if (showBorder) {
+                                Modifier.border(0.75.dp, palette.keyBorder, mini123Shape)
+                            } else Modifier
+                        )
                         .drawWithContent {
                             if (config.keySnowCapsEnabled) {
                                 KeySnowCapRenderer.drawSnowCap(
@@ -320,6 +353,14 @@ internal fun KeyboardMiniPreview(
                     modifier = Modifier
                         .weight(4.3f)
                         .height(30.dp)
+                        .then(
+                            if (config.showKeyShadow) {
+                                Modifier
+                                    .offset(y = 1.5.dp)
+                                    .background(palette.keyShadow, RoundedCornerShape(keyRadius))
+                                    .offset(y = (-1.5).dp)
+                            } else Modifier
+                        )
                         .clip(RoundedCornerShape(keyRadius))
                         .background(keyBg)
                         .then(
@@ -352,8 +393,21 @@ internal fun KeyboardMiniPreview(
                     modifier = Modifier
                         .weight(1.65f)
                         .height(30.dp)
-                        .clip(RoundedCornerShape(funcRadius))
+                        .then(
+                            if (config.showKeyShadow) {
+                                Modifier
+                                    .offset(y = 1.5.dp)
+                                    .background(palette.keyShadow, miniEnterShape)
+                                    .offset(y = (-1.5).dp)
+                            } else Modifier
+                        )
+                        .clip(miniEnterShape)
                         .background(accentBg)
+                        .then(
+                            if (showBorder) {
+                                Modifier.border(0.75.dp, palette.keyBorder, miniEnterShape)
+                            } else Modifier
+                        )
                         .drawWithContent {
                             if (config.keySnowCapsEnabled) {
                                 KeySnowCapRenderer.drawSnowCap(
