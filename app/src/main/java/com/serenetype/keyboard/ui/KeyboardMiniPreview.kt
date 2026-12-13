@@ -384,31 +384,39 @@ internal fun KeyboardMiniPreview(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                        .padding(horizontal = maxOf(config.sidePaddingDp * 0.85f, 8f).dp, vertical = 3.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val leftIcon = KeyboardIcons.bottomSideIcon(config.bottomLeftButtonAction)
-                    if (leftIcon != null) {
-                        Icon(
-                            imageVector = leftIcon,
-                            contentDescription = null,
-                            tint = palette.secondaryText,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    } else {
-                        Spacer(Modifier.size(16.dp))
-                    }
-                    val rightIcon = KeyboardIcons.bottomSideIcon(config.bottomRightButtonAction)
-                    if (rightIcon != null) {
-                        Icon(
-                            imageVector = rightIcon,
-                            contentDescription = null,
-                            tint = if (config.bottomRightButtonAction == BottomSideButtonAction.VOICE) palette.accent else palette.secondaryText,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    } else {
-                        Spacer(Modifier.size(16.dp))
+                    listOf(config.bottomLeftButtonAction, config.bottomRightButtonAction).forEach { act ->
+                        val actIcon = KeyboardIcons.bottomSideIcon(act)
+                        if (actIcon != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 24.dp, height = 18.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.funcKeyBackground.copy(alpha = 0.72f))
+                                    .then(
+                                        if (config.glassSpecularRim || config.showKeyBorder) {
+                                            Modifier.border(
+                                                0.5.dp,
+                                                (if (config.glassSpecularRim) palette.glassRimTop else palette.keyBorder).copy(alpha = 0.48f),
+                                                CircleShape
+                                            )
+                                        } else Modifier
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = actIcon,
+                                    contentDescription = null,
+                                    tint = palette.keyText.copy(alpha = 0.88f),
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                        } else {
+                            Spacer(Modifier.size(width = 24.dp, height = 18.dp))
+                        }
                     }
                 }
             }

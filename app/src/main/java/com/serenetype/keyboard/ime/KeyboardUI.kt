@@ -582,11 +582,11 @@ fun KeyboardUI(
                         }
                     }
                     if (!showBottomStrip && showBottomSideButtons) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(bottom = navBottomDp + 4.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(bottom = maxOf(config.bottomPaddingDp.dp, navBottomDp + BOTTOM_SIDE_BUTTONS_BOTTOM_EXTRA_DP.dp))) {
                             BottomSideButtonsBar(
                                 config = effectiveConfig,
                                 palette = livePalette,
-                                heightDp = 40.dp,
+                                heightDp = BOTTOM_SIDE_BUTTONS_BAR_HEIGHT_DP.dp,
                                 voiceEngineState = voiceEngineState,
                                 onAction = { action ->
                                     dispatchBottomSideAction(
@@ -654,7 +654,7 @@ fun KeyboardUI(
                 quickSymOverlayBounds = quickSymOverlayBounds,
                 quickSymAnchorX = quickSymAnchorX,
                 onQuickSymBoundsChange = { quickSymOverlayBounds = it },
-                bottomClearanceDp = (if (isFloating) cardBottomPadDp + FLOATING_HANDLE_HEIGHT_DP + floatingBottomRestDp + dragOffsetYDp.coerceAtLeast(0f) else if (!showBottomStrip && showBottomSideButtons) navBottomDp.value + 44f else effectiveBottomDp.value) + effectiveConfig.keyHeightDp + effectiveConfig.verticalGapDp + 8f,
+                bottomClearanceDp = (if (isFloating) cardBottomPadDp + FLOATING_HANDLE_HEIGHT_DP + floatingBottomRestDp + dragOffsetYDp.coerceAtLeast(0f) else if (!showBottomStrip && showBottomSideButtons) maxOf(config.bottomPaddingDp, navBottomDp.value + BOTTOM_SIDE_BUTTONS_BOTTOM_EXTRA_DP) + BOTTOM_SIDE_BUTTONS_BAR_HEIGHT_DP + cardBottomPadDp else effectiveBottomDp.value) + effectiveConfig.keyHeightDp + effectiveConfig.verticalGapDp + 8f,
             )
         }
     }

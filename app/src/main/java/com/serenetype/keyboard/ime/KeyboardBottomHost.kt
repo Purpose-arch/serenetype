@@ -1,5 +1,6 @@
 package com.serenetype.keyboard.ime
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
@@ -107,7 +108,7 @@ internal fun KeyboardBottomHost(
             BottomSideButtonsBar(
                 config = effectiveConfig,
                 palette = livePalette,
-                heightDp = effectiveBottomDp,
+                heightDp = maxOf(effectiveBottomDp, BOTTOM_SIDE_BUTTONS_BAR_HEIGHT_DP.dp),
                 voiceEngineState = voiceEngineState,
                 onAction = { action ->
                     dispatchBottomSideAction(

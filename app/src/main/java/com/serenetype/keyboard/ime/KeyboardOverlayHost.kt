@@ -41,6 +41,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -76,6 +77,10 @@ import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
 import com.serenetype.keyboard.voice.VoiceEngineState
 
+internal const val BOTTOM_SIDE_BUTTONS_BAR_HEIGHT_DP = 44f
+internal const val BOTTOM_SIDE_BUTTONS_TOP_GAP_DP = 4f
+internal const val BOTTOM_SIDE_BUTTONS_BOTTOM_EXTRA_DP = 4f
+
 @Composable
 internal fun BottomSideButtonsBar(
     config: KeyboardConfig,
@@ -102,12 +107,13 @@ internal fun BottomSideButtonsBar(
         modifier = Modifier
             .fillMaxWidth()
             .height(heightDp)
-            .padding(horizontal = 14.dp),
+            .padding(horizontal = maxOf(config.sidePaddingDp, 10f).dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         BottomSideIconButton(
             action = leftAction,
+            config = config,
             palette = palette,
             isDictating = isDictating,
             rms = rms,
@@ -115,6 +121,7 @@ internal fun BottomSideButtonsBar(
         )
         BottomSideIconButton(
             action = rightAction,
+            config = config,
             palette = palette,
             isDictating = isDictating,
             rms = rms,
@@ -126,6 +133,7 @@ internal fun BottomSideButtonsBar(
 @Composable
 private fun BottomSideIconButton(
     action: BottomSideButtonAction,
+    config: KeyboardConfig,
     palette: KeyboardPalette,
     isDictating: Boolean,
     rms: Float,
@@ -133,32 +141,54 @@ private fun BottomSideIconButton(
 ) {
     val icon = KeyboardIcons.bottomSideIcon(action)
     if (icon == null) {
-        Spacer(modifier = Modifier.size(44.dp, 38.dp))
+        Spacer(modifier = Modifier.size(48.dp, 40.dp))
         return
     }
     val activeVoicePill = action == BottomSideButtonAction.VOICE && isDictating
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.86f else 1f,
+        targetValue = if (isPressed) 0.90f else 1f,
         animationSpec = SereneMotion.PressSpring,
         label = "BottomBtnScale"
     )
     val haloScale by animateFloatAsState(
-        targetValue = if (activeVoicePill) 1.0f + rms * 0.35f else 1.0f,
+        targetValue = if (activeVoicePill) 1.0f + rms * 0.32f else 1.0f,
         animationSpec = SereneMotion.PressSpring,
         label = "BottomMicHalo"
     )
+    val pillBackground by animateColorAsState(
+        targetValue = when {
+            activeVoicePill -> palette.accent
+            isPressed -> palette.funcKeyPressedBackground.copy(alpha = 0.92f)
+            else -> palette.funcKeyBackground.copy(alpha = 0.68f)
+        },
+        animationSpec = tween(durationMillis = 120),
+        label = "BottomBtnBg"
+    )
+    val rimModifier = when {
+        activeVoicePill -> Modifier
+        config.glassSpecularRim -> Modifier.border(
+            width = 0.65.dp,
+            brush = Brush.verticalGradient(
+                listOf(
+                    palette.glassRimTop.copy(alpha = 0.55f),
+                    palette.glassRimBottom.copy(alpha = 0.16f)
+                )
+            ),
+            shape = CircleShape
+        )
+        config.showKeyBorder -> Modifier.border(
+            width = 0.65.dp,
+            color = palette.keyBorder.copy(alpha = 0.45f),
+            shape = CircleShape
+        )
+        else -> Modifier
+    }
 
     Box(
         modifier = Modifier
-            .size(width = 48.dp, height = 38.dp)
-            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
-            .clip(CircleShape)
-            .background(
-                if (isPressed && !activeVoicePill) palette.funcKeyPressedBackground.copy(alpha = 0.55f)
-                else Color.Transparent
-            )
+            .size(width = 48.dp, height = 40.dp)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -169,35 +199,30 @@ private fun BottomSideIconButton(
         if (activeVoicePill) {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(width = 44.dp, height = 34.dp)
                     .graphicsLayer {
                         scaleX = haloScale
                         scaleY = haloScale
-                        alpha = 0.25f
+                        alpha = 0.28f
                     }
                     .clip(CircleShape)
                     .background(palette.accent)
             )
-            Box(
-                modifier = Modifier
-                    .size(width = 40.dp, height = 30.dp)
-                    .clip(CircleShape)
-                    .background(palette.accent),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = action.id,
-                    tint = palette.accentText,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        } else {
+        }
+        Box(
+            modifier = Modifier
+                .size(width = 42.dp, height = 32.dp)
+                .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+                .clip(CircleShape)
+                .background(pillBackground)
+                .then(rimModifier),
+            contentAlignment = Alignment.Center
+        ) {
             Icon(
                 imageVector = icon,
                 contentDescription = action.id,
-                tint = palette.secondaryText,
-                modifier = Modifier.size(22.dp)
+                tint = if (activeVoicePill) palette.accentText else palette.keyText.copy(alpha = 0.88f),
+                modifier = Modifier.size(19.dp)
             )
         }
     }
