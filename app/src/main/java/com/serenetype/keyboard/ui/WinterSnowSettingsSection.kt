@@ -23,22 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.serenetype.keyboard.data.KeyboardConfig
-import com.serenetype.keyboard.data.LocalAppStrings
-import com.serenetype.keyboard.data.SettingsRepository
-import com.serenetype.keyboard.data.SnowLayerMode
-import com.serenetype.keyboard.data.snowDirectionLabel
-import com.serenetype.keyboard.data.snowDirectionLeft
-import com.serenetype.keyboard.data.snowDirectionRight
-import com.serenetype.keyboard.data.snowDirectionStraight
-import com.serenetype.keyboard.data.snowLayerBackground
-import com.serenetype.keyboard.data.snowLayerBoth
-import com.serenetype.keyboard.data.snowLayerForeground
-import com.serenetype.keyboard.data.snowLayerLabel
-import com.serenetype.keyboard.data.snowSpeedLabel
-import com.serenetype.keyboard.data.snowfallTitle
-import com.serenetype.keyboard.data.statusOffLabel
-import com.serenetype.keyboard.data.winterSnowTitle
+import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -47,6 +32,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun WinterSnowSettingsSection(
     config: KeyboardConfig,
+    palette: KeyboardPalette,
     repository: SettingsRepository,
 ) {
     val scope = rememberCoroutineScope()
@@ -60,7 +46,13 @@ internal fun WinterSnowSettingsSection(
         mutableFloatStateOf(config.snowfallSpeed)
     }
 
-    val summaryText = if (config.snowfallEnabled) s.snowfallTitle() else s.statusOffLabel()
+    val themeLabel = when (config.snowfallParticleTheme) {
+        AmbientParticleTheme.SNOW -> s.particleThemeSnow()
+        AmbientParticleTheme.SAKURA -> s.particleThemeSakura()
+        AmbientParticleTheme.SPARKS -> s.particleThemeSparks()
+        AmbientParticleTheme.STARS -> s.particleThemeStars()
+    }
+    val summaryText = if (config.snowfallEnabled) themeLabel else s.statusOffLabel()
 
     ExpandableGlassSection(
         title = s.winterSnowTitle(),
@@ -93,6 +85,35 @@ internal fun WinterSnowSettingsSection(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    AmbientParticleLivePreview(
+                        config = config.copy(
+                            snowfallDirectionDeg = directionDraft,
+                            snowfallSpeed = speedDraft,
+                        ),
+                        palette = palette,
+                    )
+
+                    Text(
+                        text = s.ambientParticleThemeLabel(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    LiquidGlassSegmentedRow(
+                        items = AmbientParticleTheme.entries,
+                        selectedItem = config.snowfallParticleTheme,
+                        labelProvider = { t ->
+                            when (t) {
+                                AmbientParticleTheme.SNOW -> s.particleThemeSnow()
+                                AmbientParticleTheme.SAKURA -> s.particleThemeSakura()
+                                AmbientParticleTheme.SPARKS -> s.particleThemeSparks()
+                                AmbientParticleTheme.STARS -> s.particleThemeStars()
+                            }
+                        },
+                        onSelect = { t ->
+                            scope.launch { repository.setSnowfallParticleTheme(t) }
+                        },
+                    )
+
                     Text(
                         text = s.snowLayerLabel(),
                         style = MaterialTheme.typography.labelLarge,

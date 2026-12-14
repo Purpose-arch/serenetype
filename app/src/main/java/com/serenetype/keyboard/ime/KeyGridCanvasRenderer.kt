@@ -271,7 +271,14 @@ internal fun Modifier.unifiedGridCanvas(
 
                 val left = rect.left - originX
                 val top = rect.top - originY
-                val tint = resolveTapEffectColor(config.keyTapEffectColorMode, palette.accent, waveSample.colorSeed)
+                val tint = resolveTapEffectColor(
+                    colorMode = config.keyTapEffectColorMode,
+                    accent = palette.accent,
+                    seed = waveSample.colorSeed,
+                    customColor = Color(config.keyTapEffectCustomColorArgb),
+                    gradientStart = Color(config.keyTapEffectGradientStartArgb),
+                    gradientEnd = Color(config.keyTapEffectGradientEndArgb),
+                )
                 val sheenAlpha = ((c * 0.12f + g * 0.08f) * intensity).coerceIn(0f, 0.20f)
                 drawRoundRect(
                     color = tint.copy(alpha = sheenAlpha),

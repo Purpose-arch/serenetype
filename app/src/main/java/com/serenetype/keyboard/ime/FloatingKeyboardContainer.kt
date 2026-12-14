@@ -341,6 +341,7 @@ internal fun FloatingKeyboardContainer(
         layerMode = config.snowfallLayer,
         speed = config.snowfallSpeed,
         directionDeg = config.snowfallDirectionDeg,
+        particleTheme = config.snowfallParticleTheme,
     )
 
     Box(
@@ -449,6 +450,7 @@ internal fun FloatingKeyboardContainer(
                 state = snowfallState,
                 plane = SnowfallPlane.BACKGROUND,
                 isLightSurface = !cardIsDark,
+                particleTheme = config.snowfallParticleTheme,
                 modifier = Modifier.matchParentSize(),
             )
         }
@@ -606,6 +608,7 @@ internal fun FloatingKeyboardContainer(
                 state = snowfallState,
                 plane = SnowfallPlane.FOREGROUND,
                 isLightSurface = !cardIsDark,
+                particleTheme = config.snowfallParticleTheme,
                 modifier = Modifier.matchParentSize(),
             )
         }

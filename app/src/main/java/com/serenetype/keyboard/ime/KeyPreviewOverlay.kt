@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerId
@@ -147,12 +148,13 @@ internal fun KeyPreviewOverlay(
     val slideMaxDistYPx = with(density) { 90.dp.toPx() }
     val shape = remember { RoundedCornerShape(16.dp) }
     val isDark = palette.keyBackground.luminance() < 0.5f
-    val glassSheenBrush = remember(palette.keyBackground, isDark) {
+    val sheenScale = palette.keyBackground.alpha.coerceIn(0.30f, 1f)
+    val glassSheenBrush = remember(palette.keyBackground, isDark, sheenScale) {
         Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = if (isDark) 0.10f else 0.35f),
+                Color.White.copy(alpha = (if (isDark) 0.10f else 0.35f) * sheenScale),
                 Color.Transparent,
-                Color.Black.copy(alpha = if (isDark) 0.08f else 0.03f)
+                Color.Black.copy(alpha = (if (isDark) 0.08f else 0.03f) * sheenScale)
             )
         )
     }
@@ -166,6 +168,7 @@ internal fun KeyPreviewOverlay(
     val cornerRadPx = with(density) { 16.dp.toPx() }
     val rimWidthPx = with(density) { 0.9.dp.toPx() }
     val shadowDropPx = with(density) { 2.5.dp.toPx() }
+    val shadowScratchPath = remember { Path() }
 
     val isVisible = preview != null
     var wasVisible by remember { mutableStateOf(false) }
@@ -264,11 +267,14 @@ internal fun KeyPreviewOverlay(
             .height(boxH)
             .drawBehind {
                 val cr = CornerRadius(cornerRadPx, cornerRadPx)
-                drawRoundRect(
-                    color = Color.Black.copy(alpha = 0.16f),
-                    topLeft = Offset(0f, shadowDropPx),
-                    size = Size(size.width, size.height),
-                    cornerRadius = cr
+                drawKeyShadowRoundRect(
+                    shadowColor = Color.Black.copy(alpha = 0.16f),
+                    keyBgAlpha = palette.keyBackground.alpha,
+                    topLeft = Offset.Zero,
+                    size = size,
+                    cornerRadius = cr,
+                    offsetPx = shadowDropPx,
+                    scratchPath = shadowScratchPath,
                 )
                 drawRoundRect(
                     color = palette.keyBackground,

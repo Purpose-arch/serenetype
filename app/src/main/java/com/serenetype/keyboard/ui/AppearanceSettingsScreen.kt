@@ -123,19 +123,26 @@ internal fun AppearanceSettingsScreen(
         )
     }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(vertical = 8.dp),
-    ) {
-        item {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+        ) {
             KeyboardMiniPreview(
                 config = previewConfig,
                 palette = previewPalette,
             )
         }
+
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
+        ) {
 
         item {
             val activePreset = remember(config) { detectActiveStylePreset(config) }
@@ -391,15 +398,15 @@ internal fun AppearanceSettingsScreen(
         }
 
         item {
-            GlideTrailSettingsSection(config = config, repository = repository)
+            GlideTrailSettingsSection(config = config, palette = previewPalette, repository = repository)
         }
 
         item {
-            KeyTapEffectsSettingsSection(config = config, repository = repository)
+            KeyTapEffectsSettingsSection(config = config, palette = previewPalette, repository = repository)
         }
 
         item {
-            WinterSnowSettingsSection(config = config, repository = repository)
+            WinterSnowSettingsSection(config = config, palette = previewPalette, repository = repository)
         }
 
         item {
@@ -522,6 +529,7 @@ internal fun AppearanceSettingsScreen(
                     }
                 }
             }
+        }
         }
         }
     }

@@ -17,8 +17,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -36,43 +40,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.serenetype.keyboard.data.EmojiFontManager
-import com.serenetype.keyboard.data.GlideParticleBehavior
-import com.serenetype.keyboard.data.GlideTrailStyle
-import com.serenetype.keyboard.data.GlideTrailSymbol
-import com.serenetype.keyboard.data.KeyboardConfig
-import com.serenetype.keyboard.data.LocalAppStrings
-import com.serenetype.keyboard.data.statusOffLabel
-import com.serenetype.keyboard.data.SettingsRepository
-import com.serenetype.keyboard.data.glideBehaviorBurst
-import com.serenetype.keyboard.data.glideBehaviorFall
-import com.serenetype.keyboard.data.glideBehaviorFloat
-import com.serenetype.keyboard.data.glideBehaviorScatter
-import com.serenetype.keyboard.data.glideParticleBehaviorLabel
-import com.serenetype.keyboard.data.glideParticleCountLabel
-import com.serenetype.keyboard.data.glideTrailApplyAllSize
-import com.serenetype.keyboard.data.glideTrailAppearanceTitle
-import com.serenetype.keyboard.data.glideTrailEnabledTitle
-import com.serenetype.keyboard.data.glideTrailPerSymbolSizeLabel
-import com.serenetype.keyboard.data.glideTrailStyleLabel
-import com.serenetype.keyboard.data.glideTrailStyleLine
-import com.serenetype.keyboard.data.glideTrailStyleParticles
-import com.serenetype.keyboard.data.glideTrailSymbolsHint
-import com.serenetype.keyboard.data.glideTrailSymbolsLabel
-import com.serenetype.keyboard.data.glideTrailWidthLabel
-import com.serenetype.keyboard.data.splitGraphemeClusters
+import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.KeyboardThemeEngine
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun GlideTrailSettingsSection(
     config: KeyboardConfig,
+    palette: KeyboardPalette,
     repository: SettingsRepository,
 ) {
     val s = LocalAppStrings.current
@@ -101,10 +89,18 @@ internal fun GlideTrailSettingsSection(
         mutableFloatStateOf(config.glideParticleCount.toFloat())
     }
     var expanded by remember { mutableStateOf(false) }
+    var pickerTarget by remember { mutableStateOf<GlideColorPickerTarget?>(null) }
+
     val summaryText = if (!config.glideTrailEnabled) {
         s.statusOffLabel()
     } else if (config.glideTrailStyle == GlideTrailStyle.LINE) {
-        "${s.glideTrailStyleLine()} · ${(lineWidthDraft * 10f).roundToInt() / 10f} dp"
+        val colorSummary = when (config.glideTrailColorMode) {
+            GlideTrailColorMode.ACCENT -> s.glideTrailColorAccent()
+            GlideTrailColorMode.CUSTOM_COLOR -> s.keyTapColorCustom()
+            GlideTrailColorMode.CUSTOM_GRADIENT -> s.keyTapColorGradient()
+            GlideTrailColorMode.IRIDESCENT -> s.keyTapColorIridescent()
+        }
+        "${s.glideTrailStyleLine()} · $colorSummary · ${(lineWidthDraft * 10f).roundToInt() / 10f} dp"
     } else {
         "${s.glideTrailStyleParticles()} · ${symbols.joinToString("") { it.symbol }.take(6)}"
     }
@@ -138,6 +134,11 @@ internal fun GlideTrailSettingsSection(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    GlideTrailLivePreview(
+                        config = config.copy(glideTrailWidthDp = lineWidthDraft),
+                        palette = palette,
+                    )
+
                     Text(
                         text = s.glideTrailStyleLabel(),
                         style = MaterialTheme.typography.labelLarge,
@@ -157,7 +158,34 @@ internal fun GlideTrailSettingsSection(
                         },
                     )
 
+                    GlideTrailColorControls(
+                        config = config,
+                        repository = repository,
+                        scope = scope,
+                        onPickTarget = { pickerTarget = it },
+                    )
+
                     if (config.glideTrailStyle == GlideTrailStyle.LINE) {
+                        Text(
+                            text = s.glideTrailLineShapeLabel(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LiquidGlassSegmentedRow(
+                            items = GlideTrailLineShape.entries,
+                            selectedItem = config.glideTrailLineShape,
+                            labelProvider = { shape ->
+                                when (shape) {
+                                    GlideTrailLineShape.NEON -> s.glideTrailShapeNeon()
+                                    GlideTrailLineShape.COMET -> s.glideTrailShapeComet()
+                                    GlideTrailLineShape.DASHED -> s.glideTrailShapeDashed()
+                                }
+                            },
+                            onSelect = { shape ->
+                                scope.launch { repository.setGlideTrailLineShape(shape) }
+                            },
+                        )
+
                         SliderItem(
                             title = s.glideTrailWidthLabel(),
                             valueText = "${(lineWidthDraft * 10f).roundToInt() / 10f} dp",
@@ -166,6 +194,23 @@ internal fun GlideTrailSettingsSection(
                             onChange = { lineWidthDraft = it },
                             onChangeFinished = {
                                 scope.launch { repository.setGlideTrailWidth(lineWidthDraft) }
+                            },
+                        )
+
+                        ExpressiveSwitchRow(
+                            title = s.glideTrailFadeOutLabel(),
+                            checked = config.glideTrailFadeOut,
+                            shape = expressiveShape(0, 2),
+                            onCheckedChange = { enabled ->
+                                scope.launch { repository.setGlideTrailFadeOut(enabled) }
+                            },
+                        )
+                        ExpressiveSwitchRow(
+                            title = s.glideTrailTipSparkLabel(),
+                            checked = config.glideTrailTipSpark,
+                            shape = expressiveShape(1, 2),
+                            onCheckedChange = { enabled ->
+                                scope.launch { repository.setGlideTrailTipSpark(enabled) }
                             },
                         )
                     } else {
@@ -303,4 +348,37 @@ internal fun GlideTrailSettingsSection(
             }
         }
     }
+
+    pickerTarget?.let { target ->
+        val (title, initialColor) = when (target) {
+            GlideColorPickerTarget.SINGLE -> s.keyTapCustomColorPickerTitle() to Color(config.glideTrailCustomColorArgb)
+            GlideColorPickerTarget.GRADIENT_START -> s.keyTapGradientStartLabel() to Color(config.glideTrailGradientStartArgb)
+            GlideColorPickerTarget.GRADIENT_END -> s.keyTapGradientEndLabel() to Color(config.glideTrailGradientEndArgb)
+        }
+        ColorWheelPickerDialog(
+            title = title,
+            initialColor = initialColor,
+            onDismiss = { pickerTarget = null },
+            onConfirm = { newHex ->
+                val parsed = KeyboardThemeEngine.parseHexColor(newHex, initialColor)
+                val argb = parsed.toArgb().toLong() and 0xFFFFFFFFL
+                scope.launch {
+                    when (target) {
+                        GlideColorPickerTarget.SINGLE -> repository.setGlideTrailCustomColor(argb)
+                        GlideColorPickerTarget.GRADIENT_START -> repository.setGlideTrailGradient(
+                            argb,
+                            config.glideTrailGradientEndArgb,
+                        )
+                        GlideColorPickerTarget.GRADIENT_END -> repository.setGlideTrailGradient(
+                            config.glideTrailGradientStartArgb,
+                            argb,
+                        )
+                    }
+                }
+                pickerTarget = null
+            },
+        )
+    }
 }
+
+

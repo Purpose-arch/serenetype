@@ -148,6 +148,38 @@ enum class GlideTrailStyle {
     PARTICLES,
 }
 
+enum class GlideTrailColorMode(val id: String) {
+    ACCENT("accent"),
+    CUSTOM_COLOR("custom_color"),
+    CUSTOM_GRADIENT("custom_gradient"),
+    IRIDESCENT("iridescent");
+
+    companion object {
+        fun fromId(id: String?): GlideTrailColorMode = entries.firstOrNull { it.id == id } ?: ACCENT
+    }
+}
+
+enum class GlideTrailLineShape(val id: String) {
+    NEON("neon"),
+    COMET("comet"),
+    DASHED("dashed");
+
+    companion object {
+        fun fromId(id: String?): GlideTrailLineShape = entries.firstOrNull { it.id == id } ?: NEON
+    }
+}
+
+enum class AmbientParticleTheme(val id: String) {
+    SNOW("snow"),
+    SAKURA("sakura"),
+    SPARKS("sparks"),
+    STARS("stars");
+
+    companion object {
+        fun fromId(id: String?): AmbientParticleTheme = entries.firstOrNull { it.id == id } ?: SNOW
+    }
+}
+
 enum class GlideParticleBehavior {
     FALL,
     SCATTER,
@@ -339,7 +371,10 @@ enum class KeyTapEffectStyle(val id: String) {
 enum class KeyTapEffectColorMode(val id: String) {
     ACCENT("accent"),
     ICE("ice"),
-    PRISM("prism");
+    PRISM("prism"),
+    IRIDESCENT("iridescent"),
+    CUSTOM_COLOR("custom_color"),
+    CUSTOM_GRADIENT("custom_gradient");
 
     companion object {
         fun fromId(id: String?): KeyTapEffectColorMode = entries.firstOrNull { it.id == id } ?: ACCENT
@@ -403,6 +438,13 @@ data class KeyboardConfig(
     val glideTypingEnabled: Boolean = BuildConfig.HAS_BUNDLED_GLIDE,
     val glideTrailEnabled: Boolean = true,
     val glideTrailStyle: GlideTrailStyle = GlideTrailStyle.LINE,
+    val glideTrailColorMode: GlideTrailColorMode = GlideTrailColorMode.ACCENT,
+    val glideTrailCustomColorArgb: Long = 0xFF0A84FFL,
+    val glideTrailGradientStartArgb: Long = 0xFF0A84FFL,
+    val glideTrailGradientEndArgb: Long = 0xFFFF375FL,
+    val glideTrailLineShape: GlideTrailLineShape = GlideTrailLineShape.NEON,
+    val glideTrailFadeOut: Boolean = true,
+    val glideTrailTipSpark: Boolean = true,
     val glideTrailWidthDp: Float = 6.5f,
     val glideTrailSymbols: List<GlideTrailSymbol> = DEFAULT_GLIDE_TRAIL_SYMBOLS,
     val glideParticleCount: Int = 18,
@@ -464,6 +506,7 @@ data class KeyboardConfig(
     val inlineAutofillEnabled: Boolean = true,
     val cardBorderMode: CardBorderMode = CardBorderMode.GLASS_RIM,
     val cardBorderWidthDp: Float = 1.0f,
+    val cardBorderAnimated: Boolean = false,
     val bottomStripEnabled: Boolean = true,
     val bottomBackdropType: BottomBackdropType = BottomBackdropType.NONE,
     val bottomBackdropColorArgb: Long = 0xFF10131AL,
@@ -498,12 +541,16 @@ data class KeyboardConfig(
     val floatingWidthFraction: Float = 0.80f,
     val spacebarLongPressAction: SpacebarLongPressAction = SpacebarLongPressAction.CURSOR,
     val snowfallEnabled: Boolean = false,
+    val snowfallParticleTheme: AmbientParticleTheme = AmbientParticleTheme.SNOW,
     val snowfallLayer: SnowLayerMode = SnowLayerMode.BOTH,
     val snowfallDirectionDeg: Float = 12f,
     val snowfallSpeed: Float = 1.0f,
     val keyTapEffectEnabled: Boolean = false,
     val keyTapEffectStyle: KeyTapEffectStyle = KeyTapEffectStyle.RIPPLE,
     val keyTapEffectColorMode: KeyTapEffectColorMode = KeyTapEffectColorMode.ACCENT,
+    val keyTapEffectCustomColorArgb: Long = 0xFF0A84FFL,
+    val keyTapEffectGradientStartArgb: Long = 0xFF0A84FFL,
+    val keyTapEffectGradientEndArgb: Long = 0xFFFF375FL,
     val keyTapEffectOnBackdrop: Boolean = true,
     val keyTapEffectIntensity: Float = 0.72f,
     val hasSeenIntro: Boolean = false

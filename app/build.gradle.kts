@@ -89,10 +89,10 @@ android {
             buildConfigField("boolean", "IS_OFFLINE_BUILD", "false")
             buildConfigField("boolean", "IS_FOSS_BUILD", "true")
             buildConfigField("String", "BUILD_TIER", "\"foss\"")
-            buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "false")
+            buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "true")
             buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "false")
-            buildConfigField("boolean", "HAS_BUNDLED_NEURAL_MODEL", "false")
-            buildConfigField("boolean", "HAS_BUNDLED_PRO_NEURAL_MODELS", "false")
+            buildConfigField("boolean", "HAS_BUNDLED_NEURAL_MODEL", "true")
+            buildConfigField("boolean", "HAS_BUNDLED_PRO_NEURAL_MODELS", "true")
         }
         create("offlineLite") {
             dimension = "distribution"
@@ -189,6 +189,7 @@ android {
     sourceSets {
         getByName("foss").apply {
             java.srcDir("src/offline/java")
+            assets.srcDir("src/offlineLite/assets")
         }
         getByName("offlineLite").apply {
             java.srcDir("src/offline/java")

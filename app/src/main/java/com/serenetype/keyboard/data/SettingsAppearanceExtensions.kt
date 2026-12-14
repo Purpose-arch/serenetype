@@ -10,6 +10,14 @@ suspend fun SettingsRepository.setCardBorderMode(mode: CardBorderMode) {
     appContext.keyboardDataStore.edit { it[SettingsKeys.CARD_BORDER_MODE] = mode.id }
 }
 
+suspend fun SettingsRepository.setCardBorderAnimated(animated: Boolean) {
+    appContext.keyboardDataStore.edit { it[SettingsKeys.CARD_BORDER_ANIMATED] = animated }
+}
+
+suspend fun SettingsRepository.setSnowfallParticleTheme(theme: AmbientParticleTheme) {
+    appContext.keyboardDataStore.edit { it[SettingsKeys.SNOWFALL_PARTICLE_THEME] = theme.id }
+}
+
 suspend fun SettingsRepository.setBottomBackdrop(type: BottomBackdropType, colorArgb: Long? = null, path: String? = null) {
     appContext.keyboardDataStore.edit { prefs ->
         prefs[SettingsKeys.BOTTOM_BACKDROP_TYPE] = type.id
@@ -137,6 +145,43 @@ suspend fun SettingsRepository.setGlideTrailEnabled(enabled: Boolean) {
 suspend fun SettingsRepository.setGlideTrailStyle(style: GlideTrailStyle) {
     appContext.keyboardDataStore.edit { prefs ->
         prefs[SettingsKeys.GLIDE_TRAIL_STYLE] = style.name
+    }
+}
+
+suspend fun SettingsRepository.setGlideTrailColorMode(mode: GlideTrailColorMode) {
+    appContext.keyboardDataStore.edit { prefs ->
+        prefs[SettingsKeys.GLIDE_TRAIL_COLOR_MODE] = mode.id
+    }
+}
+
+suspend fun SettingsRepository.setGlideTrailCustomColor(argb: Long) {
+    appContext.keyboardDataStore.edit { prefs ->
+        prefs[SettingsKeys.GLIDE_TRAIL_CUSTOM_COLOR] = argb
+    }
+}
+
+suspend fun SettingsRepository.setGlideTrailGradient(startArgb: Long, endArgb: Long) {
+    appContext.keyboardDataStore.edit { prefs ->
+        prefs[SettingsKeys.GLIDE_TRAIL_GRADIENT_START] = startArgb
+        prefs[SettingsKeys.GLIDE_TRAIL_GRADIENT_END] = endArgb
+    }
+}
+
+suspend fun SettingsRepository.setGlideTrailLineShape(shape: GlideTrailLineShape) {
+    appContext.keyboardDataStore.edit { prefs ->
+        prefs[SettingsKeys.GLIDE_TRAIL_LINE_SHAPE] = shape.id
+    }
+}
+
+suspend fun SettingsRepository.setGlideTrailFadeOut(enabled: Boolean) {
+    appContext.keyboardDataStore.edit { prefs ->
+        prefs[SettingsKeys.GLIDE_TRAIL_FADE_OUT] = enabled
+    }
+}
+
+suspend fun SettingsRepository.setGlideTrailTipSpark(enabled: Boolean) {
+    appContext.keyboardDataStore.edit { prefs ->
+        prefs[SettingsKeys.GLIDE_TRAIL_TIP_SPARK] = enabled
     }
 }
 
@@ -443,6 +488,17 @@ suspend fun SettingsRepository.setKeyTapEffectStyle(style: KeyTapEffectStyle) {
 
 suspend fun SettingsRepository.setKeyTapEffectColorMode(mode: KeyTapEffectColorMode) {
     appContext.keyboardDataStore.edit { it[SettingsKeys.KEY_TAP_EFFECT_COLOR_MODE] = mode.id }
+}
+
+suspend fun SettingsRepository.setKeyTapEffectCustomColor(argb: Long) {
+    appContext.keyboardDataStore.edit { it[SettingsKeys.KEY_TAP_EFFECT_CUSTOM_COLOR] = argb }
+}
+
+suspend fun SettingsRepository.setKeyTapEffectGradient(startArgb: Long, endArgb: Long) {
+    appContext.keyboardDataStore.edit {
+        it[SettingsKeys.KEY_TAP_EFFECT_GRADIENT_START] = startArgb
+        it[SettingsKeys.KEY_TAP_EFFECT_GRADIENT_END] = endArgb
+    }
 }
 
 suspend fun SettingsRepository.setKeyTapEffectOnBackdrop(enabled: Boolean) {

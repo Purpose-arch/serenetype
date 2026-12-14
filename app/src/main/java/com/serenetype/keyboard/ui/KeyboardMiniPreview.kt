@@ -86,13 +86,11 @@ internal fun KeyboardMiniPreview(
         animationSpec = SereneMotion.AppleSnappy,
         label = "MiniPreviewWidth"
     )
-    val borderCol = if (config.cardBorderMode == CardBorderMode.BORDERLESS) {
-        Color.Transparent
-    } else if (config.glassSpecularRim && palette.topSpecularHighlight != Color.Transparent) {
-        palette.topSpecularHighlight
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
-    }
+    val miniRimBrush = com.serenetype.keyboard.ime.rememberKeyboardCardRimBrush(
+        cardBorderMode = config.cardBorderMode,
+        livePalette = palette,
+        animated = config.cardBorderAnimated,
+    )
 
     val miniTopBase = (config.topBarCornerRadiusDp * 0.85f)
     val miniPad = 10f
@@ -114,6 +112,7 @@ internal fun KeyboardMiniPreview(
         layerMode = config.snowfallLayer,
         speed = config.snowfallSpeed,
         directionDeg = config.snowfallDirectionDeg,
+        particleTheme = config.snowfallParticleTheme,
     )
     val miniIsDark = palette.keyBackground.luminance() < 0.48f
     val shadowScratchPath = remember { Path() }
@@ -129,8 +128,8 @@ internal fun KeyboardMiniPreview(
                 .clip(previewShape)
                 .background(trayBg)
                 .then(
-                    if (borderCol != Color.Transparent) {
-                        Modifier.border(config.cardBorderWidthDp.coerceIn(0.5f, 2.5f).dp, borderCol, previewShape)
+                    if (miniRimBrush != null) {
+                        Modifier.border(config.cardBorderWidthDp.coerceIn(0.5f, 2.5f).dp, miniRimBrush, previewShape)
                     } else Modifier
                 )
         ) {
@@ -139,6 +138,7 @@ internal fun KeyboardMiniPreview(
                     state = miniSnowState,
                     plane = SnowfallPlane.BACKGROUND,
                     isLightSurface = !miniIsDark,
+                    particleTheme = config.snowfallParticleTheme,
                     modifier = Modifier.matchParentSize(),
                 )
             }
@@ -437,6 +437,7 @@ internal fun KeyboardMiniPreview(
                     state = miniSnowState,
                     plane = SnowfallPlane.FOREGROUND,
                     isLightSurface = !miniIsDark,
+                    particleTheme = config.snowfallParticleTheme,
                     modifier = Modifier.matchParentSize(),
                 )
             }

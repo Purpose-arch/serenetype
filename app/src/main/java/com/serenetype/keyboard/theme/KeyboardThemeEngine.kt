@@ -120,6 +120,7 @@ object KeyboardThemeEngine {
                 funcKeyBackground = resolved.funcKeyBackground.copy(alpha = resolved.funcKeyBackground.alpha * (opacity + 0.06f).coerceAtMost(1f)),
                 funcKeyPressedBackground = resolved.funcKeyPressedBackground.copy(alpha = (resolved.funcKeyPressedBackground.alpha * (opacity + 0.18f)).coerceAtMost(1f)),
                 enterBackground = resolved.enterBackground.copy(alpha = (resolved.enterBackground.alpha * (opacity + 0.16f)).coerceAtMost(1f)),
+                popupBackground = resolved.popupBackground.copy(alpha = resolved.popupBackground.alpha * opacity),
                 topBarBackground = resolved.topBarBackground.copy(alpha = resolved.topBarBackground.alpha * opacity)
             )
             if (hasBackdropSample && backdropTint != Color.Transparent) {

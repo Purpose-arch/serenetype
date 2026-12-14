@@ -239,7 +239,7 @@ private fun ColorFieldRow(
 }
 
 @Composable
-private fun ColorWheelPickerDialog(
+internal fun ColorWheelPickerDialog(
     title: String,
     initialColor: Color,
     onDismiss: () -> Unit,

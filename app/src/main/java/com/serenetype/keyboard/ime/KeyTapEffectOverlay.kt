@@ -3,16 +3,7 @@ package com.serenetype.keyboard.ime
 import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
@@ -42,379 +33,32 @@ import com.serenetype.keyboard.data.KeyTapEffectStyle
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.TapWaveBackdropShaderController
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.exp
-import kotlin.math.hypot
 import kotlin.math.pow
-import kotlin.math.sin
-import kotlin.math.sqrt
-
-internal class SparkParticle {
-    var xDp: Float = 0f
-    var yDp: Float = 0f
-    var vxDp: Float = 0f
-    var vyDp: Float = 0f
-    var lifeRatio: Float = 1f
-    var sizeMul: Float = 1f
-    var curlSign: Float = 1f
-}
-
-internal class TapEffectPulse {
-    var active: Boolean = false
-    var rootX: Float = 0f
-    var rootY: Float = 0f
-    var ageSec: Float = 0f
-    var durationSec: Float = 0.78f
-    var seed: Int = 0
-    val sparks: Array<SparkParticle> = Array(14) { SparkParticle() }
-}
-
-internal class WaveReactionSample {
-    var signedHeight: Float = 0f
-    var crest: Float = 0f
-    var glow: Float = 0f
-    var dirX: Float = 0f
-    var dirY: Float = -1f
-    var colorSeed: Int = 0
-}
-
-private fun localizedMaxRadiusDp(style: KeyTapEffectStyle, intensity: Float): Float {
-    val norm = ((intensity.coerceIn(0.25f, 1.0f) - 0.25f) / 0.75f).coerceIn(0f, 1f)
-    return when (style) {
-        KeyTapEffectStyle.RIPPLE -> 46f + 60f * norm
-        KeyTapEffectStyle.LIQUID -> 48f + 54f * norm
-        KeyTapEffectStyle.GLOW -> 44f + 46f * norm
-        KeyTapEffectStyle.PARTICLES -> 46f + 42f * norm
-    }
-}
-
-private fun styleDurationSec(style: KeyTapEffectStyle): Float = when (style) {
-    KeyTapEffectStyle.RIPPLE -> 0.78f
-    KeyTapEffectStyle.LIQUID -> 0.74f
-    KeyTapEffectStyle.GLOW -> 0.62f
-    KeyTapEffectStyle.PARTICLES -> 0.58f
-}
-
-private fun smoothPulseEnvelope(t: Float): Float {
-    val attack = (t / 0.06f).coerceIn(0f, 1f)
-    val smoothAttack = attack * attack * (3f - 2f * attack)
-    val decay = (1f - t).coerceIn(0f, 1f).pow(1.45f)
-    return smoothAttack * decay
-}
-
-@Stable
-internal class KeyTapEffectController {
-    val pulses: Array<TapEffectPulse> = Array(16) { TapEffectPulse() }
-    private var nextIndex: Int = 0
-
-    var hasActivePulses by mutableStateOf(false)
-        private set
-
-    var activePulseCount: Int = 0
-        private set
-
-    var frameTick by mutableLongStateOf(0L)
-        private set
-
-    var lastTapRootX by mutableFloatStateOf(-1f)
-        private set
-
-    var lastTapRootY by mutableFloatStateOf(-1f)
-        private set
-
-    var backdropImpulse by mutableFloatStateOf(0f)
-        private set
-
-    var defaultDurationSec: Float = 0.78f
-
-    fun emitTap(rootX: Float, rootY: Float, durationSec: Float = defaultDurationSec) {
-        if (!rootX.isFinite() || !rootY.isFinite()) return
-        val p = pulses[nextIndex]
-        p.active = true
-        p.rootX = rootX
-        p.rootY = rootY
-        p.ageSec = 0f
-        p.durationSec = durationSec
-        p.seed = (rootX.toInt() * 73856093) xor (rootY.toInt() * 19349663) xor (nextIndex * 83492791)
-        val twoPi = 2f * PI.toFloat()
-        val baseAngle = ((p.seed and 0xFF) / 255f) * twoPi
-        val sector = twoPi / p.sparks.size
-        var rng = p.seed xor 0x517CC1B7
-        for (s in p.sparks.indices) {
-            rng = rng * 1664525 + 1013904223
-            val j1 = ((rng ushr 16) and 0xFF) / 255f
-            rng = rng * 1664525 + 1013904223
-            val j2 = ((rng ushr 16) and 0xFF) / 255f
-            rng = rng * 1664525 + 1013904223
-            val j3 = ((rng ushr 16) and 0xFF) / 255f
-            val angle = baseAngle + s * sector + (j1 - 0.5f) * sector * 0.72f
-            val speed = 135f + j2 * 115f
-            val sp = p.sparks[s]
-            sp.xDp = cos(angle) * 4f
-            sp.yDp = sin(angle) * 4f
-            sp.vxDp = cos(angle) * speed
-            sp.vyDp = sin(angle) * speed - 26f
-            sp.lifeRatio = 0.70f + j3 * 0.30f
-            sp.sizeMul = 0.80f + j2 * 0.55f
-            sp.curlSign = if ((s and 1) == 0) 1f else -1f
-        }
-        nextIndex = (nextIndex + 1) % pulses.size
-
-        lastTapRootX = rootX
-        lastTapRootY = rootY
-        backdropImpulse = 1f
-        var count = 0
-        for (i in pulses.indices) if (pulses[i].active) count++
-        activePulseCount = count
-        hasActivePulses = true
-        frameTick++
-    }
-
-    fun clear() {
-        for (i in pulses.indices) {
-            pulses[i].active = false
-        }
-        activePulseCount = 0
-        backdropImpulse = 0f
-        hasActivePulses = false
-        frameTick++
-    }
-
-    fun step(dtSec: Float) {
-        var count = 0
-        val drag = exp(-3.8f * dtSec)
-        val gravDp = 210f * dtSec
-        for (i in pulses.indices) {
-            val p = pulses[i]
-            if (!p.active) continue
-            p.ageSec += dtSec
-            if (p.ageSec >= p.durationSec) {
-                p.active = false
-            } else {
-                for (s in p.sparks.indices) {
-                    val sp = p.sparks[s]
-                    val speed = hypot(sp.vxDp, sp.vyDp)
-                    if (speed > 1f) {
-                        val curl = sin(p.ageSec * 12f + s * 1.3f) * 55f * sp.curlSign * dtSec
-                        sp.vxDp += (-sp.vyDp / speed) * curl
-                        sp.vyDp += (sp.vxDp / speed) * curl
-                    }
-                    sp.vxDp *= drag
-                    sp.vyDp = sp.vyDp * drag + gravDp
-                    sp.xDp += sp.vxDp * dtSec
-                    sp.yDp += sp.vyDp * dtSec
-                }
-                count++
-            }
-        }
-        activePulseCount = count
-        if (backdropImpulse > 0f) {
-            backdropImpulse = (backdropImpulse - dtSec * 2.2f).coerceAtLeast(0f)
-        }
-        hasActivePulses = count > 0 || backdropImpulse > 0.002f
-        frameTick++
-    }
-
-    fun crowdDamping(): Float = 1f / sqrt(activePulseCount.coerceAtLeast(1).toFloat())
-
-    /**
-     * Fills up to 6 newest active waves in card-local coordinates for the AGSL backdrop shader.
-     * Each slot is [localX, localY, radiusPx, strength].
-     */
-    fun fillBackdropWaves(
-        originX: Float,
-        originY: Float,
-        density: Float,
-        style: KeyTapEffectStyle,
-        intensity: Float,
-        outWaves: Array<FloatArray>,
-    ) {
-        for (s in 0 until 6) outWaves[s][3] = 0f
-        if (!hasActivePulses) return
-
-        val maxRadiusPx = localizedMaxRadiusDp(style, intensity) * density
-        val dur = styleDurationSec(style)
-        val crowd = crowdDamping()
-
-        var slot = 0
-        for (offset in 1..pulses.size) {
-            val idx = (nextIndex - offset + pulses.size) % pulses.size
-            val p = pulses[idx]
-            if (!p.active) continue
-            val t = (p.ageSec / dur).coerceIn(0f, 1f)
-            if (t >= 1f) continue
-            val ease = 1f - (1f - t).pow(1.75f)
-            val env = smoothPulseEnvelope(t) * crowd
-            val rad = (8f * density) + maxRadiusPx * ease
-            val target = outWaves[slot]
-            target[0] = p.rootX - originX
-            target[1] = p.rootY - originY
-            target[2] = rad
-            target[3] = env
-            slot++
-            if (slot >= 6) break
-        }
-    }
-
-    /**
-     * Samples signed-height wave interference at a button's root-space center so neighboring
-     * buttons subtly float/bob on the water surface and catch soft directional light.
-     */
-    fun sampleWaveAt(
-        rootX: Float,
-        rootY: Float,
-        density: Float,
-        style: KeyTapEffectStyle,
-        intensity: Float,
-        out: WaveReactionSample,
-    ) {
-        out.signedHeight = 0f
-        out.crest = 0f
-        out.glow = 0f
-        out.dirX = 0f
-        out.dirY = -1f
-        out.colorSeed = 0
-        if (!hasActivePulses) return
-
-        val maxRadiusPx = localizedMaxRadiusDp(style, intensity) * density
-        val bandPx = when (style) {
-            KeyTapEffectStyle.RIPPLE -> 17f * density
-            KeyTapEffectStyle.LIQUID -> 21f * density
-            KeyTapEffectStyle.GLOW -> 30f * density
-            KeyTapEffectStyle.PARTICLES -> 15f * density
-        }
-        val dur = styleDurationSec(style)
-        val crowd = crowdDamping()
-
-        var sumHeight = 0f
-        var sumEnergy = 0f
-        var sumGlow = 0f
-        var bestWeight = 0f
-        var sumDirX = 0f
-        var sumDirY = 0f
-
-        for (i in pulses.indices) {
-            val p = pulses[i]
-            if (!p.active) continue
-            val dx = rootX - p.rootX
-            val dy = rootY - p.rootY
-            val dist = hypot(dx, dy)
-            if (dist > maxRadiusPx + bandPx * 2.5f) continue
-
-            val t = (p.ageSec / dur).coerceIn(0f, 1f)
-            if (t >= 1f) continue
-            val ease = 1f - (1f - t).pow(1.75f)
-            val fade = smoothPulseEnvelope(t) * crowd
-            val waveR = (8f * density) + maxRadiusPx * ease
-
-            val h: Float
-            val e: Float
-            val g: Float
-            when (style) {
-                KeyTapEffectStyle.RIPPLE -> {
-                    val dr = dist - waveR
-                    val env = exp(-(dr * dr) / (2f * bandPx * bandPx))
-                    val osc = cos(dr * (2.6f / bandPx))
-                    h = osc * env * fade
-                    e = env * fade
-                    g = env * fade * 0.55f
-                }
-                KeyTapEffectStyle.LIQUID -> {
-                    val dr = dist - waveR
-                    val env = exp(-(dr * dr) / (2f * bandPx * bandPx))
-                    h = env * fade
-                    e = env * fade
-                    g = env * fade * 0.65f
-                }
-                KeyTapEffectStyle.GLOW -> {
-                    val norm = dist / waveR.coerceAtLeast(1f)
-                    val bloom = exp(-norm * norm * 2.2f) * fade
-                    h = bloom * 0.55f
-                    e = bloom * 0.72f
-                    g = bloom * 1.15f
-                }
-                KeyTapEffectStyle.PARTICLES -> {
-                    val dr = dist - waveR
-                    val env = exp(-(dr * dr) / (2f * bandPx * bandPx))
-                    h = env * fade * 0.35f
-                    e = env * fade * 0.40f
-                    g = env * fade * 0.35f
-                }
-            }
-
-            if (abs(h) > 0.004f || e > 0.004f || g > 0.004f) {
-                sumHeight += h
-                sumEnergy += e
-                sumGlow += g
-                val invD = if (dist > 1f) 1f / dist else 0f
-                val w = maxOf(abs(h), g)
-                sumDirX += dx * invD * w
-                sumDirY += dy * invD * w
-                if (w > bestWeight) {
-                    bestWeight = w
-                    out.colorSeed = p.seed
-                }
-            }
-        }
-
-        // Soft saturation so rapid typing never flickers or blows out
-        out.signedHeight = sumHeight / (1f + abs(sumHeight) * 0.85f)
-        out.crest = sumEnergy / (1f + sumEnergy * 0.90f)
-        out.glow = sumGlow / (1f + sumGlow * 0.90f)
-
-        val dLen = hypot(sumDirX, sumDirY)
-        if (dLen > 0.001f) {
-            out.dirX = sumDirX / dLen
-            out.dirY = sumDirY / dLen
-        }
-    }
-}
-
-internal val LocalKeyTapEffectController = compositionLocalOf<KeyTapEffectController?> { null }
-
-@Composable
-internal fun rememberKeyTapEffectController(
-    config: KeyboardConfig,
-): KeyTapEffectController {
-    val controller = remember { KeyTapEffectController() }
-    controller.defaultDurationSec = styleDurationSec(config.keyTapEffectStyle)
-    val enabled = config.keyTapEffectEnabled && config.animPreset != AnimationPreset.OFF
-
-    LaunchedEffect(enabled, controller.hasActivePulses) {
-        if (!enabled) {
-            controller.clear()
-            return@LaunchedEffect
-        }
-        if (!controller.hasActivePulses) return@LaunchedEffect
-
-        var lastNanos = 0L
-        while (controller.hasActivePulses) {
-            withFrameNanos { now ->
-                if (lastNanos != 0L) {
-                    val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.034f)
-                    if (dt > 0f) {
-                        controller.step(dt)
-                    }
-                }
-                lastNanos = now
-            }
-        }
-    }
-    return controller
-}
 
 internal fun resolveTapEffectColor(
     colorMode: KeyTapEffectColorMode,
     accent: Color,
     seed: Int,
+    customColor: Color = accent,
+    gradientStart: Color = accent,
+    gradientEnd: Color = accent,
+    phaseDeg: Float = 0f,
 ): Color = when (colorMode) {
     KeyTapEffectColorMode.ACCENT -> accent
     KeyTapEffectColorMode.ICE -> Color(0xFF9AD8FF)
     KeyTapEffectColorMode.PRISM -> {
         val hue = (((seed ushr 4) and 0xFF) / 255f) * 360f
         Color.hsv(hue, 0.62f, 1.0f)
+    }
+    KeyTapEffectColorMode.IRIDESCENT -> {
+        val hue = (phaseDeg + (((seed ushr 4) and 0xFF) / 255f) * 180f) % 360f
+        Color.hsv(hue, 0.78f, 1.0f)
+    }
+    KeyTapEffectColorMode.CUSTOM_COLOR -> customColor
+    KeyTapEffectColorMode.CUSTOM_GRADIENT -> {
+        val t = ((seed ushr 4) and 0xFF) / 255f
+        lerp(gradientStart, gradientEnd, t)
     }
 }
 
@@ -460,6 +104,9 @@ internal fun rememberTapWaveBackdropModifier(
             colorMode = config.keyTapEffectColorMode,
             accent = palette.accent,
             seed = waves[0][0].toInt() xor waves[0][1].toInt(),
+            customColor = Color(config.keyTapEffectCustomColorArgb),
+            gradientStart = Color(config.keyTapEffectGradientStartArgb),
+            gradientEnd = Color(config.keyTapEffectGradientEndArgb),
         )
         val normInt = ((config.keyTapEffectIntensity.coerceIn(0.25f, 1.0f) - 0.25f) / 0.75f).coerceIn(0f, 1f)
         val bandDp = 14f + 8f * normInt
@@ -493,6 +140,13 @@ internal fun Modifier.keyTapWaveReaction(
     val density = LocalDensity.current.density
     val sample = remember { WaveReactionSample() }
     val clipPath = remember { Path() }
+    val cachedOutline = remember {
+        object {
+            var size = Size.Zero
+            var layoutDir: androidx.compose.ui.unit.LayoutDirection? = null
+            var shapeRef: Shape? = null
+        }
+    }
 
     this
         .graphicsLayer {
@@ -533,13 +187,25 @@ internal fun Modifier.keyTapWaveReaction(
             if (c <= 0.01f && g <= 0.01f) return@drawWithContent
 
             val intensity = config.keyTapEffectIntensity.coerceIn(0.25f, 1.0f)
-            val tint = resolveTapEffectColor(config.keyTapEffectColorMode, palette.accent, sample.colorSeed)
-            val outline = shape.createOutline(size, layoutDirection, this)
-            clipPath.rewind()
-            when (outline) {
-                is Outline.Rounded -> clipPath.addRoundRect(outline.roundRect)
-                is Outline.Rectangle -> clipPath.addRect(outline.rect)
-                is Outline.Generic -> clipPath.addPath(outline.path)
+            val tint = resolveTapEffectColor(
+                colorMode = config.keyTapEffectColorMode,
+                accent = palette.accent,
+                seed = sample.colorSeed,
+                customColor = Color(config.keyTapEffectCustomColorArgb),
+                gradientStart = Color(config.keyTapEffectGradientStartArgb),
+                gradientEnd = Color(config.keyTapEffectGradientEndArgb),
+            )
+            if (cachedOutline.size != size || cachedOutline.layoutDir != layoutDirection || cachedOutline.shapeRef !== shape) {
+                cachedOutline.size = size
+                cachedOutline.layoutDir = layoutDirection
+                cachedOutline.shapeRef = shape
+                val outline = shape.createOutline(size, layoutDirection, this)
+                clipPath.rewind()
+                when (outline) {
+                    is Outline.Rounded -> clipPath.addRoundRect(outline.roundRect)
+                    is Outline.Rectangle -> clipPath.addRect(outline.rect)
+                    is Outline.Generic -> clipPath.addPath(outline.path)
+                }
             }
             clipPath(clipPath) {
                 val sheenAlpha = ((c * 0.13f + g * 0.09f) * intensity * 0.65f).coerceIn(0f, 0.18f)
@@ -561,12 +227,24 @@ internal fun KeyboardTapEffectCanvas(
     val hasAgslBackdrop = isBackdropLayer && hasCustomBackdrop && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val isDarkSurface = palette.keyBackground.luminance() < 0.48f
     val accentBase = palette.accent
+    val customBase = Color(config.keyTapEffectCustomColorArgb)
+    val gradStart = Color(config.keyTapEffectGradientStartArgb)
+    val gradEnd = Color(config.keyTapEffectGradientEndArgb)
 
-    val brushCache = remember(accentBase) {
+    val brushCache = remember(accentBase, customBase, gradStart, gradEnd) {
         fun ringBrush(c: Color): Brush = Brush.radialGradient(
             0.0f to Color.Transparent,
             0.54f to Color.Transparent,
             0.84f to c,
+            1.0f to Color.Transparent,
+            center = Offset.Zero,
+            radius = 1f,
+        )
+        fun dualRingBrush(inner: Color, outer: Color): Brush = Brush.radialGradient(
+            0.0f to Color.Transparent,
+            0.54f to Color.Transparent,
+            0.72f to inner,
+            0.88f to outer,
             1.0f to Color.Transparent,
             center = Offset.Zero,
             radius = 1f,
@@ -578,20 +256,35 @@ internal fun KeyboardTapEffectCanvas(
             center = Offset.Zero,
             radius = 1f,
         )
+        fun dualGlowBrush(inner: Color, outer: Color): Brush = Brush.radialGradient(
+            0.0f to inner,
+            0.45f to outer.copy(alpha = 0.44f),
+            1.0f to Color.Transparent,
+            center = Offset.Zero,
+            radius = 1f,
+        )
         val iceColor = Color(0xFF9AD8FF)
         val prismColors = Array(12) { idx -> Color.hsv(idx * 30f, 0.62f, 1.0f) }
+        val gradientColors = Array(12) { idx -> lerp(gradStart, gradEnd, idx / 11f) }
         TapEffectBrushCache(
             accentRing = ringBrush(accentBase),
             accentGlow = glowBrush(accentBase),
             iceRing = ringBrush(iceColor),
             iceGlow = glowBrush(iceColor),
             whiteRing = ringBrush(Color.White),
+            customRing = ringBrush(customBase),
+            customGlow = glowBrush(customBase),
+            gradientRing = dualRingBrush(gradStart, gradEnd),
+            gradientGlow = dualGlowBrush(gradStart, gradEnd),
             prismRings = Array(12) { idx -> ringBrush(prismColors[idx]) },
             prismGlows = Array(12) { idx -> glowBrush(prismColors[idx]) },
             prismColors = prismColors,
+            gradientColors = gradientColors,
             accentCore = lerp(accentBase, Color.White, 0.45f),
             iceCore = lerp(iceColor, Color.White, 0.45f),
+            customCore = lerp(customBase, Color.White, 0.45f),
             prismCores = Array(12) { idx -> lerp(prismColors[idx], Color.White, 0.45f) },
+            gradientCores = Array(12) { idx -> lerp(gradientColors[idx], Color.White, 0.45f) },
         )
     }
 
@@ -623,6 +316,8 @@ internal fun KeyboardTapEffectCanvas(
         val sparkCoreStroke = 1.5.dp.toPx()
         val sparkTipRad = 1.25.dp.toPx()
         val scaleByIntensity = 0.62f + 0.48f * intensity
+        val pxScale = density * scaleByIntensity
+        val tailScale = pxScale * 0.028f
 
         for (i in controller.pulses.indices) {
             val p = controller.pulses[i]
@@ -639,7 +334,7 @@ internal fun KeyboardTapEffectCanvas(
                 continue
             }
 
-            val prismIdx = ((p.seed ushr 4) and 0xFF) % 12
+            val prismIdx = (((p.seed ushr 4) and 0xFF) + if (colorMode == KeyTapEffectColorMode.IRIDESCENT) (p.ageSec * 18f).toInt() else 0) % 12
 
             if (isBackdropLayer) {
                 val isGlow = style == KeyTapEffectStyle.GLOW
@@ -662,7 +357,9 @@ internal fun KeyboardTapEffectCanvas(
                 val unitBrush = when (colorMode) {
                     KeyTapEffectColorMode.ACCENT -> if (isRing) brushCache.accentRing else brushCache.accentGlow
                     KeyTapEffectColorMode.ICE -> if (isRing) brushCache.iceRing else brushCache.iceGlow
-                    KeyTapEffectColorMode.PRISM -> if (isRing) brushCache.prismRings[prismIdx] else brushCache.prismGlows[prismIdx]
+                    KeyTapEffectColorMode.PRISM, KeyTapEffectColorMode.IRIDESCENT -> if (isRing) brushCache.prismRings[prismIdx] else brushCache.prismGlows[prismIdx]
+                    KeyTapEffectColorMode.CUSTOM_COLOR -> if (isRing) brushCache.customRing else brushCache.customGlow
+                    KeyTapEffectColorMode.CUSTOM_GRADIENT -> if (isRing) brushCache.gradientRing else brushCache.gradientGlow
                 }
                 translate(left = cx, top = cy) {
                     scale(scaleX = bgRadius, scaleY = bgRadius, pivot = Offset.Zero) {
@@ -682,12 +379,19 @@ internal fun KeyboardTapEffectCanvas(
                         val r = minRad + maxRadiusPx * easeOut
                         val crestAlpha = (0.14f * fade * intensity * shimmerScale).coerceIn(0f, 0.16f)
                         if (crestAlpha > 0.005f) {
-                            val unitBrush = if (isDarkSurface) {
+                            val unitBrush = if (
+                                isDarkSurface &&
+                                colorMode != KeyTapEffectColorMode.CUSTOM_COLOR &&
+                                colorMode != KeyTapEffectColorMode.CUSTOM_GRADIENT &&
+                                colorMode != KeyTapEffectColorMode.IRIDESCENT
+                            ) {
                                 brushCache.whiteRing
                             } else when (colorMode) {
                                 KeyTapEffectColorMode.ACCENT -> brushCache.accentRing
                                 KeyTapEffectColorMode.ICE -> brushCache.iceRing
-                                KeyTapEffectColorMode.PRISM -> brushCache.prismRings[prismIdx]
+                                KeyTapEffectColorMode.PRISM, KeyTapEffectColorMode.IRIDESCENT -> brushCache.prismRings[prismIdx]
+                                KeyTapEffectColorMode.CUSTOM_COLOR -> brushCache.customRing
+                                KeyTapEffectColorMode.CUSTOM_GRADIENT -> brushCache.gradientRing
                             }
                             translate(left = cx, top = cy) {
                                 scale(scaleX = r, scaleY = r, pivot = Offset.Zero) {
@@ -710,7 +414,9 @@ internal fun KeyboardTapEffectCanvas(
                             val unitBrush = when (colorMode) {
                                 KeyTapEffectColorMode.ACCENT -> brushCache.accentGlow
                                 KeyTapEffectColorMode.ICE -> brushCache.iceGlow
-                                KeyTapEffectColorMode.PRISM -> brushCache.prismGlows[prismIdx]
+                                KeyTapEffectColorMode.PRISM, KeyTapEffectColorMode.IRIDESCENT -> brushCache.prismGlows[prismIdx]
+                                KeyTapEffectColorMode.CUSTOM_COLOR -> brushCache.customGlow
+                                KeyTapEffectColorMode.CUSTOM_GRADIENT -> brushCache.gradientGlow
                             }
                             translate(left = cx, top = cy) {
                                 scale(scaleX = fgRadius, scaleY = fgRadius, pivot = Offset.Zero) {
@@ -732,7 +438,9 @@ internal fun KeyboardTapEffectCanvas(
                             val flashBrush = when (colorMode) {
                                 KeyTapEffectColorMode.ACCENT -> brushCache.accentGlow
                                 KeyTapEffectColorMode.ICE -> brushCache.iceGlow
-                                KeyTapEffectColorMode.PRISM -> brushCache.prismGlows[prismIdx]
+                                KeyTapEffectColorMode.PRISM, KeyTapEffectColorMode.IRIDESCENT -> brushCache.prismGlows[prismIdx]
+                                KeyTapEffectColorMode.CUSTOM_COLOR -> brushCache.customGlow
+                                KeyTapEffectColorMode.CUSTOM_GRADIENT -> brushCache.gradientGlow
                             }
                             translate(left = cx, top = cy) {
                                 scale(scaleX = flashRad, scaleY = flashRad, pivot = Offset.Zero) {
@@ -749,12 +457,16 @@ internal fun KeyboardTapEffectCanvas(
                         val baseColor = when (colorMode) {
                             KeyTapEffectColorMode.ACCENT -> accentBase
                             KeyTapEffectColorMode.ICE -> Color(0xFF9AD8FF)
-                            KeyTapEffectColorMode.PRISM -> brushCache.prismColors[prismIdx]
+                            KeyTapEffectColorMode.PRISM, KeyTapEffectColorMode.IRIDESCENT -> brushCache.prismColors[prismIdx]
+                            KeyTapEffectColorMode.CUSTOM_COLOR -> customBase
+                            KeyTapEffectColorMode.CUSTOM_GRADIENT -> gradStart
                         }
                         val fixedCoreColor = when (colorMode) {
                             KeyTapEffectColorMode.ACCENT -> brushCache.accentCore
                             KeyTapEffectColorMode.ICE -> brushCache.iceCore
-                            KeyTapEffectColorMode.PRISM -> Color.White
+                            KeyTapEffectColorMode.PRISM, KeyTapEffectColorMode.IRIDESCENT -> Color.White
+                            KeyTapEffectColorMode.CUSTOM_COLOR -> brushCache.customCore
+                            KeyTapEffectColorMode.CUSTOM_GRADIENT -> Color.White
                         }
                         for (k in p.sparks.indices) {
                             val sp = p.sparks[k]
@@ -765,21 +477,21 @@ internal fun KeyboardTapEffectCanvas(
                             val coreAlpha = (0.92f * lifeFade * intensity).coerceIn(0f, 0.96f)
                             if (coreAlpha <= 0.01f) continue
 
-                            val headX = cx + sp.xDp * density * scaleByIntensity
-                            val headY = cy + sp.yDp * density * scaleByIntensity
-                            val tailX = headX - sp.vxDp * density * scaleByIntensity * 0.028f
-                            val tailY = headY - sp.vyDp * density * scaleByIntensity * 0.028f
+                            val headX = cx + sp.xDp * pxScale
+                            val headY = cy + sp.yDp * pxScale
+                            val tailX = headX - sp.vxDp * tailScale
+                            val tailY = headY - sp.vyDp * tailScale
                             val head = Offset(headX, headY)
                             val tail = Offset(tailX, tailY)
-                            val pColor = if (colorMode == KeyTapEffectColorMode.PRISM) {
-                                brushCache.prismColors[(prismIdx + k) % 12]
-                            } else {
-                                baseColor
+                            val pColor = when (colorMode) {
+                                KeyTapEffectColorMode.PRISM, KeyTapEffectColorMode.IRIDESCENT -> brushCache.prismColors[(prismIdx + k) % 12]
+                                KeyTapEffectColorMode.CUSTOM_GRADIENT -> brushCache.gradientColors[(k * 11) / (p.sparks.size - 1).coerceAtLeast(1)]
+                                else -> baseColor
                             }
-                            val coreColor = if (colorMode == KeyTapEffectColorMode.PRISM) {
-                                brushCache.prismCores[(prismIdx + k) % 12]
-                            } else {
-                                fixedCoreColor
+                            val coreColor = when (colorMode) {
+                                KeyTapEffectColorMode.PRISM, KeyTapEffectColorMode.IRIDESCENT -> brushCache.prismCores[(prismIdx + k) % 12]
+                                KeyTapEffectColorMode.CUSTOM_GRADIENT -> brushCache.gradientCores[(k * 11) / (p.sparks.size - 1).coerceAtLeast(1)]
+                                else -> fixedCoreColor
                             }
                             val shrink = (1f - localT * 0.45f) * sp.sizeMul
                             drawLine(
@@ -818,10 +530,17 @@ private class TapEffectBrushCache(
     val iceRing: Brush,
     val iceGlow: Brush,
     val whiteRing: Brush,
+    val customRing: Brush,
+    val customGlow: Brush,
+    val gradientRing: Brush,
+    val gradientGlow: Brush,
     val prismRings: Array<Brush>,
     val prismGlows: Array<Brush>,
     val prismColors: Array<Color>,
+    val gradientColors: Array<Color>,
     val accentCore: Color,
     val iceCore: Color,
+    val customCore: Color,
     val prismCores: Array<Color>,
+    val gradientCores: Array<Color>,
 )

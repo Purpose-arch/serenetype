@@ -292,7 +292,7 @@ internal fun TypingSettingsScreen(
                                                         }
                                                     },
                                                 )
-                                                if (!BuildConfig.IS_OFFLINE_BUILD) {
+                                                if (!BuildConfig.IS_OFFLINE_BUILD && !BuildConfig.HAS_BUNDLED_PRO_NEURAL_MODELS) {
                                                     IconButton(
                                                         onClick = {
                                                             scope.launch {

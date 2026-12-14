@@ -3,13 +3,17 @@ package com.serenetype.keyboard.ime
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -17,16 +21,15 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.GlideParticleBehavior
+import com.serenetype.keyboard.data.GlideTrailColorMode
+import com.serenetype.keyboard.data.GlideTrailLineShape
 import com.serenetype.keyboard.data.GlideTrailStyle
-import com.serenetype.keyboard.data.GlideTrailSymbol
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.theme.KeyboardPalette
 import kotlin.math.PI
@@ -35,195 +38,8 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
 
-private const val MAX_PARTICLE_POOL = 64
-
-internal class GlideParticle {
-    var active: Boolean = false
-    var x: Float = 0f
-    var y: Float = 0f
-    var vx: Float = 0f
-    var vy: Float = 0f
-    var rotation: Float = 0f
-    var vRot: Float = 0f
-    var ageSec: Float = 0f
-    var lifeSec: Float = 0.7f
-    var scale: Float = 1f
-    var symbolIdx: Int = 0
-}
-
-internal class GlideParticleSystem(
-    private val maxActive: Int,
-) {
-    val pool = Array(MAX_PARTICLE_POOL) { GlideParticle() }
-    private var writeIdx = 0
-    var activeCount by mutableIntStateOf(0)
-        private set
-    var frameTick by mutableIntStateOf(0)
-        private set
-
-    private var lastSpawnX = Float.NaN
-    private var lastSpawnY = Float.NaN
-    private var spawnAccumDist = 0f
-    private val rng = Random(System.nanoTime())
-
-    fun resetSpawnAnchor() {
-        lastSpawnX = Float.NaN
-        lastSpawnY = Float.NaN
-        spawnAccumDist = 0f
-    }
-
-    fun clear() {
-        for (p in pool) p.active = false
-        activeCount = 0
-        resetSpawnAnchor()
-    }
-
-    fun emitAlongMove(
-        x: Float,
-        y: Float,
-        symbolCount: Int,
-        targetCount: Int,
-        behavior: GlideParticleBehavior,
-        density: Float,
-    ) {
-        if (symbolCount <= 0) return
-        if (lastSpawnX.isNaN()) {
-            lastSpawnX = x
-            lastSpawnY = y
-            spawnOne(x, y, 0f, 0f, symbolCount, targetCount, behavior, density)
-            return
-        }
-        val dx = x - lastSpawnX
-        val dy = y - lastSpawnY
-        val dist = hypot(dx, dy)
-        lastSpawnX = x
-        lastSpawnY = y
-        spawnAccumDist += dist
-
-        val stepPx = ((44f - targetCount.coerceIn(6, 48) * 0.72f).coerceIn(8f, 38f)) * density
-        if (spawnAccumDist < stepPx) return
-
-        val burst = (spawnAccumDist / stepPx).toInt().coerceIn(1, 3)
-        spawnAccumDist -= burst * stepPx
-        val invLen = if (dist > 0.001f) 1f / dist else 0f
-        val dirX = dx * invLen
-        val dirY = dy * invLen
-
-        for (i in 0 until burst) {
-            val jitter = (rng.nextFloat() - 0.5f) * 8f * density
-            spawnOne(
-                x = x - dirX * (i * stepPx * 0.45f) + jitter,
-                y = y - dirY * (i * stepPx * 0.45f) + jitter,
-                dirX = dirX,
-                dirY = dirY,
-                symbolCount = symbolCount,
-                targetCount = targetCount,
-                behavior = behavior,
-                density = density,
-            )
-        }
-    }
-
-    private fun spawnOne(
-        x: Float,
-        y: Float,
-        dirX: Float,
-        dirY: Float,
-        symbolCount: Int,
-        targetCount: Int,
-        behavior: GlideParticleBehavior,
-        density: Float,
-    ) {
-        val cap = targetCount.coerceIn(6, MAX_PARTICLE_POOL)
-        val p = pool[writeIdx]
-        writeIdx = (writeIdx + 1) % cap
-
-        p.active = true
-        p.x = x
-        p.y = y
-        p.ageSec = 0f
-        p.symbolIdx = rng.nextInt(symbolCount)
-        p.rotation = (rng.nextFloat() - 0.5f) * 36f
-        p.vRot = (rng.nextFloat() - 0.5f) * 140f
-        p.scale = 0.85f + rng.nextFloat() * 0.35f
-
-        when (behavior) {
-            GlideParticleBehavior.FALL -> {
-                p.vx = (rng.nextFloat() - 0.5f) * 75f * density + dirX * 25f * density
-                p.vy = (-30f - rng.nextFloat() * 55f) * density
-                p.lifeSec = 0.65f + rng.nextFloat() * 0.35f
-            }
-            GlideParticleBehavior.SCATTER -> {
-                val angle = rng.nextFloat() * (2.0 * PI).toFloat()
-                val speed = (55f + rng.nextFloat() * 115f) * density
-                p.vx = cos(angle) * speed
-                p.vy = sin(angle) * speed
-                p.lifeSec = 0.55f + rng.nextFloat() * 0.30f
-            }
-            GlideParticleBehavior.FLOAT -> {
-                p.vx = (rng.nextFloat() - 0.5f) * 55f * density
-                p.vy = (-45f - rng.nextFloat() * 65f) * density
-                p.lifeSec = 0.72f + rng.nextFloat() * 0.35f
-            }
-            GlideParticleBehavior.BURST -> {
-                val spread = (rng.nextFloat() - 0.5f) * 1.4f
-                val baseAngle = kotlin.math.atan2(-dirY, -dirX) + spread
-                val speed = (85f + rng.nextFloat() * 135f) * density
-                p.vx = cos(baseAngle) * speed
-                p.vy = sin(baseAngle) * speed
-                p.lifeSec = 0.45f + rng.nextFloat() * 0.25f
-            }
-        }
-        recountActive()
-    }
-
-    fun step(dtSec: Float, behavior: GlideParticleBehavior, density: Float) {
-        val dt = dtSec.coerceIn(0.001f, 0.05f)
-        var count = 0
-        for (p in pool) {
-            if (!p.active) continue
-            p.ageSec += dt
-            if (p.ageSec >= p.lifeSec) {
-                p.active = false
-                continue
-            }
-            when (behavior) {
-                GlideParticleBehavior.FALL -> {
-                    p.vy += 380f * density * dt
-                    p.vx *= (1f - 1.2f * dt).coerceAtLeast(0.5f)
-                }
-                GlideParticleBehavior.SCATTER -> {
-                    val drag = (1f - 2.6f * dt).coerceAtLeast(0.4f)
-                    p.vx *= drag
-                    p.vy *= drag
-                }
-                GlideParticleBehavior.FLOAT -> {
-                    p.vy -= 42f * density * dt
-                    p.vx += sin(p.ageSec * 8f + p.symbolIdx) * 16f * density * dt
-                }
-                GlideParticleBehavior.BURST -> {
-                    val drag = (1f - 3.2f * dt).coerceAtLeast(0.35f)
-                    p.vx *= drag
-                    p.vy *= drag
-                }
-            }
-            p.x += p.vx * dt
-            p.y += p.vy * dt
-            p.rotation += p.vRot * dt
-            count++
-        }
-        activeCount = count
-        frameTick++
-    }
-
-    private fun recountActive() {
-        var count = 0
-        for (p in pool) {
-            if (p.active) count++
-        }
-        activeCount = count
-    }
-}
+private const val TRAIL_MAX_POINTS = 32
+private const val TRAIL_FADE_DURATION_SEC = 0.22f
 
 @Composable
 internal fun rememberGlideTrailController(
@@ -236,13 +52,18 @@ internal fun rememberGlideTrailController(
     val effectiveSymbols = remember(config.glideTrailSymbols) {
         config.glideTrailSymbols.ifEmpty { KeyboardConfig.DEFAULT_GLIDE_TRAIL_SYMBOLS }
     }
-    val particleLayouts = remember(effectiveSymbols, emojiFontFamily, palette.keyText, palette.accent) {
+    val particleTintFlags = remember(effectiveSymbols) {
         effectiveSymbols.map { sym ->
-            val useAccent = sym.symbol.length == 1 && !Character.isLetterOrDigit(sym.symbol[0]) && sym.symbol[0].code < 0x2000
+            sym.symbol.length == 1 && !Character.isLetterOrDigit(sym.symbol[0]) && sym.symbol[0].code < 0x2000
+        }
+    }
+    val particleLayouts = remember(effectiveSymbols, emojiFontFamily, palette.keyText) {
+        effectiveSymbols.map { sym ->
+            val useTint = sym.symbol.length == 1 && !Character.isLetterOrDigit(sym.symbol[0]) && sym.symbol[0].code < 0x2000
             textMeasurer.measure(
                 text = sym.symbol,
                 style = TextStyle(
-                    color = if (useAccent) palette.accent else palette.keyText,
+                    color = if (useTint) Color.White else palette.keyText,
                     fontSize = sym.sizeSp.coerceIn(10f, 36f).sp,
                     fontFamily = emojiFontFamily,
                 ),
@@ -251,7 +72,7 @@ internal fun rememberGlideTrailController(
             )
         }
     }
-    val particleSystem = remember { GlideParticleSystem(MAX_PARTICLE_POOL) }
+    val particleSystem = remember { GlideParticleSystem(MAX_GLIDE_PARTICLE_POOL) }
 
     val isParticleMode = config.glideTrailEnabled && config.glideTrailStyle == GlideTrailStyle.PARTICLES
     val hasActiveParticles = particleSystem.activeCount > 0
@@ -277,35 +98,69 @@ internal fun rememberGlideTrailController(
     val lineWidthPx = remember(density, config.glideTrailWidthDp) {
         config.glideTrailWidthDp.coerceIn(2.5f, 14f) * density
     }
-    val glowStroke = remember(lineWidthPx) {
-        Stroke(width = lineWidthPx * 2.15f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val dashedEffect = remember(lineWidthPx) {
+        PathEffect.dashPathEffect(floatArrayOf(lineWidthPx * 2.2f, lineWidthPx * 1.35f), 0f)
     }
-    val midStroke = remember(lineWidthPx) {
-        Stroke(width = lineWidthPx, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val glowStroke = remember(lineWidthPx, config.glideTrailLineShape, dashedEffect) {
+        Stroke(
+            width = lineWidthPx * 2.15f,
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+            pathEffect = if (config.glideTrailLineShape == GlideTrailLineShape.DASHED) dashedEffect else null,
+        )
     }
-    val coreStroke = remember(lineWidthPx) {
-        Stroke(width = (lineWidthPx * 0.40f).coerceAtLeast(1.5f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val midStroke = remember(lineWidthPx, config.glideTrailLineShape, dashedEffect) {
+        Stroke(
+            width = lineWidthPx,
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+            pathEffect = if (config.glideTrailLineShape == GlideTrailLineShape.DASHED) dashedEffect else null,
+        )
+    }
+    val coreStroke = remember(lineWidthPx, config.glideTrailLineShape, dashedEffect) {
+        Stroke(
+            width = (lineWidthPx * 0.40f).coerceAtLeast(1.5f),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+            pathEffect = if (config.glideTrailLineShape == GlideTrailLineShape.DASHED) dashedEffect else null,
+        )
     }
 
-    return remember(
+    val controller = remember(
         particleSystem,
         particleLayouts,
+        particleTintFlags,
         glowStroke,
         midStroke,
         coreStroke,
         lineWidthPx,
         config.glideTrailEnabled,
         config.glideTrailStyle,
+        config.glideTrailColorMode,
+        config.glideTrailCustomColorArgb,
+        config.glideTrailGradientStartArgb,
+        config.glideTrailGradientEndArgb,
+        config.glideTrailLineShape,
+        config.glideTrailFadeOut,
+        config.glideTrailTipSpark,
         config.glideParticleCount,
         config.glideParticleBehavior,
     ) {
         GlideTrailController(
             enabled = config.glideTrailEnabled,
             style = config.glideTrailStyle,
+            colorMode = config.glideTrailColorMode,
+            customColor = Color(config.glideTrailCustomColorArgb),
+            gradientStart = Color(config.glideTrailGradientStartArgb),
+            gradientEnd = Color(config.glideTrailGradientEndArgb),
+            lineShape = config.glideTrailLineShape,
+            fadeOutEnabled = config.glideTrailFadeOut,
+            tipSparkEnabled = config.glideTrailTipSpark,
             particleCount = config.glideParticleCount,
             particleBehavior = config.glideParticleBehavior,
             particleSystem = particleSystem,
             particleLayouts = particleLayouts,
+            particleTintFlags = particleTintFlags,
             glowStroke = glowStroke,
             midStroke = midStroke,
             coreStroke = coreStroke,
@@ -313,35 +168,120 @@ internal fun rememberGlideTrailController(
             density = density,
         )
     }
+
+    // Drive fade-out & iridescent phase animation while trail is visible or fading
+    val isTrailAnimating = controller.isFading || (config.glideTrailEnabled && config.glideTrailColorMode == GlideTrailColorMode.IRIDESCENT && controller.hasActiveOrFadingTrail)
+    LaunchedEffect(controller, isTrailAnimating, controller.fadeTrigger) {
+        if (!isTrailAnimating) return@LaunchedEffect
+        var prevNanos = 0L
+        while (controller.isFading || (config.glideTrailEnabled && config.glideTrailColorMode == GlideTrailColorMode.IRIDESCENT && controller.hasActiveOrFadingTrail)) {
+            withFrameNanos { now ->
+                if (prevNanos != 0L) {
+                    val dt = ((now - prevNanos) / 1_000_000_000f).coerceIn(0.001f, 0.05f)
+                    controller.stepTrailAnimation(dt)
+                }
+                prevNanos = now
+            }
+        }
+    }
+
+    return controller
 }
 
 internal class GlideTrailController(
     val enabled: Boolean,
     val style: GlideTrailStyle,
+    val colorMode: GlideTrailColorMode,
+    val customColor: Color,
+    val gradientStart: Color,
+    val gradientEnd: Color,
+    val lineShape: GlideTrailLineShape,
+    val fadeOutEnabled: Boolean,
+    val tipSparkEnabled: Boolean,
     val particleCount: Int,
     val particleBehavior: GlideParticleBehavior,
     val particleSystem: GlideParticleSystem,
     val particleLayouts: List<TextLayoutResult>,
+    val particleTintFlags: List<Boolean>,
     private val glowStroke: Stroke,
     private val midStroke: Stroke,
     private val coreStroke: Stroke,
     private val lineWidthPx: Float,
     private val density: Float,
 ) {
+    private val fadePoints = ArrayList<Offset>(TRAIL_MAX_POINTS)
+    private var fadeAlpha by mutableFloatStateOf(0f)
+    private var fadeElapsedSec = 0f
+    var isFading by mutableIntStateOf(0)
+        private set
+        get() = field
+    var fadeTrigger by mutableIntStateOf(0)
+        private set
+    private var trailTick by mutableIntStateOf(0)
+    private var iridescentHueOffset by mutableFloatStateOf(0f)
+    private var activeStrokeFlag = false
+
+    val hasActiveOrFadingTrail: Boolean
+        get() = activeStrokeFlag || fadeAlpha > 0.01f
+
+    fun stepTrailAnimation(dtSec: Float) {
+        iridescentHueOffset = (iridescentHueOffset + dtSec * 220f) % 360f
+        if (fadeAlpha > 0f && !activeStrokeFlag) {
+            fadeElapsedSec += dtSec
+            val t = (fadeElapsedSec / TRAIL_FADE_DURATION_SEC).coerceIn(0f, 1f)
+            fadeAlpha = (1f - t) * (1f - t)
+            if (t >= 1f) {
+                fadeAlpha = 0f
+                fadePoints.clear()
+            }
+        }
+        trailTick++
+    }
+
     fun onMove(localX: Float, localY: Float) {
-        if (!enabled || style != GlideTrailStyle.PARTICLES) return
-        particleSystem.emitAlongMove(
-            x = localX,
-            y = localY,
-            symbolCount = particleLayouts.size,
-            targetCount = particleCount,
-            behavior = particleBehavior,
-            density = density,
-        )
+        activeStrokeFlag = true
+        fadeAlpha = 0f
+        fadePoints.clear()
+        if (!enabled) return
+        if (colorMode == GlideTrailColorMode.IRIDESCENT) {
+            iridescentHueOffset = (iridescentHueOffset + 4.5f) % 360f
+        }
+        if (style == GlideTrailStyle.PARTICLES) {
+            particleSystem.emitAlongMove(
+                x = localX,
+                y = localY,
+                symbolCount = particleLayouts.size,
+                targetCount = particleCount,
+                behavior = particleBehavior,
+                density = density,
+            )
+        }
+    }
+
+    fun onEnd(lastPoints: List<Offset> = emptyList()) {
+        activeStrokeFlag = false
+        particleSystem.resetSpawnAnchor()
+        if (enabled && style == GlideTrailStyle.LINE && fadeOutEnabled && lastPoints.size >= 2) {
+            fadePoints.clear()
+            val start = (lastPoints.size - TRAIL_MAX_POINTS).coerceAtLeast(0)
+            for (i in start until lastPoints.size) {
+                fadePoints.add(lastPoints[i])
+            }
+            fadeElapsedSec = 0f
+            fadeAlpha = 1f
+            fadeTrigger++
+        }
     }
 
     fun onEnd() {
-        particleSystem.resetSpawnAnchor()
+        onEnd(emptyList())
+    }
+
+    private fun resolveTrailColor(fraction: Float, accent: Color): Color = when (colorMode) {
+        GlideTrailColorMode.ACCENT -> accent
+        GlideTrailColorMode.CUSTOM_COLOR -> customColor
+        GlideTrailColorMode.CUSTOM_GRADIENT -> lerp(gradientStart, gradientEnd, fraction.coerceIn(0f, 1f))
+        GlideTrailColorMode.IRIDESCENT -> Color.hsv((iridescentHueOffset + fraction * 290f) % 360f, 0.80f, 1.0f)
     }
 
     fun DrawScope.drawTrail(
@@ -354,7 +294,6 @@ internal class GlideTrailController(
     ) {
         if (!enabled) return
         if (style == GlideTrailStyle.PARTICLES) {
-            // Read frameTick so Compose invalidates draw on each particle animation frame
             val tick = particleSystem.frameTick
             if (tick >= 0 && particleSystem.activeCount > 0 && particleLayouts.isNotEmpty()) {
                 val pool = particleSystem.pool
@@ -363,44 +302,155 @@ internal class GlideTrailController(
                     val t = (p.ageSec / p.lifeSec).coerceIn(0f, 1f)
                     val alpha = (1f - t * t).coerceIn(0f, 1f)
                     if (alpha <= 0.01f) continue
-                    val layout = particleLayouts[p.symbolIdx % particleLayouts.size]
+                    val idx = p.symbolIdx % particleLayouts.size
+                    val layout = particleLayouts[idx]
                     val halfW = layout.size.width * 0.5f
                     val halfH = layout.size.height * 0.5f
                     val scale = p.scale * (1f - 0.25f * t)
+                    val tintFilter = if (particleTintFlags.getOrNull(idx) == true) {
+                        val c = resolveTrailColor((p.symbolIdx % 5) / 4f, palette.accent)
+                        ColorFilter.tint(c)
+                    } else null
                     withTransform({
                         translate(left = p.x - originX - halfW, top = p.y - originY - halfH)
                         scale(scaleX = scale, scaleY = scale, pivot = Offset(halfW, halfH))
                         rotate(degrees = p.rotation, pivot = Offset(halfW, halfH))
                     }) {
-                        drawText(layout, topLeft = Offset.Zero, alpha = alpha)
+                        drawText(layout, topLeft = Offset.Zero, alpha = alpha, colorFilter = tintFilter)
                     }
                 }
             }
             return
         }
 
-        if (!isGliding || glidePoints.size < 2) return
-        val startIdx = (glidePoints.size - 28).coerceAtLeast(0)
-        glideTrailPath.rewind()
-        val p0 = glidePoints[startIdx]
-        glideTrailPath.moveTo(p0.x - originX, p0.y - originY)
-        for (i in (startIdx + 1) until glidePoints.size) {
-            val prev = glidePoints[i - 1]
-            val cur = glidePoints[i]
-            val mx = (prev.x + cur.x) * 0.5f - originX
-            val my = (prev.y + cur.y) * 0.5f - originY
-            glideTrailPath.quadraticTo(prev.x - originX, prev.y - originY, mx, my)
+        trailTick // subscribe to trail animation ticks
+        val pointsToDraw: List<Offset>
+        val globalAlpha: Float
+        if (isGliding && glidePoints.size >= 2) {
+            pointsToDraw = glidePoints
+            globalAlpha = 1f
+            if (fadeOutEnabled) {
+                fadePoints.clear()
+                val start = (glidePoints.size - TRAIL_MAX_POINTS).coerceAtLeast(0)
+                for (i in start until glidePoints.size) {
+                    fadePoints.add(glidePoints[i])
+                }
+            }
+        } else if (fadeOutEnabled && fadeAlpha > 0.01f && fadePoints.size >= 2) {
+            pointsToDraw = fadePoints
+            globalAlpha = fadeAlpha
+        } else {
+            return
         }
-        val last = glidePoints.last()
-        val tipX = last.x - originX
-        val tipY = last.y - originY
-        glideTrailPath.lineTo(tipX, tipY)
 
-        val specularTint = lerp(palette.accent, Color.White, 0.45f)
-        drawPath(path = glideTrailPath, color = palette.accent.copy(alpha = 0.16f), style = glowStroke)
-        drawPath(path = glideTrailPath, color = palette.accent.copy(alpha = 0.48f), style = midStroke)
-        drawPath(path = glideTrailPath, color = specularTint.copy(alpha = 0.92f), style = coreStroke)
-        drawCircle(color = palette.accent.copy(alpha = 0.28f), radius = lineWidthPx * 1.25f, center = Offset(tipX, tipY))
-        drawCircle(color = specularTint.copy(alpha = 0.95f), radius = (lineWidthPx * 0.5f).coerceAtLeast(2.2f), center = Offset(tipX, tipY))
+        val startIdx = (pointsToDraw.size - TRAIL_MAX_POINTS).coerceAtLeast(0)
+        val count = pointsToDraw.size - startIdx
+        if (count < 2) return
+
+        val firstPt = pointsToDraw[startIdx]
+        val lastPt = pointsToDraw.last()
+        val tipX = lastPt.x - originX
+        val tipY = lastPt.y - originY
+
+        if (lineShape == GlideTrailLineShape.COMET) {
+            drawCometTrail(pointsToDraw, startIdx, originX, originY, palette.accent, globalAlpha)
+        } else {
+            glideTrailPath.rewind()
+            glideTrailPath.moveTo(firstPt.x - originX, firstPt.y - originY)
+            for (i in (startIdx + 1) until pointsToDraw.size) {
+                val prev = pointsToDraw[i - 1]
+                val cur = pointsToDraw[i]
+                val mx = (prev.x + cur.x) * 0.5f - originX
+                val my = (prev.y + cur.y) * 0.5f - originY
+                glideTrailPath.quadraticTo(prev.x - originX, prev.y - originY, mx, my)
+            }
+            glideTrailPath.lineTo(tipX, tipY)
+
+            val trailBrush = buildTrailBrush(
+                start = Offset(firstPt.x - originX, firstPt.y - originY),
+                end = Offset(tipX, tipY),
+                accent = palette.accent,
+            )
+            if (trailBrush != null) {
+                drawPath(path = glideTrailPath, brush = trailBrush, alpha = 0.20f * globalAlpha, style = glowStroke)
+                drawPath(path = glideTrailPath, brush = trailBrush, alpha = 0.56f * globalAlpha, style = midStroke)
+                drawPath(path = glideTrailPath, color = Color.White.copy(alpha = 0.62f * globalAlpha), style = coreStroke)
+            } else {
+                val baseColor = resolveTrailColor(0.5f, palette.accent)
+                val specularTint = lerp(baseColor, Color.White, 0.45f)
+                drawPath(path = glideTrailPath, color = baseColor.copy(alpha = 0.18f * globalAlpha), style = glowStroke)
+                drawPath(path = glideTrailPath, color = baseColor.copy(alpha = 0.54f * globalAlpha), style = midStroke)
+                drawPath(path = glideTrailPath, color = specularTint.copy(alpha = 0.92f * globalAlpha), style = coreStroke)
+            }
+        }
+
+        if (tipSparkEnabled) {
+            val tipColor = resolveTrailColor(1f, palette.accent)
+            val tipSpec = lerp(tipColor, Color.White, 0.52f)
+            drawCircle(color = tipColor.copy(alpha = 0.30f * globalAlpha), radius = lineWidthPx * 1.32f, center = Offset(tipX, tipY))
+            drawCircle(color = tipSpec.copy(alpha = 0.95f * globalAlpha), radius = (lineWidthPx * 0.52f).coerceAtLeast(2.2f), center = Offset(tipX, tipY))
+        }
+    }
+
+    private fun buildTrailBrush(start: Offset, end: Offset, accent: Color): Brush? {
+        val safeEnd = if ((end - start).getDistance() < 2f) start + Offset(4f, 0f) else end
+        return when (colorMode) {
+            GlideTrailColorMode.CUSTOM_GRADIENT -> Brush.linearGradient(
+                colors = listOf(gradientStart, gradientEnd),
+                start = start,
+                end = safeEnd,
+            )
+            GlideTrailColorMode.IRIDESCENT -> Brush.linearGradient(
+                colors = listOf(
+                    resolveTrailColor(0.0f, accent),
+                    resolveTrailColor(0.33f, accent),
+                    resolveTrailColor(0.66f, accent),
+                    resolveTrailColor(1.0f, accent),
+                ),
+                start = start,
+                end = safeEnd,
+            )
+            else -> null
+        }
+    }
+
+    private fun DrawScope.drawCometTrail(
+        points: List<Offset>,
+        startIdx: Int,
+        originX: Float,
+        originY: Float,
+        accent: Color,
+        globalAlpha: Float,
+    ) {
+        val total = (points.size - 1 - startIdx).coerceAtLeast(1)
+        for (i in startIdx until points.lastIndex) {
+            val frac = (i - startIdx).toFloat() / total.toFloat()
+            val p1 = Offset(points[i].x - originX, points[i].y - originY)
+            val p2 = Offset(points[i + 1].x - originX, points[i + 1].y - originY)
+            val segColor = resolveTrailColor(frac, accent)
+            val widthMul = 0.16f + 0.96f * frac
+            val segAlpha = (0.14f + 0.86f * frac) * globalAlpha
+            drawLine(
+                color = segColor.copy(alpha = 0.22f * segAlpha),
+                start = p1,
+                end = p2,
+                strokeWidth = lineWidthPx * 2.05f * widthMul,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = segColor.copy(alpha = 0.68f * segAlpha),
+                start = p1,
+                end = p2,
+                strokeWidth = lineWidthPx * widthMul,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = lerp(segColor, Color.White, 0.55f).copy(alpha = 0.90f * segAlpha),
+                start = p1,
+                end = p2,
+                strokeWidth = (lineWidthPx * 0.36f * widthMul).coerceAtLeast(1f),
+                cap = StrokeCap.Round,
+            )
+        }
     }
 }

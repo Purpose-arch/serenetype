@@ -277,7 +277,7 @@ fun KeyboardUI(
         backdropSample = backdropSample,
         onClearBackdropSample = { backdropSample = BackdropLightSample.Empty },
     )
-    val cardRimBrush = rememberKeyboardCardRimBrush(config.cardBorderMode, livePalette)
+    val cardRimBrush = rememberKeyboardCardRimBrush(config.cardBorderMode, livePalette, config.cardBorderAnimated)
     val tapEffectController = rememberKeyTapEffectController(config)
     CompositionLocalProvider(
         LocalAppStrings provides appStrings,

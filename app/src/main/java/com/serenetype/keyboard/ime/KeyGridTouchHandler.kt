@@ -132,10 +132,10 @@ internal fun Modifier.unifiedGridPointerInput(
                         state.isGliding = false
                         state.glideStartKeyId = ""
                         state.glideCrossedSecondKey = false
+                        glideTrailController.onEnd(glidePoints)
                         glidePoints.clear()
                         glideTimestamps.clear()
                         state.glidePointerId = null
-                        glideTrailController.onEnd()
                     }
 
                     if (instant) {
@@ -253,10 +253,10 @@ internal fun Modifier.unifiedGridPointerInput(
                         state.glideTrailVersion++
                         state.glideStartKeyId = ""
                         state.glideCrossedSecondKey = false
+                        glideTrailController.onEnd(glidePoints)
                         glidePoints.clear()
                         glideTimestamps.clear()
                         state.glidePointerId = null
-                        glideTrailController.onEnd()
                     }
                     if (state.isGliding && change.id == state.glidePointerId) {
                         continue
@@ -385,10 +385,10 @@ internal fun Modifier.unifiedGridPointerInput(
                             state.glideTrailVersion++
                             state.glideStartKeyId = ""
                             state.glideCrossedSecondKey = false
+                            glideTrailController.onEnd(glidePoints)
                             glidePoints.clear()
                             glideTimestamps.clear()
                             state.glidePointerId = null
-                            glideTrailController.onEnd()
                         } else if (!ptr.committed) {
                             val w = ptr.rect.width.coerceAtLeast(1f)
                             val h = ptr.rect.height.coerceAtLeast(1f)

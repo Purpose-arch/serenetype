@@ -99,6 +99,13 @@ internal fun Preferences.toKeyboardConfig(
         glideTrailStyle = runCatching {
             GlideTrailStyle.valueOf(prefs[SettingsKeys.GLIDE_TRAIL_STYLE] ?: default.glideTrailStyle.name)
         }.getOrDefault(default.glideTrailStyle),
+        glideTrailColorMode = GlideTrailColorMode.fromId(prefs[SettingsKeys.GLIDE_TRAIL_COLOR_MODE]),
+        glideTrailCustomColorArgb = prefs[SettingsKeys.GLIDE_TRAIL_CUSTOM_COLOR] ?: default.glideTrailCustomColorArgb,
+        glideTrailGradientStartArgb = prefs[SettingsKeys.GLIDE_TRAIL_GRADIENT_START] ?: default.glideTrailGradientStartArgb,
+        glideTrailGradientEndArgb = prefs[SettingsKeys.GLIDE_TRAIL_GRADIENT_END] ?: default.glideTrailGradientEndArgb,
+        glideTrailLineShape = GlideTrailLineShape.fromId(prefs[SettingsKeys.GLIDE_TRAIL_LINE_SHAPE]),
+        glideTrailFadeOut = prefs[SettingsKeys.GLIDE_TRAIL_FADE_OUT] ?: default.glideTrailFadeOut,
+        glideTrailTipSpark = prefs[SettingsKeys.GLIDE_TRAIL_TIP_SPARK] ?: default.glideTrailTipSpark,
         glideTrailWidthDp = (prefs[SettingsKeys.GLIDE_TRAIL_WIDTH] ?: default.glideTrailWidthDp).coerceIn(2.5f, 14f),
         glideTrailSymbols = decodeGlideTrailSymbols(prefs[SettingsKeys.GLIDE_TRAIL_SYMBOLS]) ?: default.glideTrailSymbols,
         glideParticleCount = (prefs[SettingsKeys.GLIDE_PARTICLE_COUNT] ?: default.glideParticleCount).coerceIn(6, 48),
@@ -161,6 +168,7 @@ internal fun Preferences.toKeyboardConfig(
         inlineAutofillEnabled = prefs[SettingsKeys.INLINE_AUTOFILL] ?: default.inlineAutofillEnabled,
         cardBorderMode = CardBorderMode.fromId(prefs[SettingsKeys.CARD_BORDER_MODE] ?: default.cardBorderMode.id),
         cardBorderWidthDp = (prefs[SettingsKeys.CARD_BORDER_WIDTH] ?: default.cardBorderWidthDp).coerceIn(0.5f, 3.0f),
+        cardBorderAnimated = prefs[SettingsKeys.CARD_BORDER_ANIMATED] ?: default.cardBorderAnimated,
         bottomStripEnabled = prefs[SettingsKeys.BOTTOM_STRIP_ENABLED] ?: default.bottomStripEnabled,
         bottomBackdropType = BottomBackdropType.fromId(prefs[SettingsKeys.BOTTOM_BACKDROP_TYPE] ?: default.bottomBackdropType.id),
         bottomBackdropColorArgb = prefs[SettingsKeys.BOTTOM_BACKDROP_COLOR] ?: default.bottomBackdropColorArgb,
@@ -206,12 +214,16 @@ internal fun Preferences.toKeyboardConfig(
         spacebarLongPressAction = prefs[SettingsKeys.SPACEBAR_LONG_PRESS]?.let { SpacebarLongPressAction.fromId(it) }
             ?: if (prefs[SettingsKeys.SPACEBAR_CURSOR] == false) SpacebarLongPressAction.NONE else default.spacebarLongPressAction,
         snowfallEnabled = prefs[SettingsKeys.SNOWFALL_ENABLED] ?: default.snowfallEnabled,
+        snowfallParticleTheme = AmbientParticleTheme.fromId(prefs[SettingsKeys.SNOWFALL_PARTICLE_THEME]),
         snowfallLayer = SnowLayerMode.fromId(prefs[SettingsKeys.SNOWFALL_LAYER]),
         snowfallDirectionDeg = (prefs[SettingsKeys.SNOWFALL_DIRECTION] ?: default.snowfallDirectionDeg).coerceIn(-45f, 45f),
         snowfallSpeed = (prefs[SettingsKeys.SNOWFALL_SPEED] ?: default.snowfallSpeed).coerceIn(0.3f, 2.5f),
         keyTapEffectEnabled = prefs[SettingsKeys.KEY_TAP_EFFECT_ENABLED] ?: default.keyTapEffectEnabled,
         keyTapEffectStyle = KeyTapEffectStyle.fromId(prefs[SettingsKeys.KEY_TAP_EFFECT_STYLE]),
         keyTapEffectColorMode = KeyTapEffectColorMode.fromId(prefs[SettingsKeys.KEY_TAP_EFFECT_COLOR_MODE]),
+        keyTapEffectCustomColorArgb = prefs[SettingsKeys.KEY_TAP_EFFECT_CUSTOM_COLOR] ?: default.keyTapEffectCustomColorArgb,
+        keyTapEffectGradientStartArgb = prefs[SettingsKeys.KEY_TAP_EFFECT_GRADIENT_START] ?: default.keyTapEffectGradientStartArgb,
+        keyTapEffectGradientEndArgb = prefs[SettingsKeys.KEY_TAP_EFFECT_GRADIENT_END] ?: default.keyTapEffectGradientEndArgb,
         keyTapEffectOnBackdrop = prefs[SettingsKeys.KEY_TAP_EFFECT_ON_BACKDROP] ?: default.keyTapEffectOnBackdrop,
         keyTapEffectIntensity = (prefs[SettingsKeys.KEY_TAP_EFFECT_INTENSITY] ?: default.keyTapEffectIntensity).coerceIn(0.25f, 1.0f),
         hasSeenIntro = prefs[SettingsKeys.HAS_SEEN_INTRO] ?: default.hasSeenIntro

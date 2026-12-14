@@ -132,6 +132,14 @@ internal fun CardBorderSettingsSection(
                 onChange = { borderWidthDraft = it },
                 onChangeFinished = { scope.launch { repository.setFloat("cardBorderWidth", borderWidthDraft) } }
             )
+            ExpressiveSwitchRow(
+                title = s.cardBorderAnimatedLabel(),
+                checked = config.cardBorderAnimated,
+                shape = SereneTokens.InnerShape,
+                onCheckedChange = { animated ->
+                    scope.launch { repository.setCardBorderAnimated(animated) }
+                }
+            )
         }
 
         var glassIntensityDraft by remember(config.borderGlassIntensity) { mutableFloatStateOf(config.borderGlassIntensity) }

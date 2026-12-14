@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
@@ -176,13 +177,15 @@ internal fun AltCharsPopup(
         val bot = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
         Brush.verticalGradient(listOf(top, bot))
     }
+    val shadowScratchPath = remember { Path() }
     val isDark = palette.keyBackground.luminance() < 0.5f
-    val glassSheenBrush = remember(palette.keyBackground, isDark) {
+    val sheenScale = palette.keyBackground.alpha.coerceIn(0.30f, 1f)
+    val glassSheenBrush = remember(palette.keyBackground, isDark, sheenScale) {
         Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = if (isDark) 0.10f else 0.35f),
+                Color.White.copy(alpha = (if (isDark) 0.10f else 0.35f) * sheenScale),
                 Color.Transparent,
-                Color.Black.copy(alpha = if (isDark) 0.08f else 0.03f)
+                Color.Black.copy(alpha = (if (isDark) 0.08f else 0.03f) * sheenScale)
             )
         )
     }
@@ -236,11 +239,14 @@ internal fun AltCharsPopup(
                 }
                 .drawBehind {
                     val cr = CornerRadius(cornerRadPx, cornerRadPx)
-                    drawRoundRect(
-                        color = Color.Black.copy(alpha = 0.16f),
-                        topLeft = Offset(0f, shadowDropPx),
-                        size = Size(size.width, size.height),
-                        cornerRadius = cr
+                    drawKeyShadowRoundRect(
+                        shadowColor = Color.Black.copy(alpha = 0.16f),
+                        keyBgAlpha = palette.keyBackground.alpha,
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = cr,
+                        offsetPx = shadowDropPx,
+                        scratchPath = shadowScratchPath,
                     )
                     drawRoundRect(
                         color = palette.keyBackground,
@@ -281,7 +287,6 @@ internal fun AltCharsPopup(
                 0f
             }
             val pillLeftPx = (baseLeft + stickyPullPx).coerceIn(0f, (rowWidthPx - altCellPx).coerceAtLeast(0f))
-            val velNorm = (pillIndexAnim.velocity / 10f).coerceIn(-1.5f, 1.5f)
             val velFactor = (abs(pillIndexAnim.velocity) / 14f).coerceIn(0f, 0.20f)
             val stretchX = (1f / (1f - velFactor * 0.75f)) * pressScale
             val squashY = (1f - velFactor * 0.25f) * pressScale

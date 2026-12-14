@@ -53,6 +53,7 @@ class PluginManager private constructor(context: Context) {
         val isBundled = when (BuildConfig.BUILD_TIER) {
             "offline_full" -> desc.bundledInOfflineFull
             "offline_lite" -> desc.bundledInOfflineLite
+            "foss" -> desc.type == PluginType.GLIDE_ENGINE && BuildConfig.HAS_BUNDLED_GLIDE
             else -> false
         }
         if (isBundled) return PluginStatus.BUNDLED

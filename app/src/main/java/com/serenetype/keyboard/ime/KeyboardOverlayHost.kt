@@ -367,15 +367,42 @@ internal fun rememberKeyboardCutoutShapes(cardRadiusPx: Float): Pair<Shape, Shap
 internal fun rememberKeyboardCardRimBrush(
     cardBorderMode: CardBorderMode,
     livePalette: KeyboardPalette,
-): Brush? = remember(
-    cardBorderMode,
-    livePalette.topSpecularHighlight,
-    livePalette.glassRimTop,
-    livePalette.glassRimBottom,
-    livePalette.glassIridescentTint,
-    livePalette.glassBottomCaustic,
-) {
-    if (cardBorderMode == CardBorderMode.GLASS_RIM) {
+    animated: Boolean = false,
+): Brush? {
+    val shimmerPhase = if (cardBorderMode == CardBorderMode.GLASS_RIM && animated) {
+        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "CardRimShimmer")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = androidx.compose.animation.core.tween(durationMillis = 4800, easing = androidx.compose.animation.core.LinearEasing),
+                repeatMode = androidx.compose.animation.core.RepeatMode.Restart,
+            ),
+            label = "CardRimHue",
+        ).value
+    } else 0f
+
+    return remember(
+        cardBorderMode,
+        animated,
+        shimmerPhase,
+        livePalette.topSpecularHighlight,
+        livePalette.glassRimTop,
+        livePalette.glassRimBottom,
+        livePalette.glassIridescentTint,
+        livePalette.glassBottomCaustic,
+    ) {
+        if (cardBorderMode != CardBorderMode.GLASS_RIM) return@remember null
+        if (animated) {
+            val c1 = Color.hsv(shimmerPhase % 360f, 0.55f, 1.0f).copy(alpha = 0.72f)
+            val c2 = Color.hsv((shimmerPhase + 110f) % 360f, 0.60f, 1.0f).copy(alpha = 0.54f)
+            val c3 = Color.hsv((shimmerPhase + 220f) % 360f, 0.55f, 1.0f).copy(alpha = 0.68f)
+            return@remember Brush.linearGradient(
+                0.0f to c1,
+                0.5f to c2,
+                1.0f to c3,
+            )
+        }
         val topRim = when {
             livePalette.topSpecularHighlight != Color.Transparent -> livePalette.topSpecularHighlight
             livePalette.glassRimTop != Color.Transparent -> livePalette.glassRimTop
@@ -402,7 +429,7 @@ internal fun rememberKeyboardCardRimBrush(
                 1.0f to bottomRim
             )
         }
-    } else null
+    }
 }
 
 @Composable

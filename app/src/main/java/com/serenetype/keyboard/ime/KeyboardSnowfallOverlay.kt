@@ -13,10 +13,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.onSizeChanged
+import com.serenetype.keyboard.data.AmbientParticleTheme
 import com.serenetype.keyboard.data.SnowLayerMode
 import kotlin.math.PI
 import kotlin.math.abs
@@ -43,6 +45,7 @@ internal class SnowflakeParticle(
     val tumbleFreq: Float,
     val tumblePhase: Float,
     val spinDir: Float,
+    val colorVariant: Int,
 )
 
 internal class KeyboardSnowfallState(
@@ -78,6 +81,7 @@ internal class KeyboardSnowfallState(
             tumbleFreq = 1.4f + rng.nextFloat() * 2.2f,
             tumblePhase = rng.nextFloat() * (2f * PI.toFloat()),
             spinDir = if (rng.nextBoolean()) 1f else -1f,
+            colorVariant = rng.nextInt(4),
         )
     }
 
@@ -87,6 +91,7 @@ internal class KeyboardSnowfallState(
         directionDeg: Float,
         updateBg: Boolean,
         updateFg: Boolean,
+        riseUpward: Boolean = false,
     ) {
         val w = widthPx
         val h = heightPx
@@ -95,7 +100,8 @@ internal class KeyboardSnowfallState(
         elapsedSec += dtSec
         val rad = directionDeg.coerceIn(-45f, 45f) * (PI.toFloat() / 180f)
         val windTan = tan(rad)
-        val baseFallPxPerSec = 52f * speedMultiplier.coerceIn(0.3f, 2.5f)
+        val signY = if (riseUpward) -1f else 1f
+        val baseFallPxPerSec = 52f * speedMultiplier.coerceIn(0.3f, 2.5f) * signY
         val marginNormX = 28f / w
         val marginNormY = 28f / h
 
@@ -129,7 +135,7 @@ internal class KeyboardSnowfallState(
             val secondarySway = 0.42f * sin(elapsedSec * (f.flutterFreq * 1.73f) + f.secondaryPhase)
             val flutterVx = (primarySway + secondarySway) * f.flutterAmp * f.speedFactor
             val gustVx = gust * (0.018f + 0.022f * f.depth)
-            val dx = ((fallPx * windTan) * dtSec) / w + (flutterVx + gustVx) * dtSec
+            val dx = ((abs(fallPx) * windTan) * dtSec) / w + (flutterVx + gustVx) * dtSec
 
             var nx = f.nx + dx
             var ny = f.ny + dy
@@ -158,11 +164,13 @@ internal fun rememberKeyboardSnowfallState(
     layerMode: SnowLayerMode,
     speed: Float,
     directionDeg: Float,
+    particleTheme: AmbientParticleTheme = AmbientParticleTheme.SNOW,
 ): KeyboardSnowfallState {
     val state = remember { KeyboardSnowfallState() }
     val latestSpeed by rememberUpdatedState(speed)
     val latestDirection by rememberUpdatedState(directionDeg)
     val latestLayer by rememberUpdatedState(layerMode)
+    val latestTheme by rememberUpdatedState(particleTheme)
 
     LaunchedEffect(enabled) {
         if (!enabled) return@LaunchedEffect
@@ -179,6 +187,7 @@ internal fun rememberKeyboardSnowfallState(
                             directionDeg = latestDirection,
                             updateBg = mode == SnowLayerMode.BACKGROUND || mode == SnowLayerMode.BOTH,
                             updateFg = mode == SnowLayerMode.FOREGROUND || mode == SnowLayerMode.BOTH,
+                            riseUpward = latestTheme == AmbientParticleTheme.SPARKS,
                         )
                     }
                 }
@@ -202,12 +211,26 @@ internal fun KeyboardSnowfallCanvas(
     state: KeyboardSnowfallState,
     plane: SnowfallPlane,
     isLightSurface: Boolean,
+    particleTheme: AmbientParticleTheme = AmbientParticleTheme.SNOW,
     modifier: Modifier = Modifier,
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current.density
-    val buckets = remember(isLightSurface, density) {
-        val coreColor = if (isLightSurface) Color(0xFFF6FAFF) else Color(0xFFFAFDFF)
-        val midColor = if (isLightSurface) Color(0xFF9AC5F4) else Color(0xFFE6F3FF)
+    val buckets = remember(isLightSurface, density, particleTheme) {
+        val (coreColor, midColor) = when (particleTheme) {
+            AmbientParticleTheme.SNOW -> {
+                (if (isLightSurface) Color(0xFFF6FAFF) else Color(0xFFFAFDFF)) to
+                    (if (isLightSurface) Color(0xFF9AC5F4) else Color(0xFFE6F3FF))
+            }
+            AmbientParticleTheme.SAKURA -> {
+                Color(0xFFFFE6F2) to Color(0xFFFF8EC4)
+            }
+            AmbientParticleTheme.SPARKS -> {
+                Color(0xFFFFF4CC) to Color(0xFFFFA93A)
+            }
+            AmbientParticleTheme.STARS -> {
+                Color(0xFFFFFFFF) to Color(0xFF9AD8FF)
+            }
+        }
         val minR = 1.6f * density
         val maxR = 6.2f * density
         Array(FLAKE_BUCKET_COUNT) { idx ->
@@ -217,7 +240,7 @@ internal fun KeyboardSnowfallCanvas(
                 colorStops = arrayOf(
                     0.00f to coreColor,
                     0.28f to coreColor.copy(alpha = 0.90f),
-                    0.58f to midColor.copy(alpha = if (isLightSurface) 0.56f else 0.30f),
+                    0.58f to midColor.copy(alpha = if (isLightSurface) 0.56f else 0.36f),
                     1.00f to Color.Transparent,
                 ),
                 center = Offset.Zero,
@@ -237,6 +260,8 @@ internal fun KeyboardSnowfallCanvas(
             FlakeBrushBucket(radiusPx = r, crispBrush = crisp, bokehBrush = bokeh)
         }
     }
+    val petalPath = remember { Path() }
+    val starPath = remember { Path() }
 
     Canvas(
         modifier = modifier.onSizeChanged { sz ->
@@ -246,7 +271,6 @@ internal fun KeyboardSnowfallCanvas(
             }
         }
     ) {
-        // Read tick so only draw phase invalidates on each frame
         state.frameTick
         val w = size.width
         val h = size.height
@@ -262,7 +286,10 @@ internal fun KeyboardSnowfallCanvas(
             val botFade = ((1f - f.ny) / 0.08f).coerceIn(0f, 1f)
             val edgeFade = (topFade * topFade * (3f - 2f * topFade)) * (botFade * botFade * (3f - 2f * botFade))
             val baseAlpha = (0.34f + 0.66f * f.depth) * maxAlpha
-            val alpha = (if (f.isBokeh) baseAlpha * 0.56f else baseAlpha) * edgeFade
+            val twinkle = if (particleTheme == AmbientParticleTheme.STARS || particleTheme == AmbientParticleTheme.SPARKS) {
+                0.65f + 0.35f * sin(elapsed * (f.tumbleFreq * 1.4f) + f.tumblePhase)
+            } else 1f
+            val alpha = (if (f.isBokeh) baseAlpha * 0.56f else baseAlpha) * edgeFade * twinkle
             if (alpha <= 0.01f) continue
 
             val cx = f.nx * w
@@ -276,14 +303,76 @@ internal fun KeyboardSnowfallCanvas(
             val bucket = buckets[bucketIdx]
             val brush = if (f.isBokeh) bucket.bokehBrush else bucket.crispBrush
 
-            if (plane == SnowfallPlane.FOREGROUND && !f.isBokeh) {
-                val tumbleAngle = elapsed * f.tumbleFreq * f.spinDir + f.tumblePhase
-                val scaleX = 0.72f + 0.28f * abs(cos(tumbleAngle))
-                val scaleY = 0.86f + 0.14f * sin(tumbleAngle * 0.7f)
-                val rotDeg = sin(tumbleAngle * 0.5f) * 18f
-                translate(left = cx, top = cy) {
-                    rotate(degrees = rotDeg, pivot = Offset.Zero) {
-                        scale(scaleX = scaleX, scaleY = scaleY, pivot = Offset.Zero) {
+            when (particleTheme) {
+                AmbientParticleTheme.SAKURA -> {
+                    val r = bucket.radiusPx * 1.15f
+                    val tumbleAngle = elapsed * f.tumbleFreq * f.spinDir + f.tumblePhase
+                    val rotDeg = tumbleAngle * 42f
+                    val scaleX = 0.68f + 0.32f * abs(cos(tumbleAngle))
+                    petalPath.rewind()
+                    petalPath.moveTo(0f, -r)
+                    petalPath.cubicTo(r * 0.9f, -r * 0.35f, r * 0.75f, r * 0.65f, 0f, r)
+                    petalPath.cubicTo(-r * 0.75f, r * 0.65f, -r * 0.9f, -r * 0.35f, 0f, -r)
+                    val petalColor = when (f.colorVariant) {
+                        0 -> Color(0xFFFFB7D5)
+                        1 -> Color(0xFFFFD6E8)
+                        2 -> Color(0xFFFF9EC7)
+                        else -> Color(0xFFFFEAF3)
+                    }
+                    translate(left = cx, top = cy) {
+                        rotate(degrees = rotDeg, pivot = Offset.Zero) {
+                            scale(scaleX = scaleX, scaleY = 1f, pivot = Offset.Zero) {
+                                drawPath(path = petalPath, color = petalColor.copy(alpha = alpha))
+                            }
+                        }
+                    }
+                }
+                AmbientParticleTheme.STARS -> {
+                    val r = bucket.radiusPx * 1.25f
+                    val innerR = r * 0.28f
+                    val rotDeg = elapsed * f.tumbleFreq * 18f * f.spinDir
+                    starPath.rewind()
+                    starPath.moveTo(0f, -r)
+                    starPath.lineTo(innerR, -innerR)
+                    starPath.lineTo(r, 0f)
+                    starPath.lineTo(innerR, innerR)
+                    starPath.lineTo(0f, r)
+                    starPath.lineTo(-innerR, innerR)
+                    starPath.lineTo(-r, 0f)
+                    starPath.lineTo(-innerR, -innerR)
+                    starPath.close()
+                    val starColor = when (f.colorVariant) {
+                        0 -> Color(0xFFFFFFFF)
+                        1 -> Color(0xFFFFF3B0)
+                        2 -> Color(0xFF9AD8FF)
+                        else -> Color(0xFFE0C3FC)
+                    }
+                    translate(left = cx, top = cy) {
+                        rotate(degrees = rotDeg, pivot = Offset.Zero) {
+                            drawPath(path = starPath, color = starColor.copy(alpha = alpha))
+                        }
+                    }
+                }
+                else -> {
+                    if (plane == SnowfallPlane.FOREGROUND && !f.isBokeh) {
+                        val tumbleAngle = elapsed * f.tumbleFreq * f.spinDir + f.tumblePhase
+                        val scaleX = 0.72f + 0.28f * abs(cos(tumbleAngle))
+                        val scaleY = 0.86f + 0.14f * sin(tumbleAngle * 0.7f)
+                        val rotDeg = sin(tumbleAngle * 0.5f) * 18f
+                        translate(left = cx, top = cy) {
+                            rotate(degrees = rotDeg, pivot = Offset.Zero) {
+                                scale(scaleX = scaleX, scaleY = scaleY, pivot = Offset.Zero) {
+                                    drawCircle(
+                                        brush = brush,
+                                        radius = bucket.radiusPx,
+                                        center = Offset.Zero,
+                                        alpha = alpha,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        translate(left = cx, top = cy) {
                             drawCircle(
                                 brush = brush,
                                 radius = bucket.radiusPx,
@@ -292,15 +381,6 @@ internal fun KeyboardSnowfallCanvas(
                             )
                         }
                     }
-                }
-            } else {
-                translate(left = cx, top = cy) {
-                    drawCircle(
-                        brush = brush,
-                        radius = bucket.radiusPx,
-                        center = Offset.Zero,
-                        alpha = alpha,
-                    )
                 }
             }
         }
