@@ -13,6 +13,19 @@ import com.serenetype.keyboard.data.NeuralModelManager
  */
 object PhraseBeamDecoder {
 
+    private val PROTECTED_FUNCTION_WORDS = setOf(
+        // Russian prepositions & short particles
+        "в", "во", "к", "ко", "у", "о", "об", "обо", "с", "со", "на", "не", "ни", "но",
+        "по", "за", "из", "изо", "от", "ото", "до", "для", "при", "про", "под", "подо",
+        "над", "надо", "без", "безо", "через", "перед", "между", "около", "возле",
+        "ради", "кроме", "после", "вместо", "а", "и", "да", "же", "ли", "бы",
+        // Ukrainian prepositions & short particles
+        "з", "зі", "із", "від", "після", "між", "під", "біля", "і", "й", "та",
+        // English prepositions & short function words
+        "in", "on", "at", "to", "of", "by", "for", "with", "from", "as", "or", "an",
+        "if", "is", "it", "no", "so", "up"
+    )
+
     data class JointDecodeResult(
         val prevWord: String,
         val currWord: String,
@@ -37,7 +50,11 @@ object PhraseBeamDecoder {
         val currLower = currWordTyped.lowercase()
         val earlierLower = earlierWord?.trim()?.lowercase()?.ifEmpty { null }
 
-        val prevPool = buildPool(prevLower, prevCandidates, limit = 4)
+        val prevPool = if (prevLower in PROTECTED_FUNCTION_WORDS) {
+            listOf(prevLower to (prevCandidates.firstOrNull { it.first.equals(prevLower, ignoreCase = true) }?.second ?: 14000))
+        } else {
+            buildPool(prevLower, prevCandidates, limit = 4)
+        }
         val currPool = buildPool(currLower, currCandidates, limit = 4)
         if (prevPool.size <= 1 && currPool.size <= 1) return null
 

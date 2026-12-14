@@ -14,7 +14,8 @@ import kotlin.math.tanh
 object NeuralContextEngine {
 
     private val RU_NEGATABLE_VERBS_PREFIXES = arrayOf(
-        "зна", "мог", "мож", "хоч", "хот", "буд", "бы", "надо", "нужн", "работ",
+        "зна", "мог", "мож", "хоч", "хот", "буд", "бы", "надо", "нужн",
+        "работаю", "работае", "работал", "работать",
         "поним", "помн", "вид", "слыш", "дум", "вер", "люб", "успе", "получа", "хват",
         "исправля", "получ", "смотр", "чита", "пиш", "говор", "дела", "идет", "ид", "стал", "могл"
     )
@@ -61,7 +62,6 @@ object NeuralContextEngine {
         "дед" to listOf("дел"),
         "бил" to listOf("был"),
         "но" to listOf("не"),
-        "не" to listOf("на"),
         "лез" to listOf("лес"),
         "лес" to listOf("лез"),
         "люк" to listOf("лук"),
@@ -88,7 +88,6 @@ object NeuralContextEngine {
         "lose" to listOf("loose"),
         "write" to listOf("right"),
         "right" to listOf("write"),
-        "of" to listOf("to"),
         "cant" to listOf("can't"),
         "wont" to listOf("won't"),
         "ill" to listOf("I'll"),
@@ -315,12 +314,7 @@ object NeuralContextEngine {
                     val altBi = bigramScore("не", currLower)
                     if (altBi > curBi + 80 || curBi == 0) "не" else null
                 }
-                prevLower == "не" && currLower in RU_PREP_NA_LOCATIONS -> {
-                    val curBi = bigramScore("не", currLower)
-                    val altBi = bigramScore("на", currLower)
-                    if (altBi > curBi + 80) "на" else null
-                }
-                model != null && CONFUSABLES_RU.containsKey(prevLower) -> {
+                model != null && prevLower != "но" && prevLower != "не" && CONFUSABLES_RU.containsKey(prevLower) -> {
                     val alts = CONFUSABLES_RU[prevLower].orEmpty()
                     val e = earlierLower ?: ""
                     val origS = model.scoreContext(prev2 = "", prev1 = e, candidate = prevLower, nextWord = currLower)
@@ -334,7 +328,7 @@ object NeuralContextEngine {
             }
             "uk" -> when {
                 prevLower == "пищу" && (currLower in setOf("з", "тобі", "вам", "код", "текст") || earlierLower == "я") -> "пишу"
-                prevLower == "но" && currLower.length >= 3 -> "не"
+                prevLower == "но" && RU_NEGATABLE_VERBS_PREFIXES.any { currLower.startsWith(it) } && earlierLower !in setOf("да", "та", "а", "ну") -> "не"
                 else -> null
             }
             "en" -> when {
@@ -377,7 +371,7 @@ object NeuralContextEngine {
         } ?: return null
 
         if (prevLower == "пищу" && earlierLower in RU_PISCHU_FOOD_CUES) return null
-        if (prevLower == "но" && earlierLower in setOf("да", "а", "ну")) return null
+        if (prevLower in setOf("но", "не", "на", "of", "to")) return null
         if (prevLower == "form" && earlierLower in setOf("fill", "out", "the", "a")) return null
 
         val history = if (!earlierLower.isNullOrEmpty()) listOf(earlierLower) else emptyList()

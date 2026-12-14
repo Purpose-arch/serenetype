@@ -198,6 +198,10 @@ android {
             java.srcDir("src/offline/java")
             assets.srcDir("src/offline/assets")
         }
+        val externalTestDir = rootProject.file("../ALLSIDEDTESTFORT9SERENETYPE/src/test/java")
+        if (externalTestDir.isDirectory) {
+            getByName("test").java.srcDir(externalTestDir)
+        }
     }
 
     packaging {
