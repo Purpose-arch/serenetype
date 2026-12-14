@@ -40,16 +40,19 @@ jobs:
 
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VER="${GITHUB_REF_NAME#v}"
-            CODE="${GITHUB_RUN_NUMBER}"
             IS_RELEASE="true"
             IS_PRERELEASE="false"
             if [[ "$VER" == *-* ]]; then
               IS_PRERELEASE="true"
               IS_RELEASE="false"
             fi
+            CLEAN_VER="${VER%%-*}"
+            IFS='.' read -r V_MAJ V_MIN V_PAT <<< "$CLEAN_VER"
+            V_MAJ="${V_MAJ:-1}"; V_MIN="${V_MIN:-0}"; V_PAT="${V_PAT:-0}"
+            CODE="$((10#${V_MAJ} * 10000 + 10#${V_MIN} * 100 + 10#${V_PAT}))"
           elif [[ "${GITHUB_EVENT_NAME}" == "push" && "$COMMIT_MSG" == *"[release]"* ]]; then
             VER="${MAJOR}.${NEXT_MINOR}"
-            CODE="$((100 + GITHUB_RUN_NUMBER))"
+            CODE="$((10#${MAJOR} * 10000 + 10#${NEXT_MINOR} * 100))"
             IS_RELEASE="true"
             IS_PRERELEASE="false"
           else
@@ -134,17 +137,19 @@ jobs:
         run: |
           VER="${{ steps.version.outputs.name }}"
           CODE="${{ steps.version.outputs.code }}"
-          ./gradlew assembleOnlineRelease assembleOfflineLiteRelease assembleOfflineFullRelease \
+          ./gradlew assembleOnlineRelease assembleFossRelease assembleOfflineLiteRelease assembleOfflineFullRelease \
             -PversionNameOverride="$VER" \
             -PversionCodeOverride="$CODE" \
             --no-daemon
           mkdir -p dist
           if [ "${{ steps.version.outputs.is_release }}" = "true" ]; then
             cp app/build/outputs/apk/online/release/app-online-release.apk dist/SereneType-online.apk
+            cp app/build/outputs/apk/foss/release/app-foss-release.apk dist/SereneType-foss.apk
             cp app/build/outputs/apk/offlineLite/release/app-offlineLite-release.apk dist/SereneType-offline-lite.apk
             cp app/build/outputs/apk/offlineFull/release/app-offlineFull-release.apk dist/SereneType-offline-full.apk
           else
             cp app/build/outputs/apk/online/release/app-online-release.apk "dist/SereneType-${VER}-online.apk"
+            cp app/build/outputs/apk/foss/release/app-foss-release.apk "dist/SereneType-${VER}-foss.apk"
             cp app/build/outputs/apk/offlineLite/release/app-offlineLite-release.apk "dist/SereneType-${VER}-offline-lite.apk"
             cp app/build/outputs/apk/offlineFull/release/app-offlineFull-release.apk "dist/SereneType-${VER}-offline-full.apk"
           fi

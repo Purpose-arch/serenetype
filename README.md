@@ -15,15 +15,13 @@ Signed APKs and `SHA256SUMS.txt` are published on the [Releases](https://github.
 
 ### Build variants
 
-Both flavors use separate application IDs so you can keep them installed side by side:
-
-| | `SereneType-online.apk` | `SereneType-offline.apk` |
-| --- | --- | --- |
-| Application ID | `com.serenetype.keyboard` | `com.serenetype.keyboard.offline` |
-| `INTERNET` permission | Yes (downloads optional assets) | Removed from manifest |
-| Extended dictionaries | Downloaded on demand | Bundled in APK |
-| Apple Color Emoji font | Downloaded on demand | Bundled in APK |
-| Release APK footprint | **~3 MB** (includes voice lib) | Larger (includes bundled assets) |
+| | `SereneType-foss.apk` | `SereneType-online.apk` | `SereneType-offline-lite.apk` | `SereneType-offline-full.apk` |
+| --- | --- | --- | --- | --- |
+| Application ID | `com.serenetype.keyboard` | `com.serenetype.keyboard` | `com.serenetype.keyboard.offlinelite` | `com.serenetype.keyboard.offlinefull` |
+| `INTERNET` permission | Yes (open-source dicts & Whisper models only) | Yes (downloads optional assets) | Removed from manifest | Removed from manifest |
+| ONNX Runtime | Bundled via Gradle (MIT) | Downloaded on demand | Bundled | Bundled |
+| Extended dictionaries | Downloaded on demand | Downloaded on demand | Bundled in APK | Bundled in APK |
+| Apple Color Emoji font | Removed (100% FOSS) | Downloaded on demand | Disabled | Bundled in APK |
 
 ## Features
 
@@ -83,8 +81,8 @@ Requirements: **JDK 17** and **Android SDK** (`compileSdk 35`, `minSdk 26`).
 ### Gradle (macOS / Linux / Windows)
 
 ```bash
-./gradlew testOnlineDebugUnitTest
-./gradlew assembleOnlineRelease assembleOfflineRelease
+./gradlew testFossDebugUnitTest
+./gradlew assembleFossRelease assembleOnlineRelease assembleOfflineLiteRelease assembleOfflineFullRelease
 ```
 
 APKs are written to `app/build/outputs/apk/<flavor>/release/`.

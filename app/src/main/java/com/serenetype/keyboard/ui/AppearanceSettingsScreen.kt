@@ -433,6 +433,7 @@ internal fun AppearanceSettingsScreen(
             }
         }
 
+        if (!BuildConfig.IS_FOSS_BUILD) {
         item {
             Surface(
                 onClick = {
@@ -521,6 +522,7 @@ internal fun AppearanceSettingsScreen(
                     }
                 }
             }
+        }
         }
     }
 }

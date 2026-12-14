@@ -1,0 +1,9 @@
+SereneType is a lightweight, privacy-focused multilingual Android keyboard built with Kotlin and Jetpack Compose.
+
+Features:
+* Spatial T9 & autocorrect with 60% Sacred Core hit-testing, Damerau-Levenshtein dictionary search, and morphology agreement across English, Russian, and Ukrainian.
+* Fast gestures: swipe spacebar to switch languages, hold and slide spacebar for cursor scrubbing, swipe left on Backspace to delete whole words, and quick-flick up for alt characters.
+* Customization: built-in themes (iOS Classic, iOS 26, Graphite, Material You, OLED), custom palette editor, split/one-handed/floating modes, and custom backdrops.
+* Clipboard & tools: clipboard history with pinned snippets, one-time OTP paste chips, emoji picker with search, text expander snippets, and JSON settings backup.
+* Privacy first: zero analytics, zero telemetry, zero ads, and full Incognito mode support for password and private fields.
+* Optional offline voice input powered by whisper.cpp and downloadable open-source dictionaries.

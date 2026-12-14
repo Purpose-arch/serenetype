@@ -59,6 +59,11 @@ android {
         }
     }
 
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     flavorDimensions += "distribution"
     productFlavors {
         create("online") {
@@ -70,7 +75,20 @@ android {
                 abiFilters += "arm64-v8a"
             }
             buildConfigField("boolean", "IS_OFFLINE_BUILD", "false")
+            buildConfigField("boolean", "IS_FOSS_BUILD", "false")
             buildConfigField("String", "BUILD_TIER", "\"online\"")
+            buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "false")
+            buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "false")
+            buildConfigField("boolean", "HAS_BUNDLED_NEURAL_MODEL", "false")
+            buildConfigField("boolean", "HAS_BUNDLED_PRO_NEURAL_MODELS", "false")
+        }
+        create("foss") {
+            dimension = "distribution"
+            if (devTestSuffix != null) applicationIdSuffix = devTestSuffix
+            if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST FOSS $devTestTag"
+            buildConfigField("boolean", "IS_OFFLINE_BUILD", "false")
+            buildConfigField("boolean", "IS_FOSS_BUILD", "true")
+            buildConfigField("String", "BUILD_TIER", "\"foss\"")
             buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "false")
             buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "false")
             buildConfigField("boolean", "HAS_BUNDLED_NEURAL_MODEL", "false")
@@ -81,6 +99,7 @@ android {
             applicationIdSuffix = (devTestSuffix ?: "") + ".offlinelite"
             if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST Lite $devTestTag"
             buildConfigField("boolean", "IS_OFFLINE_BUILD", "true")
+            buildConfigField("boolean", "IS_FOSS_BUILD", "false")
             buildConfigField("String", "BUILD_TIER", "\"offline_lite\"")
             buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "true")
             buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "false")
@@ -92,6 +111,7 @@ android {
             applicationIdSuffix = (devTestSuffix ?: "") + ".offlinefull"
             if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST Full $devTestTag"
             buildConfigField("boolean", "IS_OFFLINE_BUILD", "true")
+            buildConfigField("boolean", "IS_FOSS_BUILD", "false")
             buildConfigField("String", "BUILD_TIER", "\"offline_full\"")
             buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "true")
             buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "true")
@@ -167,6 +187,9 @@ android {
     }
 
     sourceSets {
+        getByName("foss").apply {
+            java.srcDir("src/offline/java")
+        }
         getByName("offlineLite").apply {
             java.srcDir("src/offline/java")
             assets.srcDir("src/offlineLite/assets")
