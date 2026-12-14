@@ -468,11 +468,17 @@ fun <T> LiquidGlassSegmentedRow(
 
         if (trackWidthPx > 0 && (hasSelection || isDragging)) {
             val pillWidthDp = with(density) { segWidthPx.toDp() }
-            val lensTint = if (isDragging || abs(segVelocity) > 0.08f) {
-                if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.10f)
-            } else {
-                if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.26f)
-            }
+            val lensTint = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.26f)
+            val refractionAmount by animateDpAsState(
+                targetValue = if (isDragging) 28.dp else 18.dp,
+                animationSpec = tween(160),
+                label = "SegRefractionAmt"
+            )
+            val domeZoom by animateFloatAsState(
+                targetValue = if (isDragging) 0.12f else 0.065f,
+                animationSpec = tween(160),
+                label = "SegDomeZoom"
+            )
             Box(
                 modifier = Modifier
                     .width(pillWidthDp)
@@ -496,8 +502,8 @@ fun <T> LiquidGlassSegmentedRow(
                         isDark = isDark,
                         tintColor = lensTint,
                         refractionHeightDp = 12.dp,
-                        refractionAmountDp = if (isDragging || abs(segVelocity) > 0.08f) 32.dp else 18.dp,
-                        domeZoom = if (isDragging) 0.13f else 0.065f,
+                        refractionAmountDp = refractionAmount,
+                        domeZoom = domeZoom,
                         dispersion = 0.018f,
                         velocity = Offset(segVelocity, 0f),
                         backdropOffsetProvider = { Offset(animatedIndex * segWidthPx, 0f) },
