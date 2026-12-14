@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -212,13 +213,13 @@ internal class GlideTrailController(
     private val fadePoints = ArrayList<Offset>(TRAIL_MAX_POINTS)
     private var fadeAlpha by mutableFloatStateOf(0f)
     private var fadeElapsedSec = 0f
-    var isFading by mutableIntStateOf(0)
-        private set
+    val isFading: Boolean
+        get() = !activeStrokeFlag && fadeAlpha > 0.01f
     var fadeTrigger by mutableIntStateOf(0)
         private set
     private var trailTick by mutableIntStateOf(0)
     private var iridescentHueOffset by mutableFloatStateOf(0f)
-    private var activeStrokeFlag = false
+    private var activeStrokeFlag by mutableStateOf(false)
 
     val hasActiveOrFadingTrail: Boolean
         get() = activeStrokeFlag || fadeAlpha > 0.01f
