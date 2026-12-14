@@ -214,7 +214,6 @@ internal class GlideTrailController(
     private var fadeElapsedSec = 0f
     var isFading by mutableIntStateOf(0)
         private set
-        get() = field
     var fadeTrigger by mutableIntStateOf(0)
         private set
     private var trailTick by mutableIntStateOf(0)
@@ -307,16 +306,17 @@ internal class GlideTrailController(
                     val halfW = layout.size.width * 0.5f
                     val halfH = layout.size.height * 0.5f
                     val scale = p.scale * (1f - 0.25f * t)
-                    val tintFilter = if (particleTintFlags.getOrNull(idx) == true) {
-                        val c = resolveTrailColor((p.symbolIdx % 5) / 4f, palette.accent)
-                        ColorFilter.tint(c)
-                    } else null
+                    val tintedColor = if (particleTintFlags.getOrNull(idx) == true) {
+                        resolveTrailColor((p.symbolIdx % 5) / 4f, palette.accent)
+                    } else {
+                        Color.Unspecified
+                    }
                     withTransform({
                         translate(left = p.x - originX - halfW, top = p.y - originY - halfH)
                         scale(scaleX = scale, scaleY = scale, pivot = Offset(halfW, halfH))
                         rotate(degrees = p.rotation, pivot = Offset(halfW, halfH))
                     }) {
-                        drawText(layout, topLeft = Offset.Zero, alpha = alpha, colorFilter = tintFilter)
+                        drawText(layout, color = tintedColor, topLeft = Offset.Zero, alpha = alpha)
                     }
                 }
             }
