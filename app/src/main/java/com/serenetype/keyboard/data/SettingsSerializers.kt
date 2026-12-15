@@ -75,6 +75,7 @@ internal class SettingsSerializers {
                     val func = o.optString("func", "")
                     val text = o.optString("text", "")
                     val accent = o.optString("accent", "")
+                    val topAction = o.optString("topAction", "")
                     if (id.isNotEmpty() && tray.isNotEmpty() && key.isNotEmpty()) {
                         add(
                             CustomThemeSpec(
@@ -84,7 +85,8 @@ internal class SettingsSerializers {
                                 keyColorHex = key,
                                 funcKeyColorHex = func,
                                 textColorHex = text,
-                                accentColorHex = accent
+                                accentColorHex = accent,
+                                topActionColorHex = topAction
                             )
                         )
                     }
@@ -106,6 +108,7 @@ internal class SettingsSerializers {
                 put("func", t.funcKeyColorHex)
                 put("text", t.textColorHex)
                 put("accent", t.accentColorHex)
+                if (t.topActionColorHex.isNotBlank()) put("topAction", t.topActionColorHex)
             })
         }
         return arr.toString()

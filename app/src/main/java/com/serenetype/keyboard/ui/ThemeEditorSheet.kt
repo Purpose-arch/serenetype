@@ -59,6 +59,12 @@ fun ThemeEditorDialog(
     var funcHex by remember(initial?.id) { mutableStateOf(initial?.funcKeyColorHex ?: "#3A3A3C") }
     var textHex by remember(initial?.id) { mutableStateOf(initial?.textColorHex ?: "#FFFFFF") }
     var accentHex by remember(initial?.id) { mutableStateOf(initial?.accentColorHex ?: "#0A84FF") }
+    var topActionHex by remember(initial?.id) { mutableStateOf(initial?.topActionColorHex?.takeIf { it.isNotBlank() } ?: "#5E5CE6") }
+    val topActionLabel = when (s.actionCancel) {
+        "отмена" -> "кнопки сверху"
+        "скасувати" -> "кнопки зверху"
+        else -> "top actions"
+    }
 
     // Active color wheel target: pair(roleLabel, currentHex)
     var pickerTarget by remember { mutableStateOf<String?>(null) }
@@ -67,15 +73,18 @@ fun ThemeEditorDialog(
         KeyboardThemeEngine.isValidHexColor(keyHex) &&
         KeyboardThemeEngine.isValidHexColor(funcHex) &&
         KeyboardThemeEngine.isValidHexColor(textHex) &&
-        KeyboardThemeEngine.isValidHexColor(accentHex)
+        KeyboardThemeEngine.isValidHexColor(accentHex) &&
+        KeyboardThemeEngine.isValidHexColor(topActionHex)
 
-    val previewPalette = remember(trayHex, keyHex, funcHex, textHex, accentHex) {
+    val previewPalette = remember(trayHex, keyHex, funcHex, textHex, accentHex, topActionHex) {
         val tray = KeyboardThemeEngine.parseHexColor(trayHex, Color(0xFF18181B))
         val key = KeyboardThemeEngine.parseHexColor(keyHex, Color(0xFF2C2C2E))
         val func = KeyboardThemeEngine.parseHexColor(funcHex, Color(0xFF3A3A3C))
         val text = KeyboardThemeEngine.parseHexColor(textHex, Color.White)
         val accent = KeyboardThemeEngine.parseHexColor(accentHex, Color(0xFF0A84FF))
         val accentText = if (accent.luminance() > 0.55f) Color.Black else Color.White
+        val topAction = KeyboardThemeEngine.parseHexColor(topActionHex, Color(0xFF5E5CE6))
+        val topActionText = if (topAction.luminance() > 0.55f) Color.Black else Color.White
         KeyboardPalette(
             trayBackground = tray,
             topBarBackground = tray,
@@ -89,6 +98,8 @@ fun ThemeEditorDialog(
             keyBorder = text.copy(alpha = 0.12f),
             accent = accent,
             accentText = accentText,
+            topActionHighlight = topAction,
+            topActionHighlightText = topActionText,
             popupBackground = key,
             popupText = text,
             divider = text.copy(alpha = 0.08f)
@@ -135,6 +146,7 @@ fun ThemeEditorDialog(
             ColorFieldRow(s.themeFuncKeys, funcHex, onChange = { funcHex = it }, onOpenWheel = { pickerTarget = s.themeFuncKeys })
             ColorFieldRow(s.themeText, textHex, onChange = { textHex = it }, onOpenWheel = { pickerTarget = s.themeText })
             ColorFieldRow(s.themeAccent, accentHex, onChange = { accentHex = it }, onOpenWheel = { pickerTarget = s.themeAccent })
+            ColorFieldRow(topActionLabel, topActionHex, onChange = { topActionHex = it }, onOpenWheel = { pickerTarget = topActionLabel })
 
             Button(
                 enabled = allHexValid,
@@ -147,7 +159,8 @@ fun ThemeEditorDialog(
                             keyColorHex = normalizeHex(keyHex),
                             funcKeyColorHex = normalizeHex(funcHex),
                             textColorHex = normalizeHex(textHex),
-                            accentColorHex = normalizeHex(accentHex)
+                            accentColorHex = normalizeHex(accentHex),
+                            topActionColorHex = normalizeHex(topActionHex)
                         )
                     )
                 },
@@ -167,6 +180,7 @@ fun ThemeEditorDialog(
             s.themeKeys -> keyHex
             s.themeFuncKeys -> funcHex
             s.themeText -> textHex
+            topActionLabel -> topActionHex
             else -> accentHex
         }
         ColorWheelPickerDialog(
@@ -179,6 +193,7 @@ fun ThemeEditorDialog(
                     s.themeKeys -> keyHex = newHex
                     s.themeFuncKeys -> funcHex = newHex
                     s.themeText -> textHex = newHex
+                    topActionLabel -> topActionHex = newHex
                     else -> accentHex = newHex
                 }
                 pickerTarget = null

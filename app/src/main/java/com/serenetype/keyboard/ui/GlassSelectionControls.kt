@@ -22,7 +22,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -52,6 +54,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -77,6 +80,8 @@ import com.serenetype.keyboard.theme.liquidGlassBackdropSource
 import com.serenetype.keyboard.theme.liquidGlassLens
 import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropState
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
@@ -293,8 +298,10 @@ fun <T> LiquidGlassSegmentedRow(
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val isDark = isSystemInDarkTheme()
+    val textMeasurer = rememberTextMeasurer()
 
     val count = items.size
+    val labels = remember(items, labelProvider) { items.map(labelProvider) }
     val rawSelectedIdx = if (selectedItem != null) items.indexOf(selectedItem) else -1
     val hasSelection = rawSelectedIdx >= 0
     val selectedIdx = if (hasSelection) rawSelectedIdx else 0
@@ -306,8 +313,52 @@ fun <T> LiquidGlassSegmentedRow(
     val latestOnSelect by rememberUpdatedState(onSelect)
 
     val padPx = with(density) { 3.dp.toPx() }
+    val segMinPadPx = with(density) { 10.dp.toPx() }
+    val segMinWidthPx = with(density) { 44.dp.toPx() }
+    val measureStyle = remember { TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+    val desiredWidthsPx = remember(labels, density) {
+        labels.map { label ->
+            val measured = textMeasurer.measure(text = label, style = measureStyle, maxLines = 1).size.width.toFloat()
+            (measured + segMinPadPx * 2f).coerceAtLeast(segMinWidthPx)
+        }
+    }
+    val totalDesiredPx = remember(desiredWidthsPx) { desiredWidthsPx.sum() }
     val innerWidthPx = (trackWidthPx - padPx * 2f).coerceAtLeast(1f)
-    val segWidthPx = innerWidthPx / count.toFloat()
+    val needsScroll = trackWidthPx > 0 && totalDesiredPx > innerWidthPx + 1f
+
+    val segmentWidthsPx = remember(trackWidthPx, desiredWidthsPx, totalDesiredPx, count) {
+        if (trackWidthPx <= 0) {
+            List(count) { 1f }
+        } else if (needsScroll) {
+            desiredWidthsPx
+        } else {
+            val equalW = innerWidthPx / count.toFloat()
+            if (desiredWidthsPx.all { it <= equalW }) {
+                List(count) { equalW }
+            } else {
+                val extraPerSeg = (innerWidthPx - totalDesiredPx).coerceAtLeast(0f) / count.toFloat()
+                desiredWidthsPx.map { it + extraPerSeg }
+            }
+        }
+    }
+    val segmentLeftsPx = remember(segmentWidthsPx) {
+        buildList(segmentWidthsPx.size) {
+            var acc = 0f
+            segmentWidthsPx.forEach { w ->
+                add(acc)
+                acc += w
+            }
+        }
+    }
+    val contentWidthPx = remember(segmentWidthsPx) { segmentWidthsPx.sum() }
+
+    val scrollState = rememberScrollState()
+    LaunchedEffect(selectedIdx, needsScroll, trackWidthPx, contentWidthPx) {
+        if (needsScroll && hasSelection && trackWidthPx > 0) {
+            val targetScroll = (segmentLeftsPx[selectedIdx] + segmentWidthsPx[selectedIdx] * 0.5f - innerWidthPx * 0.5f).coerceIn(0f, (contentWidthPx - innerWidthPx).coerceAtLeast(0f))
+            scrollState.animateScrollTo(targetScroll.roundToInt())
+        }
+    }
 
     val segBackdropState = rememberLiquidGlassBackdropState()
     val segAnim = remember { Animatable(selectedIdx.toFloat()) }
@@ -325,7 +376,13 @@ fun <T> LiquidGlassSegmentedRow(
             )
         }
     }
-    val animatedIndex = segAnim.value
+    val animatedIndex = segAnim.value.coerceIn(0f, (count - 1).toFloat())
+    val loIdx = floor(animatedIndex).toInt().coerceIn(0, count - 1)
+    val hiIdx = ceil(animatedIndex).toInt().coerceIn(0, count - 1)
+    val lerpT = (animatedIndex - loIdx).coerceIn(0f, 1f)
+    val pillLeftPx = segmentLeftsPx[loIdx] + (segmentLeftsPx[hiIdx] - segmentLeftsPx[loIdx]) * lerpT
+    val pillWidthPx = segmentWidthsPx[loIdx] + (segmentWidthsPx[hiIdx] - segmentWidthsPx[loIdx]) * lerpT
+
     val segVelocity = if (isDragging) dragVelX else (segAnim.velocity / 9f).coerceIn(-1.5f, 1.5f)
     val segStretch = (abs(segVelocity) * 0.11f).coerceIn(0f, 0.18f)
     val pillScale by animateFloatAsState(
@@ -335,23 +392,6 @@ fun <T> LiquidGlassSegmentedRow(
     )
 
     val trackBg = if (isDark) Color.Black.copy(alpha = 0.28f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-    val pillBrush = remember(isDark, isDragging) {
-        if (isDark) {
-            Brush.verticalGradient(
-                listOf(
-                    Color(0xFF434754).copy(alpha = if (isDragging) 0.86f else 0.96f),
-                    Color(0xFF2B2E37).copy(alpha = if (isDragging) 0.82f else 0.94f)
-                )
-            )
-        } else {
-            Brush.verticalGradient(
-                listOf(
-                    Color.White.copy(alpha = if (isDragging) 0.88f else 0.97f),
-                    Color(0xFFF1F2F6).copy(alpha = if (isDragging) 0.84f else 0.95f)
-                )
-            )
-        }
-    }
     val pillRim = remember(isDark) {
         Brush.verticalGradient(
             listOf(
@@ -361,159 +401,193 @@ fun <T> LiquidGlassSegmentedRow(
         )
     }
 
+    fun indexAtLocalX(x: Float): Int {
+        for (i in 0 until count) {
+            val right = segmentLeftsPx[i] + segmentWidthsPx[i]
+            if (x <= right || i == count - 1) return i
+        }
+        return (count - 1).coerceAtLeast(0)
+    }
+
+    fun fractionAtLocalX(x: Float): Float {
+        val idxAt = indexAtLocalX(x)
+        val center = segmentLeftsPx[idxAt] + segmentWidthsPx[idxAt] * 0.5f
+        if (x >= center && idxAt < count - 1) {
+            val nextCenter = segmentLeftsPx[idxAt + 1] + segmentWidthsPx[idxAt + 1] * 0.5f
+            val span = (nextCenter - center).coerceAtLeast(1f)
+            return (idxAt + (x - center) / span).coerceIn(0f, (count - 1).toFloat())
+        } else if (x < center && idxAt > 0) {
+            val prevCenter = segmentLeftsPx[idxAt - 1] + segmentWidthsPx[idxAt - 1] * 0.5f
+            val span = (center - prevCenter).coerceAtLeast(1f)
+            return (idxAt - 1 + (x - prevCenter) / span).coerceIn(0f, (count - 1).toFloat())
+        }
+        return idxAt.toFloat()
+    }
+
+    val dragModifier = if (!needsScroll && trackWidthPx > 0) {
+        Modifier.pointerInput(count, segmentLeftsPx, segmentWidthsPx) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val downX = down.position.x
+                val downY = down.position.y
+                val touchSlop = viewConfiguration.touchSlop
+                var startedDrag = false
+                var cancelledByScroll = false
+                var lastHapticIdx = indexAtLocalX((downX - padPx).coerceAtLeast(0f))
+
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            if (!cancelledByScroll && !change.isConsumed) {
+                                change.consume()
+                                val chosenIdx = indexAtLocalX((change.position.x - padPx).coerceAtLeast(0f))
+                                latestOnSelect(latestItems[chosenIdx])
+                            }
+                            break
+                        }
+                        if (change.isConsumed) {
+                            cancelledByScroll = true
+                            break
+                        }
+                        val dx = change.position.x - downX
+                        val dy = change.position.y - downY
+                        if (!startedDrag) {
+                            if (abs(dy) > touchSlop && abs(dy) > abs(dx)) {
+                                cancelledByScroll = true
+                                break
+                            }
+                            if (abs(dx) > touchSlop) {
+                                startedDrag = true
+                                isDragging = true
+                            }
+                        }
+                        if (startedDrag) {
+                            change.consume()
+                            val localX = (change.position.x - padPx).coerceIn(0f, contentWidthPx)
+                            dragFraction = fractionAtLocalX(localX)
+                            val hoveredIdx = indexAtLocalX(localX)
+                            if (hoveredIdx != lastHapticIdx) {
+                                lastHapticIdx = hoveredIdx
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                        }
+                    }
+                } finally {
+                    isDragging = false
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(42.dp)
             .onSizeChanged { trackWidthPx = it.width }
-            .pointerInput(count) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val curInner = (size.width - padPx * 2f).coerceAtLeast(1f)
-                    val curSegW = curInner / count.toFloat()
-                    val downX = down.position.x
-                    val downY = down.position.y
-                    val touchSlop = viewConfiguration.touchSlop
-                    var startedDrag = false
-                    var cancelledByScroll = false
-                    var lastHapticIdx = ((downX - padPx) / curSegW).toInt().coerceIn(0, count - 1)
-
-                    try {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                if (!cancelledByScroll && !change.isConsumed) {
-                                    change.consume()
-                                    val chosenIdx = ((change.position.x - padPx) / curSegW)
-                                        .toInt()
-                                        .coerceIn(0, count - 1)
-                                    latestOnSelect(latestItems[chosenIdx])
-                                }
-                                break
-                            }
-                            if (change.isConsumed) {
-                                cancelledByScroll = true
-                                break
-                            }
-                            val dx = change.position.x - downX
-                            val dy = change.position.y - downY
-                            if (!startedDrag) {
-                                if (abs(dy) > touchSlop && abs(dy) > abs(dx)) {
-                                    cancelledByScroll = true
-                                    break
-                                }
-                                if (abs(dx) > touchSlop) {
-                                    startedDrag = true
-                                    isDragging = true
-                                }
-                            }
-                            if (startedDrag) {
-                                change.consume()
-                                dragFraction = ((change.position.x - padPx - curSegW * 0.5f) / curSegW)
-                                    .coerceIn(0f, (count - 1).toFloat())
-                                val hoveredIdx = ((change.position.x - padPx) / curSegW).toInt().coerceIn(0, count - 1)
-                                if (hoveredIdx != lastHapticIdx) {
-                                    lastHapticIdx = hoveredIdx
+            .then(dragModifier)
+            .clip(CircleShape)
+            .background(trackBg)
+            .border(0.7.dp, Color.White.copy(alpha = if (isDark) 0.10f else 0.24f), CircleShape)
+            .padding(3.dp)
+    ) {
+        val innerContentModifier = if (needsScroll) Modifier.fillMaxHeight().width(with(density) { contentWidthPx.toDp() }) else Modifier.fillMaxSize()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .then(if (needsScroll) Modifier.horizontalScroll(scrollState) else Modifier)
+        ) {
+            val activeIdxFloat = if (isDragging) dragFraction.roundToInt().coerceIn(0, count - 1) else selectedIdx
+            Row(
+                modifier = innerContentModifier.liquidGlassBackdropSource(segBackdropState),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.forEachIndexed { idx, item ->
+                    val isCurrent = if (isDragging) idx == activeIdxFloat else (hasSelection && idx == selectedIdx)
+                    val textColor by animateColorAsState(
+                        targetValue = if (isCurrent) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        animationSpec = tween(140),
+                        label = "SegTextColor"
+                    )
+                    val segMod = if (trackWidthPx > 0) Modifier.width(with(density) { segmentWidthsPx[idx].toDp() }).fillMaxHeight() else Modifier.weight(1f).fillMaxHeight()
+                    Box(
+                        modifier = segMod.then(
+                            if (needsScroll) {
+                                Modifier.clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    latestOnSelect(item)
                                 }
-                            }
-                        }
-                    } finally {
-                        isDragging = false
+                            } else Modifier
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = labels[idx],
+                            color = textColor,
+                            fontSize = 12.sp,
+                            fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 6.dp)
+                        )
                     }
                 }
             }
-            .padding(3.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clip(CircleShape)
-                .background(trackBg)
-                .border(0.7.dp, Color.White.copy(alpha = if (isDark) 0.10f else 0.24f), CircleShape)
-        )
-        val activeIdxFloat = if (isDragging) dragFraction.roundToInt().coerceIn(0, count - 1) else selectedIdx
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .liquidGlassBackdropSource(segBackdropState),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            items.forEachIndexed { idx, item ->
-                val isCurrent = if (isDragging) idx == activeIdxFloat else (hasSelection && idx == selectedIdx)
-                val textColor by animateColorAsState(
-                    targetValue = if (isCurrent) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    animationSpec = tween(140),
-                    label = "SegTextColor"
+
+            if (trackWidthPx > 0 && (hasSelection || isDragging)) {
+                val pillWidthDp = with(density) { pillWidthPx.toDp() }
+                val lensTint = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.26f)
+                val refractionAmount by animateDpAsState(
+                    targetValue = if (isDragging) 28.dp else 18.dp,
+                    animationSpec = tween(160),
+                    label = "SegRefractionAmt"
+                )
+                val domeZoom by animateFloatAsState(
+                    targetValue = if (isDragging) 0.12f else 0.065f,
+                    animationSpec = tween(160),
+                    label = "SegDomeZoom"
                 )
                 Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    AutoShrinkSingleLineText(
-                        text = labelProvider(item),
-                        color = textColor,
-                        maxFontSize = if (count >= 4) 11.sp else 12.sp,
-                        minFontSize = 8.sp,
-                        fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 4.dp)
-                    )
-                }
+                        .width(pillWidthDp)
+                        .fillMaxHeight()
+                        .graphicsLayer {
+                            translationX = pillLeftPx
+                            scaleX = pillScale * (1f + segStretch)
+                            scaleY = pillScale * (1f - segStretch * 0.45f)
+                        }
+                        .shadow(
+                            elevation = if (isDragging) 6.dp else 2.dp,
+                            shape = CircleShape,
+                            ambientColor = Color.Black.copy(alpha = 0.22f),
+                            spotColor = Color.Black.copy(alpha = 0.22f)
+                        )
+                        .clip(CircleShape)
+                        .liquidGlassLens(
+                            backdropState = segBackdropState,
+                            enabled = true,
+                            cornerRadiusDp = 20.dp,
+                            isDark = isDark,
+                            tintColor = lensTint,
+                            refractionHeightDp = 12.dp,
+                            refractionAmountDp = refractionAmount,
+                            domeZoom = domeZoom,
+                            dispersion = 0.018f,
+                            velocity = Offset(segVelocity, 0f),
+                            backdropOffsetProvider = { Offset(pillLeftPx, 0f) },
+                        )
+                        .border(0.9.dp, pillRim, CircleShape)
+                )
             }
-        }
-
-        if (trackWidthPx > 0 && (hasSelection || isDragging)) {
-            val pillWidthDp = with(density) { segWidthPx.toDp() }
-            val lensTint = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.26f)
-            val refractionAmount by animateDpAsState(
-                targetValue = if (isDragging) 28.dp else 18.dp,
-                animationSpec = tween(160),
-                label = "SegRefractionAmt"
-            )
-            val domeZoom by animateFloatAsState(
-                targetValue = if (isDragging) 0.12f else 0.065f,
-                animationSpec = tween(160),
-                label = "SegDomeZoom"
-            )
-            Box(
-                modifier = Modifier
-                    .width(pillWidthDp)
-                    .fillMaxHeight()
-                    .graphicsLayer {
-                        translationX = animatedIndex * segWidthPx
-                        scaleX = pillScale * (1f + segStretch)
-                        scaleY = pillScale * (1f - segStretch * 0.45f)
-                    }
-                    .shadow(
-                        elevation = if (isDragging) 6.dp else 2.dp,
-                        shape = CircleShape,
-                        ambientColor = Color.Black.copy(alpha = 0.22f),
-                        spotColor = Color.Black.copy(alpha = 0.22f)
-                    )
-                    .clip(CircleShape)
-                    .liquidGlassLens(
-                        backdropState = segBackdropState,
-                        enabled = true,
-                        cornerRadiusDp = 20.dp,
-                        isDark = isDark,
-                        tintColor = lensTint,
-                        refractionHeightDp = 12.dp,
-                        refractionAmountDp = refractionAmount,
-                        domeZoom = domeZoom,
-                        dispersion = 0.018f,
-                        velocity = Offset(segVelocity, 0f),
-                        backdropOffsetProvider = { Offset(animatedIndex * segWidthPx, 0f) },
-                    )
-                    .border(0.9.dp, pillRim, CircleShape)
-            )
         }
     }
 }
-
-/**
- * Collapsible card for slider-heavy sections so accidental swipes during scrolling don't alter values.
- */

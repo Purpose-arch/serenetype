@@ -62,11 +62,36 @@ internal class ClipboardHistoryManager(
     fun init() {
         persistedDismissedText = clipPrefs.getString("dismissed_text", null)
         persistedDismissedTs = clipPrefs.getLong("dismissed_ts", -1L)
-        lastCapturedClipText = persistedDismissedText
-        lastCapturedClipTimestamp = persistedDismissedTs
+        lastCapturedClipText = clipPrefs.getString("last_captured_text", persistedDismissedText)
+        lastCapturedClipTimestamp = clipPrefs.getLong("last_captured_ts", persistedDismissedTs)
         clipPrefs.getStringSet("dismissed_set", null)?.let { dismissedClipTexts.addAll(it) }
+        loadPersistedHistory()
         clipboardManager.addPrimaryClipChangedListener(clipListener)
         captureClipboard(fromListener = false)
+    }
+
+    private fun loadPersistedHistory() {
+        val raw = clipPrefs.getString("clip_history_json", null) ?: return
+        runCatching {
+            val arr = org.json.JSONArray(raw)
+            val loaded = LinkedHashSet<String>(arr.length())
+            for (i in 0 until arr.length()) {
+                val item = arr.optString(i, "").trim()
+                if (item.isNotEmpty() && item !in dismissedClipTexts) { loaded.add(item) }
+            }
+            history.clear()
+            history.addAll(loaded.take(20))
+        }
+    }
+
+    private fun persistHistory() {
+        val arr = org.json.JSONArray()
+        history.forEach { arr.put(it) }
+        clipPrefs.edit()
+            .putString("clip_history_json", arr.toString())
+            .putString("last_captured_text", lastCapturedClipText)
+            .putLong("last_captured_ts", lastCapturedClipTimestamp)
+            .apply()
     }
 
     fun destroy() {
@@ -159,6 +184,7 @@ internal class ClipboardHistoryManager(
                 history.removeAt(history.lastIndex)
             }
         }
+        persistHistory()
         if (sensitiveOneTimeEnabled && fromListener) {
             extractOtpCode(text)?.let { otp ->
                 lastSensitiveClipTs = timestamp
@@ -201,6 +227,7 @@ internal class ClipboardHistoryManager(
     fun removeClip(text: String) {
         history.remove(text)
         recordDismissed(text)
+        persistHistory()
     }
 
     fun clearAll() {
@@ -217,6 +244,7 @@ internal class ClipboardHistoryManager(
             .putString("dismissed_text", lastCapturedClipText)
             .putLong("dismissed_ts", lastCapturedClipTimestamp)
             .putStringSet("dismissed_set", HashSet(dismissedClipTexts))
+            .remove("clip_history_json")
             .apply()
         history.clear()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -237,6 +265,7 @@ internal class ClipboardHistoryManager(
                 history.removeAt(history.lastIndex)
             }
         }
+        persistHistory()
     }
 
     fun onRemovePinned(text: String): Boolean {
@@ -246,6 +275,7 @@ internal class ClipboardHistoryManager(
             latestPinnedClips = latestPinnedClips.filter { it != text }
             recordDismissed(text)
         }
+        persistHistory()
         return wasPinned
     }
 
@@ -253,5 +283,6 @@ internal class ClipboardHistoryManager(
         val pinnedSnapshot = latestPinnedClips.toSet()
         latestPinnedClips = emptyList()
         history.removeAll { it in pinnedSnapshot }
+        persistHistory()
     }
 }

@@ -324,7 +324,8 @@ data class CustomThemeSpec(
     val keyColorHex: String,
     val funcKeyColorHex: String,
     val textColorHex: String,
-    val accentColorHex: String
+    val accentColorHex: String,
+    val topActionColorHex: String = ""
 )
 
 enum class CardBorderMode(val id: String, val label: String) {

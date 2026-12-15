@@ -34,6 +34,8 @@ data class KeyboardPalette(
     val topSpecularHighlight: Color = Color.Transparent,
     val enterBackground: Color = accent,
     val enterText: Color = accentText,
+    val topActionHighlight: Color = accent,
+    val topActionHighlightText: Color = accentText,
     val glassRimTop: Color = Color.Transparent,
     val glassRimBottom: Color = Color.Transparent,
     val keyInnerHighlight: Color = Color.Transparent,
@@ -120,6 +122,7 @@ object KeyboardThemeEngine {
                 funcKeyBackground = resolved.funcKeyBackground.copy(alpha = resolved.funcKeyBackground.alpha * (opacity + 0.06f).coerceAtMost(1f)),
                 funcKeyPressedBackground = resolved.funcKeyPressedBackground.copy(alpha = (resolved.funcKeyPressedBackground.alpha * (opacity + 0.18f)).coerceAtMost(1f)),
                 enterBackground = resolved.enterBackground.copy(alpha = (resolved.enterBackground.alpha * (opacity + 0.16f)).coerceAtMost(1f)),
+                topActionHighlight = resolved.topActionHighlight.copy(alpha = (resolved.topActionHighlight.alpha * (opacity + 0.16f)).coerceAtMost(1f)),
                 popupBackground = resolved.popupBackground.copy(alpha = resolved.popupBackground.alpha * opacity),
                 topBarBackground = resolved.topBarBackground.copy(alpha = resolved.topBarBackground.alpha * opacity)
             )
@@ -186,6 +189,8 @@ object KeyboardThemeEngine {
                 keyBorder = Color.Transparent,
                 accent = Color(0xFF007AFF),
                 accentText = Color.White,
+                topActionHighlight = Color(0xFF5856D6),
+                topActionHighlightText = Color.White,
                 popupBackground = Color(0xFFFFFFFF),
                 popupText = Color(0xFF000000),
                 divider = Color(0xFF000000).copy(alpha = 0.06f)
@@ -204,6 +209,8 @@ object KeyboardThemeEngine {
                 keyBorder = Color.Transparent,
                 accent = Color(0xFF0A84FF),
                 accentText = Color.White,
+                topActionHighlight = Color(0xFF5E5CE6),
+                topActionHighlightText = Color.White,
                 popupBackground = Color(0xFF666669),
                 popupText = Color(0xFFFFFFFF),
                 divider = Color(0xFFFFFFFF).copy(alpha = 0.06f)
@@ -226,6 +233,8 @@ object KeyboardThemeEngine {
                 keyBorder = Color.White.copy(alpha = 0.12f),
                 accent = Color(0xFF007AFF),
                 accentText = Color.White,
+                topActionHighlight = Color(0xFF5E5CE6),
+                topActionHighlightText = Color.White,
                 popupBackground = Color(0xFF38393D),
                 popupText = Color(0xFFFFFFFF),
                 divider = Color.White.copy(alpha = 0.08f),
@@ -245,6 +254,8 @@ object KeyboardThemeEngine {
                 keyBorder = Color.White.copy(alpha = 0.65f),
                 accent = Color(0xFF007AFF),
                 accentText = Color.White,
+                topActionHighlight = Color(0xFF5856D6),
+                topActionHighlightText = Color.White,
                 popupBackground = Color(0xFFFFFFFF),
                 popupText = Color(0xFF000000),
                 divider = Color.Black.copy(alpha = 0.08f),
@@ -267,6 +278,8 @@ object KeyboardThemeEngine {
             keyBorder = Color.Transparent,
             accent = Color(0xFF0A84FF),
             accentText = Color.White,
+            topActionHighlight = Color(0xFF5E5CE6),
+            topActionHighlightText = Color.White,
             popupBackground = Color(0xFF48484A),
             popupText = Color(0xFFFFFFFF),
             divider = Color(0xFFFFFFFF).copy(alpha = 0.06f)
@@ -276,25 +289,44 @@ object KeyboardThemeEngine {
     private fun materialYou(context: Context, dark: Boolean): KeyboardPalette {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val scheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            val keyBg = scheme.surfaceContainerHigh
+            val trayBg = if (dark) {
+                lerp(scheme.surfaceContainerLow, scheme.primaryContainer, 0.16f)
+            } else {
+                lerp(scheme.surfaceContainer, scheme.primaryContainer, 0.20f)
+            }
+            val keyBg = if (dark) {
+                lerp(scheme.surfaceContainerHigh, scheme.secondaryContainer, 0.22f)
+            } else {
+                lerp(scheme.surfaceContainerLowest, scheme.primaryContainer, 0.06f)
+            }
+            val keyPressedBg = if (dark) {
+                lerp(scheme.surfaceContainerHighest, scheme.primaryContainer, 0.30f)
+            } else {
+                lerp(scheme.surfaceContainerHigh, scheme.primaryContainer, 0.24f)
+            }
+            val funcBg = lerp(scheme.secondaryContainer, scheme.surfaceContainerHigh, if (dark) 0.34f else 0.26f)
+            val popupBg = lerp(scheme.surfaceContainerHighest, scheme.primaryContainer, 0.28f)
             val safeKeyText = ensureReadableContrast(scheme.onSurface, keyBg, minRatio = 4.5f)
             val safeSecText = ensureReadableContrast(scheme.onSurfaceVariant, keyBg, minRatio = 3.2f)
+            val safePopupText = ensureReadableContrast(scheme.onSurface, popupBg, minRatio = 4.5f)
             KeyboardPalette(
-                trayBackground = scheme.surfaceContainerLowest,
-                topBarBackground = scheme.surfaceContainerLowest,
+                trayBackground = trayBg,
+                topBarBackground = trayBg,
                 keyBackground = keyBg,
-                keyPressedBackground = scheme.surfaceContainerHighest,
-                funcKeyBackground = scheme.secondaryContainer,
+                keyPressedBackground = keyPressedBg,
+                funcKeyBackground = funcBg,
                 funcKeyPressedBackground = scheme.primaryContainer,
                 keyText = safeKeyText,
                 secondaryText = safeSecText,
-                keyShadow = Color.Black.copy(alpha = if (dark) 0.44f else 0.24f),
-                keyBorder = scheme.outlineVariant.copy(alpha = 0.25f),
+                keyShadow = Color.Black.copy(alpha = if (dark) 0.40f else 0.20f),
+                keyBorder = scheme.outlineVariant.copy(alpha = if (dark) 0.28f else 0.32f),
                 accent = scheme.primary,
                 accentText = ensureReadableContrast(scheme.onPrimary, scheme.primary, minRatio = 4.5f),
-                popupBackground = scheme.primaryContainer,
-                popupText = ensureReadableContrast(scheme.onPrimaryContainer, scheme.primaryContainer, minRatio = 4.5f),
-                divider = scheme.outlineVariant.copy(alpha = 0.30f)
+                topActionHighlight = scheme.tertiary,
+                topActionHighlightText = ensureReadableContrast(scheme.onTertiary, scheme.tertiary, minRatio = 4.5f),
+                popupBackground = popupBg,
+                popupText = safePopupText,
+                divider = scheme.outlineVariant.copy(alpha = 0.34f)
             )
         } else {
             iosClassic(dark)
@@ -315,6 +347,8 @@ object KeyboardThemeEngine {
             keyBorder = Color(0xFF27272A),
             accent = Color(0xFF0A84FF),
             accentText = Color.White,
+            topActionHighlight = Color(0xFF5E5CE6),
+            topActionHighlightText = Color.White,
             popupBackground = Color(0xFF27272A),
             popupText = Color.White,
             divider = Color(0xFF27272A)
@@ -333,6 +367,12 @@ object KeyboardThemeEngine {
         val safeText = ensureReadableContrast(rawText, key, minRatio = 4.5f)
         val accent = parseHexColor(spec.accentColorHex, Color(0xFF0A84FF))
         val accentText = if (accent.luminance() > 0.55f) Color.Black else Color.White
+        val topAction = if (spec.topActionColorHex.isNotBlank() && isValidHexColor(spec.topActionColorHex)) {
+            parseHexColor(spec.topActionColorHex, Color(0xFF5E5CE6))
+        } else {
+            deriveHarmoniousTopActionColor(accent)
+        }
+        val topActionText = if (topAction.luminance() > 0.55f) Color.Black else Color.White
 
         return KeyboardPalette(
             trayBackground = tray,
@@ -347,10 +387,28 @@ object KeyboardThemeEngine {
             keyBorder = safeText.copy(alpha = 0.12f),
             accent = accent,
             accentText = accentText,
+            topActionHighlight = topAction,
+            topActionHighlightText = topActionText,
             popupBackground = key,
             popupText = safeText,
             divider = safeText.copy(alpha = 0.08f)
         )
+    }
+
+    fun deriveHarmoniousTopActionColor(accent: Color): Color {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(
+            android.graphics.Color.rgb(
+                (accent.red * 255f).toInt(),
+                (accent.green * 255f).toInt(),
+                (accent.blue * 255f).toInt()
+            ),
+            hsv
+        )
+        hsv[0] = (hsv[0] + 38f) % 360f
+        hsv[1] = hsv[1].coerceAtLeast(0.55f)
+        hsv[2] = hsv[2].coerceAtLeast(0.76f)
+        return Color.hsv(hsv[0], hsv[1], hsv[2])
     }
 
     fun isValidHexColor(hex: String): Boolean {

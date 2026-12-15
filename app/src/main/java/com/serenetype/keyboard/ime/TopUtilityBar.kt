@@ -124,6 +124,7 @@ internal fun TopUtilityBar(
                 (id == "FLOATING" && config.floatingModeEnabled) ||
                 (id == "SPLIT" && isSplitActive) ||
                 (id == "ONE_HANDED" && isOneHandedActive)
+            val isSpecialTopAction = id == "EMOJI" || id == "CLIPBOARD"
             val isConfirmed = confirmedId == id
             val isPulsing = pulseId == id
             val supportsConfirm = id == "COPY" || id == "PASTE" || id == "CUT"
@@ -149,6 +150,7 @@ internal fun TopUtilityBar(
             }
             val bg by animateColorAsState(
                 targetValue = when {
+                    selected && isSpecialTopAction -> palette.topActionHighlight
                     selected -> palette.accent
                     pressed -> palette.funcKeyPressedBackground
                     else -> palette.funcKeyBackground
@@ -178,7 +180,9 @@ internal fun TopUtilityBar(
             )
             val iconTint by animateColorAsState(
                 targetValue = when {
+                    selected && isSpecialTopAction -> palette.topActionHighlightText
                     selected -> palette.accentText
+                    (pressed || isPulsing) && id == "SELECT_ALL" -> palette.topActionHighlight
                     isPulsing -> palette.accent
                     else -> palette.keyText
                 },
@@ -430,8 +434,10 @@ internal fun CompactTopBarButton(
         animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
         label = "CompactBtnScale"
     )
+    val isSpecialTopAction = id == "EMOJI" || id == "CLIPBOARD"
     val bgState = animateColorAsState(
         targetValue = when {
+            selected && isSpecialTopAction -> palette.topActionHighlight
             selected -> palette.accent
             pressed -> palette.funcKeyPressedBackground
             else -> palette.funcKeyBackground
@@ -525,7 +531,7 @@ internal fun CompactTopBarButton(
         Icon(
             imageVector = icon,
             contentDescription = id.lowercase(),
-            tint = if (selected) palette.accentText else palette.keyText,
+            tint = if (selected) (if (isSpecialTopAction) palette.topActionHighlightText else palette.accentText) else palette.keyText,
             modifier = Modifier.size(18.dp)
         )
     }

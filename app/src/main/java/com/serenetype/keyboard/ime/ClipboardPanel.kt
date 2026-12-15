@@ -154,7 +154,7 @@ internal fun ClipboardPanel(
                     Icon(
                         imageVector = Icons.Rounded.Search,
                         contentDescription = "search",
-                        tint = palette.keyText,
+                        tint = palette.topActionHighlight,
                         modifier = Modifier.size(16.dp)
                     )
                 }

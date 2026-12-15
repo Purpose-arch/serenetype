@@ -178,7 +178,7 @@ internal fun EmojiSearchBarStrip(
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = LocalAppStrings.current.topBarSearchLabel(),
-                tint = palette.accent,
+                tint = palette.topActionHighlight,
                 modifier = Modifier.size(15.dp)
             )
             Text(
@@ -297,7 +297,7 @@ internal fun ClipboardSearchBarStrip(
             Icon(
                 imageVector = Icons.Rounded.Search,
                 contentDescription = s.topBarSearchLabel(),
-                tint = palette.accent,
+                tint = palette.topActionHighlight,
                 modifier = Modifier.size(15.dp)
             )
             Text(

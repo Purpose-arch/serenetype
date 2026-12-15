@@ -110,7 +110,7 @@ internal fun TextEditPanel(
                 verticalArrangement = Arrangement.spacedBy(vGap)
             ) {
                 Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    EditTextButton(s.editAllLabel(), config, palette, Modifier.weight(1f).fillMaxHeight()) {
+                    EditTextButton(s.editAllLabel(), config, palette, Modifier.weight(1f).fillMaxHeight(), highlightOnPress = true) {
                         onCommand(TextEditCommand.SELECT_ALL, false)
                     }
                     EditTextButton(s.editCopyLabel(), config, palette, Modifier.weight(1f).fillMaxHeight()) {
@@ -195,6 +195,7 @@ private fun EditTextButton(
     palette: KeyboardPalette,
     modifier: Modifier,
     repeatable: Boolean = false,
+    highlightOnPress: Boolean = false,
     onClick: () -> Unit
 ) {
     val shape = remember(config.cornerRadiusDp) { RoundedCornerShape(config.cornerRadiusDp.dp) }
@@ -263,7 +264,7 @@ private fun EditTextButton(
     ) {
         Text(
             text = label,
-            color = palette.keyText,
+            color = if (highlightOnPress && isPressed) palette.topActionHighlight else palette.keyText,
             fontSize = 12.5.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1
