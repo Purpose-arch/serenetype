@@ -300,13 +300,15 @@ internal class GlideTrailController(
                 for (p in pool) {
                     if (!p.active) continue
                     val t = (p.ageSec / p.lifeSec).coerceIn(0f, 1f)
-                    val alpha = (1f - t * t).coerceIn(0f, 1f)
+                    val fadeIn = (t / 0.12f).coerceIn(0f, 1f)
+                    val alpha = (fadeIn * (1f - t * t)).coerceIn(0f, 1f)
                     if (alpha <= 0.01f) continue
                     val idx = p.symbolIdx % particleLayouts.size
                     val layout = particleLayouts[idx]
                     val halfW = layout.size.width * 0.5f
                     val halfH = layout.size.height * 0.5f
-                    val scale = p.scale * (1f - 0.25f * t)
+                    val easeInScale = 0.55f + 0.45f * fadeIn
+                    val scale = p.scale * easeInScale * (1f - 0.22f * t)
                     val tintedColor = if (particleTintFlags.getOrNull(idx) == true) {
                         resolveTrailColor((p.symbolIdx % 5) / 4f, palette.accent)
                     } else {
@@ -344,7 +346,10 @@ internal class GlideTrailController(
             return
         }
 
-        val startIdx = (pointsToDraw.size - TRAIL_MAX_POINTS).coerceAtLeast(0)
+        val baseStart = (pointsToDraw.size - TRAIL_MAX_POINTS).coerceAtLeast(0)
+        val avail = (pointsToDraw.size - 2 - baseStart).coerceAtLeast(0)
+        val catchUpOffset = if (isGliding) 0 else ((1f - globalAlpha) * 0.72f * avail).toInt()
+        val startIdx = (baseStart + catchUpOffset).coerceAtMost(pointsToDraw.size - 2)
         val count = pointsToDraw.size - startIdx
         if (count < 2) return
 

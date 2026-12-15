@@ -88,6 +88,7 @@ internal fun KeyTapEffectsSettingsSection(
     val scope = rememberCoroutineScope()
     val s = LocalAppStrings.current
     var expanded by remember { mutableStateOf(false) }
+    var moreOptionsExpanded by remember { mutableStateOf(false) }
     var pickerTarget by remember { mutableStateOf<TapColorPickerTarget?>(null) }
 
     var intensityDraft by remember(config.keyTapEffectIntensity) {
@@ -112,7 +113,7 @@ internal fun KeyTapEffectsSettingsSection(
         expanded = expanded,
         onToggle = { expanded = !expanded },
     ) {
-        val rowCount = if (config.keyTapEffectEnabled) 3 else 1
+        val rowCount = if (config.keyTapEffectEnabled) 2 else 1
 
         ExpressiveSwitchRow(
             title = s.keyTapEffectEnabledTitle(),
@@ -361,28 +362,34 @@ internal fun KeyTapEffectsSettingsSection(
                             }
                         }
 
-                        SliderItem(
-                            title = s.keyTapEffectIntensityLabel(),
-                            valueText = "${(intensityDraft * 100f).roundToInt()}%",
-                            value = intensityDraft,
-                            range = 0.25f..1.0f,
-                            onChange = { intensityDraft = it },
-                            onChangeFinished = {
-                                scope.launch { repository.setKeyTapEffectIntensity(intensityDraft) }
-                            },
-                        )
+                        ExpandableGlassSection(
+                            title = s.moreOptionsLabel(),
+                            summary = "",
+                            expanded = moreOptionsExpanded,
+                            onToggle = { moreOptionsExpanded = !moreOptionsExpanded },
+                        ) {
+                            SliderItem(
+                                title = s.keyTapEffectIntensityLabel(),
+                                valueText = "${(intensityDraft * 100f).roundToInt()}%",
+                                value = intensityDraft,
+                                range = 0.25f..1.0f,
+                                onChange = { intensityDraft = it },
+                                onChangeFinished = {
+                                    scope.launch { repository.setKeyTapEffectIntensity(intensityDraft) }
+                                },
+                            )
+                            ExpressiveSwitchRow(
+                                title = s.keyTapEffectBackdropTitle(),
+                                subtitle = s.keyTapEffectBackdropSub(),
+                                checked = config.keyTapEffectOnBackdrop,
+                                shape = SereneTokens.InnerShape,
+                                onCheckedChange = { enabled ->
+                                    scope.launch { repository.setKeyTapEffectOnBackdrop(enabled) }
+                                },
+                            )
+                        }
                     }
                 }
-
-                ExpressiveSwitchRow(
-                    title = s.keyTapEffectBackdropTitle(),
-                    subtitle = s.keyTapEffectBackdropSub(),
-                    checked = config.keyTapEffectOnBackdrop,
-                    shape = expressiveShape(2, rowCount),
-                    onCheckedChange = { enabled ->
-                        scope.launch { repository.setKeyTapEffectOnBackdrop(enabled) }
-                    },
-                )
             }
         }
     }

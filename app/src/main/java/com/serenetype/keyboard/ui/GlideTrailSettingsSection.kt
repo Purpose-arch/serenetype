@@ -89,6 +89,7 @@ internal fun GlideTrailSettingsSection(
         mutableFloatStateOf(config.glideParticleCount.toFloat())
     }
     var expanded by remember { mutableStateOf(false) }
+    var moreOptionsExpanded by remember { mutableStateOf(false) }
     var pickerTarget by remember { mutableStateOf<GlideColorPickerTarget?>(null) }
 
     val summaryText = if (!config.glideTrailEnabled) {
@@ -166,53 +167,60 @@ internal fun GlideTrailSettingsSection(
                     )
 
                     if (config.glideTrailStyle == GlideTrailStyle.LINE) {
-                        Text(
-                            text = s.glideTrailLineShapeLabel(),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        LiquidGlassSegmentedRow(
-                            items = GlideTrailLineShape.entries,
-                            selectedItem = config.glideTrailLineShape,
-                            labelProvider = { shape ->
-                                when (shape) {
-                                    GlideTrailLineShape.NEON -> s.glideTrailShapeNeon()
-                                    GlideTrailLineShape.COMET -> s.glideTrailShapeComet()
-                                    GlideTrailLineShape.DASHED -> s.glideTrailShapeDashed()
-                                }
-                            },
-                            onSelect = { shape ->
-                                scope.launch { repository.setGlideTrailLineShape(shape) }
-                            },
-                        )
+                        ExpandableGlassSection(
+                            title = s.moreOptionsLabel(),
+                            summary = "",
+                            expanded = moreOptionsExpanded,
+                            onToggle = { moreOptionsExpanded = !moreOptionsExpanded },
+                        ) {
+                            Text(
+                                text = s.glideTrailLineShapeLabel(),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            LiquidGlassSegmentedRow(
+                                items = GlideTrailLineShape.entries,
+                                selectedItem = config.glideTrailLineShape,
+                                labelProvider = { shape ->
+                                    when (shape) {
+                                        GlideTrailLineShape.NEON -> s.glideTrailShapeNeon()
+                                        GlideTrailLineShape.COMET -> s.glideTrailShapeComet()
+                                        GlideTrailLineShape.DASHED -> s.glideTrailShapeDashed()
+                                    }
+                                },
+                                onSelect = { shape ->
+                                    scope.launch { repository.setGlideTrailLineShape(shape) }
+                                },
+                            )
 
-                        SliderItem(
-                            title = s.glideTrailWidthLabel(),
-                            valueText = "${(lineWidthDraft * 10f).roundToInt() / 10f} dp",
-                            value = lineWidthDraft,
-                            range = 2.5f..14.0f,
-                            onChange = { lineWidthDraft = it },
-                            onChangeFinished = {
-                                scope.launch { repository.setGlideTrailWidth(lineWidthDraft) }
-                            },
-                        )
+                            SliderItem(
+                                title = s.glideTrailWidthLabel(),
+                                valueText = "${(lineWidthDraft * 10f).roundToInt() / 10f} dp",
+                                value = lineWidthDraft,
+                                range = 2.5f..14.0f,
+                                onChange = { lineWidthDraft = it },
+                                onChangeFinished = {
+                                    scope.launch { repository.setGlideTrailWidth(lineWidthDraft) }
+                                },
+                            )
 
-                        ExpressiveSwitchRow(
-                            title = s.glideTrailFadeOutLabel(),
-                            checked = config.glideTrailFadeOut,
-                            shape = expressiveShape(0, 2),
-                            onCheckedChange = { enabled ->
-                                scope.launch { repository.setGlideTrailFadeOut(enabled) }
-                            },
-                        )
-                        ExpressiveSwitchRow(
-                            title = s.glideTrailTipSparkLabel(),
-                            checked = config.glideTrailTipSpark,
-                            shape = expressiveShape(1, 2),
-                            onCheckedChange = { enabled ->
-                                scope.launch { repository.setGlideTrailTipSpark(enabled) }
-                            },
-                        )
+                            ExpressiveSwitchRow(
+                                title = s.glideTrailFadeOutLabel(),
+                                checked = config.glideTrailFadeOut,
+                                shape = expressiveShape(0, 2),
+                                onCheckedChange = { enabled ->
+                                    scope.launch { repository.setGlideTrailFadeOut(enabled) }
+                                },
+                            )
+                            ExpressiveSwitchRow(
+                                title = s.glideTrailTipSparkLabel(),
+                                checked = config.glideTrailTipSpark,
+                                shape = expressiveShape(1, 2),
+                                onCheckedChange = { enabled ->
+                                    scope.launch { repository.setGlideTrailTipSpark(enabled) }
+                                },
+                            )
+                        }
                     } else {
                         OutlinedTextField(
                             value = symbolsInput,
@@ -312,37 +320,44 @@ internal fun GlideTrailSettingsSection(
                             }
                         }
 
-                        SliderItem(
-                            title = s.glideParticleCountLabel(),
-                            valueText = "${particleCountDraft.roundToInt()}",
-                            value = particleCountDraft,
-                            range = 6f..48f,
-                            onChange = { particleCountDraft = it },
-                            onChangeFinished = {
-                                scope.launch { repository.setGlideParticleCount(particleCountDraft.roundToInt()) }
-                            },
-                        )
+                        ExpandableGlassSection(
+                            title = s.moreOptionsLabel(),
+                            summary = "",
+                            expanded = moreOptionsExpanded,
+                            onToggle = { moreOptionsExpanded = !moreOptionsExpanded },
+                        ) {
+                            SliderItem(
+                                title = s.glideParticleCountLabel(),
+                                valueText = "${particleCountDraft.roundToInt()}",
+                                value = particleCountDraft,
+                                range = 6f..48f,
+                                onChange = { particleCountDraft = it },
+                                onChangeFinished = {
+                                    scope.launch { repository.setGlideParticleCount(particleCountDraft.roundToInt()) }
+                                },
+                            )
 
-                        Text(
-                            text = s.glideParticleBehaviorLabel(),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        LiquidGlassSegmentedRow(
-                            items = GlideParticleBehavior.entries,
-                            selectedItem = config.glideParticleBehavior,
-                            labelProvider = { b ->
-                                when (b) {
-                                    GlideParticleBehavior.FALL -> s.glideBehaviorFall()
-                                    GlideParticleBehavior.SCATTER -> s.glideBehaviorScatter()
-                                    GlideParticleBehavior.FLOAT -> s.glideBehaviorFloat()
-                                    GlideParticleBehavior.BURST -> s.glideBehaviorBurst()
-                                }
-                            },
-                            onSelect = { b ->
-                                scope.launch { repository.setGlideParticleBehavior(b) }
-                            },
-                        )
+                            Text(
+                                text = s.glideParticleBehaviorLabel(),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            LiquidGlassSegmentedRow(
+                                items = GlideParticleBehavior.entries,
+                                selectedItem = config.glideParticleBehavior,
+                                labelProvider = { b ->
+                                    when (b) {
+                                        GlideParticleBehavior.FALL -> s.glideBehaviorFall()
+                                        GlideParticleBehavior.SCATTER -> s.glideBehaviorScatter()
+                                        GlideParticleBehavior.FLOAT -> s.glideBehaviorFloat()
+                                        GlideParticleBehavior.BURST -> s.glideBehaviorBurst()
+                                    }
+                                },
+                                onSelect = { b ->
+                                    scope.launch { repository.setGlideParticleBehavior(b) }
+                                },
+                            )
+                        }
                     }
                 }
             }

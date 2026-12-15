@@ -173,8 +173,8 @@ internal class GlideParticleSystem(
                     p.vy *= drag
                 }
                 GlideParticleBehavior.FLOAT -> {
-                    p.vy -= 42f * density * dt
-                    p.vx += sin(p.ageSec * 8f + p.symbolIdx) * 16f * density * dt
+                    p.vy -= 36f * density * dt
+                    p.vx += sin(p.ageSec * 6.5f + p.symbolIdx) * 20f * density * dt
                 }
                 GlideParticleBehavior.BURST -> {
                     val drag = (1f - 3.2f * dt).coerceAtLeast(0.35f)

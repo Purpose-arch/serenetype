@@ -239,95 +239,146 @@ internal fun AppearanceSettingsScreen(
         }
 
         item {
+            var fineTuneExpanded by remember { mutableStateOf(false) }
+            val activeGeometryIdx = remember(hGapDraft, vGapDraft, textSizeDraft, cornerRadiusDraft) {
+                when {
+                    abs(hGapDraft - 3.5f) < 0.6f && abs(vGapDraft - 5.0f) < 0.8f && abs(textSizeDraft - 21f) < 1f -> 0
+                    abs(hGapDraft - 5.0f) < 0.6f && abs(vGapDraft - 7.0f) < 0.8f && abs(textSizeDraft - 22.5f) < 1f -> 1
+                    abs(hGapDraft - 6.5f) < 0.6f && abs(vGapDraft - 9.0f) < 0.8f && abs(textSizeDraft - 23.5f) < 1f -> 2
+                    else -> -1
+                }
+            }
             ExpandableGlassSection(
                 title = s.sizeAndSpacing,
                 summary = "${cornerRadiusDraft.toInt()} dp · ${topCornerDraft.toInt()} dp · ${formatCleanFloat(textSizeDraft)} sp",
                 expanded = slidersExpanded,
                 onToggle = { slidersExpanded = !slidersExpanded },
             ) {
-                FilledTonalButton(
-                    onClick = {
-                        val baseCard = topCornerDraft.coerceAtLeast(16f)
-                        val pad = maxOf(config.sidePaddingDp, 10f)
-                        val syncedOuter = (baseCard - pad).coerceIn(6f, 20f)
-                        val syncedKey = (syncedOuter * 0.68f).coerceIn(4f, 16f)
-                        topCornerDraft = baseCard
-                        funcCornerRadiusDraft = syncedOuter
-                        topBarCornerRadiusDraft = syncedOuter
-                        cornerRadiusDraft = syncedKey
-                        scope.launch {
-                            repository.setFloat("topCornerRadius", baseCard)
-                            repository.setFloat("funcCornerRadius", syncedOuter)
-                            repository.setFloat("topBarCornerRadius", syncedOuter)
-                            repository.setFloat("cornerRadius", syncedKey)
+                LiquidGlassSegmentedRow(
+                    items = listOf(0, 1, 2),
+                    selectedItem = if (activeGeometryIdx >= 0) activeGeometryIdx else null,
+                    labelProvider = { idx ->
+                        when (idx) {
+                            0 -> s.geometryCompactPreset()
+                            1 -> s.geometryBalancedPreset()
+                            else -> s.geometryAiryPreset()
                         }
                     },
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    modifier = Modifier.fillMaxWidth(),
+                    onSelect = { idx ->
+                        val vals = when (idx) {
+                            0 -> floatArrayOf(7f, 9f, 9f, 20f, 3.5f, 5f, 21f)
+                            1 -> floatArrayOf(8.5f, 11f, 11f, 24f, 5f, 7f, 22.5f)
+                            else -> floatArrayOf(11f, 14f, 14f, 28f, 6.5f, 9f, 23.5f)
+                        }
+                        cornerRadiusDraft = vals[0]
+                        funcCornerRadiusDraft = vals[1]
+                        topBarCornerRadiusDraft = vals[2]
+                        topCornerDraft = vals[3]
+                        hGapDraft = vals[4]
+                        vGapDraft = vals[5]
+                        textSizeDraft = vals[6]
+                        scope.launch {
+                            repository.setFloat("cornerRadius", vals[0])
+                            repository.setFloat("funcCornerRadius", vals[1])
+                            repository.setFloat("topBarCornerRadius", vals[2])
+                            repository.setFloat("topCornerRadius", vals[3])
+                            repository.setFloat("hGap", vals[4])
+                            repository.setFloat("vGap", vals[5])
+                            repository.setFloat("textSize", vals[6])
+                        }
+                    },
+                )
+
+                ExpandableGlassSection(
+                    title = s.fineTuneLabel(),
+                    summary = "",
+                    expanded = fineTuneExpanded,
+                    onToggle = { fineTuneExpanded = !fineTuneExpanded },
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoFixHigh,
-                        contentDescription = null,
-                        modifier = Modifier.padding(end = 8.dp).size(18.dp),
+                    FilledTonalButton(
+                        onClick = {
+                            val baseCard = topCornerDraft.coerceAtLeast(16f)
+                            val pad = maxOf(config.sidePaddingDp, 10f)
+                            val syncedOuter = (baseCard - pad).coerceIn(6f, 20f)
+                            val syncedKey = (syncedOuter * 0.68f).coerceIn(4f, 16f)
+                            topCornerDraft = baseCard
+                            funcCornerRadiusDraft = syncedOuter
+                            topBarCornerRadiusDraft = syncedOuter
+                            cornerRadiusDraft = syncedKey
+                            scope.launch {
+                                repository.setFloat("topCornerRadius", baseCard)
+                                repository.setFloat("funcCornerRadius", syncedOuter)
+                                repository.setFloat("topBarCornerRadius", syncedOuter)
+                                repository.setFloat("cornerRadius", syncedKey)
+                            }
+                        },
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoFixHigh,
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 8.dp).size(18.dp),
+                        )
+                        AutoShrinkSingleLineText(s.syncConcentricLabel())
+                    }
+                    SliderItem(
+                        title = s.keyRadius,
+                        valueText = "${formatCleanFloat(cornerRadiusDraft)} dp",
+                        value = cornerRadiusDraft,
+                        range = 0f..20f,
+                        onChange = { cornerRadiusDraft = it },
+                        onChangeFinished = { scope.launch { repository.setFloat("cornerRadius", cornerRadiusDraft) } },
                     )
-                    AutoShrinkSingleLineText(s.syncConcentricLabel())
+                    SliderItem(
+                        title = s.funcRadius,
+                        valueText = "${formatCleanFloat(funcCornerRadiusDraft)} dp",
+                        value = funcCornerRadiusDraft,
+                        range = 0f..20f,
+                        onChange = { funcCornerRadiusDraft = it },
+                        onChangeFinished = { scope.launch { repository.setFloat("funcCornerRadius", funcCornerRadiusDraft) } },
+                    )
+                    SliderItem(
+                        title = s.topBarRadius,
+                        valueText = "${formatCleanFloat(topBarCornerRadiusDraft)} dp",
+                        value = topBarCornerRadiusDraft,
+                        range = 0f..20f,
+                        onChange = { topBarCornerRadiusDraft = it },
+                        onChangeFinished = { scope.launch { repository.setFloat("topBarCornerRadius", topBarCornerRadiusDraft) } },
+                    )
+                    SliderItem(
+                        title = s.cardCorners,
+                        valueText = "${topCornerDraft.toInt()} dp",
+                        value = topCornerDraft,
+                        range = 0f..32f,
+                        onChange = { topCornerDraft = it },
+                        onChangeFinished = { scope.launch { repository.setFloat("topCornerRadius", topCornerDraft) } },
+                    )
+                    SliderItem(
+                        title = s.horizontalGap,
+                        valueText = "${formatCleanFloat(hGapDraft)} dp",
+                        value = hGapDraft,
+                        range = 1f..8f,
+                        onChange = { hGapDraft = it },
+                        onChangeFinished = { scope.launch { repository.setFloat("hGap", hGapDraft) } },
+                    )
+                    SliderItem(
+                        title = s.verticalGap,
+                        valueText = "${formatCleanFloat(vGapDraft)} dp",
+                        value = vGapDraft,
+                        range = 2f..14f,
+                        onChange = { vGapDraft = it },
+                        onChangeFinished = { scope.launch { repository.setFloat("vGap", vGapDraft) } },
+                    )
+                    SliderItem(
+                        title = s.keyTextSize,
+                        valueText = "${formatCleanFloat(textSizeDraft)} sp",
+                        value = textSizeDraft,
+                        range = 16f..30f,
+                        onChange = { textSizeDraft = it },
+                        onChangeFinished = { scope.launch { repository.setFloat("textSize", textSizeDraft) } },
+                    )
                 }
-                SliderItem(
-                    title = s.keyRadius,
-                    valueText = "${formatCleanFloat(cornerRadiusDraft)} dp",
-                    value = cornerRadiusDraft,
-                    range = 0f..20f,
-                    onChange = { cornerRadiusDraft = it },
-                    onChangeFinished = { scope.launch { repository.setFloat("cornerRadius", cornerRadiusDraft) } },
-                )
-                SliderItem(
-                    title = s.funcRadius,
-                    valueText = "${formatCleanFloat(funcCornerRadiusDraft)} dp",
-                    value = funcCornerRadiusDraft,
-                    range = 0f..20f,
-                    onChange = { funcCornerRadiusDraft = it },
-                    onChangeFinished = { scope.launch { repository.setFloat("funcCornerRadius", funcCornerRadiusDraft) } },
-                )
-                SliderItem(
-                    title = s.topBarRadius,
-                    valueText = "${formatCleanFloat(topBarCornerRadiusDraft)} dp",
-                    value = topBarCornerRadiusDraft,
-                    range = 0f..20f,
-                    onChange = { topBarCornerRadiusDraft = it },
-                    onChangeFinished = { scope.launch { repository.setFloat("topBarCornerRadius", topBarCornerRadiusDraft) } },
-                )
-                SliderItem(
-                    title = s.cardCorners,
-                    valueText = "${topCornerDraft.toInt()} dp",
-                    value = topCornerDraft,
-                    range = 0f..32f,
-                    onChange = { topCornerDraft = it },
-                    onChangeFinished = { scope.launch { repository.setFloat("topCornerRadius", topCornerDraft) } },
-                )
-                SliderItem(
-                    title = s.horizontalGap,
-                    valueText = "${formatCleanFloat(hGapDraft)} dp",
-                    value = hGapDraft,
-                    range = 1f..8f,
-                    onChange = { hGapDraft = it },
-                    onChangeFinished = { scope.launch { repository.setFloat("hGap", hGapDraft) } },
-                )
-                SliderItem(
-                    title = s.verticalGap,
-                    valueText = "${formatCleanFloat(vGapDraft)} dp",
-                    value = vGapDraft,
-                    range = 2f..14f,
-                    onChange = { vGapDraft = it },
-                    onChangeFinished = { scope.launch { repository.setFloat("vGap", vGapDraft) } },
-                )
-                SliderItem(
-                    title = s.keyTextSize,
-                    valueText = "${formatCleanFloat(textSizeDraft)} sp",
-                    value = textSizeDraft,
-                    range = 16f..30f,
-                    onChange = { textSizeDraft = it },
-                    onChangeFinished = { scope.launch { repository.setFloat("textSize", textSizeDraft) } },
-                )
             }
         }
 

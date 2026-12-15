@@ -301,18 +301,21 @@ internal fun AppStrings.neuralModelDownloadFailedMsg(): String = pick(
 )
 
 internal fun AppStrings.winterSnowTitle(): String = pick(
-    "winter snow",
-    "новогодний снег"
+    "falling particles",
+    "падающие частицы",
+    "падаючі частинки"
 )
 
 internal fun AppStrings.snowfallTitle(): String = pick(
-    "falling snow",
-    "падающий снег"
+    "enable falling particles",
+    "включить падающие частицы",
+    "увімкнути падаючі частинки"
 )
 
 internal fun AppStrings.snowfallSub(): String = pick(
-    "snowflakes drifting across the keyboard",
-    "снежинки на фоне и поверх клавиатуры"
+    "snow, sakura, sparks or stars drifting across the keyboard",
+    "снег, сакура, искры или звёзды на клавиатуре",
+    "сніг, сакура, іскри або зірки на клавіатурі"
 )
 
 internal fun AppStrings.snowLayerLabel(): String = pick(

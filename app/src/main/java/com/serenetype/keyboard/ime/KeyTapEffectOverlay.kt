@@ -404,6 +404,25 @@ internal fun KeyboardTapEffectCanvas(
                                     )
                                 }
                             }
+                            if (t > 0.14f) {
+                                val echoT = ((t - 0.14f) / 0.86f).coerceIn(0f, 1f)
+                                val echoEase = 1f - (1f - echoT).pow(1.65f)
+                                val echoR = minRad * 0.8f + maxRadiusPx * 0.78f * echoEase
+                                val echoAlpha = (crestAlpha * 0.45f * (1f - echoT)).coerceIn(0f, 0.08f)
+                                if (echoAlpha > 0.004f) {
+                                    translate(left = cx, top = cy) {
+                                        scale(scaleX = echoR, scaleY = echoR, pivot = Offset.Zero) {
+                                            drawCircle(
+                                                brush = unitBrush,
+                                                radius = 1f,
+                                                center = Offset.Zero,
+                                                alpha = echoAlpha,
+                                                blendMode = blend,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 

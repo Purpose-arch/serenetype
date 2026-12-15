@@ -99,8 +99,8 @@ internal fun buildSettingsSearchIndex(
     SettingsSearchItem("glide_trail", s.glideTrailAppearanceTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.Gesture, "glide trail swipe particles emoji symbols line след свайпа частицы эмодзи символы линия"),
     SettingsSearchItem("key_tap_effects", s.keyTapEffectsTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "key tap effects ripple glow liquid sparks color gradient backdrop video эффекты нажатия волна свечение линза искры цвет градиент фон видео ефекти натискання колір градієнт"),
     SettingsSearchItem("key_tap_backdrop", s.keyTapEffectBackdropTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "tap background video photo reaction ripple реакция заднего фона видео фото волна"),
-    SettingsSearchItem("winter_snow", s.winterSnowTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "winter new year snow snowfall flakes wind speed новогодний снег снежинки ветер скорость новорічний сніг"),
-    SettingsSearchItem("snowfall", s.snowfallTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "falling snow background foreground layer direction speed падающий снег передний задний план направление скорость"),
+    SettingsSearchItem("winter_snow", s.winterSnowTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "falling particles winter snow sakura sparks stars wind speed падающие частицы снег сакура искры звёзды ветер скорость новорічний сніг"),
+    SettingsSearchItem("snowfall", s.snowfallTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "falling particles background foreground layer direction speed падающие частицы передний задний план направление скорость"),
     SettingsSearchItem("bottom_strip", s.bottomStripSectionTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.OpenWith, "bottom strip backdrop wallpaper photo image video gif color нижняя область фон фото видео гиф цвет"),
     SettingsSearchItem("top_strip", s.topStripSectionTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.OpenWith, "top strip backdrop wallpaper photo image video gif color верхняя область фон фото видео гиф цвет"),
 

@@ -38,6 +38,7 @@ internal fun WinterSnowSettingsSection(
     val scope = rememberCoroutineScope()
     val s = LocalAppStrings.current
     var expanded by remember { mutableStateOf(false) }
+    var moreOptionsExpanded by remember { mutableStateOf(false) }
 
     var directionDraft by remember(config.snowfallDirectionDeg) {
         mutableFloatStateOf(config.snowfallDirectionDeg)
@@ -114,54 +115,61 @@ internal fun WinterSnowSettingsSection(
                         },
                     )
 
-                    Text(
-                        text = s.snowLayerLabel(),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    LiquidGlassSegmentedRow(
-                        items = SnowLayerMode.entries,
-                        selectedItem = config.snowfallLayer,
-                        labelProvider = { mode ->
-                            when (mode) {
-                                SnowLayerMode.BACKGROUND -> s.snowLayerBackground()
-                                SnowLayerMode.FOREGROUND -> s.snowLayerForeground()
-                                SnowLayerMode.BOTH -> s.snowLayerBoth()
-                            }
-                        },
-                        onSelect = { mode ->
-                            scope.launch { repository.setSnowfallLayer(mode) }
-                        },
-                    )
+                    ExpandableGlassSection(
+                        title = s.moreOptionsLabel(),
+                        summary = "",
+                        expanded = moreOptionsExpanded,
+                        onToggle = { moreOptionsExpanded = !moreOptionsExpanded },
+                    ) {
+                        Text(
+                            text = s.snowLayerLabel(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LiquidGlassSegmentedRow(
+                            items = SnowLayerMode.entries,
+                            selectedItem = config.snowfallLayer,
+                            labelProvider = { mode ->
+                                when (mode) {
+                                    SnowLayerMode.BACKGROUND -> s.snowLayerBackground()
+                                    SnowLayerMode.FOREGROUND -> s.snowLayerForeground()
+                                    SnowLayerMode.BOTH -> s.snowLayerBoth()
+                                }
+                            },
+                            onSelect = { mode ->
+                                scope.launch { repository.setSnowfallLayer(mode) }
+                            },
+                        )
 
-                    val dirInt = directionDraft.roundToInt()
-                    val dirText = when {
-                        abs(dirInt) <= 1 -> s.snowDirectionStraight()
-                        dirInt < 0 -> s.snowDirectionLeft(-dirInt)
-                        else -> s.snowDirectionRight(dirInt)
+                        val dirInt = directionDraft.roundToInt()
+                        val dirText = when {
+                            abs(dirInt) <= 1 -> s.snowDirectionStraight()
+                            dirInt < 0 -> s.snowDirectionLeft(-dirInt)
+                            else -> s.snowDirectionRight(dirInt)
+                        }
+                        SliderItem(
+                            title = s.snowDirectionLabel(),
+                            valueText = dirText,
+                            value = directionDraft,
+                            range = -45f..45f,
+                            onChange = { directionDraft = it },
+                            onChangeFinished = {
+                                scope.launch { repository.setFloat("snowfallDirectionDeg", directionDraft) }
+                            },
+                        )
+
+                        val speedRounded = (speedDraft * 10f).roundToInt() / 10f
+                        SliderItem(
+                            title = s.snowSpeedLabel(),
+                            valueText = "${speedRounded}x",
+                            value = speedDraft,
+                            range = 0.3f..2.5f,
+                            onChange = { speedDraft = it },
+                            onChangeFinished = {
+                                scope.launch { repository.setFloat("snowfallSpeed", speedDraft) }
+                            },
+                        )
                     }
-                    SliderItem(
-                        title = s.snowDirectionLabel(),
-                        valueText = dirText,
-                        value = directionDraft,
-                        range = -45f..45f,
-                        onChange = { directionDraft = it },
-                        onChangeFinished = {
-                            scope.launch { repository.setFloat("snowfallDirectionDeg", directionDraft) }
-                        },
-                    )
-
-                    val speedRounded = (speedDraft * 10f).roundToInt() / 10f
-                    SliderItem(
-                        title = s.snowSpeedLabel(),
-                        valueText = "${speedRounded}x",
-                        value = speedDraft,
-                        range = 0.3f..2.5f,
-                        onChange = { speedDraft = it },
-                        onChangeFinished = {
-                            scope.launch { repository.setFloat("snowfallSpeed", speedDraft) }
-                        },
-                    )
                 }
             }
         }

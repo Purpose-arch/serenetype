@@ -221,3 +221,33 @@ internal fun AppStrings.livePreviewLabel(): String = pick(
     "живое превью",
     "живе прев'ю"
 )
+
+internal fun AppStrings.moreOptionsLabel(): String = pick(
+    "more options",
+    "дополнительно",
+    "додатково"
+)
+
+internal fun AppStrings.geometryCompactPreset(): String = pick(
+    "compact",
+    "компакт",
+    "компакт"
+)
+
+internal fun AppStrings.geometryBalancedPreset(): String = pick(
+    "balanced",
+    "стандарт",
+    "стандарт"
+)
+
+internal fun AppStrings.geometryAiryPreset(): String = pick(
+    "airy",
+    "воздух",
+    "повітря"
+)
+
+internal fun AppStrings.fineTuneLabel(): String = pick(
+    "fine-tune",
+    "тонкая настройка",
+    "тонке налаштування"
+)
