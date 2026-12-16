@@ -516,3 +516,9 @@ suspend fun SettingsRepository.setKeyTapEffectIntensity(intensity: Float) {
         it[SettingsKeys.KEY_TAP_EFFECT_INTENSITY] = intensity.coerceIn(0.25f, 1.0f)
     }
 }
+
+suspend fun SettingsRepository.setKeyTapEffectDurationMs(durationMs: Int) {
+    appContext.keyboardDataStore.edit {
+        it[SettingsKeys.KEY_TAP_EFFECT_DURATION_MS] = durationMs.coerceIn(200, 2500)
+    }
+}

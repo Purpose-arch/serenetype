@@ -94,6 +94,9 @@ internal fun KeyTapEffectsSettingsSection(
     var intensityDraft by remember(config.keyTapEffectIntensity) {
         mutableFloatStateOf(config.keyTapEffectIntensity)
     }
+    var durationDraft by remember(config.keyTapEffectDurationMs) {
+        mutableFloatStateOf(config.keyTapEffectDurationMs.toFloat())
+    }
 
     val styleLabel = when (config.keyTapEffectStyle) {
         KeyTapEffectStyle.RIPPLE -> s.keyTapStyleRipple()
@@ -140,7 +143,10 @@ internal fun KeyTapEffectsSettingsSection(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         KeyTapEffectLivePreview(
-                            config = config.copy(keyTapEffectIntensity = intensityDraft),
+                            config = config.copy(
+                                keyTapEffectIntensity = intensityDraft,
+                                keyTapEffectDurationMs = durationDraft.roundToInt(),
+                            ),
                             palette = palette,
                         )
                         Text(
@@ -361,6 +367,17 @@ internal fun KeyTapEffectsSettingsSection(
                                 }
                             }
                         }
+
+                        SliderItem(
+                            title = s.keyTapEffectDurationLabel(),
+                            valueText = "${durationDraft.roundToInt()} ms",
+                            value = durationDraft,
+                            range = 200f..2500f,
+                            onChange = { durationDraft = ((it / 50f).roundToInt() * 50).toFloat() },
+                            onChangeFinished = {
+                                scope.launch { repository.setKeyTapEffectDurationMs(durationDraft.roundToInt()) }
+                            },
+                        )
 
                         ExpandableGlassSection(
                             title = s.moreOptionsLabel(),

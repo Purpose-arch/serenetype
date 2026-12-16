@@ -108,6 +108,12 @@ internal fun AppStrings.keyTapEffectIntensityLabel(): String = pick(
     "інтенсивність"
 )
 
+internal fun AppStrings.keyTapEffectDurationLabel(): String = pick(
+    "fade-out time",
+    "время затухания",
+    "час згасання"
+)
+
 internal fun AppStrings.keyTapEffectBackdropTitle(): String = pick(
     "react on background",
     "реакция заднего фона",

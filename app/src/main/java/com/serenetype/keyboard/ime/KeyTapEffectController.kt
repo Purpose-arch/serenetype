@@ -78,7 +78,7 @@ internal fun smoothPulseEnvelope(t: Float): Float {
 
 @Stable
 internal class KeyTapEffectController {
-    val pulses: Array<TapEffectPulse> = Array(16) { TapEffectPulse() }
+    val pulses: Array<TapEffectPulse> = Array(32) { TapEffectPulse() }
     private var nextIndex: Int = 0
 
     var hasActivePulses by mutableStateOf(false)
@@ -207,7 +207,6 @@ internal class KeyTapEffectController {
         if (!hasActivePulses) return
 
         val maxRadiusPx = localizedMaxRadiusDp(style, intensity) * density
-        val dur = styleDurationSec(style)
         val crowd = crowdDamping()
 
         var slot = 0
@@ -215,6 +214,7 @@ internal class KeyTapEffectController {
             val idx = (nextIndex - offset + pulses.size) % pulses.size
             val p = pulses[idx]
             if (!p.active) continue
+            val dur = p.durationSec.coerceAtLeast(0.05f)
             val t = (p.ageSec / dur).coerceIn(0f, 1f)
             if (t >= 1f) continue
             val ease = 1f - (1f - t).pow(1.75f)
@@ -257,7 +257,6 @@ internal class KeyTapEffectController {
             KeyTapEffectStyle.GLOW -> 30f * density
             KeyTapEffectStyle.PARTICLES -> 15f * density
         }
-        val dur = styleDurationSec(style)
         val crowd = crowdDamping()
 
         var sumHeight = 0f
@@ -275,6 +274,7 @@ internal class KeyTapEffectController {
             val dist = hypot(dx, dy)
             if (dist > maxRadiusPx + bandPx * 2.5f) continue
 
+            val dur = p.durationSec.coerceAtLeast(0.05f)
             val t = (p.ageSec / dur).coerceIn(0f, 1f)
             if (t >= 1f) continue
             val ease = 1f - (1f - t).pow(1.75f)
@@ -350,7 +350,7 @@ internal fun rememberKeyTapEffectController(
     config: KeyboardConfig,
 ): KeyTapEffectController {
     val controller = remember { KeyTapEffectController() }
-    controller.defaultDurationSec = styleDurationSec(config.keyTapEffectStyle)
+    controller.defaultDurationSec = (config.keyTapEffectDurationMs.coerceIn(200, 2500) / 1000f)
     val enabled = config.keyTapEffectEnabled && config.animPreset != AnimationPreset.OFF
 
     LaunchedEffect(enabled, controller.hasActivePulses) {

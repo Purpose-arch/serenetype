@@ -565,6 +565,7 @@ data class KeyboardConfig(
     val keyTapEffectGradientEndArgb: Long = 0xFFFF375FL,
     val keyTapEffectOnBackdrop: Boolean = true,
     val keyTapEffectIntensity: Float = 0.72f,
+    val keyTapEffectDurationMs: Int = 700,
     val renderQualityMode: RenderQualityMode = RenderQualityMode.AUTO,
     val hasSeenIntro: Boolean = false
 ) {

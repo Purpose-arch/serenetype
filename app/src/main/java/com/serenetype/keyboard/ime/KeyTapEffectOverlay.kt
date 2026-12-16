@@ -309,7 +309,6 @@ internal fun KeyboardTapEffectCanvas(
         val style = config.keyTapEffectStyle
         val colorMode = config.keyTapEffectColorMode
         val maxRadiusPx = localizedMaxRadiusDp(style, intensity).dp.toPx()
-        val dur = styleDurationSec(style)
         val crowd = controller.crowdDamping()
         val blend = if (isDarkSurface) BlendMode.Screen else BlendMode.SrcOver
         val minRad = 10.dp.toPx()
@@ -328,6 +327,7 @@ internal fun KeyboardTapEffectCanvas(
             val p = controller.pulses[i]
             if (!p.active) continue
 
+            val dur = p.durationSec.coerceAtLeast(0.05f)
             val t = (p.ageSec / dur).coerceIn(0f, 1f)
             if (t >= 1f) continue
             val easeOut = 1f - (1f - t).pow(1.75f)
