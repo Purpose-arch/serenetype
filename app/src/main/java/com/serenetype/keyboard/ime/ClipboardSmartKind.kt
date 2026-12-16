@@ -1,18 +1,30 @@
 package com.serenetype.keyboard.ime
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -85,6 +97,94 @@ fun classifyClipKind(raw: String): ClipKind {
     }
 
     return ClipKind.TEXT
+}
+
+@Composable
+internal fun BoxScope.ClipboardSwipeRevealBackground(
+    offsetX: Float,
+    deleteThresholdPx: Float,
+    editThresholdPx: Float,
+    contentScale: Float,
+    cardShape: RoundedCornerShape,
+    frostedRedBrush: Brush,
+    palette: KeyboardPalette,
+) {
+    val s = LocalAppStrings.current
+    if (offsetX > 1f) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(frostedRedBrush)
+                .border(0.6.dp, Color.White.copy(alpha = 0.14f), cardShape)
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Row(
+                modifier = Modifier.graphicsLayer {
+                    val prog = (offsetX / deleteThresholdPx).coerceIn(0f, 1f)
+                    alpha = ((prog - 0.12f) / 0.88f).coerceIn(0f, 1f)
+                    scaleX = contentScale
+                    scaleY = contentScale
+                },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = s.actionDelete,
+                    tint = Color.White.copy(alpha = 0.92f),
+                    modifier = Modifier.size(17.dp),
+                )
+                Text(
+                    text = s.actionDelete,
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
+    } else if (offsetX < -1f) {
+        val prog = (-offsetX / editThresholdPx).coerceIn(0f, 1f)
+        val editBrush = Brush.verticalGradient(
+            listOf(
+                palette.accent.copy(alpha = 0.56f + 0.28f * prog),
+                palette.accent.copy(alpha = 0.44f + 0.34f * prog),
+            ),
+        )
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(editBrush)
+                .border(0.6.dp, Color.White.copy(alpha = 0.18f), cardShape)
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            Row(
+                modifier = Modifier.graphicsLayer {
+                    alpha = ((prog - 0.12f) / 0.88f).coerceIn(0f, 1f)
+                    scaleX = contentScale
+                    scaleY = contentScale
+                },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Text(
+                    text = s.clipEditTitle(),
+                    color = Color.White.copy(alpha = 0.94f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = s.clipEditTitle(),
+                    tint = Color.White.copy(alpha = 0.94f),
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
 }
 
 @Composable

@@ -98,6 +98,7 @@ internal fun ClipboardPanel(
     val playedWavePages = remember { BooleanArray(2) }
     val haptic = LocalHapticFeedback.current
     val deleteThresholdPx = with(density) { 96.dp.toPx() }
+    val editThresholdPx = with(density) { 84.dp.toPx() }
     val maxSwipePx = with(density) { 132.dp.toPx() }
     val armedRedBrush = remember {
         Brush.verticalGradient(
@@ -144,7 +145,14 @@ internal fun ClipboardPanel(
                 selectedIndex = pagerState.targetPage,
                 palette = palette,
                 onSelect = { idx ->
-                    scope.launch { pagerState.animateScrollToPage(idx) }
+                    editingClip = null
+                    scope.launch {
+                        if (animEnabled) {
+                            pagerState.animateScrollToPage(idx, animationSpec = tween(240, easing = SereneMotion.AppleEase))
+                        } else {
+                            pagerState.scrollToPage(idx)
+                        }
+                    }
                 },
                 modifier = Modifier.weight(1f)
             )
@@ -221,7 +229,23 @@ internal fun ClipboardPanel(
             }
         }
 
-        if (editingClip != null) {
+        AnimatedContent(
+            targetState = editingClip != null,
+            transitionSpec = {
+                if (animEnabled) {
+                    (fadeIn(tween(200, easing = SereneMotion.AppleEase)) + scaleIn(tween(220, easing = SereneMotion.AppleEase), initialScale = 0.94f)) togetherWith
+                        (fadeOut(tween(140, easing = SereneMotion.AppleEase)) + scaleOut(tween(150, easing = SereneMotion.AppleEase), targetScale = 0.96f))
+                } else {
+                    androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(top = 6.dp),
+            label = "ClipEditTransition",
+        ) { isEditingMode ->
+        if (isEditingMode) {
             ClipboardEditBeforePasteCard(
                 config = config,
                 palette = palette,
@@ -234,19 +258,13 @@ internal fun ClipboardPanel(
                     editingClip = null
                     onPaste(textToPaste)
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(top = 6.dp),
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
         HorizontalPager(
             state = pagerState,
             userScrollEnabled = false,
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(top = 6.dp)
+            modifier = Modifier.fillMaxSize()
         ) { page ->
             val list = if (page == 0) recentClips else visiblePinnedClips
             AnimatedContent(
@@ -341,14 +359,19 @@ internal fun ClipboardPanel(
                             },
                             label = "ClipSwipeX"
                         )
-                        val isArmed = dragX >= deleteThresholdPx
-                        val dragProgress = (settleOffsetX / deleteThresholdPx).coerceIn(0f, 1f)
+                        val isDeleteArmed = dragX >= deleteThresholdPx
+                        val isEditArmed = dragX <= -editThresholdPx
+                        val dragProgress = if (settleOffsetX >= 0f) {
+                            (settleOffsetX / deleteThresholdPx).coerceIn(0f, 1f)
+                        } else {
+                            (-settleOffsetX / editThresholdPx).coerceIn(0f, 1f)
+                        }
                         val contentScale by animateFloatAsState(
-                            targetValue = if (isArmed) 1.06f else (0.85f + 0.15f * dragProgress),
+                            targetValue = if (isDeleteArmed || isEditArmed) 1.06f else (0.85f + 0.15f * dragProgress),
                             animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
-                            label = "ClipDelScale"
+                            label = "ClipSwipeScale"
                         )
-                        val frostedRedBrush = if (isArmed) armedRedBrush else unarmedRedBrush
+                        val frostedRedBrush = if (isDeleteArmed) armedRedBrush else unarmedRedBrush
 
                         fun computeOffsetX(dp: Float): Float = if (isDismissing) {
                             when (config.clipboardDeleteAnim) {
@@ -413,13 +436,18 @@ internal fun ClipboardPanel(
                                             dragX = 0f
                                         },
                                         onDragEnd = {
-                                            val triggered = dragX >= deleteThresholdPx
+                                            val deleteTriggered = dragX >= deleteThresholdPx
+                                            val editTriggered = dragX <= -editThresholdPx
                                             isDragging = false
                                             wasArmed = false
-                                            if (triggered) {
-                                                isDismissing = true
-                                            } else {
-                                                dragX = 0f
+                                            when {
+                                                deleteTriggered -> isDismissing = true
+                                                editTriggered -> {
+                                                    dragX = 0f
+                                                    editingClip = item
+                                                    editDraft = item
+                                                }
+                                                else -> dragX = 0f
                                             }
                                         },
                                         onDragCancel = {
@@ -428,59 +456,29 @@ internal fun ClipboardPanel(
                                             dragX = 0f
                                         },
                                         onHorizontalDrag = { change, dragAmount ->
-                                            if (dragX + dragAmount > 0f || dragX > 0f) {
-                                                change.consume()
-                                                dragX = (dragX + dragAmount).coerceIn(0f, maxSwipePx)
-                                                val armedNow = dragX >= deleteThresholdPx
-                                                if (armedNow != wasArmed) {
-                                                    wasArmed = armedNow
-                                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
-                                                }
+                                            change.consume()
+                                            dragX = (dragX + dragAmount).coerceIn(-maxSwipePx, maxSwipePx)
+                                            val armedNow = dragX >= deleteThresholdPx || dragX <= -editThresholdPx
+                                            if (armedNow != wasArmed) {
+                                                wasArmed = armedNow
+                                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                                             }
                                         }
                                     )
                                 },
                             contentAlignment = Alignment.CenterStart
                         ) {
-                            // Frosted red reveal on the left (zero gap, matches card height & corner)
-                            if (isDragging || isDismissing || settleOffsetX > 1f) {
-                                Box(
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .background(frostedRedBrush)
-                                        .border(
-                                            width = 0.6.dp,
-                                            color = Color.White.copy(alpha = 0.14f),
-                                            shape = cardShape
-                                        )
-                                        .padding(horizontal = 14.dp),
-                                    contentAlignment = Alignment.CenterStart
-                                ) {
-                                    Row(
-                                        modifier = Modifier.graphicsLayer {
-                                            val prog = (computeOffsetX(dismissProgress.value) / deleteThresholdPx).coerceIn(0f, 1f)
-                                            alpha = ((prog - 0.12f) / 0.88f).coerceIn(0f, 1f)
-                                            scaleX = contentScale
-                                            scaleY = contentScale
-                                        },
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.DeleteOutline,
-                                            contentDescription = s.actionDelete,
-                                            tint = Color.White.copy(alpha = 0.92f),
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                        Text(
-                                            text = s.actionDelete,
-                                            color = Color.White.copy(alpha = 0.92f),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
+                            val curOffsetX = computeOffsetX(dismissProgress.value)
+                            if (isDragging || isDismissing || abs(curOffsetX) > 1f) {
+                                ClipboardSwipeRevealBackground(
+                                    offsetX = curOffsetX,
+                                    deleteThresholdPx = deleteThresholdPx,
+                                    editThresholdPx = editThresholdPx,
+                                    contentScale = contentScale,
+                                    cardShape = cardShape,
+                                    frostedRedBrush = frostedRedBrush,
+                                    palette = palette,
+                                )
                             }
 
                             Row(
@@ -531,42 +529,17 @@ internal fun ClipboardPanel(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                AnimatedVisibility(
+                                    visible = isPinned,
+                                    enter = fadeIn(tween(140)) + scaleIn(tween(160), initialScale = 0.5f),
+                                    exit = fadeOut(tween(100)) + scaleOut(tween(100), targetScale = 0.5f)
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(26.dp)
+                                            .size(7.dp)
                                             .clip(CircleShape)
-                                            .background(palette.keyText.copy(alpha = 0.08f))
-                                            .clickable {
-                                                if (!isDismissing) {
-                                                    editingClip = item
-                                                    editDraft = item
-                                                }
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Edit,
-                                            contentDescription = s.clipEditTitle(),
-                                            tint = palette.secondaryText,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    }
-                                    AnimatedVisibility(
-                                        visible = isPinned,
-                                        enter = fadeIn(tween(120)) + scaleIn(tween(140), initialScale = 0.5f),
-                                        exit = fadeOut(tween(100)) + scaleOut(tween(100), targetScale = 0.5f)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(7.dp)
-                                                .clip(CircleShape)
-                                                .background(palette.accent)
-                                        )
-                                    }
+                                            .background(palette.accent)
+                                    )
                                 }
                             }
                         }
@@ -574,6 +547,7 @@ internal fun ClipboardPanel(
                 }
                 }
             }
+        }
         }
         }
     }

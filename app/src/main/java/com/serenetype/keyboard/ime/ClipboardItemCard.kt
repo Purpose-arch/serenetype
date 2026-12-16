@@ -6,6 +6,7 @@ import kotlin.math.roundToInt
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.tween
@@ -68,7 +69,8 @@ internal fun ClipboardFrostedTabPill(
     val latestOnSelect by rememberUpdatedState(onSelect)
     var trackWidthPx by remember { mutableIntStateOf(0) }
     var isDragging by remember { mutableStateOf(false) }
-    var dragFraction by remember(selectedIndex) { mutableFloatStateOf(selectedIndex.toFloat()) }
+    var dragFraction by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
+    val haptic = LocalHapticFeedback.current
 
     val padPx = with(density) { 2.5.dp.toPx() }
     val innerW = (trackWidthPx - padPx * 2f).coerceAtLeast(1f)
@@ -103,8 +105,9 @@ internal fun ClipboardFrostedTabPill(
                     val curInner = (size.width - padPx * 2f).coerceAtLeast(1f)
                     val curSegW = curInner / count.toFloat()
                     val downX = down.position.x
-                    val touchSlop = viewConfiguration.touchSlop
+                    val touchSlop = viewConfiguration.touchSlop * 0.5f
                     var startedDrag = false
+                    var lastIdx = ((downX - padPx) / curSegW).toInt().coerceIn(0, count - 1)
 
                     try {
                         while (true) {
@@ -112,6 +115,7 @@ internal fun ClipboardFrostedTabPill(
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) {
                                 val chosen = ((change.position.x - padPx) / curSegW).toInt().coerceIn(0, count - 1)
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                                 latestOnSelect(chosen)
                                 break
                             }
@@ -121,8 +125,14 @@ internal fun ClipboardFrostedTabPill(
                             }
                             if (startedDrag) {
                                 change.consume()
-                                dragFraction = ((change.position.x - padPx - curSegW * 0.5f) / curSegW)
+                                val frac = ((change.position.x - padPx - curSegW * 0.5f) / curSegW)
                                     .coerceIn(0f, (count - 1).toFloat())
+                                dragFraction = frac
+                                val curIdx = frac.roundToInt().coerceIn(0, count - 1)
+                                if (curIdx != lastIdx) {
+                                    lastIdx = curIdx
+                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                }
                             }
                         }
                     } finally {
@@ -159,13 +169,18 @@ internal fun ClipboardFrostedTabPill(
         ) {
             labels.forEachIndexed { idx, title ->
                 val isCur = idx == activeIdx
+                val labelColor by animateColorAsState(
+                    targetValue = if (isCur) palette.keyText else palette.secondaryText,
+                    animationSpec = tween(130),
+                    label = "ClipTabLabelColor"
+                )
                 Box(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = title,
-                        color = if (isCur) palette.keyText else palette.secondaryText,
+                        color = labelColor,
                         fontSize = 12.sp,
                         fontWeight = if (isCur) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1

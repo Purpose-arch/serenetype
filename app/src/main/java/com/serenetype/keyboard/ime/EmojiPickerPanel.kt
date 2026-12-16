@@ -122,6 +122,7 @@ internal fun IosEmojiPickerPanel(
     val pagerFraction = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
         .coerceIn(0f, (totalPages - 1).toFloat())
     var barPreviewPage by remember { mutableStateOf<Int?>(null) }
+    var isBarScrollingPager by remember { mutableStateOf(false) }
     val swipePreviewPage = when {
         pagerState.currentPageOffsetFraction > 0.20f -> (pagerState.currentPage + 1).coerceAtMost(totalPages - 1)
         pagerState.currentPageOffsetFraction < -0.20f -> (pagerState.currentPage - 1).coerceAtLeast(0)
@@ -354,6 +355,7 @@ internal fun IosEmojiPickerPanel(
                 selectedIndex = activePage,
                 pagerFraction = pagerFraction,
                 isPagerScrolling = pagerState.isScrollInProgress,
+                suppressPagerSync = isBarScrollingPager,
                 animEnabled = animEnabled,
                 palette = palette,
                 contentDescriptions = EMOJI_CATEGORY_ICONS.indices.map { idx ->
@@ -362,16 +364,21 @@ internal fun IosEmojiPickerPanel(
                 onPreviewChange = { previewIdx -> barPreviewPage = previewIdx },
                 onSelect = { idx ->
                     barPreviewPage = idx
+                    isBarScrollingPager = true
                     scope.launch {
-                        if (animEnabled) {
-                            pagerState.animateScrollToPage(
-                                page = idx,
-                                animationSpec = tween(220, easing = SereneMotion.AppleEase),
-                            )
-                        } else {
-                            pagerState.scrollToPage(idx)
+                        try {
+                            if (animEnabled) {
+                                pagerState.animateScrollToPage(
+                                    page = idx,
+                                    animationSpec = tween(220, easing = SereneMotion.AppleEase),
+                                )
+                            } else {
+                                pagerState.scrollToPage(idx)
+                            }
+                        } finally {
+                            isBarScrollingPager = false
+                            barPreviewPage = null
                         }
-                        barPreviewPage = null
                     }
                 },
                 modifier = Modifier
