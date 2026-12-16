@@ -382,6 +382,17 @@ enum class KeyTapEffectColorMode(val id: String) {
     }
 }
 
+enum class RenderQualityMode(val id: String) {
+    AUTO("auto"),
+    HIGH("high"),
+    BALANCED("balanced"),
+    ECO("eco");
+
+    companion object {
+        fun fromId(id: String?): RenderQualityMode = entries.firstOrNull { it.id == id } ?: AUTO
+    }
+}
+
 @Immutable
 data class KeyboardConfig(
     val themeMode: ThemeMode = ThemeMode.IOS_26_GLASS,
@@ -554,6 +565,7 @@ data class KeyboardConfig(
     val keyTapEffectGradientEndArgb: Long = 0xFFFF375FL,
     val keyTapEffectOnBackdrop: Boolean = true,
     val keyTapEffectIntensity: Float = 0.72f,
+    val renderQualityMode: RenderQualityMode = RenderQualityMode.AUTO,
     val hasSeenIntro: Boolean = false
 ) {
     companion object {

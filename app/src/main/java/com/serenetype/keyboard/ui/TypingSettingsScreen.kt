@@ -81,6 +81,7 @@ internal fun TypingSettingsScreen(
     onDeleteDict: (code: String) -> Unit,
     onOpenTextExpander: () -> Unit,
     onOpenBlacklist: () -> Unit,
+    onOpenUserDict: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -492,6 +493,10 @@ internal fun TypingSettingsScreen(
                         )
                     }
                 }
+                UserDictionaryLinkCard(
+                    userWordCount = userWordCount,
+                    onClick = onOpenUserDict,
+                )
             }
         }
 

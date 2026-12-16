@@ -16,33 +16,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.viewinterop.AndroidView
-
-@Composable
-internal fun CenterCroppedVideoView(
-    path: String,
-    smoothLoop: Boolean,
-    onLightSample: ((BackdropLightSample) -> Unit)? = null,
-    modifier: Modifier = Modifier
-) {
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            SmoothLoopingVideoContainer(ctx).apply {
-                setLightSampleListener(onLightSample)
-                setSmoothLoopEnabled(smoothLoop)
-                setVideoPath(path)
-            }
-        },
-        update = { view ->
-            view.setLightSampleListener(onLightSample)
-            view.setSmoothLoopEnabled(smoothLoop)
-            view.setVideoPath(path)
-        },
-        onRelease = { view ->
-            view.releasePlayers()
-        }
-    )
-}
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Dual-TextureView optical cross-dissolve loop:
@@ -53,13 +33,17 @@ internal fun CenterCroppedVideoView(
  * - Standby player is pre-warmed immediately after prepareAsync() and pre-rolled early
  *   before the dissolve begins, with a seek-verified tail-snapshot fallback if needed.
  */
-private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(context) {
+internal class SmoothLoopingVideoContainer(context: Context) : FrameLayout(context) {
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var posterJob: Job? = null
     private var currentPath: String = ""
     private var activeIndex: Int = 0
     private var isPreRolling: Boolean = false
     private var isMorphing: Boolean = false
     private var smoothLoopEnabled: Boolean = true
+    private var allowDualDecoder: Boolean = true
+    private var sampleIntervalMs: Long = 240L
     private var singlePlayerFallback: Boolean = false
     private var videoW: Int = 0
     private var videoH: Int = 0
@@ -83,8 +67,8 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
             mainHandler = mainHandler,
             currentPathProvider = { currentPath },
             isActiveSlot = { it == activeIndex },
-            shouldPrepareStandby = { smoothLoopEnabled && !singlePlayerFallback },
-            isSmoothLoopEnabled = { smoothLoopEnabled },
+            shouldPrepareStandby = { smoothLoopEnabled && allowDualDecoder && !singlePlayerFallback },
+            isSmoothLoopEnabled = { smoothLoopEnabled && allowDualDecoder },
             isMorphBusy = { isPreRolling || isMorphing || posterMorphPhase != 0 },
             isVisibleAndAttached = { visibility == VISIBLE && isAttachedToWindow },
             onVideoSizeChanged = { vw, vh ->
@@ -123,8 +107,24 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
             val listener = lightSampleListener
             if (listener != null && isAttachedToWindow && visibility == VISIBLE) {
                 sampleActiveFrame(listener)
-                mainHandler.postDelayed(this, 240L)
+                mainHandler.postDelayed(this, sampleIntervalMs)
             }
+        }
+    }
+
+    fun setSampleIntervalMs(intervalMs: Long) {
+        sampleIntervalMs = intervalMs.coerceAtLeast(160L)
+    }
+
+    fun setAllowDualDecoder(allow: Boolean) {
+        if (allowDualDecoder == allow) return
+        allowDualDecoder = allow
+        if (!allow) {
+            enableStandardSingleLoop()
+        } else if (smoothLoopEnabled && currentPath.isNotBlank()) {
+            val savedPath = currentPath
+            currentPath = ""
+            setVideoPath(savedPath)
         }
     }
 
@@ -213,11 +213,12 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
             return
         }
         introFrames = emptyList()
-        Thread {
+        posterJob?.cancel()
+        posterJob = ioScope.launch {
             val bmp = cached ?: extractVideoFirstFrame(path)
             val intro = extractVideoIntroFrames(path)
             if (currentPath == path) {
-                mainHandler.post {
+                withContext(Dispatchers.Main) {
                     if (currentPath == path) {
                         introFrames = intro
                         val first = bmp ?: intro.firstOrNull()
@@ -225,7 +226,7 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
                     }
                 }
             }
-        }.start()
+        }
     }
 
     override fun onAttachedToWindow() {
@@ -301,13 +302,7 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         resetViewMorphState(posterView)
     }
 
-    private fun resetViewMorphState(v: View) {
-        v.scaleX = 1f
-        v.scaleY = 1f
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            v.setRenderEffect(null)
-        }
-    }
+    private fun resetViewMorphState(v: View) = resetVideoViewMorphState(v)
 
     private fun resetStandbyToStart(slot: VideoBackdropSlot) {
         if (!slot.prepared || slot.index == activeIndex) return
@@ -570,6 +565,8 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
     }
 
     fun releasePlayers() {
+        posterJob?.cancel()
+        posterJob = null
         stopPolling()
         cancelPreRollAndMorph()
         sampleBitmap?.let { if (!it.isRecycled) it.recycle() }
@@ -578,6 +575,11 @@ private class SmoothLoopingVideoContainer(context: Context) : FrameLayout(contex
         tailSnapshotBitmap = null
         lastSampleR = -999
         slots.forEach { it.release() }
+    }
+
+    fun dispose() {
+        releasePlayers()
+        ioScope.cancel()
     }
 
     private fun applyCenterCropTransform(tv: TextureView, viewW: Int, viewH: Int) {

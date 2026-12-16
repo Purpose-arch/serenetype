@@ -133,39 +133,6 @@ internal inline fun DrawScope.drawCometTrail(
     val midColor = resolveColor(0.55f)
     val tailColor = resolveColor(0f)
 
-    fun buildTaperedRibbon(maxHalfWidth: Float, startFrac: Float, power: Float): Path {
-        val path = Path()
-        val startIndex = ((n - 1) * startFrac).toInt().coerceIn(0, n - 2)
-        val span = (n - 1 - startIndex).coerceAtLeast(1)
-        path.moveTo(spine[startIndex].x, spine[startIndex].y)
-        for (i in (startIndex + 1) until n) {
-            val f = (i - startIndex).toFloat() / span.toFloat()
-            val w = maxHalfWidth * (if (power == 1.5f) f * sqrt(f) else f)
-            path.lineTo(spine[i].x + nx[i] * w, spine[i].y + ny[i] * w)
-        }
-        val headTanX = ny[n - 1]
-        val headTanY = -nx[n - 1]
-        path.quadraticTo(
-            headPt.x + headTanX * maxHalfWidth * 1.15f + nx[n - 1] * maxHalfWidth * 0.5f,
-            headPt.y + headTanY * maxHalfWidth * 1.15f + ny[n - 1] * maxHalfWidth * 0.5f,
-            headPt.x + headTanX * maxHalfWidth,
-            headPt.y + headTanY * maxHalfWidth,
-        )
-        path.quadraticTo(
-            headPt.x + headTanX * maxHalfWidth * 1.15f - nx[n - 1] * maxHalfWidth * 0.5f,
-            headPt.y + headTanY * maxHalfWidth * 1.15f - ny[n - 1] * maxHalfWidth * 0.5f,
-            headPt.x - nx[n - 1] * maxHalfWidth,
-            headPt.y - ny[n - 1] * maxHalfWidth,
-        )
-        for (i in (n - 2) downTo (startIndex + 1)) {
-            val f = (i - startIndex).toFloat() / span.toFloat()
-            val w = maxHalfWidth * (if (power == 1.5f) f * sqrt(f) else f)
-            path.lineTo(spine[i].x - nx[i] * w, spine[i].y - ny[i] * w)
-        }
-        path.close()
-        return path
-    }
-
     val headHalfW = (lineWidthPx * 0.56f).coerceAtLeast(2.2f)
 
     // 1. Outer atmospheric aura ribbon
@@ -176,7 +143,7 @@ internal inline fun DrawScope.drawCometTrail(
         start = tailPt,
         end = safeHead,
     )
-    drawPath(path = buildTaperedRibbon(headHalfW * 1.85f, 0f, 1.5f), brush = auraBrush)
+    drawPath(path = buildCometTaperedRibbon(spine, nx, ny, headPt, headHalfW * 1.85f, 0f, 1.5f), brush = auraBrush)
 
     // 2. Main plasma comet body
     val bodyBrush = Brush.linearGradient(
@@ -187,7 +154,7 @@ internal inline fun DrawScope.drawCometTrail(
         start = tailPt,
         end = safeHead,
     )
-    drawPath(path = buildTaperedRibbon(headHalfW, 0f, 1.5f), brush = bodyBrush)
+    drawPath(path = buildCometTaperedRibbon(spine, nx, ny, headPt, headHalfW, 0f, 1.5f), brush = bodyBrush)
 
     // 3. Incandescent inner core (front 70%)
     val coreStart = spine[((n - 1) * 0.30f).toInt().coerceIn(0, n - 2)]
@@ -199,7 +166,7 @@ internal inline fun DrawScope.drawCometTrail(
         start = coreStart,
         end = safeHead,
     )
-    drawPath(path = buildTaperedRibbon(headHalfW * 0.44f, 0.30f, 1f), brush = coreBrush)
+    drawPath(path = buildCometTaperedRibbon(spine, nx, ny, headPt, headHalfW * 0.44f, 0.30f, 1f), brush = coreBrush)
 
     // 4. Soft comet head coma
     val comaRadius = (headHalfW * 2.3f).coerceAtLeast(6f * density)
@@ -214,4 +181,47 @@ internal inline fun DrawScope.drawCometTrail(
         radius = comaRadius,
         center = headPt,
     )
+}
+
+@PublishedApi
+internal fun buildCometTaperedRibbon(
+    spine: List<Offset>,
+    nx: FloatArray,
+    ny: FloatArray,
+    headPt: Offset,
+    maxHalfWidth: Float,
+    startFrac: Float,
+    power: Float,
+): Path {
+    val n = spine.size
+    val path = Path()
+    val startIndex = ((n - 1) * startFrac).toInt().coerceIn(0, n - 2)
+    val span = (n - 1 - startIndex).coerceAtLeast(1)
+    path.moveTo(spine[startIndex].x, spine[startIndex].y)
+    for (i in (startIndex + 1) until n) {
+        val f = (i - startIndex).toFloat() / span.toFloat()
+        val w = maxHalfWidth * (if (power == 1.5f) f * sqrt(f) else f)
+        path.lineTo(spine[i].x + nx[i] * w, spine[i].y + ny[i] * w)
+    }
+    val headTanX = ny[n - 1]
+    val headTanY = -nx[n - 1]
+    path.quadraticTo(
+        headPt.x + headTanX * maxHalfWidth * 1.15f + nx[n - 1] * maxHalfWidth * 0.5f,
+        headPt.y + headTanY * maxHalfWidth * 1.15f + ny[n - 1] * maxHalfWidth * 0.5f,
+        headPt.x + headTanX * maxHalfWidth,
+        headPt.y + headTanY * maxHalfWidth,
+    )
+    path.quadraticTo(
+        headPt.x + headTanX * maxHalfWidth * 1.15f - nx[n - 1] * maxHalfWidth * 0.5f,
+        headPt.y + headTanY * maxHalfWidth * 1.15f - ny[n - 1] * maxHalfWidth * 0.5f,
+        headPt.x - nx[n - 1] * maxHalfWidth,
+        headPt.y - ny[n - 1] * maxHalfWidth,
+    )
+    for (i in (n - 2) downTo (startIndex + 1)) {
+        val f = (i - startIndex).toFloat() / span.toFloat()
+        val w = maxHalfWidth * (if (power == 1.5f) f * sqrt(f) else f)
+        path.lineTo(spine[i].x - nx[i] * w, spine[i].y - ny[i] * w)
+    }
+    path.close()
+    return path
 }

@@ -554,3 +554,34 @@ internal fun AppStrings.voiceBottomOffLabel(): String =
 
 internal fun AppStrings.voiceSpacebarHoldLabel(): String =
     pick("hold spacebar for voice", "удержание пробела -> голос", "утримання пробілу -> голос")
+
+internal fun AppStrings.voiceErrorLocalized(code: String): String = when (code) {
+    "whisper_native_unavailable" -> pick(
+        "whisper engine unavailable",
+        "движок whisper недоступен",
+        "рушій whisper недоступний"
+    )
+    "whisper_load_failed" -> pick(
+        "failed to load whisper model",
+        "не удалось загрузить модель",
+        "не вдалося завантажити модель"
+    )
+    "audio_init_failed", "audio_start_failed" -> pick(
+        "microphone unavailable",
+        "микрофон недоступен",
+        "мікрофон недоступний"
+    )
+    else -> code.lowercase()
+}
+
+internal fun AppStrings.voiceRetryBtn(): String = pick(
+    "retry",
+    "повторить",
+    "повторити"
+)
+
+internal fun AppStrings.voiceSystemFallbackBtn(): String = pick(
+    "system",
+    "система",
+    "система"
+)

@@ -203,4 +203,24 @@ class TouchBiasStore(private val file: File) {
         lastDelta = null
         dirty = true
     }
+
+    fun calibratedKeyCount(): Int = map.size
+
+    fun resetAll(scope: CoroutineScope) {
+        map.clear()
+        asciiValid.fill(false)
+        cyrValid.fill(false)
+        extCyrValid.fill(false)
+        lastChar = null
+        lastDelta = null
+        dirty = false
+        scope.launch(Dispatchers.IO) {
+            synchronized(ioLock) {
+                runCatching {
+                    if (file.exists()) file.delete()
+                }
+                loadedLastModified = 0L
+            }
+        }
+    }
 }

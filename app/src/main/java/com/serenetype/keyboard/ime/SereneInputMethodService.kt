@@ -1,23 +1,16 @@
 package com.serenetype.keyboard.ime
 import com.serenetype.keyboard.data.*
 
-import android.content.ComponentCallbacks2
 import android.content.res.Configuration
-import android.graphics.PixelFormat
+import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Bundle
-import android.util.Size
+import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
-import android.widget.inline.InlinePresentationSpec
+import android.view.inputmethod.InputMethodManager
 import androidx.annotation.RequiresApi
-import android.graphics.drawable.ColorDrawable
-import android.inputmethodservice.InputMethodService
-import android.os.UserManager
-import android.text.InputType
-import android.view.View
-import android.view.WindowManager
-import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -28,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.WindowCompat
@@ -44,32 +36,13 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.serenetype.keyboard.R
-import com.serenetype.keyboard.data.CandidateBarMode
-import com.serenetype.keyboard.data.DictionaryEngine
-import com.serenetype.keyboard.data.EmojiFontManager
-import com.serenetype.keyboard.data.NeuralModelManager
-import com.serenetype.keyboard.data.IncognitoMode
-import com.serenetype.keyboard.data.KeyboardConfig
-import com.serenetype.keyboard.data.OneHandedMode
-import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.gesture.GlidePoint
 import com.serenetype.keyboard.gesture.KeyGeometry
 import com.serenetype.keyboard.input.TouchBiasStore
-import android.content.Intent
-import android.view.inputmethod.InputMethodManager
-import android.widget.Toast
 import com.serenetype.keyboard.plugins.PluginManager
-import com.serenetype.keyboard.ui.MainActivity
-import com.serenetype.keyboard.data.SplitKeyboardMode
-import com.serenetype.keyboard.data.VoiceInputSource
 import com.serenetype.keyboard.theme.KeyboardThemeEngine
-import com.serenetype.keyboard.ui.VoiceBridgeEvent
-import com.serenetype.keyboard.ui.VoiceBridgeEvents
-import com.serenetype.keyboard.ui.VoicePermissionActivity
-import com.serenetype.keyboard.voice.ExternalVoiceBridge
 import com.serenetype.keyboard.voice.VoiceAudioRecorder
-import com.serenetype.keyboard.voice.VoiceEngineState
-import com.serenetype.keyboard.voice.VoiceModelManager
+import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,7 +50,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.io.File
 
 class SereneInputMethodService : InputMethodService(),
     LifecycleOwner,
@@ -339,12 +311,7 @@ class SereneInputMethodService : InputMethodService(),
                             return@remember
                         }
                         val now = android.os.SystemClock.uptimeMillis()
-                        shiftState = when {
-                            shiftState == 1 && now - lastShiftTap < 350 -> 2
-                            shiftState == 2 -> 0
-                            shiftState == 1 -> 0
-                            else -> 1
-                        }
+                        shiftState = computeNextShiftState(shiftState, now, lastShiftTap)
                         lastShiftTap = now
                     }
                 }
@@ -362,6 +329,16 @@ class SereneInputMethodService : InputMethodService(),
                         onUpdateInstantActiveLang = { instantActiveLanguage = it },
                         onClearFloatingState = { isFloatingDragging = false; floatingCardBounds = null },
                         scheduleInsetsRefresh = ::scheduleInsetsRefresh,
+                    )
+                }
+                val voiceActions = remember {
+                    createServiceVoiceAndNavActions(
+                        context = this@SereneInputMethodService,
+                        voiceRecorder = voiceRecorder,
+                        latestConfigProvider = { latestConfig },
+                        immProvider = { getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager },
+                        windowTokenProvider = { window?.window?.attributes?.token },
+                        onShowNoModelPromptChange = { showVoiceNoModelPrompt = it },
                     )
                 }
 
@@ -456,64 +433,12 @@ class SereneInputMethodService : InputMethodService(),
                     },
                     voiceEngineState = voiceEngineState,
                     showVoiceNoModelPrompt = showVoiceNoModelPrompt,
-                    onTriggerVoiceInput = remember {
-                        {
-                            if (voiceRecorder.state.value !is VoiceEngineState.Idle) {
-                                voiceRecorder.stop()
-                            } else {
-                                val cfg = latestConfig
-                                when (cfg.voiceInputSource) {
-                                    VoiceInputSource.WHISPER_LOCAL -> {
-                                        val model = VoiceModelManager.resolveActiveModelFile(applicationContext, cfg.activeVoiceModelId)
-                                        if (model == null) {
-                                            showVoiceNoModelPrompt = true
-                                        } else {
-                                            showVoiceNoModelPrompt = false
-                                            voiceRecorder.start(cfg)
-                                        }
-                                    }
-                                    VoiceInputSource.SYSTEM,
-                                    VoiceInputSource.FUTO_VOICE,
-                                    VoiceInputSource.WHISPER_IME -> {
-                                        showVoiceNoModelPrompt = false
-                                        val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
-                                        val token = window?.window?.attributes?.token
-                                        ExternalVoiceBridge.launchExternalVoice(applicationContext, imm, token, cfg.voiceInputSource)
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    onStopVoiceDictation = remember { { voiceRecorder.stop() } },
-                    onDismissVoiceNoModel = remember { { showVoiceNoModelPrompt = false } },
-                    onOpenVoiceModelSettings = remember {
-                        {
-                            showVoiceNoModelPrompt = false
-                            startActivity(
-                                Intent(this@SereneInputMethodService, MainActivity::class.java).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                            )
-                        }
-                    },
-                    onUseExternalVoice = remember {
-                        {
-                            showVoiceNoModelPrompt = false
-                            val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
-                            val token = window?.window?.attributes?.token
-                            ExternalVoiceBridge.launchExternalVoice(applicationContext, imm, token, VoiceInputSource.SYSTEM)
-                            Unit
-                        }
-                    },
-                    onOpenSettings = remember {
-                        {
-                            startActivity(
-                                Intent(this@SereneInputMethodService, MainActivity::class.java).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                            )
-                        }
-                    }
+                    onTriggerVoiceInput = voiceActions.onTriggerVoiceInput,
+                    onStopVoiceDictation = voiceActions.onStopVoiceDictation,
+                    onDismissVoiceNoModel = voiceActions.onDismissVoiceNoModel,
+                    onOpenVoiceModelSettings = voiceActions.onOpenVoiceModelSettings,
+                    onUseExternalVoice = voiceActions.onUseExternalVoice,
+                    onOpenSettings = voiceActions.onOpenSettings,
                 )
             }
         }

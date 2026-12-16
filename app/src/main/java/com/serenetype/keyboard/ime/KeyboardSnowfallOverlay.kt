@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.onSizeChanged
 import com.serenetype.keyboard.data.AmbientParticleTheme
 import com.serenetype.keyboard.data.SnowLayerMode
+import com.serenetype.keyboard.theme.LocalRenderQualityPolicy
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -281,6 +282,9 @@ internal fun KeyboardSnowfallCanvas(
         )
     }
 
+    val renderPolicy = LocalRenderQualityPolicy.current
+    val scale = renderPolicy.maxSnowfallScale.coerceIn(0f, 1f)
+
     Canvas(
         modifier = modifier.onSizeChanged { sz ->
             if (sz.width > 0 && sz.height > 0) {
@@ -294,11 +298,13 @@ internal fun KeyboardSnowfallCanvas(
         val h = size.height
         if (w <= 1f || h <= 1f) return@Canvas
 
+        if (scale <= 0f) return@Canvas
         val elapsed = state.elapsedSec
         val flakes = if (plane == SnowfallPlane.BACKGROUND) state.bgFlakes else state.fgFlakes
+        val activeCount = (flakes.size * scale).toInt().coerceIn(0, flakes.size)
         val maxAlpha = if (plane == SnowfallPlane.BACKGROUND) 0.42f else 0.64f
 
-        for (i in flakes.indices) {
+        for (i in 0 until activeCount) {
             val f = flakes[i]
             val topFade = (f.ny / 0.08f).coerceIn(0f, 1f)
             val botFade = ((1f - f.ny) / 0.08f).coerceIn(0f, 1f)

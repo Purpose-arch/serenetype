@@ -87,6 +87,12 @@ suspend fun SettingsRepository.setBorderGlassIntensity(intensity: Float) {
     }
 }
 
+suspend fun SettingsRepository.setRenderQualityMode(mode: RenderQualityMode) {
+    appContext.keyboardDataStore.edit { prefs ->
+        prefs[SettingsKeys.RENDER_QUALITY_MODE] = mode.id
+    }
+}
+
 suspend fun SettingsRepository.setBottomSideButtonAction(isLeft: Boolean, action: BottomSideButtonAction) {
     appContext.keyboardDataStore.edit { prefs ->
         val key = if (isLeft) SettingsKeys.BOTTOM_LEFT_BUTTON_ACTION else SettingsKeys.BOTTOM_RIGHT_BUTTON_ACTION

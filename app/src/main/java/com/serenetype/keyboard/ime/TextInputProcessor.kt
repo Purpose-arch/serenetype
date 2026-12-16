@@ -158,7 +158,8 @@ internal class TextInputProcessor(
         val lang = cfg.activeLanguage
         if (word.isEmpty()) {
             val ic = icProvider()
-            val beforeCursor = if (ic != null) editorCache.getBefore(40, ic) else ""
+            val contextWindow = if (p1.isEmpty()) 120 else 64
+            val beforeCursor = if (ic != null) editorCache.getBefore(contextWindow, ic) else ""
             val mathEval = InlineMathEvaluator.evaluateBeforeCursor(beforeCursor)
             if (mathEval != null) {
                 val mathChip = InlineMathEvaluator.formatCandidateChip(mathEval.second)

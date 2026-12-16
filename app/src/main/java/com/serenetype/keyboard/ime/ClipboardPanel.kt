@@ -16,6 +16,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -30,8 +31,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -41,12 +44,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -117,6 +122,8 @@ internal fun ClipboardPanel(
     val pinnedLabel = s.clipTabLabel(pinned = true)
     val latestOnRemove by rememberUpdatedState(onRemove)
     val latestOnRemovePinned by rememberUpdatedState(onRemovePinned)
+    var editingClip by remember { mutableStateOf<String?>(null) }
+    var editDraft by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -214,6 +221,25 @@ internal fun ClipboardPanel(
             }
         }
 
+        if (editingClip != null) {
+            ClipboardEditBeforePasteCard(
+                config = config,
+                palette = palette,
+                cardShape = cardShape,
+                showBorder = showBorder,
+                editDraft = editDraft,
+                onEditDraftChange = { editDraft = it },
+                onCancel = { editingClip = null },
+                onPaste = { textToPaste ->
+                    editingClip = null
+                    onPaste(textToPaste)
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(top = 6.dp),
+            )
+        } else {
         HorizontalPager(
             state = pagerState,
             userScrollEnabled = false,
@@ -477,21 +503,63 @@ internal fun ClipboardPanel(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = item,
-                                    color = palette.keyText,
-                                    fontSize = 14.sp,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                AnimatedVisibility(
-                                    visible = isPinned,
-                                    enter = fadeIn(tween(120)) + scaleIn(tween(140), initialScale = 0.5f),
-                                    exit = fadeOut(tween(100)) + scaleOut(tween(100), targetScale = 0.5f)
+                                val clipKind = remember(item) { classifyClipKind(item) }
+                                val kindLabel = if (clipKind != ClipKind.TEXT) s.clipKindLabel(clipKind.name) else ""
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    if (kindLabel.isNotEmpty()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(palette.accent.copy(alpha = 0.16f))
+                                                .border(0.6.dp, palette.accent.copy(alpha = 0.35f), CircleShape)
+                                                .padding(horizontal = 7.dp, vertical = 1.dp)
+                                        ) {
+                                            Text(
+                                                text = kindLabel,
+                                                color = palette.accent,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = item,
+                                        color = palette.keyText,
+                                        fontSize = 14.sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Row {
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.keyText.copy(alpha = 0.08f))
+                                            .clickable {
+                                                if (!isDismissing) {
+                                                    editingClip = item
+                                                    editDraft = item
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Edit,
+                                            contentDescription = s.clipEditTitle(),
+                                            tint = palette.secondaryText,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                    AnimatedVisibility(
+                                        visible = isPinned,
+                                        enter = fadeIn(tween(120)) + scaleIn(tween(140), initialScale = 0.5f),
+                                        exit = fadeOut(tween(100)) + scaleOut(tween(100), targetScale = 0.5f)
+                                    ) {
                                         Box(
                                             modifier = Modifier
                                                 .size(7.dp)
@@ -506,6 +574,7 @@ internal fun ClipboardPanel(
                 }
                 }
             }
+        }
         }
     }
 }

@@ -101,6 +101,7 @@ internal fun buildSettingsSearchIndex(
     SettingsSearchItem("key_tap_backdrop", s.keyTapEffectBackdropTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "tap background video photo reaction ripple реакция заднего фона видео фото волна"),
     SettingsSearchItem("winter_snow", s.winterSnowTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "falling particles winter snow sakura sparks stars wind speed падающие частицы снег сакура искры звёзды ветер скорость новорічний сніг"),
     SettingsSearchItem("snowfall", s.snowfallTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.AutoAwesome, "falling particles background foreground layer direction speed падающие частицы передний задний план направление скорость"),
+    SettingsSearchItem("render_quality", s.renderQualityTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.Tune, "render quality battery eco balanced high auto shader performance качество графики заряд батарея энергосбережение эко"),
     SettingsSearchItem("bottom_strip", s.bottomStripSectionTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.OpenWith, "bottom strip backdrop wallpaper photo image video gif color нижняя область фон фото видео гиф цвет"),
     SettingsSearchItem("top_strip", s.topStripSectionTitle(), SettingsRoute.APPEARANCE, Icons.Rounded.OpenWith, "top strip backdrop wallpaper photo image video gif color верхняя область фон фото видео гиф цвет"),
 
@@ -130,6 +131,7 @@ internal fun buildSettingsSearchIndex(
     SettingsSearchItem("text_expander", s.textExpander, SettingsRoute.TYPING, Icons.Rounded.Language, "text expander snippets shortcuts автозамена сниппеты сокращения"),
     SettingsSearchItem("incognito", s.incognitoMode, SettingsRoute.TYPING, Icons.Rounded.Language, "incognito privacy private password инкогнито приватность пароли"),
     SettingsSearchItem("blacklist", s.searchBlacklistTitle(), SettingsRoute.TYPING, Icons.Rounded.Language, "blacklist reject word dictionary черный список слов чорний"),
+    SettingsSearchItem("user_dictionary", s.userDictTitle(), SettingsRoute.TYPING, Icons.Rounded.Language, "personal dictionary learned words touch calibration reset личный словарь выученные слова калибровка сброс особистий словник"),
     SettingsSearchItem("dictionaries", s.searchDictionariesTitle(), SettingsRoute.TYPING, Icons.Rounded.Language, "dictionary download extended user words словарь загрузка личный"),
     SettingsSearchItem("instant_commit", s.instantKeyCommit, SettingsRoute.TYPING, Icons.Rounded.Language, "instant key commit down мгновенный ввод нажатие"),
     SettingsSearchItem("spacebar_label", s.spacebarLabel, SettingsRoute.TYPING, Icons.Rounded.Language, "spacebar language label пробел подпись языка"),

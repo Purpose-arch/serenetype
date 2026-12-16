@@ -44,6 +44,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.serenetype.keyboard.data.BottomBackdropType
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.LocalRenderQualityPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -152,9 +153,12 @@ internal fun BackdropLayer(
                                 modifier = Modifier.fillMaxSize()
                             )
                         }
+                        val renderPolicy = LocalRenderQualityPolicy.current
                         CenterCroppedVideoView(
                             path = path,
                             smoothLoop = smoothVideoLoop,
+                            allowDualDecoder = renderPolicy.allowDualVideoDecoder,
+                            sampleIntervalMs = renderPolicy.backdropSampleIntervalMs,
                             onLightSample = onLightSample,
                             modifier = Modifier.fillMaxSize()
                         )

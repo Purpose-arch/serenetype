@@ -1,8 +1,6 @@
 package com.serenetype.keyboard.ui
 import com.serenetype.keyboard.data.*
 
-import android.Manifest
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -15,29 +13,26 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,11 +40,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarData
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.border
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -59,27 +52,25 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.serenetype.keyboard.R
@@ -110,9 +101,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
-import kotlin.math.round
-
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -184,10 +172,12 @@ private fun SereneSettingsApp(
 
     var route by remember { mutableStateOf(SettingsRoute.HOME) }
     var testText by remember { mutableStateOf("") }
+    var showLiveTestBar by remember { mutableStateOf(false) }
     var editingTheme by remember { mutableStateOf<CustomThemeSpec?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var showTextExpander by remember { mutableStateOf(false) }
     var showBlacklist by remember { mutableStateOf(false) }
+    var showUserDict by remember { mutableStateOf(false) }
     var showIntro by remember { mutableStateOf(false) }
 
     val extDictDownloaded = remember {
@@ -318,29 +308,7 @@ private fun SereneSettingsApp(
 
     CompositionLocalProvider(LocalLocalizedContext provides localizedContext, LocalAppStrings provides appStrings) {
     Scaffold(
-        snackbarHost = {
-            SnackbarHost(hostState = snackbarHostState) { data: SnackbarData ->
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 20.dp, vertical = 12.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .border(
-                            0.85.dp,
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                            CircleShape,
-                        )
-                        .padding(horizontal = 18.dp, vertical = 11.dp),
-                ) {
-                    Text(
-                        text = data.visuals.message,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
-            }
-        },
+        snackbarHost = { SereneSnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
@@ -373,15 +341,36 @@ private fun SereneSettingsApp(
                         }
                     }
                 },
-
+                actions = {
+                    val canTestOnRoute = route == SettingsRoute.THEMES ||
+                        route == SettingsRoute.APPEARANCE ||
+                        route == SettingsRoute.LAYOUT ||
+                        route == SettingsRoute.ANIMATIONS ||
+                        route == SettingsRoute.TYPING
+                    AnimatedVisibility(visible = canTestOnRoute, enter = fadeIn(), exit = fadeOut()) {
+                        LiquidGlassPillButton(
+                            text = if (showLiveTestBar) appStrings.liveTestBarHide() else appStrings.liveTestBarShow(),
+                            onClick = { showLiveTestBar = !showLiveTestBar },
+                            compact = true,
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(end = 10.dp),
+                        )
+                    }
+                },
             )
         },
     ) { padding ->
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+        LiveKeyboardTestBar(
+            visible = showLiveTestBar && (route == SettingsRoute.THEMES || route == SettingsRoute.APPEARANCE || route == SettingsRoute.LAYOUT || route == SettingsRoute.ANIMATIONS || route == SettingsRoute.TYPING),
+            text = testText,
+            onTextChange = { testText = it },
+        )
         AnimatedContent(
             targetState = route,
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
+                .weight(1f)
+                .fillMaxSize(),
             transitionSpec = {
                 val forward = targetState != SettingsRoute.HOME
                 val inOffset: (Int) -> Int = { w -> if (forward) (w * 0.22f).toInt() else -(w * 0.14f).toInt() }
@@ -530,6 +519,7 @@ private fun SereneSettingsApp(
                     },
                     onOpenTextExpander = { showTextExpander = true },
                     onOpenBlacklist = { showBlacklist = true },
+                    onOpenUserDict = { showUserDict = true },
                 )
 
                 SettingsRoute.PLUGINS -> PluginsSettingsScreen(
@@ -546,6 +536,7 @@ private fun SereneSettingsApp(
                     onReplayIntroClick = { showIntro = true },
                 )
             }
+        }
         }
     }
 
@@ -565,6 +556,16 @@ private fun SereneSettingsApp(
             onAddWord = { w -> scope.launch { repository.addBlacklistedWord(w) } },
             onRemoveWord = { w -> scope.launch { repository.removeBlacklistedWord(w) } },
             onClearAll = { scope.launch { repository.clearBlacklist() } },
+        )
+    }
+
+    if (showUserDict) {
+        UserDictionarySheet(
+            enabledLanguages = config.enabledLanguages,
+            activeLanguage = config.activeLanguage,
+            dictionary = dictionary,
+            onWordsChanged = { userWordCount = dictionary.getUserWordCount() },
+            onDismiss = { showUserDict = false },
         )
     }
 

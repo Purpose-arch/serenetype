@@ -77,7 +77,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.luminance
 import com.serenetype.keyboard.theme.KeyboardThemeEngine
+import com.serenetype.keyboard.theme.LocalRenderQualityPolicy
 import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropModifier
+import com.serenetype.keyboard.theme.rememberRenderQualityPolicy
 import com.serenetype.keyboard.theme.SereneMotion
 
 private val WHITESPACE_REGEX = Regex("\\s+")
@@ -171,6 +173,9 @@ fun KeyboardUI(
     val fontFamily = FontFamily.SansSerif
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
+    val formFactor = remember(screenWidthDp, screenHeightDp) {
+        resolveDeviceFormFactor(screenWidthDp, screenHeightDp)
+    }
     val isFloating = config.floatingModeEnabled
     var lastOneHandedSide by remember { mutableStateOf(OneHandedMode.RIGHT) }
     LaunchedEffect(config.oneHandedMode) {
@@ -186,13 +191,13 @@ fun KeyboardUI(
     }
     val isSplitActive = !isFloating && effectiveOneHandedMode == OneHandedMode.OFF && when (config.splitKeyboardMode) {
         SplitKeyboardMode.ON -> true
-        SplitKeyboardMode.AUTO -> screenWidthDp >= 600
+        SplitKeyboardMode.AUTO -> formFactor.isTabletOrFoldable
         SplitKeyboardMode.OFF -> false
     }
     val minFloatingWidthDp = minOf(240f, screenWidthDp * 0.68f)
     val floatingCardWidthDp = (screenWidthDp * config.floatingWidthFraction).coerceIn(minFloatingWidthDp, screenWidthDp * 0.96f)
-    val effectiveConfig = remember(config, isFloating, floatingCardWidthDp) {
-        if (!isFloating) config
+    val effectiveConfig = remember(config, formFactor, isFloating, floatingCardWidthDp) {
+        if (!isFloating) config.adaptForDeviceFormFactor(formFactor)
         else config.copy(
             sidePaddingDp = minOf(config.sidePaddingDp, 5f),
             horizontalGapDp = (config.horizontalGapDp * 0.60f).coerceIn(1.5f, 3.0f),
@@ -279,9 +284,11 @@ fun KeyboardUI(
     )
     val cardRimBrush = rememberKeyboardCardRimBrush(config.cardBorderMode, livePalette, config.cardBorderAnimated)
     val tapEffectController = rememberKeyTapEffectController(config)
+    val renderQualityPolicy = rememberRenderQualityPolicy(config.renderQualityMode)
     CompositionLocalProvider(
         LocalAppStrings provides appStrings,
         LocalKeyTapEffectController provides tapEffectController,
+        LocalRenderQualityPolicy provides renderQualityPolicy,
     ) {
         var rootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
         Box(
@@ -346,278 +353,107 @@ fun KeyboardUI(
                     onFloatingCardBoundsChanged = onFloatingCardBoundsChanged,
                     onBackdropLightSample = { backdropSample = it }
                 ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = effectiveConfig.sidePaddingDp.dp,
-                                end = effectiveConfig.sidePaddingDp.dp,
-                                top = topPadDp.dp,
-                                bottom = if (!showBottomStrip && !isFloating && !showBottomSideButtons) effectiveBottomDp else cardBottomPadDp.dp
-                            ),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (effectiveOneHandedMode == OneHandedMode.RIGHT) {
-                            OneHandedSideHandle(
-                                mode = effectiveOneHandedMode,
-                                palette = livePalette,
-                                onExpand = { onHaptic(); onSetOneHandedMode(OneHandedMode.OFF) },
-                                onFlipSide = { onHaptic(); onSetOneHandedMode(OneHandedMode.LEFT) },
-                                modifier = Modifier.weight(0.14f)
-                            )
-                        }
-
-                        Column(
-                            modifier = if (effectiveOneHandedMode == OneHandedMode.OFF) Modifier.fillMaxWidth() else Modifier.weight(0.86f)
-                        ) {
-                            val dispatchTopAction: (String) -> Unit = remember(
-                                layer,
-                                isSplitActive,
-                                isEmojiSearchActive,
-                                isClipboardSearchActive,
-                                switchLayer,
-                                onTriggerVoiceInput,
-                                onOpenSettings,
-                                toggleOneHanded,
-                                onToggleFloating,
-                                onToggleSplit,
-                                onTopAction,
-                                onHaptic,
-                                onLightHaptic,
-                            ) {
-                                { actId ->
-                                    dispatchKeyboardTopAction(
-                                        actId = actId,
-                                        layer = layer,
-                                        isEmojiSearchActive = isEmojiSearchActive,
-                                        isClipboardSearchActive = isClipboardSearchActive,
-                                        onSetEmojiSearch = { a, q -> isEmojiSearchActive = a; emojiSearchQuery = q },
-                                        onSetClipboardSearch = { a, q -> isClipboardSearchActive = a; clipboardSearchQuery = q },
-                                        onSwitchLayer = switchLayer,
-                                        onTriggerVoiceInput = onTriggerVoiceInput,
-                                        onOpenSettings = onOpenSettings,
-                                        onToggleOneHanded = toggleOneHanded,
-                                        onToggleFloating = onToggleFloating,
-                                        onToggleSplit = { onToggleSplit(!isSplitActive) },
-                                        onTopAction = onTopAction,
-                                        onHaptic = onHaptic,
-                                        onLightHaptic = onLightHaptic,
-                                    )
-                                }
-                            }
-                            KeyboardTopSection(
-                                layer = layer,
-                                isFloating = isFloating,
-                                isSplitActive = isSplitActive,
-                                isOneHandedActive = effectiveOneHandedMode != OneHandedMode.OFF,
-                                isEmojiSearchActive = isEmojiSearchActive,
-                                emojiSearchQuery = emojiSearchQuery,
-                                isClipboardSearchActive = isClipboardSearchActive,
-                                clipboardSearchQuery = clipboardSearchQuery,
-                                clipboardHistory = clipboardHistory,
-                                pinnedClips = pinnedClips,
-                                oneTimeSensitiveClip = oneTimeSensitiveClip,
-                                inlineAutofillChips = inlineAutofillChips,
-                                candidates = candidates,
-                                recentEmojis = recentEmojis,
-                                emojiFontFamily = emojiFontFamily,
-                                fontFamily = fontFamily,
-                                config = effectiveConfig,
-                                palette = livePalette,
-                                topBarExtraSideDp = topBarExtraSideDp,
-                                concentricTopOuterDp = concentricTopOuterDp,
-                                canTriggerUtilityTap = canTriggerUtilityTap,
-                                onPasteSensitiveClip = onPasteSensitiveClip,
-                                onDismissSensitiveClip = onDismissSensitiveClip,
-                                onSelectSearchEmoji = { emoji ->
-                                    onEmoji(emoji)
-                                    isEmojiSearchActive = false
-                                    emojiSearchQuery = ""
-                                },
-                                onCloseEmojiSearch = {
-                                    isEmojiSearchActive = false
-                                    emojiSearchQuery = ""
-                                    switchLayer(KeyboardLayer.EMOJI)
-                                },
-                                onSelectSearchClip = { clip ->
-                                    onPasteClip(clip)
-                                    isClipboardSearchActive = false
-                                    clipboardSearchQuery = ""
-                                },
-                                onCloseClipboardSearch = {
-                                    isClipboardSearchActive = false
-                                    clipboardSearchQuery = ""
-                                    switchLayer(KeyboardLayer.CLIPBOARD)
-                                },
-                                onCandidateClick = onCandidateClick,
-                                onCandidateLongPress = onCandidateLongPress,
-                                onDispatchTopAction = dispatchTopAction,
-                                onHideKeyboard = onHideKeyboard,
-                                onHaptic = onHaptic,
-                                voiceEngineState = voiceEngineState,
-                                showVoiceNoModelPrompt = showVoiceNoModelPrompt,
-                                onStopVoiceDictation = onStopVoiceDictation,
-                                onDismissVoiceNoModel = onDismissVoiceNoModel,
-                                onOpenVoiceModelSettings = onOpenVoiceModelSettings,
-                                onUseExternalVoice = onUseExternalVoice,
-                            )
-
-                            val showIos15VoiceOverlay = config.voiceDictationStyle == VoiceDictationStyle.IOS_15_WAVEFORM &&
-                                voiceEngineState !is VoiceEngineState.Idle
-                            if (showIos15VoiceOverlay) {
-                                val overlayRows = if (effectiveConfig.showNumberRow) 5 else 4
-                                val overlayHeightDp = (effectiveConfig.keyHeightDp * overlayRows + effectiveConfig.verticalGapDp * (overlayRows - 1) + effectiveConfig.keyHeightDp + effectiveConfig.verticalGapDp).dp
-                                Ios15VoiceOverlay(
-                                    engineState = voiceEngineState,
-                                    palette = livePalette,
-                                    heightDp = overlayHeightDp,
-                                    onStopAndReturn = onStopVoiceDictation,
-                                    onTogglePause = {
-                                        if (voiceEngineState is VoiceEngineState.Listening || voiceEngineState is VoiceEngineState.LoadingModel) {
-                                            onStopVoiceDictation()
-                                        } else {
-                                            onTriggerVoiceInput()
-                                        }
-                                    },
-                                    onDeleteLastWord = onDeleteWord,
-                                    onLightHaptic = onLightHaptic,
-                                    onHaptic = onHaptic,
-                                )
-                            } else KeyboardLayersContent(
-                                inputSessionId = inputSessionId,
-                                layer = layer,
-                                prevLayer = prevLayer,
-                                langLayout = langLayout,
-                                isIncognito = isIncognito,
-                                isSplitActive = isSplitActive,
-                                isEmojiSearchActive = isEmojiSearchActive,
-                                emojiSearchQuery = emojiSearchQuery,
-                                isClipboardSearchActive = isClipboardSearchActive,
-                                clipboardSearchQuery = clipboardSearchQuery,
-                                shiftState = shiftState,
-                                config = effectiveConfig,
-                                palette = livePalette,
-                                fontFamily = fontFamily,
-                                emojiFontFamily = emojiFontFamily,
-                                recentEmojis = recentEmojis,
-                                clipboardHistory = clipboardHistory,
-                                pinnedClips = pinnedClips,
-                                concentricBottomStartDp = concentricBottomStartDp,
-                                concentricBottomEndDp = concentricBottomEndDp,
-                                previewController = previewController,
-                                rootWidthPx = rootWidthPx,
-                                typingRecorder = typingRecorder,
-                                quickSymbols = quickSymbols,
-                                showQuickSymOverlay = showQuickSymOverlay,
-                                quickSymSelectedIdx = quickSymSelectedIdx,
-                                quickSymOverlayBounds = quickSymOverlayBounds,
-                                showLangMenu = showLangMenu,
-                                canTriggerUtilityTap = canTriggerUtilityTap,
-                                nextCharPriorsProvider = nextCharPriorsProvider,
-                                touchBiasXProvider = touchBiasXProvider,
-                                touchBiasYProvider = touchBiasYProvider,
-                                onActivePointersChanged = { gridTouchState.activeCount = it },
-                                onTouchSample = onTouchSample,
-                                onKeyGeometryUpdate = onKeyGeometryUpdate,
-                                onEmojiSearchQueryChange = { emojiSearchQuery = it },
-                                onOpenEmojiSearch = {
-                                    emojiSearchQuery = ""
-                                    isEmojiSearchActive = true
-                                },
-                                onCloseEmojiSearch = {
-                                    isEmojiSearchActive = false
-                                    emojiSearchQuery = ""
-                                    switchLayer(KeyboardLayer.EMOJI)
-                                },
-                                onClipboardSearchQueryChange = { clipboardSearchQuery = it },
-                                onOpenClipboardSearch = {
-                                    clipboardSearchQuery = ""
-                                    isEmojiSearchActive = false
-                                    isClipboardSearchActive = true
-                                },
-                                onCloseClipboardSearch = {
-                                    isClipboardSearchActive = false
-                                    clipboardSearchQuery = ""
-                                    switchLayer(KeyboardLayer.CLIPBOARD)
-                                },
-                                onShowQuickSymOverlayChange = { showQuickSymOverlay = it },
-                                onQuickSymSelectedIdxChange = { quickSymSelectedIdx = it },
-                                onQuickSymAnchorXChange = { quickSymAnchorX = it },
-                                onShowLangMenuChange = { showLangMenu = it },
-                                onSwitchLayer = switchLayer,
-                                onChar = onChar,
-                                onCharWithPos = onCharWithPos,
-                                onEmoji = onEmoji,
-                                onBackspace = onBackspace,
-                                onDeleteWord = onDeleteWord,
-                                onSwipeDeleteStart = onSwipeDeleteStart,
-                                onSwipeDeleteStep = onSwipeDeleteStep,
-                                onSwipeRestoreStep = onSwipeRestoreStep,
-                                onSpace = onSpace,
-                                onEnter = onEnter,
-                                onShiftTap = onShiftTap,
-                                onCycleLanguage = onCycleLanguage,
-                                onSelectLanguage = onSelectLanguage,
-                                onMoveCursor = onMoveCursor,
-                                onToggleSplit = { onToggleSplit(!isSplitActive) },
-                                onToggleFloating = onToggleFloating,
-                                onToggleOneHanded = toggleOneHanded,
-                                onTriggerVoice = onTriggerVoiceInput,
-                                onPasteClip = onPasteClip,
-                                onRemoveClip = onRemoveClip,
-                                onClearClips = onClearClips,
-                                onTogglePinClip = onTogglePinClip,
-                                onRemovePinnedClip = onRemovePinnedClip,
-                                onClearPinnedClips = onClearPinnedClips,
-                                onTextEditCommand = onTextEditCommand,
-                                glideAvailable = glideAvailable,
-                                onGlideSwipe = onGlideSwipe,
-                                onHaptic = onHaptic,
-                                onLightHaptic = onLightHaptic,
-                            )
-                        }
-
-                        if (effectiveOneHandedMode == OneHandedMode.LEFT) {
-                            OneHandedSideHandle(
-                                mode = effectiveOneHandedMode,
-                                palette = livePalette,
-                                onExpand = { onHaptic(); onSetOneHandedMode(OneHandedMode.OFF) },
-                                onFlipSide = { onHaptic(); onSetOneHandedMode(OneHandedMode.RIGHT) },
-                                modifier = Modifier.weight(0.14f)
-                            )
-                        }
-                    }
-                    if (!showBottomStrip && showBottomSideButtons) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(bottom = maxOf(config.bottomPaddingDp.dp, navBottomDp + BOTTOM_SIDE_BUTTONS_BOTTOM_EXTRA_DP.dp))) {
-                            BottomSideButtonsBar(
-                                config = effectiveConfig,
-                                palette = livePalette,
-                                heightDp = BOTTOM_SIDE_BUTTONS_BAR_HEIGHT_DP.dp,
-                                voiceEngineState = voiceEngineState,
-                                onAction = { action ->
-                                    dispatchBottomSideAction(
-                                        action = action,
-                                        layer = layer,
-                                        onSetEmojiSearch = { a, q -> isEmojiSearchActive = a; emojiSearchQuery = q },
-                                        onSetClipboardSearch = { a, q -> isClipboardSearchActive = a; clipboardSearchQuery = q },
-                                        onSwitchLayer = switchLayer,
-                                        onCycleLanguage = onCycleLanguage,
-                                        onTriggerVoiceInput = onTriggerVoiceInput,
-                                        onTopAction = onTopAction,
-                                        onToggleOneHanded = toggleOneHanded,
-                                        onToggleFloating = onToggleFloating,
-                                        onToggleSplit = { onToggleSplit(!isSplitActive) },
-                                        onHideKeyboard = onHideKeyboard,
-                                        onOpenSettings = onOpenSettings,
-                                        onHaptic = onHaptic,
-                                        onLightHaptic = onLightHaptic,
-                                    )
-                                }
-                            )
-                        }
-                    }
-                }
+                    KeyboardMainCardBody(
+                        inputSessionId = inputSessionId,
+                        layer = layer,
+                        prevLayer = prevLayer,
+                        langLayout = langLayout,
+                        isFloating = isFloating,
+                        showBottomStrip = showBottomStrip,
+                        showBottomSideButtons = showBottomSideButtons,
+                        isIncognito = isIncognito,
+                        isSplitActive = isSplitActive,
+                        effectiveOneHandedMode = effectiveOneHandedMode,
+                        isEmojiSearchActive = isEmojiSearchActive,
+                        emojiSearchQuery = emojiSearchQuery,
+                        isClipboardSearchActive = isClipboardSearchActive,
+                        clipboardSearchQuery = clipboardSearchQuery,
+                        shiftState = shiftState,
+                        config = config,
+                        effectiveConfig = effectiveConfig,
+                        livePalette = livePalette,
+                        fontFamily = fontFamily,
+                        emojiFontFamily = emojiFontFamily,
+                        recentEmojis = recentEmojis,
+                        clipboardHistory = clipboardHistory,
+                        pinnedClips = pinnedClips,
+                        candidates = candidates,
+                        oneTimeSensitiveClip = oneTimeSensitiveClip,
+                        inlineAutofillChips = inlineAutofillChips,
+                        topPadDp = topPadDp,
+                        cardBottomPadDp = cardBottomPadDp,
+                        topBarExtraSideDp = topBarExtraSideDp,
+                        concentricTopOuterDp = concentricTopOuterDp,
+                        concentricBottomStartDp = concentricBottomStartDp,
+                        concentricBottomEndDp = concentricBottomEndDp,
+                        effectiveBottomDp = effectiveBottomDp,
+                        navBottomDp = navBottomDp,
+                        previewController = previewController,
+                        rootWidthPx = rootWidthPx,
+                        typingRecorder = typingRecorder,
+                        quickSymbols = quickSymbols,
+                        showQuickSymOverlay = showQuickSymOverlay,
+                        quickSymSelectedIdx = quickSymSelectedIdx,
+                        quickSymOverlayBounds = quickSymOverlayBounds,
+                        showLangMenu = showLangMenu,
+                        canTriggerUtilityTap = canTriggerUtilityTap,
+                        nextCharPriorsProvider = nextCharPriorsProvider,
+                        touchBiasXProvider = touchBiasXProvider,
+                        touchBiasYProvider = touchBiasYProvider,
+                        onActivePointersChanged = { gridTouchState.activeCount = it },
+                        onTouchSample = onTouchSample,
+                        onKeyGeometryUpdate = onKeyGeometryUpdate,
+                        onSetEmojiSearch = { a, q -> isEmojiSearchActive = a; emojiSearchQuery = q },
+                        onSetClipboardSearch = { a, q -> isClipboardSearchActive = a; clipboardSearchQuery = q },
+                        onShowQuickSymOverlayChange = { showQuickSymOverlay = it },
+                        onQuickSymSelectedIdxChange = { quickSymSelectedIdx = it },
+                        onQuickSymAnchorXChange = { quickSymAnchorX = it },
+                        onShowLangMenuChange = { showLangMenu = it },
+                        onSwitchLayer = switchLayer,
+                        onSetOneHandedMode = onSetOneHandedMode,
+                        onToggleOneHanded = toggleOneHanded,
+                        onToggleSplit = { onToggleSplit(!isSplitActive) },
+                        onToggleFloating = onToggleFloating,
+                        onChar = onChar,
+                        onCharWithPos = onCharWithPos,
+                        onEmoji = onEmoji,
+                        onBackspace = onBackspace,
+                        onDeleteWord = onDeleteWord,
+                        onSwipeDeleteStart = onSwipeDeleteStart,
+                        onSwipeDeleteStep = onSwipeDeleteStep,
+                        onSwipeRestoreStep = onSwipeRestoreStep,
+                        onSpace = onSpace,
+                        onEnter = onEnter,
+                        onShiftTap = onShiftTap,
+                        onCycleLanguage = onCycleLanguage,
+                        onSelectLanguage = onSelectLanguage,
+                        onMoveCursor = onMoveCursor,
+                        onTopAction = onTopAction,
+                        onHideKeyboard = onHideKeyboard,
+                        onPasteSensitiveClip = onPasteSensitiveClip,
+                        onDismissSensitiveClip = onDismissSensitiveClip,
+                        onPasteClip = onPasteClip,
+                        onRemoveClip = onRemoveClip,
+                        onClearClips = onClearClips,
+                        onTogglePinClip = onTogglePinClip,
+                        onRemovePinnedClip = onRemovePinnedClip,
+                        onClearPinnedClips = onClearPinnedClips,
+                        onCandidateClick = onCandidateClick,
+                        onCandidateLongPress = onCandidateLongPress,
+                        onTextEditCommand = onTextEditCommand,
+                        glideAvailable = glideAvailable,
+                        onGlideSwipe = onGlideSwipe,
+                        voiceEngineState = voiceEngineState,
+                        showVoiceNoModelPrompt = showVoiceNoModelPrompt,
+                        onTriggerVoiceInput = onTriggerVoiceInput,
+                        onStopVoiceDictation = onStopVoiceDictation,
+                        onDismissVoiceNoModel = onDismissVoiceNoModel,
+                        onOpenVoiceModelSettings = onOpenVoiceModelSettings,
+                        onUseExternalVoice = onUseExternalVoice,
+                        onOpenSettings = onOpenSettings,
+                        onHaptic = onHaptic,
+                        onLightHaptic = onLightHaptic,
+                    )
                 }
 
                 KeyboardBottomHost(

@@ -40,6 +40,11 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -436,6 +441,7 @@ internal fun CharKeyCap(
 @Composable
 internal fun GridLetterKeyCap(
     modifier: Modifier,
+    accessibilityLabel: String = "",
     alts: List<String>,
     uppercaseAlts: Boolean,
     height: Dp,
@@ -450,13 +456,24 @@ internal fun GridLetterKeyCap(
     altsTouchRootX: Float = Float.NaN,
     onDismissAlts: () -> Unit,
     onBoundsChanged: (Rect) -> Unit,
-    onCommitAlt: (String) -> Unit
+    onCommitAlt: (String) -> Unit,
+    onAccessibilityActivate: () -> Unit = {},
 ) {
     var keyCenterX by remember { mutableFloatStateOf(0f) }
 
     Box(
         modifier = modifier
             .height(height)
+            .semantics {
+                if (accessibilityLabel.isNotEmpty()) {
+                    contentDescription = accessibilityLabel
+                    role = Role.Button
+                    onClick(label = accessibilityLabel) {
+                        onAccessibilityActivate()
+                        true
+                    }
+                }
+            }
             .onPlaced { coords ->
                 val bounds = coords.boundsInRoot()
                 keyCenterX = bounds.center.x

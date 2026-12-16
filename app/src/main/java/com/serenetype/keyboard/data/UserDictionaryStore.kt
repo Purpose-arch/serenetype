@@ -327,3 +327,37 @@ fun DictionaryEngine.rejectWord(rawWord: String, lang: String = "en") {
     }
 }
 
+fun DictionaryEngine.getUserWordsSnapshot(lang: String): List<Pair<String, Int>> {
+    val map = userWordsByLang[lang] ?: return emptyList()
+    return map.entries
+        .map { it.key to it.value }
+        .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
+}
+
+fun DictionaryEngine.removeUserWord(rawWord: String, lang: String) {
+    val w = rawWord.trim().lowercase()
+    if (w.isEmpty()) return
+    stagingWordsByLang[lang]?.remove(w)
+    val removed = userWordsByLang[lang]?.remove(w) != null
+    if (removed) {
+        userWordsByFirstChar[lang]?.get(w[0])?.remove(w)
+        dirtyWords = true
+        scheduleSave()
+    }
+}
+
+fun DictionaryEngine.addUserWordManual(rawWord: String, lang: String): Boolean {
+    val w = rawWord.trim().lowercase()
+    if (w.length < 2 || w.length > 32 || !DictionaryTables.isValidWordToken(w) || isBlocked(w)) {
+        return false
+    }
+    val langMap = userWordsByLang.getOrPut(lang) { ConcurrentHashMap() }
+    val fcMap = userWordsByFirstChar.getOrPut(lang) { ConcurrentHashMap() }
+    val nextCount = maxOf(langMap[w] ?: 0, DictionaryTables.STAGING_PROMOTE_THRESHOLD)
+    langMap[w] = nextCount
+    fcMap.getOrPut(w[0]) { ConcurrentHashMap() }[w] = nextCount
+    dirtyWords = true
+    scheduleSave()
+    return true
+}
+

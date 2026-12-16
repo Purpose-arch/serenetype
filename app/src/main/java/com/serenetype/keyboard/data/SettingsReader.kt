@@ -226,6 +226,7 @@ internal fun Preferences.toKeyboardConfig(
         keyTapEffectGradientEndArgb = prefs[SettingsKeys.KEY_TAP_EFFECT_GRADIENT_END] ?: default.keyTapEffectGradientEndArgb,
         keyTapEffectOnBackdrop = prefs[SettingsKeys.KEY_TAP_EFFECT_ON_BACKDROP] ?: default.keyTapEffectOnBackdrop,
         keyTapEffectIntensity = (prefs[SettingsKeys.KEY_TAP_EFFECT_INTENSITY] ?: default.keyTapEffectIntensity).coerceIn(0.25f, 1.0f),
+        renderQualityMode = RenderQualityMode.fromId(prefs[SettingsKeys.RENDER_QUALITY_MODE]),
         hasSeenIntro = prefs[SettingsKeys.HAS_SEEN_INTRO] ?: default.hasSeenIntro
     )
 }

@@ -204,6 +204,7 @@ internal object SettingsKeys {
     val KEY_TAP_EFFECT_GRADIENT_END = longPreferencesKey("key_tap_effect_gradient_end")
     val KEY_TAP_EFFECT_ON_BACKDROP = booleanPreferencesKey("key_tap_effect_on_backdrop")
     val KEY_TAP_EFFECT_INTENSITY = floatPreferencesKey("key_tap_effect_intensity")
+    val RENDER_QUALITY_MODE = stringPreferencesKey("render_quality_mode")
     val HAS_SEEN_INTRO = booleanPreferencesKey("has_seen_intro")
 }
 

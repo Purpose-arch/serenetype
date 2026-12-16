@@ -32,6 +32,8 @@ import com.serenetype.keyboard.data.KeyTapEffectColorMode
 import com.serenetype.keyboard.data.KeyTapEffectStyle
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.LocalRenderQualityPolicy
+import com.serenetype.keyboard.theme.RenderQualityTier
 import com.serenetype.keyboard.theme.TapWaveBackdropShaderController
 import kotlin.math.abs
 import kotlin.math.pow
@@ -72,7 +74,8 @@ internal fun rememberTapWaveBackdropModifier(
     palette: KeyboardPalette,
     isDark: Boolean,
 ): Modifier {
-    if (!enabled || controller == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+    val renderPolicy = LocalRenderQualityPolicy.current
+    if (!enabled || !renderPolicy.allowTapWaveShader || controller == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
         return Modifier
     }
     val density = LocalDensity.current.density
@@ -118,6 +121,7 @@ internal fun rememberTapWaveBackdropModifier(
             isDark = isDark,
             tintColor = tintColor,
             bandWidthPx = bandDp * density,
+            allowDispersion = renderPolicy.allowChromaticDispersion,
         )
         renderEffect = effect?.asComposeRenderEffect()
     }
@@ -134,7 +138,8 @@ internal fun Modifier.keyTapWaveReaction(
     keyCenterProvider: () -> Offset,
 ): Modifier = composed {
     val controller = LocalKeyTapEffectController.current
-    val enabled = config.keyTapEffectEnabled && config.animPreset != AnimationPreset.OFF
+    val renderPolicy = LocalRenderQualityPolicy.current
+    val enabled = config.keyTapEffectEnabled && config.animPreset != AnimationPreset.OFF && renderPolicy.tier != RenderQualityTier.ECO
     if (!enabled || controller == null) return@composed this
 
     val density = LocalDensity.current.density

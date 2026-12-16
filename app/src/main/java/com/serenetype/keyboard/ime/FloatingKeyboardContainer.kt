@@ -282,53 +282,13 @@ internal fun FloatingKeyboardContainer(
     })
         .then(if (!isFloating && cardRadiusDp > 0f) Modifier.clip(cardShape) else Modifier)
         .then(if (config.cardBackdropType == BottomBackdropType.NONE) Modifier.background(palette.trayBackground, cardShape) else Modifier)
-        .then(
-            if (cardRimBrush != null) {
-                if (showBottomStrip || isFloating) {
-                    Modifier.border(config.cardBorderWidthDp.coerceIn(0.5f, 3.0f).dp, cardRimBrush, cardShape)
-                } else {
-                    val rimStrokePx = with(densityForFloat) { config.cardBorderWidthDp.coerceIn(0.5f, 3.0f).dp.toPx() }
-                    val rimPath = remember { Path() }
-                    val rimStroke = remember(rimStrokePx) { Stroke(width = rimStrokePx, cap = StrokeCap.Butt) }
-                    Modifier.drawWithContent {
-                        drawContent()
-                        val half = rimStrokePx * 0.5f
-                        val r = cardRadiusPx.coerceAtMost(minOf(size.width, size.height) * 0.5f)
-                        rimPath.rewind()
-                        rimPath.apply {
-                            moveTo(half, size.height)
-                            lineTo(half, r)
-                            if (r > 0.5f) {
-                                arcTo(
-                                    rect = Rect(half, half, r * 2f - half, r * 2f - half),
-                                    startAngleDegrees = 180f,
-                                    sweepAngleDegrees = 90f,
-                                    forceMoveTo = false,
-                                )
-                            } else {
-                                lineTo(half, half)
-                            }
-                            lineTo(size.width - r, half)
-                            if (r > 0.5f) {
-                                arcTo(
-                                    rect = Rect(size.width - r * 2f + half, half, size.width - half, r * 2f - half),
-                                    startAngleDegrees = 270f,
-                                    sweepAngleDegrees = 90f,
-                                    forceMoveTo = false,
-                                )
-                            } else {
-                                lineTo(size.width - half, half)
-                            }
-                            lineTo(size.width - half, size.height)
-                        }
-                        drawPath(
-                            path = rimPath,
-                            brush = cardRimBrush,
-                            style = rimStroke,
-                        )
-                    }
-                }
-            } else Modifier
+        .keyboardCardRimBorder(
+            cardRimBrush = cardRimBrush,
+            showBottomStrip = showBottomStrip,
+            isFloating = isFloating,
+            cardRadiusPx = cardRadiusPx,
+            cardBorderWidthDp = config.cardBorderWidthDp,
+            cardShape = cardShape,
         )
 
     val useBorderGlassStretch = config.borderGlassStretchEnabled && config.cardBackdropType != BottomBackdropType.NONE

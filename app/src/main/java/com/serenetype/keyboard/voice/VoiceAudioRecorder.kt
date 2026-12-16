@@ -34,7 +34,6 @@ class VoiceAudioRecorder(
         const val PRE_BUFFER_FRAMES = 14 // ~420 ms pre-speech ring buffer
         const val MAX_UTTERANCE_FRAMES = 833 // ~25 seconds
         private const val PARTIAL_PREVIEW_WINDOW_FRAMES = 267 // ~8 seconds trailing window for live preview
-        private const val VAD_THRESHOLD = 0.18f
         private const val SILENCE_PAD_SAMPLES = 2560 // 160 ms leading/trailing pad for Whisper
         private const val LONG_SILENCE_AUTO_STOP_MS = 6_500L
 
@@ -79,6 +78,9 @@ class VoiceAudioRecorder(
 
     @Volatile
     private var running: Boolean = false
+
+    @Volatile
+    private var isFinalizing: Boolean = false
 
     private val whisperMutex = Mutex()
     private var recordThread: Thread? = null
@@ -176,6 +178,7 @@ class VoiceAudioRecorder(
             var silenceMs = 0L
             var totalIdleSilenceMs = 0L
             var lastPartialFrameCount = 0
+            val noiseTracker = AdaptiveVadNoiseTracker()
             val vadSilenceThresholdMs = config.voiceVadSilenceMs.coerceIn(500, 1200).toLong()
             val whisperLang = config.activeLanguage.lowercase().substringBefore('-').substringBefore('_').ifBlank { "auto" }
 
@@ -199,7 +202,7 @@ class VoiceAudioRecorder(
                     _state.value = VoiceEngineState.Listening(rms)
 
                     val speechProb = WhisperNativeBridge.vadSpeechProbability(frameCopy)
-                    val isSpeechFrame = speechProb >= VAD_THRESHOLD
+                    val isSpeechFrame = noiseTracker.evaluateAndTrack(speechProb, rms, inSpeech)
 
                     if (isSpeechFrame) {
                         totalIdleSilenceMs = 0L
@@ -218,6 +221,7 @@ class VoiceAudioRecorder(
                             else -> 34 // ~1.0 s for short utterances
                         }
                         if (config.voiceStreamingPreview &&
+                            !isFinalizing &&
                             partialJob?.isActive != true &&
                             !whisperMutex.isLocked &&
                             speechFrames.size - lastPartialFrameCount >= partialIntervalFrames
@@ -227,12 +231,12 @@ class VoiceAudioRecorder(
                             val handle = activeHandle
                             partialJob = scope.launch(Dispatchers.IO) {
                                 val partial = whisperMutex.withLock {
-                                    if (!running || activeHandle != handle || handle == 0L) ""
+                                    if (!running || isFinalizing || activeHandle != handle || handle == 0L) ""
                                     else sanitizeTranscript(
                                         WhisperNativeBridge.transcribePcm(handle, snapshot, config.voiceAutoPunctuation, whisperLang)
                                     )
                                 }
-                                if (running && partial.isNotEmpty()) {
+                                if (running && !isFinalizing && partial.isNotEmpty()) {
                                     onPartialText(partial)
                                 }
                             }
@@ -298,6 +302,7 @@ class VoiceAudioRecorder(
         val handle = activeHandle
         if (handle == 0L || samples.isEmpty()) return false
         val prepared = prepareAudioForWhisper(samples)
+        isFinalizing = true
         partialJob?.cancel()
         val prevJob = transcribeJob
         if (transitionIdleOnDone) {
@@ -318,6 +323,7 @@ class VoiceAudioRecorder(
                     onFinishComposing()
                 }
             } finally {
+                isFinalizing = false
                 if (transitionIdleOnDone && !running) {
                     _state.value = VoiceEngineState.Idle
                 }

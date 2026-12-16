@@ -52,7 +52,7 @@ internal fun TextInputProcessor.syncContextFromCursor() {
     if (isPasswordProvider() || isNoSuggestionsProvider()) return
     val ic = icProvider() ?: return
     editorCache.syncFromConnection(ic)
-    val before = editorCache.getBefore(48, ic)
+    val before = editorCache.getBefore(120, ic)
     if (before.isEmpty()) return
     // Only seed context if cursor is after whitespace (or at word boundary)
     val trimmed = before.trimEnd()

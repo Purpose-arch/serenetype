@@ -55,6 +55,7 @@ internal fun IosDictationTopBar(
     heightDp: Dp = 44.dp,
     modifier: Modifier = Modifier,
     onStop: () -> Unit,
+    onRetry: (() -> Unit)? = null,
     onDismissNoModel: () -> Unit,
     onOpenModelImport: () -> Unit,
     onUseExternalVoice: () -> Unit,
@@ -141,20 +142,48 @@ internal fun IosDictationTopBar(
     ) {
         when {
             errorState != null -> {
-                val msg = when (errorState.message) {
-                    "whisper_native_unavailable" -> "whisper native engine unavailable"
-                    "whisper_load_failed" -> "failed to load whisper model"
-                    "audio_init_failed", "audio_start_failed" -> "microphone unavailable"
-                    else -> errorState.message
-                }
+                val msg = s.voiceErrorLocalized(errorState.message)
                 Text(
                     text = msg,
                     color = palette.secondaryText,
-                    fontSize = 12.sp,
+                    fontSize = 11.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                if (onRetry != null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(palette.accent)
+                            .clickable(onClick = onRetry)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = s.voiceRetryBtn(),
+                            color = palette.accentText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(palette.funcKeyBackground)
+                        .clickable(onClick = onUseExternalVoice)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = s.voiceSystemFallbackBtn(),
+                        color = palette.keyText,
+                        fontSize = 11.sp,
+                        maxLines = 1
+                    )
+                }
             }
             isLoading || isProcessing -> {
                 Text(
@@ -229,7 +258,7 @@ internal fun Ios15VoiceOverlay(
     ) {
         Text(
             text = when {
-                errorMsg != null -> errorMsg
+                errorMsg != null -> s.voiceErrorLocalized(errorMsg)
                 isLoading -> s.voiceLoadingModelLabel()
                 else -> s.voiceListeningLabel()
             },

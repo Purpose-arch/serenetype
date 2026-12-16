@@ -543,6 +543,7 @@ internal fun KeyRowsGrid(
                                         val onDismiss = remember { { gridState.gridAltsKey = null; gridState.gridAltsTouchRootX = Float.NaN } }
                                         GridLetterKeyCap(
                                             modifier = Modifier.width(rowKeyWidth),
+                                            accessibilityLabel = label,
                                             alts = alts,
                                             uppercaseAlts = shiftState > 0,
                                             height = config.keyHeightDp.dp,
@@ -557,7 +558,8 @@ internal fun KeyRowsGrid(
                                             altsTouchRootX = if (gridState.gridAltsKey == key) gridState.gridAltsTouchRootX else Float.NaN,
                                             onDismissAlts = onDismiss,
                                             onBoundsChanged = onBounds,
-                                            onCommitAlt = onChar
+                                            onCommitAlt = onChar,
+                                            onAccessibilityActivate = { onChar(label) },
                                         )
                                     } else {
                                         CharKeyCap(
