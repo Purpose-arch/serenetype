@@ -332,9 +332,9 @@ internal fun IosEmojiPickerPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FuncKeyCap(
-                modifier = Modifier.width(48.dp),
-                height = 34.dp,
-                radius = 17.dp,
+                modifier = Modifier.width(42.dp),
+                height = 32.dp,
+                radius = 16.dp,
                 config = config,
                 palette = palette,
                 onClick = onBackToLetters,
@@ -342,7 +342,7 @@ internal fun IosEmojiPickerPanel(
                 Text(
                     text = "abc",
                     color = palette.keyText,
-                    fontSize = 13.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     softWrap = false,
@@ -361,7 +361,7 @@ internal fun IosEmojiPickerPanel(
                 },
                 onPreviewChange = { previewIdx -> barPreviewPage = previewIdx },
                 onSelect = { idx ->
-                    barPreviewPage = null
+                    barPreviewPage = idx
                     scope.launch {
                         if (animEnabled) {
                             pagerState.animateScrollToPage(
@@ -371,228 +371,23 @@ internal fun IosEmojiPickerPanel(
                         } else {
                             pagerState.scrollToPage(idx)
                         }
+                        barPreviewPage = null
                     }
                 },
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 4.dp),
             )
 
             BackspaceKeyCap(
-                modifier = Modifier.width(46.dp),
-                height = 34.dp,
+                modifier = Modifier.width(42.dp),
+                height = 32.dp,
                 radius = config.funcCornerRadiusDp.dp,
                 config = config,
                 palette = palette,
                 bottomEndOverrideDp = concentricBottomEndDp,
                 onBackspace = onBackspace,
                 onDeleteWord = onDeleteWord,
-            )
-        }
-    }
-}
-
-
-@Composable
-private fun EmojiFrostedCategoryBar(
-    icons: List<androidx.compose.ui.graphics.vector.ImageVector>,
-    selectedIndex: Int,
-    pagerFraction: Float,
-    isPagerScrolling: Boolean,
-    animEnabled: Boolean,
-    palette: KeyboardPalette,
-    contentDescriptions: List<String>,
-    onPreviewChange: (Int?) -> Unit,
-    onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
-    val count = icons.size.coerceAtLeast(1)
-    val latestOnSelect by rememberUpdatedState(onSelect)
-    val latestOnPreviewChange by rememberUpdatedState(onPreviewChange)
-    var trackWidthPx by remember { mutableIntStateOf(0) }
-    var isDragging by remember { mutableStateOf(false) }
-    var dragFraction by remember(selectedIndex) { mutableFloatStateOf(selectedIndex.toFloat()) }
-
-    val padPx = with(density) { 2.5.dp.toPx() }
-    val innerW = (trackWidthPx - padPx * 2f).coerceAtLeast(1f)
-    val segW = innerW / count.toFloat()
-
-    val catBackdropState = rememberLiquidGlassBackdropState()
-    val catAnim = remember { Animatable(pagerFraction) }
-    var dragVelX by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(isDragging, dragFraction, pagerFraction, isPagerScrolling, animEnabled) {
-        when {
-            isDragging -> {
-                val prev = catAnim.value
-                catAnim.snapTo(dragFraction)
-                dragVelX = (dragVelX * 0.5f + ((dragFraction - prev) * 14f).coerceIn(-1.5f, 1.5f) * 0.5f)
-            }
-            isPagerScrolling || !animEnabled -> {
-                val prev = catAnim.value
-                catAnim.snapTo(pagerFraction)
-                dragVelX = if (isPagerScrolling) (dragVelX * 0.5f + ((pagerFraction - prev) * 14f).coerceIn(-1.5f, 1.5f) * 0.5f) else 0f
-            }
-            else -> {
-                dragVelX = 0f
-                catAnim.animateTo(
-                    targetValue = pagerFraction,
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 460f),
-                )
-            }
-        }
-    }
-    val animIdx = catAnim.value
-    val catVelocity = if (isDragging || isPagerScrolling) dragVelX else (catAnim.velocity / 9f).coerceIn(-1.5f, 1.5f)
-    val catStretch = (abs(catVelocity) * 0.11f).coerceIn(0f, 0.18f)
-    val isMoving = isDragging || isPagerScrolling
-    val pillScale by animateFloatAsState(
-        targetValue = if (isMoving) 1.08f else 1f,
-        animationSpec = if (animEnabled) spring(dampingRatio = 0.65f, stiffness = 360f) else tween(0),
-        label = "EmojiCatScale",
-    )
-    val isDark = palette.trayBackground.red * 0.299f + palette.trayBackground.green * 0.587f + palette.trayBackground.blue * 0.114f < 0.45f
-    val pillRim = remember(isDark) {
-        Brush.verticalGradient(
-            listOf(
-                Color.White.copy(alpha = if (isDark) 0.36f else 0.92f),
-                Color.White.copy(alpha = if (isDark) 0.08f else 0.25f),
-            )
-        )
-    }
-
-    Box(
-        modifier = modifier
-            .height(34.dp)
-            .clip(CircleShape)
-            .background(palette.funcKeyBackground.copy(alpha = 0.55f))
-            .border(0.6.dp, palette.divider, CircleShape)
-            .onSizeChanged { trackWidthPx = it.width }
-            .pointerInput(count) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    down.consume()
-                    val curInner = (size.width - padPx * 2f).coerceAtLeast(1f)
-                    val curSegW = curInner / count.toFloat()
-                    val downX = down.position.x
-                    val touchSlop = viewConfiguration.touchSlop
-                    var startedDrag = false
-                    var lastHapticIdx = ((downX - padPx) / curSegW).toInt().coerceIn(0, count - 1)
-                    dragFraction = lastHapticIdx.toFloat()
-                    latestOnPreviewChange(lastHapticIdx)
-
-                    try {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                val chosen = ((change.position.x - padPx) / curSegW).toInt().coerceIn(0, count - 1)
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                latestOnPreviewChange(null)
-                                latestOnSelect(chosen)
-                                break
-                            }
-                            if (!startedDrag && abs(change.position.x - downX) > touchSlop) {
-                                startedDrag = true
-                                isDragging = true
-                            }
-                            if (startedDrag) {
-                                change.consume()
-                                val frac = ((change.position.x - padPx - curSegW * 0.5f) / curSegW)
-                                    .coerceIn(0f, (count - 1).toFloat())
-                                dragFraction = frac
-                                val curIdx = frac.roundToInt().coerceIn(0, count - 1)
-                                if (curIdx != lastHapticIdx) {
-                                    lastHapticIdx = curIdx
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    latestOnPreviewChange(curIdx)
-                                }
-                            }
-                        }
-                    } finally {
-                        isDragging = false
-                        latestOnPreviewChange(null)
-                    }
-                }
-            }
-            .padding(2.5.dp),
-    ) {
-        val activeIdx = when {
-            isDragging -> dragFraction.roundToInt().coerceIn(0, count - 1)
-            isPagerScrolling -> pagerFraction.roundToInt().coerceIn(0, count - 1)
-            else -> selectedIndex
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .liquidGlassBackdropSource(catBackdropState),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            icons.forEachIndexed { idx, vec ->
-                val active = idx == activeIdx
-                val iconTint by animateColorAsState(
-                    targetValue = if (active) palette.keyText else palette.secondaryText,
-                    animationSpec = if (animEnabled) tween(120) else tween(0),
-                    label = "EmojiTabTint",
-                )
-                Box(
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = vec,
-                        contentDescription = contentDescriptions.getOrNull(idx),
-                        tint = iconTint,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-        }
-
-        if (trackWidthPx > 0) {
-            val pillW = with(density) { segW.toDp() }
-            val lensTint = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.26f)
-            val refractionAmount by animateDpAsState(
-                targetValue = if (isMoving) 26.dp else 16.dp,
-                animationSpec = tween(150),
-                label = "EmojiCatRefraction",
-            )
-            val domeZoom by animateFloatAsState(
-                targetValue = if (isMoving) 0.12f else 0.065f,
-                animationSpec = tween(150),
-                label = "EmojiCatDomeZoom",
-            )
-            Box(
-                modifier = Modifier
-                    .width(pillW)
-                    .fillMaxHeight()
-                    .graphicsLayer {
-                        translationX = animIdx * segW
-                        scaleX = pillScale * (1f + catStretch)
-                        scaleY = pillScale * (1f - catStretch * 0.45f)
-                    }
-                    .shadow(
-                        elevation = if (isMoving) 5.dp else 2.dp,
-                        shape = CircleShape,
-                        ambientColor = Color.Black.copy(alpha = 0.22f),
-                        spotColor = Color.Black.copy(alpha = 0.22f),
-                    )
-                    .clip(CircleShape)
-                    .liquidGlassLens(
-                        backdropState = catBackdropState,
-                        enabled = true,
-                        cornerRadiusDp = 17.dp,
-                        isDark = isDark,
-                        tintColor = lensTint,
-                        refractionHeightDp = 10.dp,
-                        refractionAmountDp = refractionAmount,
-                        domeZoom = domeZoom,
-                        dispersion = 0.018f,
-                        velocity = Offset(catVelocity, 0f),
-                        backdropOffsetProvider = { Offset(animIdx * segW, 0f) },
-                    )
-                    .border(0.9.dp, pillRim, CircleShape),
             )
         }
     }

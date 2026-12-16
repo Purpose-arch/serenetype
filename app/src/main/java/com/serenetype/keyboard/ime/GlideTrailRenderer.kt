@@ -359,7 +359,16 @@ internal class GlideTrailController(
         val tipY = lastPt.y - originY
 
         if (lineShape == GlideTrailLineShape.COMET) {
-            drawCometTrail(pointsToDraw, startIdx, originX, originY, palette.accent, globalAlpha)
+            drawCometTrail(
+                points = pointsToDraw,
+                startIdx = startIdx,
+                originX = originX,
+                originY = originY,
+                lineWidthPx = lineWidthPx,
+                density = density,
+                globalAlpha = globalAlpha,
+                resolveColor = { frac -> resolveTrailColor(frac, palette.accent) },
+            )
         } else {
             glideTrailPath.rewind()
             glideTrailPath.moveTo(firstPt.x - originX, firstPt.y - originY)
@@ -391,10 +400,13 @@ internal class GlideTrailController(
         }
 
         if (tipSparkEnabled) {
-            val tipColor = resolveTrailColor(1f, palette.accent)
-            val tipSpec = lerp(tipColor, Color.White, 0.52f)
-            drawCircle(color = tipColor.copy(alpha = 0.30f * globalAlpha), radius = lineWidthPx * 1.32f, center = Offset(tipX, tipY))
-            drawCircle(color = tipSpec.copy(alpha = 0.95f * globalAlpha), radius = (lineWidthPx * 0.52f).coerceAtLeast(2.2f), center = Offset(tipX, tipY))
+            drawFingertipGlow(
+                tip = Offset(tipX, tipY),
+                tipColor = resolveTrailColor(1f, palette.accent),
+                lineWidthPx = lineWidthPx,
+                density = density,
+                globalAlpha = globalAlpha,
+            )
         }
     }
 
@@ -417,46 +429,6 @@ internal class GlideTrailController(
                 end = safeEnd,
             )
             else -> null
-        }
-    }
-
-    private fun DrawScope.drawCometTrail(
-        points: List<Offset>,
-        startIdx: Int,
-        originX: Float,
-        originY: Float,
-        accent: Color,
-        globalAlpha: Float,
-    ) {
-        val total = (points.size - 1 - startIdx).coerceAtLeast(1)
-        for (i in startIdx until points.lastIndex) {
-            val frac = (i - startIdx).toFloat() / total.toFloat()
-            val p1 = Offset(points[i].x - originX, points[i].y - originY)
-            val p2 = Offset(points[i + 1].x - originX, points[i + 1].y - originY)
-            val segColor = resolveTrailColor(frac, accent)
-            val widthMul = 0.16f + 0.96f * frac
-            val segAlpha = (0.14f + 0.86f * frac) * globalAlpha
-            drawLine(
-                color = segColor.copy(alpha = 0.22f * segAlpha),
-                start = p1,
-                end = p2,
-                strokeWidth = lineWidthPx * 2.05f * widthMul,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = segColor.copy(alpha = 0.68f * segAlpha),
-                start = p1,
-                end = p2,
-                strokeWidth = lineWidthPx * widthMul,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = lerp(segColor, Color.White, 0.55f).copy(alpha = 0.90f * segAlpha),
-                start = p1,
-                end = p2,
-                strokeWidth = (lineWidthPx * 0.36f * widthMul).coerceAtLeast(1f),
-                cap = StrokeCap.Round,
-            )
         }
     }
 }

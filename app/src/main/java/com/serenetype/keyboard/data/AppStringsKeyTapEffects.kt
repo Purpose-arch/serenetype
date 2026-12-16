@@ -216,12 +216,6 @@ internal fun AppStrings.particleThemeStars(): String = pick(
     "зірки"
 )
 
-internal fun AppStrings.livePreviewLabel(): String = pick(
-    "live preview",
-    "живое превью",
-    "живе прев'ю"
-)
-
 internal fun AppStrings.moreOptionsLabel(): String = pick(
     "more options",
     "дополнительно",

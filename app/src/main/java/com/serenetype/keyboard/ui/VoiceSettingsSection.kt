@@ -7,6 +7,14 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,18 +26,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,39 +49,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.BuildConfig
-import com.serenetype.keyboard.data.KeyboardConfig
-import com.serenetype.keyboard.data.LocalAppStrings
-import com.serenetype.keyboard.data.SettingsRepository
-import com.serenetype.keyboard.data.VoiceDictationStyle
-import com.serenetype.keyboard.data.VoiceInputSource
-import com.serenetype.keyboard.data.labelFor
-import com.serenetype.keyboard.data.setActiveVoiceModelId
-import com.serenetype.keyboard.data.setVoiceAutoPunctuation
-import com.serenetype.keyboard.data.setVoiceAutoStopOnSilence
-import com.serenetype.keyboard.data.setVoiceDictationStyle
-import com.serenetype.keyboard.data.setVoiceInputSource
-import com.serenetype.keyboard.data.setVoiceStreamingPreview
-import com.serenetype.keyboard.data.setVoiceVadSilenceMs
-import com.serenetype.keyboard.data.voiceAutoPunctuationLabel
-import com.serenetype.keyboard.data.voiceAutoStopLabel
-import com.serenetype.keyboard.data.voiceCopyLinkBtn
-import com.serenetype.keyboard.data.voiceDictationStyleLabel
-import com.serenetype.keyboard.data.voiceDownloadBtn
-import com.serenetype.keyboard.data.voiceEnableInSystemBtn
-import com.serenetype.keyboard.data.voiceImportModelBtn
-import com.serenetype.keyboard.data.voiceLinkCopied
-import com.serenetype.keyboard.data.voiceModelsTitle
-import com.serenetype.keyboard.data.voiceSectionTitle
-import com.serenetype.keyboard.data.voiceSourceLabel
-import com.serenetype.keyboard.data.voiceStatusInstalledEnabled
-import com.serenetype.keyboard.data.voiceStatusNeedsEnable
-import com.serenetype.keyboard.data.voiceStatusNotInstalled
-import com.serenetype.keyboard.data.voiceStreamingPreviewLabel
-import com.serenetype.keyboard.data.voiceVadSilenceLabel
+import com.serenetype.keyboard.theme.SereneMotion
 import com.serenetype.keyboard.voice.ExternalVoiceBridge
 import com.serenetype.keyboard.voice.ExternalVoiceStatus
 import com.serenetype.keyboard.voice.InstalledVoiceModel
@@ -125,89 +106,141 @@ internal fun VoiceSettingsSection(
         title = s.voiceSectionTitle(),
         summary = s.labelFor(config.voiceInputSource),
         expanded = expanded,
-        onToggle = { expanded = !expanded }
+        onToggle = { expanded = !expanded },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(s.voiceSourceLabel(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Spacer(modifier = Modifier.height(2.dp))
-            val sources = VoiceInputSource.entries
-            sources.forEachIndexed { idx, source ->
-                val selected = config.voiceInputSource == source
-                Surface(
-                    shape = expressiveShape(idx, sources.size, SereneTokens.RadiusInner),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { scope.launch { repository.setVoiceInputSource(source) } }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        LiquidGlassRadioButton(
-                            selected = selected,
-                            onClick = { scope.launch { repository.setVoiceInputSource(source) } }
-                        )
-                        Text(
-                            text = s.labelFor(source),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+        // 1. Voice input source group
+        Surface(
+            shape = SereneTokens.InnerShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = s.voiceSourceLabel(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    val sources = VoiceInputSource.entries
+                    sources.forEachIndexed { idx, source ->
+                        val selected = config.voiceInputSource == source
+                        Surface(
+                            shape = expressiveShape(idx, sources.size, SereneTokens.RadiusInner),
+                            color = if (selected) MaterialTheme.colorScheme.surfaceContainerHigh
+                            else MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { scope.launch { repository.setVoiceInputSource(source) } },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                LiquidGlassRadioButton(
+                                    selected = selected,
+                                    onClick = { scope.launch { repository.setVoiceInputSource(source) } },
+                                )
+                                Text(
+                                    text = s.labelFor(source),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 }
-            }
-        }
 
-        if (config.voiceInputSource == VoiceInputSource.FUTO_VOICE || config.voiceInputSource == VoiceInputSource.WHISPER_IME) {
-            val status = remember(config.voiceInputSource, refreshTick) {
-                ExternalVoiceBridge.checkProviderStatus(context, config.voiceInputSource)
-            }
-            Surface(
-                shape = SereneTokens.InnerShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                AnimatedVisibility(
+                    visible = config.voiceInputSource == VoiceInputSource.FUTO_VOICE ||
+                        config.voiceInputSource == VoiceInputSource.WHISPER_IME,
+                    enter = expandVertically(SereneMotion.AppleResize) + fadeIn(tween(140)),
+                    exit = shrinkVertically(SereneMotion.AppleResize) + fadeOut(tween(100)),
                 ) {
+                    val status = remember(config.voiceInputSource, refreshTick) {
+                        ExternalVoiceBridge.checkProviderStatus(context, config.voiceInputSource)
+                    }
+                    val dotColor = when (status) {
+                        ExternalVoiceStatus.INSTALLED_ENABLED -> Color(0xFF30D158)
+                        ExternalVoiceStatus.INSTALLED_NEEDS_ENABLE -> Color(0xFFFF9F0A)
+                        ExternalVoiceStatus.NOT_INSTALLED -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                    }
                     val statusText = when (status) {
                         ExternalVoiceStatus.INSTALLED_ENABLED -> s.voiceStatusInstalledEnabled()
                         ExternalVoiceStatus.INSTALLED_NEEDS_ENABLE -> s.voiceStatusNeedsEnable()
                         ExternalVoiceStatus.NOT_INSTALLED -> s.voiceStatusNotInstalled()
                     }
-                    Text(
-                        text = statusText,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp)
-                    )
-                    if (status == ExternalVoiceStatus.INSTALLED_NEEDS_ENABLE) {
-                        OutlinedButton(onClick = { ExternalVoiceBridge.openInputMethodSettings(context) }) {
-                            AutoShrinkSingleLineText(s.voiceEnableInSystemBtn())
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(SereneTokens.InnerShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(dotColor),
+                        )
+                        Text(
+                            text = statusText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (status == ExternalVoiceStatus.INSTALLED_NEEDS_ENABLE) {
+                            LiquidGlassPillButton(
+                                text = s.voiceEnableInSystemBtn(),
+                                compact = true,
+                                onClick = { ExternalVoiceBridge.openInputMethodSettings(context) },
+                            )
                         }
                     }
                 }
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(s.voiceDictationStyleLabel(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            LiquidGlassSegmentedRow(
-                items = VoiceDictationStyle.entries,
-                selectedItem = config.voiceDictationStyle,
-                labelProvider = { s.labelFor(it) },
-                onSelect = { style -> scope.launch { repository.setVoiceDictationStyle(style) } }
-            )
+        // 2. Dictation style
+        Surface(
+            shape = SereneTokens.InnerShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = s.voiceDictationStyleLabel(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LiquidGlassSegmentedRow(
+                    items = VoiceDictationStyle.entries,
+                    selectedItem = config.voiceDictationStyle,
+                    labelProvider = { s.labelFor(it) },
+                    onSelect = { style -> scope.launch { repository.setVoiceDictationStyle(style) } },
+                )
+            }
         }
 
-        if (config.voiceInputSource == VoiceInputSource.WHISPER_LOCAL) {
+        // 3. Whisper local models manager
+        AnimatedVisibility(
+            visible = config.voiceInputSource == VoiceInputSource.WHISPER_LOCAL,
+            enter = expandVertically(SereneMotion.AppleResize) + fadeIn(tween(150)),
+            exit = shrinkVertically(SereneMotion.AppleResize) + fadeOut(tween(110)),
+        ) {
             VoiceModelsManagerBlock(
-                context = context,
                 activeModelId = config.activeVoiceModelId,
                 installedModels = installedModels,
                 importProgress = importProgress,
@@ -226,7 +259,7 @@ internal fun VoiceSettingsSection(
                         val res = VoiceModelManager.downloadModel(
                             context = context,
                             spec = spec,
-                            onProgress = { p -> downloadProgress = spec.id to p }
+                            onProgress = { p -> downloadProgress = spec.id to p },
                         )
                         downloadProgress = null
                         res.onSuccess { installed ->
@@ -241,45 +274,56 @@ internal fun VoiceSettingsSection(
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     cm?.setPrimaryClip(ClipData.newPlainText("whisper model url", url))
                     Toast.makeText(context, s.voiceLinkCopied(), Toast.LENGTH_SHORT).show()
-                }
+                },
             )
         }
 
-        SliderItem(
-            title = s.voiceVadSilenceLabel(),
-            valueText = "${String.format(java.util.Locale.US, "%.1f", vadDraft / 1000f)} s",
-            value = vadDraft,
-            range = 500f..1200f,
-            onChange = { vadDraft = it },
-            onChangeFinished = { scope.launch { repository.setVoiceVadSilenceMs(vadDraft.toInt()) } }
-        )
-
-        ExpressiveSwitchRow(
-            title = s.voiceAutoPunctuationLabel(),
-            checked = config.voiceAutoPunctuation,
+        // 4. Timing & behavior
+        Surface(
             shape = SereneTokens.InnerShape,
-            onCheckedChange = { scope.launch { repository.setVoiceAutoPunctuation(it) } }
-        )
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SliderItem(
+                    title = s.voiceVadSilenceLabel(),
+                    valueText = "${String.format(java.util.Locale.US, "%.1f", vadDraft / 1000f)} s",
+                    value = vadDraft,
+                    range = 500f..1200f,
+                    onChange = { vadDraft = it },
+                    onChangeFinished = { scope.launch { repository.setVoiceVadSilenceMs(vadDraft.toInt()) } },
+                )
 
-        ExpressiveSwitchRow(
-            title = s.voiceStreamingPreviewLabel(),
-            checked = config.voiceStreamingPreview,
-            shape = SereneTokens.InnerShape,
-            onCheckedChange = { scope.launch { repository.setVoiceStreamingPreview(it) } }
-        )
-
-        ExpressiveSwitchRow(
-            title = s.voiceAutoStopLabel(),
-            checked = config.voiceAutoStopOnSilence,
-            shape = SereneTokens.InnerShape,
-            onCheckedChange = { scope.launch { repository.setVoiceAutoStopOnSilence(it) } }
-        )
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    ExpressiveSwitchRow(
+                        title = s.voiceAutoPunctuationLabel(),
+                        checked = config.voiceAutoPunctuation,
+                        shape = expressiveShape(0, 3, SereneTokens.RadiusInner),
+                        onCheckedChange = { scope.launch { repository.setVoiceAutoPunctuation(it) } },
+                    )
+                    ExpressiveSwitchRow(
+                        title = s.voiceStreamingPreviewLabel(),
+                        checked = config.voiceStreamingPreview,
+                        shape = expressiveShape(1, 3, SereneTokens.RadiusInner),
+                        onCheckedChange = { scope.launch { repository.setVoiceStreamingPreview(it) } },
+                    )
+                    ExpressiveSwitchRow(
+                        title = s.voiceAutoStopLabel(),
+                        checked = config.voiceAutoStopOnSilence,
+                        shape = expressiveShape(2, 3, SereneTokens.RadiusInner),
+                        onCheckedChange = { scope.launch { repository.setVoiceAutoStopOnSilence(it) } },
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun VoiceModelsManagerBlock(
-    context: Context,
     activeModelId: String,
     installedModels: List<InstalledVoiceModel>,
     importProgress: Float?,
@@ -291,104 +335,210 @@ private fun VoiceModelsManagerBlock(
     onCopyDirectUrl: (String) -> Unit,
 ) {
     val s = LocalAppStrings.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(s.voiceModelsTitle(), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-
-        FilledTonalButton(
-            onClick = onImportClick,
-            modifier = Modifier.fillMaxWidth()
+    Surface(
+        shape = SereneTokens.InnerShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(s.voiceImportModelBtn())
-        }
-
-        if (importProgress != null) {
-            LinearProgressIndicator(
-                progress = { importProgress },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-
-        installedModels.forEach { model ->
-            val selected = activeModelId == model.id || (activeModelId.isBlank() && model == installedModels.firstOrNull())
-            Surface(
-                shape = SereneTokens.InnerShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSelectModel(model) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                Text(
+                    text = s.voiceModelsTitle(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f), CircleShape)
+                        .clickable(onClick = onImportClick)
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        LiquidGlassRadioButton(selected = selected, onClick = { onSelectModel(model) })
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(model.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${model.sizeBytes / (1024 * 1024)} mb", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    IconButton(onClick = { onDeleteModel(model) }) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = s.actionDelete)
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.UploadFile,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = s.voiceImportModelBtn(),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
                 }
             }
-        }
 
-        VoiceModelManager.catalog.forEach { spec ->
-            val isDownloading = downloadProgress?.first == spec.id
-            Surface(
-                shape = SereneTokens.InnerShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            "${spec.displayName} · ${spec.sizeMb} mb",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(spec.ramHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedButton(
-                            onClick = { onCopyDirectUrl(spec.directUrl) },
-                            modifier = Modifier.weight(1f)
+            if (importProgress != null) {
+                LinearProgressIndicator(
+                    progress = { importProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(CircleShape),
+                )
+            }
+
+            if (installedModels.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    installedModels.forEachIndexed { idx, model ->
+                        val selected = activeModelId == model.id || (activeModelId.isBlank() && idx == 0)
+                        Surface(
+                            shape = expressiveShape(idx, installedModels.size, SereneTokens.RadiusInner),
+                            color = if (selected) MaterialTheme.colorScheme.surfaceContainerHigh
+                            else MaterialTheme.colorScheme.surfaceContainer,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectModel(model) },
                         ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            AutoShrinkSingleLineText(s.voiceCopyLinkBtn())
-                        }
-                        if (!BuildConfig.IS_OFFLINE_BUILD) {
-                            if (isDownloading) {
-                                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                                    LiquidGlassRadioButton(selected = selected, onClick = { onSelectModel(model) })
+                                    Spacer(Modifier.width(10.dp))
+                                    Column {
+                                        Text(
+                                            text = model.displayName,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = "${model.sizeBytes / (1024 * 1024)} mb",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
-                            } else {
-                                FilledTonalButton(
-                                    onClick = { onDownloadModel(spec) },
-                                    modifier = Modifier.weight(1f)
+                                IconButton(
+                                    onClick = { onDeleteModel(model) },
+                                    modifier = Modifier.size(32.dp),
                                 ) {
-                                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    AutoShrinkSingleLineText(s.voiceDownloadBtn())
+                                    Icon(
+                                        imageVector = Icons.Rounded.DeleteOutline,
+                                        contentDescription = s.actionDelete,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
                                 }
                             }
                         }
                     }
-                    if (isDownloading && downloadProgress != null) {
-                        LinearProgressIndicator(progress = { downloadProgress.second }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+
+            val catalog = VoiceModelManager.catalog
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                catalog.forEachIndexed { idx, spec ->
+                    val isDownloading = downloadProgress?.first == spec.id
+                    Surface(
+                        shape = expressiveShape(idx, catalog.size, SereneTokens.RadiusInner),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        text = "${spec.displayName} · ${spec.sizeMb} mb",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = spec.ramHint,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                            .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), CircleShape)
+                                            .clickable { onCopyDirectUrl(spec.directUrl) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ContentCopy,
+                                            contentDescription = s.voiceCopyLinkBtn(),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(15.dp),
+                                        )
+                                    }
+                                    if (!BuildConfig.IS_OFFLINE_BUILD) {
+                                        if (isDownloading) {
+                                            Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                            }
+                                        } else {
+                                            Row(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                                                    .border(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), CircleShape)
+                                                    .clickable { onDownloadModel(spec) }
+                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Download,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(14.dp),
+                                                )
+                                                Text(
+                                                    text = s.voiceDownloadBtn(),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (isDownloading && downloadProgress != null) {
+                                LinearProgressIndicator(
+                                    progress = { downloadProgress.second },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(5.dp)
+                                        .clip(CircleShape),
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -99,6 +99,8 @@ internal fun CharKeyCap(
     val altGapPx = with(density) { 4.dp.toPx() }
     val altPadPx = with(density) { 6.dp.toPx() }
     val altMarginPx = with(density) { 4.dp.toPx() }
+    val altOffsetUpPx = with(density) { 62.dp.toPx() }
+    val altCancelMarginPx = with(density) { 44.dp.toPx() }
     val cornerRad = remember(radiusPx) { CornerRadius(radiusPx, radiusPx) }
     val hasAsymmetricCorners = bottomStartOverrideDp != null || bottomEndOverrideDp != null
     val asymmetricShape = remember(radius, bottomStartOverrideDp, bottomEndOverrideDp) {
@@ -324,22 +326,31 @@ internal fun CharKeyCap(
                                                 released = !change.isConsumed
                                                 break
                                             }
-                                            if (altsTriggered && latestAlts.size > 1) {
-                                                altsTouchRootX = keyRootOrigin.x + lastPos.x
+                                            if (altsTriggered && latestAlts.isNotEmpty()) {
+                                                val rootPos = keyRootOrigin + lastPos
+                                                altsTouchRootX = rootPos.x
                                                 val anchorCenterX = keyRootOrigin.x + keySizePx.width / 2f
-                                                val idx = computeAltPopupIndex(
-                                                    touchRootX = keyRootOrigin.x + lastPos.x,
-                                                    anchorCenterX = anchorCenterX,
-                                                    itemCount = latestAlts.size,
-                                                    cellPx = altCellPx,
-                                                    gapPx = altGapPx,
-                                                    padPx = altPadPx,
-                                                    containerWidthPx = latestContainerWidthPx,
-                                                    marginPx = altMarginPx
-                                                )
+                                                val keyTopY = keyRootOrigin.y
+                                                val keyBottomY = keyRootOrigin.y + keySizePx.height
+                                                val isCancelled = rootPos.y < (keyTopY - altOffsetUpPx - altCancelMarginPx) ||
+                                                    rootPos.y > (keyBottomY + altCancelMarginPx)
+                                                val idx = if (isCancelled) {
+                                                    -1
+                                                } else {
+                                                    computeAltPopupIndex(
+                                                        touchRootX = rootPos.x,
+                                                        anchorCenterX = anchorCenterX,
+                                                        itemCount = latestAlts.size,
+                                                        cellPx = altCellPx,
+                                                        gapPx = altGapPx,
+                                                        padPx = altPadPx,
+                                                        containerWidthPx = latestContainerWidthPx,
+                                                        marginPx = altMarginPx
+                                                    )
+                                                }
                                                 if (idx != altsSelectedIdx) {
                                                     altsSelectedIdx = idx
-                                                    latestOnHaptic()
+                                                    if (idx >= 0) latestOnHaptic()
                                                 }
                                             }
                                         }

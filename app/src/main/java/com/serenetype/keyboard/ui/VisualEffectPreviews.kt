@@ -45,9 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.data.EmojiFontManager
 import com.serenetype.keyboard.data.KeyboardConfig
-import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.SnowLayerMode
-import com.serenetype.keyboard.data.livePreviewLabel
 import com.serenetype.keyboard.ime.KeyboardSnowfallCanvas
 import com.serenetype.keyboard.ime.KeyboardTapEffectCanvas
 import com.serenetype.keyboard.ime.SnowfallPlane
@@ -68,7 +66,6 @@ internal fun GlideTrailLivePreview(
     palette: KeyboardPalette,
     modifier: Modifier = Modifier,
 ) {
-    val s = LocalAppStrings.current
     val density = LocalDensity.current.density
     val emojiFontFamily by EmojiFontManager.fontFamilyFlow.collectAsState()
     val trailController = rememberGlideTrailController(
@@ -211,15 +208,6 @@ internal fun GlideTrailLivePreview(
                 }
             }
         }
-
-        Text(
-            text = s.livePreviewLabel(),
-            color = palette.secondaryText.copy(alpha = 0.65f),
-            fontSize = 10.sp,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        )
     }
 }
 
@@ -229,7 +217,6 @@ internal fun KeyTapEffectLivePreview(
     palette: KeyboardPalette,
     modifier: Modifier = Modifier,
 ) {
-    val s = LocalAppStrings.current
     val previewConfig = remember(config) {
         if (config.keyTapEffectEnabled) config else config.copy(keyTapEffectEnabled = true)
     }
@@ -331,15 +318,6 @@ internal fun KeyTapEffectLivePreview(
             isBackdropLayer = false,
             modifier = Modifier.matchParentSize(),
         )
-
-        Text(
-            text = s.livePreviewLabel(),
-            color = palette.secondaryText.copy(alpha = 0.65f),
-            fontSize = 10.sp,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        )
     }
 }
 
@@ -349,7 +327,6 @@ internal fun AmbientParticleLivePreview(
     palette: KeyboardPalette,
     modifier: Modifier = Modifier,
 ) {
-    val s = LocalAppStrings.current
     val snowState = rememberKeyboardSnowfallState(
         enabled = config.snowfallEnabled,
         layerMode = config.snowfallLayer,
@@ -418,13 +395,5 @@ internal fun AmbientParticleLivePreview(
                 modifier = Modifier.matchParentSize(),
             )
         }
-        Text(
-            text = s.livePreviewLabel(),
-            color = palette.secondaryText.copy(alpha = 0.65f),
-            fontSize = 10.sp,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        )
     }
 }

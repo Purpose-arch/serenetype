@@ -242,7 +242,7 @@ internal fun QuickSymbolOverlay(
 
                         scale(scaleX = scaleX, scaleY = scaleY, pivot = pillCenter) {
                             drawRoundRect(
-                                color = palette.accent.copy(alpha = palette.accent.alpha * pillAlpha),
+                                color = palette.accent.copy(alpha = 0.24f * pillAlpha),
                                 topLeft = Offset(left, top),
                                 size = Size(cellPx, cellPx),
                                 cornerRadius = cr
@@ -288,7 +288,7 @@ internal fun QuickSymbolOverlay(
                                 }
                                 Text(
                                     text = qSym,
-                                    color = if (isSel) palette.accentText else palette.keyText,
+                                    color = if (isSel) palette.keyText else palette.keyText.copy(alpha = 0.86f),
                                     fontSize = qFontSp.sp,
                                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
                                     fontFamily = fontFamily,

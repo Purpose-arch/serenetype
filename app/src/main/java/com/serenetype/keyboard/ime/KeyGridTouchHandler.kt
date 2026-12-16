@@ -171,20 +171,28 @@ internal fun Modifier.unifiedGridPointerInput(
                     if (ptr.altsTriggered) {
                         state.gridAltsTouchRootX = rootPos.x
                         val alts = KeyboardLayouts.altChars[ptr.keyId.lowercase()].orEmpty()
-                        if (alts.size > 1) {
-                            val idx = computeAltPopupIndex(
-                                touchRootX = rootPos.x,
-                                anchorCenterX = ptr.rect.center.x,
-                                itemCount = alts.size,
-                                cellPx = altCellPx,
-                                gapPx = altGapPx,
-                                padPx = altPadPx,
-                                containerWidthPx = rootWidthPx,
-                                marginPx = altMarginPx
-                            )
+                        if (alts.isNotEmpty()) {
+                            val popupTopY = ptr.rect.top - altCellPx * 1.55f
+                            val cancelMarginPx = altCellPx * 1.10f
+                            val isCancelled = rootPos.y < (popupTopY - cancelMarginPx) ||
+                                rootPos.y > (ptr.rect.bottom + cancelMarginPx)
+                            val idx = if (isCancelled) {
+                                -1
+                            } else {
+                                computeAltPopupIndex(
+                                    touchRootX = rootPos.x,
+                                    anchorCenterX = ptr.rect.center.x,
+                                    itemCount = alts.size,
+                                    cellPx = altCellPx,
+                                    gapPx = altGapPx,
+                                    padPx = altPadPx,
+                                    containerWidthPx = rootWidthPx,
+                                    marginPx = altMarginPx
+                                )
+                            }
                             if (idx != state.gridAltsSelectedIdx) {
                                 state.gridAltsSelectedIdx = idx
-                                latestOnHaptic()
+                                if (idx >= 0) latestOnHaptic()
                             }
                         }
                         continue
