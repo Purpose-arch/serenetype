@@ -291,7 +291,7 @@ fun KeyboardUI(
     )
     val cardRimBrush = rememberKeyboardCardRimBrush(config.cardBorderMode, livePalette, config.cardBorderAnimated && isImeVisible)
     val tapEffectController = rememberKeyTapEffectController(config)
-    val renderQualityPolicy = rememberRenderQualityPolicy(config.renderQualityMode)
+    val renderQualityPolicy = rememberRenderQualityPolicy(config.renderQualityMode, sessionKey = inputSessionId)
     CompositionLocalProvider(
         LocalAppStrings provides appStrings,
         LocalKeyTapEffectController provides tapEffectController,

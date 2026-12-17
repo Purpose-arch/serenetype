@@ -147,10 +147,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     val enableNativeWhisperProp = project.findProperty("enableNativeWhisper")?.toString()?.toBooleanStrictOrNull()
     val localProps = Properties().apply {
         val lp = rootProject.file("local.properties")
@@ -236,6 +232,12 @@ androidComponents {
             "**/baseline.prof",
             "**/baseline.profm",
         )
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
