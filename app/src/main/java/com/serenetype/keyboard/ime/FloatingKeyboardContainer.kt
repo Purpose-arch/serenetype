@@ -310,21 +310,23 @@ internal fun FloatingKeyboardContainer(
         }
     ) {
         if (config.cardBackdropType != BottomBackdropType.NONE) {
-            val tapActiveOnBackdrop = config.keyTapEffectEnabled &&
+            val activeBackdropTap = if (
+                config.keyTapEffectEnabled &&
                 config.animPreset != AnimationPreset.OFF &&
                 (config.keyTapEffectStyle == KeyTapEffectStyle.LIQUID || config.keyTapEffectOnBackdrop) &&
                 tapEffectController != null &&
                 tapEffectController.backdropImpulse > 0.005f
-            val glassTouchPos = if (tapActiveOnBackdrop && tapEffectController != null) {
+            ) tapEffectController else null
+            val glassTouchPos = if (activeBackdropTap != null) {
                 Offset(
-                    tapEffectController.lastTapRootX - cardRootOrigin.x,
-                    tapEffectController.lastTapRootY - cardRootOrigin.y,
+                    activeBackdropTap.lastTapRootX - cardRootOrigin.x,
+                    activeBackdropTap.lastTapRootY - cardRootOrigin.y,
                 )
             } else {
                 Offset(-1f, -1f)
             }
-            val glassTouchStrength = if (tapActiveOnBackdrop && tapEffectController != null) {
-                (tapEffectController.backdropImpulse * config.keyTapEffectIntensity).coerceIn(0f, 1f)
+            val glassTouchStrength = if (activeBackdropTap != null) {
+                (activeBackdropTap.backdropImpulse * config.keyTapEffectIntensity).coerceIn(0f, 1f)
             } else {
                 0f
             }

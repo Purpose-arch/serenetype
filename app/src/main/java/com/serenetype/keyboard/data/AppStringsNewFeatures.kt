@@ -76,9 +76,9 @@ internal fun AppStrings.clipKindLabel(kind: String): String = when (kind) {
 }
 
 internal fun AppStrings.clipEditTitle(): String = pick(
-    "edit before paste",
-    "правка перед вставкой",
-    "редагування перед вставкою"
+    "edit",
+    "правка",
+    "правка"
 )
 
 internal fun AppStrings.clipEditPasteBtn(): String = pick(

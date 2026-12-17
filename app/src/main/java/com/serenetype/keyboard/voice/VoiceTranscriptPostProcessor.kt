@@ -17,10 +17,11 @@ object VoiceTranscriptPostProcessor {
     )
 
     private val TOKEN_REGEX = Regex("([^\\p{L}\\p{N}'’-]*?)([\\p{L}\\p{N}]+(?:['’-][\\p{L}\\p{N}]+)*)([^\\p{L}\\p{N}'’-]*)(\\s*)")
+    private val WORD_REGEX = Regex("[\\p{L}\\p{N}'’-]+")
 
     fun extractPriorWords(textBeforeCursor: CharSequence?, maxWords: Int = 6): List<String> {
         if (textBeforeCursor.isNullOrBlank() || maxWords <= 0) return emptyList()
-        val words = Regex("[\\p{L}\\p{N}'’-]+")
+        val words = WORD_REGEX
             .findAll(textBeforeCursor)
             .map { it.value.trim('\'', '’', '-') }
             .filter { it.isNotEmpty() }

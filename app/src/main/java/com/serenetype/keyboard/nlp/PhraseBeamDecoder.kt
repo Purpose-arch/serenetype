@@ -110,7 +110,8 @@ object PhraseBeamDecoder {
         val out = LinkedHashMap<String, Int>(limit + 1)
         for ((w, sc) in candidates) {
             val lw = w.lowercase()
-            if (lw !in out || sc > out[lw]!!) {
+            val existing = out[lw]
+            if (existing == null || sc > existing) {
                 out[lw] = sc
             }
             if (out.size >= limit && anchorLower in out) break

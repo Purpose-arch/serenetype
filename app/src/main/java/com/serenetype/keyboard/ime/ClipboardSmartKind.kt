@@ -1,40 +1,59 @@
 package com.serenetype.keyboard.ime
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.clipEditCancelBtn
 import com.serenetype.keyboard.data.clipEditPasteBtn
 import com.serenetype.keyboard.data.clipEditTitle
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.SereneMotion
 
 enum class ClipKind {
     URL,
@@ -127,20 +146,22 @@ internal fun BoxScope.ClipboardSwipeRevealBackground(
                     scaleY = contentScale
                 },
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.DeleteOutline,
                     contentDescription = s.actionDelete,
-                    tint = Color.White.copy(alpha = 0.92f),
-                    modifier = Modifier.size(17.dp),
+                    tint = Color.White.copy(alpha = 0.94f),
+                    modifier = Modifier.size(16.dp),
                 )
                 Text(
                     text = s.actionDelete,
-                    color = Color.White.copy(alpha = 0.92f),
+                    color = Color.White.copy(alpha = 0.94f),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -148,39 +169,40 @@ internal fun BoxScope.ClipboardSwipeRevealBackground(
         val prog = (-offsetX / editThresholdPx).coerceIn(0f, 1f)
         val editBrush = Brush.verticalGradient(
             listOf(
-                palette.accent.copy(alpha = 0.56f + 0.28f * prog),
-                palette.accent.copy(alpha = 0.44f + 0.34f * prog),
+                palette.accent.copy(alpha = 0.62f + 0.28f * prog),
+                palette.accent.copy(alpha = 0.50f + 0.34f * prog),
             ),
         )
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .background(editBrush)
-                .border(0.6.dp, Color.White.copy(alpha = 0.18f), cardShape)
+                .border(0.6.dp, Color.White.copy(alpha = 0.20f), cardShape)
                 .padding(horizontal = 14.dp),
             contentAlignment = Alignment.CenterEnd,
         ) {
             Row(
                 modifier = Modifier.graphicsLayer {
-                    alpha = ((prog - 0.12f) / 0.88f).coerceIn(0f, 1f)
+                    alpha = ((prog - 0.10f) / 0.90f).coerceIn(0f, 1f)
                     scaleX = contentScale
                     scaleY = contentScale
                 },
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = s.clipEditTitle(),
-                    color = Color.White.copy(alpha = 0.94f),
+                    color = Color.White.copy(alpha = 0.96f),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
+                    softWrap = false,
                 )
                 Icon(
                     imageVector = Icons.Rounded.Edit,
                     contentDescription = s.clipEditTitle(),
-                    tint = Color.White.copy(alpha = 0.94f),
-                    modifier = Modifier.size(16.dp),
+                    tint = Color.White.copy(alpha = 0.96f),
+                    modifier = Modifier.size(15.dp),
                 )
             }
         }
@@ -188,80 +210,204 @@ internal fun BoxScope.ClipboardSwipeRevealBackground(
 }
 
 @Composable
-internal fun ClipboardEditBeforePasteCard(
-    config: KeyboardConfig,
+internal fun ClipboardEditBarStrip(
+    text: String,
     palette: KeyboardPalette,
-    cardShape: RoundedCornerShape,
     showBorder: Boolean,
-    editDraft: String,
-    onEditDraftChange: (String) -> Unit,
     onCancel: () -> Unit,
     onPaste: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val s = LocalAppStrings.current
+    val outerShape = remember { RoundedCornerShape(18.dp) }
+    val fieldShape = remember { RoundedCornerShape(12.dp) }
+    val scrollState = rememberScrollState()
+    LaunchedEffect(text) {
+        scrollState.animateScrollTo(scrollState.maxValue)
+    }
+
+    val cursorTransition = rememberInfiniteTransition(label = "ClipEditCursor")
+    val cursorAlpha by cursorTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(520, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "ClipEditCursorAlpha",
+    )
+
     Column(
         modifier = modifier
+            .fillMaxWidth()
             .sereneGlassSurface(
-                shape = cardShape,
-                backgroundColor = palette.keyBackground,
+                shape = outerShape,
+                backgroundColor = palette.funcKeyBackground,
                 palette = palette,
                 showBorder = showBorder,
             )
-            .padding(12.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = s.clipEditTitle(),
-            color = palette.secondaryText,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        BasicTextField(
-            value = editDraft,
-            onValueChange = onEditDraftChange,
-            textStyle = TextStyle(color = palette.keyText, fontSize = 14.sp),
-            cursorBrush = SolidColor(palette.accent),
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .padding(vertical = 8.dp),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                .padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FuncKeyCap(
-                modifier = Modifier.width(84.dp),
-                height = 32.dp,
-                radius = 16.dp,
-                config = config,
-                palette = palette,
-                onClick = onCancel,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(palette.accent.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(11.dp),
+                    )
+                }
+                Text(
+                    text = s.clipEditTitle(),
+                    color = palette.keyText.copy(alpha = 0.90f),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+            Text(
+                text = "${text.length}",
+                color = palette.secondaryText,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 38.dp, max = 66.dp)
+                .clip(fieldShape)
+                .background(palette.keyBackground.copy(alpha = 0.86f))
+                .border(0.7.dp, palette.divider.copy(alpha = 0.75f), fieldShape)
+                .verticalScroll(scrollState)
+                .padding(horizontal = 11.dp, vertical = 8.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
+                    text = text,
+                    color = palette.keyText,
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Normal,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Box(
+                    modifier = Modifier
+                        .padding(start = 1.dp, bottom = 1.dp)
+                        .width(1.8.dp)
+                        .height(15.dp)
+                        .graphicsLayer { alpha = cursorAlpha }
+                        .clip(CircleShape)
+                        .background(palette.accent),
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val cancelInteraction = remember { MutableInteractionSource() }
+            val cancelPressed by cancelInteraction.collectIsPressedAsState()
+            val cancelScale by animateFloatAsState(
+                targetValue = if (cancelPressed) 0.96f else 1f,
+                animationSpec = SereneMotion.PressSpring,
+                label = "ClipEditCancelScale",
+            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .graphicsLayer { scaleX = cancelScale; scaleY = cancelScale }
+                    .sereneGlassSurface(
+                        shape = CircleShape,
+                        backgroundColor = palette.keyBackground,
+                        palette = palette,
+                        showBorder = showBorder,
+                        isPressed = cancelPressed,
+                    )
+                    .clickable(interactionSource = cancelInteraction, indication = null, onClick = onCancel),
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = null,
+                    tint = palette.secondaryText,
+                    modifier = Modifier.size(15.dp),
+                )
+                Text(
                     text = s.clipEditCancelBtn(),
-                    color = palette.secondaryText,
-                    fontSize = 12.sp,
+                    color = palette.keyText.copy(alpha = 0.88f),
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                 )
             }
-            FuncKeyCap(
-                modifier = Modifier.width(96.dp),
-                height = 32.dp,
-                radius = 16.dp,
-                config = config,
-                palette = palette,
-                onClick = {
-                    if (editDraft.isNotEmpty()) onPaste(editDraft)
-                },
+
+            val canPaste = text.isNotEmpty()
+            val pasteInteraction = remember { MutableInteractionSource() }
+            val pastePressed by pasteInteraction.collectIsPressedAsState()
+            val pasteScale by animateFloatAsState(
+                targetValue = if (pastePressed && canPaste) 0.96f else 1f,
+                animationSpec = SereneMotion.PressSpring,
+                label = "ClipEditPasteScale",
+            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .graphicsLayer {
+                        scaleX = pasteScale
+                        scaleY = pasteScale
+                        alpha = if (canPaste) 1f else 0.42f
+                    }
+                    .clip(CircleShape)
+                    .background(palette.accent)
+                    .border(0.7.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                    .clickable(
+                        interactionSource = pasteInteraction,
+                        indication = null,
+                        enabled = canPaste,
+                        onClick = { onPaste(text) },
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = palette.accentText,
+                    modifier = Modifier.size(15.dp),
+                )
                 Text(
                     text = s.clipEditPasteBtn(),
-                    color = palette.topActionHighlight,
-                    fontSize = 12.sp,
+                    color = palette.accentText,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                 )

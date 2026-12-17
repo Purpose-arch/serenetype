@@ -295,7 +295,7 @@ internal fun KeyboardTapEffectCanvas(
 
     Canvas(
         modifier = modifier.graphicsLayer {
-            compositingStrategy = if (controller.hasActivePulses) {
+            compositingStrategy = if (controller.hasActivePulses && isDarkSurface) {
                 CompositingStrategy.Offscreen
             } else {
                 CompositingStrategy.Auto

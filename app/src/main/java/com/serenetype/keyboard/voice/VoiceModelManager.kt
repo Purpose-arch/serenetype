@@ -37,6 +37,7 @@ object VoiceModelManager {
 
     private const val MODELS_DIR = "voice_models"
     private const val MIN_MODEL_BYTES = 1_000_000L
+    private val UNSAFE_FILENAME_REGEX = Regex("[^a-zA-Z0-9._-]")
 
     private val GGML_MAGIC_PREFIXES = setOf(
         0x67676d6c, // "ggml" BE
@@ -150,7 +151,7 @@ object VoiceModelManager {
                 }
             }
             val safeName = displayName
-                .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                .replace(UNSAFE_FILENAME_REGEX, "_")
                 .let { if (it.endsWith(".bin", ignoreCase = true)) it else "$it.bin" }
 
             resolver.openInputStream(uri)?.use { headerCheck ->

@@ -68,6 +68,7 @@ internal fun EmojiFrostedCategoryBar(
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val count = icons.size.coerceAtLeast(1)
+    val maxIdxF = (count - 1).toFloat()
     val latestOnSelect by rememberUpdatedState(onSelect)
     val latestOnPreviewChange by rememberUpdatedState(onPreviewChange)
     var trackWidthPx by remember { mutableIntStateOf(0) }
@@ -82,7 +83,7 @@ internal fun EmojiFrostedCategoryBar(
     val pillWidthPx = segW.coerceAtLeast(innerH).coerceAtMost(innerW)
 
     fun fractionAtLocalX(localX: Float, curSegW: Float): Float {
-        return ((localX - curSegW * 0.5f) / curSegW).coerceIn(0f, (count - 1).toFloat())
+        return ((localX - curSegW * 0.5f) / curSegW).coerceIn(0f, maxIdxF)
     }
 
     fun indexAtLocalX(localX: Float, curSegW: Float): Int {
@@ -90,15 +91,17 @@ internal fun EmojiFrostedCategoryBar(
     }
 
     val catBackdropState = rememberLiquidGlassBackdropState()
-    val catAnim = remember { Animatable(pagerFraction) }
+    val catAnim = remember { Animatable(pagerFraction.coerceIn(0f, maxIdxF)) }
     var dragVelX by remember { mutableFloatStateOf(0f) }
-    val targetFraction = if (suppressPagerSync) selectedIndex.toFloat() else pagerFraction
+    val targetFraction = (if (suppressPagerSync) selectedIndex.toFloat() else pagerFraction).coerceIn(0f, maxIdxF)
+
     LaunchedEffect(isDragging, dragFraction, targetFraction, isPagerScrolling, suppressPagerSync, animEnabled) {
         when {
             isDragging -> {
                 val prev = catAnim.value
-                catAnim.snapTo(dragFraction)
-                dragVelX = (dragVelX * 0.5f + ((dragFraction - prev) * 14f).coerceIn(-1.5f, 1.5f) * 0.5f)
+                catAnim.snapTo(dragFraction.coerceIn(0f, maxIdxF))
+                val delta = dragFraction - prev
+                dragVelX = (dragVelX * 0.5f + (delta * 14f).coerceIn(-1.5f, 1.5f) * 0.5f)
             }
             !animEnabled -> {
                 dragVelX = 0f
@@ -106,27 +109,34 @@ internal fun EmojiFrostedCategoryBar(
             }
             isPagerScrolling && !suppressPagerSync -> {
                 val prev = catAnim.value
-                catAnim.snapTo(pagerFraction)
-                dragVelX = (dragVelX * 0.5f + ((pagerFraction - prev) * 14f).coerceIn(-1.5f, 1.5f) * 0.5f)
+                catAnim.snapTo(pagerFraction.coerceIn(0f, maxIdxF))
+                val delta = pagerFraction - prev
+                dragVelX = (dragVelX * 0.5f + (delta * 14f).coerceIn(-1.5f, 1.5f) * 0.5f)
             }
             else -> {
                 dragVelX = 0f
+                // Critically damped spring prevents edge overshoot/bounce at first & last category.
                 catAnim.animateTo(
                     targetValue = targetFraction,
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 460f),
+                    animationSpec = spring(dampingRatio = 1.0f, stiffness = 520f),
                 )
             }
         }
     }
-    val animIdx = catAnim.value.coerceIn(0f, (count - 1).toFloat())
+
+    val animIdx = catAnim.value.coerceIn(0f, maxIdxF)
     val pillTranslationX = (animIdx * segW + segW * 0.5f - pillWidthPx * 0.5f)
         .coerceIn(0f, (innerW - pillWidthPx).coerceAtLeast(0f))
-    val catVelocity = if (isDragging || isPagerScrolling) dragVelX else (catAnim.velocity / 9f).coerceIn(-1.5f, 1.5f)
-    val catStretch = (abs(catVelocity) * 0.11f).coerceIn(0f, 0.18f)
-    val isMoving = isDragging || isPagerScrolling
+    // Taper stretch smoothly to zero at both track ends so the glass pill never pushes past the capsule rim.
+    val edgeDist = minOf(animIdx, maxIdxF - animIdx).coerceAtLeast(0f)
+    val edgeFactor = (edgeDist / 0.65f).coerceIn(0f, 1f)
+    val rawVelocity = if (isDragging || isPagerScrolling) dragVelX else (catAnim.velocity / 9f).coerceIn(-1.5f, 1.5f)
+    val catVelocity = rawVelocity * edgeFactor
+    val catStretch = (abs(catVelocity) * 0.09f).coerceIn(0f, 0.14f)
+    val isMoving = isDragging || (isPagerScrolling && !suppressPagerSync)
     val pillScale by animateFloatAsState(
-        targetValue = if (isMoving) 1.10f else 1f,
-        animationSpec = if (animEnabled) spring(dampingRatio = 0.62f, stiffness = 340f) else tween(0),
+        targetValue = if (isMoving) 1.04f + 0.04f * edgeFactor else 1f,
+        animationSpec = if (animEnabled) spring(dampingRatio = 0.88f, stiffness = 420f) else tween(0),
         label = "EmojiCatScale",
     )
     val isDark = palette.trayBackground.red * 0.299f + palette.trayBackground.green * 0.587f + palette.trayBackground.blue * 0.114f < 0.45f
@@ -159,6 +169,7 @@ internal fun EmojiFrostedCategoryBar(
                     val downX = down.position.x
                     val touchSlop = viewConfiguration.touchSlop * 0.5f
                     var startedDrag = false
+                    var selectedOnRelease = false
                     var lastHapticIdx = indexAtLocalX((downX - padPx).coerceIn(0f, curInner), curSegW)
 
                     try {
@@ -167,7 +178,10 @@ internal fun EmojiFrostedCategoryBar(
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) {
                                 val chosen = indexAtLocalX((change.position.x - padPx).coerceIn(0f, curInner), curSegW)
+                                selectedOnRelease = true
+                                isDragging = false
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                // Keep preview pinned to chosen index; EmojiPickerPanel clears it when pager settles.
                                 latestOnSelect(chosen)
                                 break
                             }
@@ -193,7 +207,10 @@ internal fun EmojiFrostedCategoryBar(
                         }
                     } finally {
                         isDragging = false
-                        if (startedDrag) latestOnPreviewChange(null)
+                        // Only clear preview on cancel; on normal release keep chosen index pinned until pager finishes.
+                        if (startedDrag && !selectedOnRelease) {
+                            latestOnPreviewChange(null)
+                        }
                     }
                 }
             }
@@ -201,7 +218,7 @@ internal fun EmojiFrostedCategoryBar(
     ) {
         val activeIdx = when {
             isDragging -> dragFraction.roundToInt().coerceIn(0, count - 1)
-            isPagerScrolling -> pagerFraction.roundToInt().coerceIn(0, count - 1)
+            isPagerScrolling && !suppressPagerSync -> pagerFraction.roundToInt().coerceIn(0, count - 1)
             else -> selectedIndex
         }
         Row(
@@ -235,12 +252,12 @@ internal fun EmojiFrostedCategoryBar(
             val pillW = with(density) { pillWidthPx.toDp() }
             val lensTint = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.26f)
             val refractionAmount by animateDpAsState(
-                targetValue = if (isMoving) 26.dp else 16.dp,
+                targetValue = if (isMoving) 24.dp else 16.dp,
                 animationSpec = tween(150),
                 label = "EmojiCatRefraction",
             )
             val domeZoom by animateFloatAsState(
-                targetValue = if (isMoving) 0.12f else 0.065f,
+                targetValue = if (isMoving) 0.10f else 0.065f,
                 animationSpec = tween(150),
                 label = "EmojiCatDomeZoom",
             )
@@ -251,7 +268,7 @@ internal fun EmojiFrostedCategoryBar(
                     .graphicsLayer {
                         translationX = pillTranslationX
                         scaleX = pillScale * (1f + catStretch)
-                        scaleY = pillScale * (1f - catStretch * 0.45f)
+                        scaleY = pillScale * (1f - catStretch * 0.40f)
                     }
                     .shadow(
                         elevation = if (isMoving) 5.dp else 2.dp,

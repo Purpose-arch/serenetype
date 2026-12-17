@@ -39,6 +39,8 @@ internal fun KeyboardMainCardBody(
     emojiSearchQuery: String,
     isClipboardSearchActive: Boolean,
     clipboardSearchQuery: String,
+    isClipboardEditActive: Boolean = false,
+    clipboardEditText: String = "",
     shiftState: Int,
     config: KeyboardConfig,
     effectiveConfig: KeyboardConfig,
@@ -76,6 +78,7 @@ internal fun KeyboardMainCardBody(
     onKeyGeometryUpdate: (Map<Char, Pair<Float, Float>>, Float) -> Unit,
     onSetEmojiSearch: (Boolean, String) -> Unit,
     onSetClipboardSearch: (Boolean, String) -> Unit,
+    onSetClipboardEdit: (Boolean, String) -> Unit = { _, _ -> },
     onShowQuickSymOverlayChange: (Boolean) -> Unit,
     onQuickSymSelectedIdxChange: (Int) -> Unit,
     onQuickSymAnchorXChange: (Float) -> Unit,
@@ -194,6 +197,8 @@ internal fun KeyboardMainCardBody(
                     emojiSearchQuery = emojiSearchQuery,
                     isClipboardSearchActive = isClipboardSearchActive,
                     clipboardSearchQuery = clipboardSearchQuery,
+                    isClipboardEditActive = isClipboardEditActive,
+                    clipboardEditText = clipboardEditText,
                     clipboardHistory = clipboardHistory,
                     pinnedClips = pinnedClips,
                     oneTimeSensitiveClip = oneTimeSensitiveClip,
@@ -223,6 +228,14 @@ internal fun KeyboardMainCardBody(
                     },
                     onCloseClipboardSearch = {
                         onSetClipboardSearch(false, "")
+                        onSwitchLayer(KeyboardLayer.CLIPBOARD)
+                    },
+                    onPasteEditedClip = { edited ->
+                        onPasteClip(edited)
+                        onSetClipboardEdit(false, "")
+                    },
+                    onCancelClipboardEdit = {
+                        onSetClipboardEdit(false, "")
                         onSwitchLayer(KeyboardLayer.CLIPBOARD)
                     },
                     onCandidateClick = onCandidateClick,
@@ -272,6 +285,8 @@ internal fun KeyboardMainCardBody(
                         emojiSearchQuery = emojiSearchQuery,
                         isClipboardSearchActive = isClipboardSearchActive,
                         clipboardSearchQuery = clipboardSearchQuery,
+                        isClipboardEditActive = isClipboardEditActive,
+                        clipboardEditText = clipboardEditText,
                         shiftState = shiftState,
                         config = effectiveConfig,
                         palette = livePalette,
@@ -306,10 +321,21 @@ internal fun KeyboardMainCardBody(
                         onClipboardSearchQueryChange = { q -> onSetClipboardSearch(isClipboardSearchActive, q) },
                         onOpenClipboardSearch = {
                             onSetEmojiSearch(false, "")
+                            onSetClipboardEdit(false, "")
                             onSetClipboardSearch(true, "")
                         },
                         onCloseClipboardSearch = {
                             onSetClipboardSearch(false, "")
+                            onSwitchLayer(KeyboardLayer.CLIPBOARD)
+                        },
+                        onClipboardEditTextChange = { t -> onSetClipboardEdit(isClipboardEditActive, t) },
+                        onOpenClipboardEdit = { text ->
+                            onSetEmojiSearch(false, "")
+                            onSetClipboardSearch(false, "")
+                            onSetClipboardEdit(true, text)
+                        },
+                        onCloseClipboardEdit = {
+                            onSetClipboardEdit(false, "")
                             onSwitchLayer(KeyboardLayer.CLIPBOARD)
                         },
                         onShowQuickSymOverlayChange = onShowQuickSymOverlayChange,

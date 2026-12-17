@@ -161,6 +161,8 @@ fun KeyboardUI(
     var emojiSearchQuery by remember { mutableStateOf("") }
     var isClipboardSearchActive by remember { mutableStateOf(false) }
     var clipboardSearchQuery by remember { mutableStateOf("") }
+    var isClipboardEditActive by remember { mutableStateOf(false) }
+    var clipboardEditText by remember { mutableStateOf("") }
     val switchLayer: (KeyboardLayer) -> Unit = remember {
         { next ->
             if (next != layer) {
@@ -230,6 +232,8 @@ fun KeyboardUI(
         emojiSearchQuery = ""
         isClipboardSearchActive = false
         clipboardSearchQuery = ""
+        isClipboardEditActive = false
+        clipboardEditText = ""
         previewController.clear()
     }
     var isFloatingDraggingLocal by remember { mutableStateOf(false) }
@@ -368,6 +372,8 @@ fun KeyboardUI(
                         emojiSearchQuery = emojiSearchQuery,
                         isClipboardSearchActive = isClipboardSearchActive,
                         clipboardSearchQuery = clipboardSearchQuery,
+                        isClipboardEditActive = isClipboardEditActive,
+                        clipboardEditText = clipboardEditText,
                         shiftState = shiftState,
                         config = config,
                         effectiveConfig = effectiveConfig,
@@ -405,6 +411,7 @@ fun KeyboardUI(
                         onKeyGeometryUpdate = onKeyGeometryUpdate,
                         onSetEmojiSearch = { a, q -> isEmojiSearchActive = a; emojiSearchQuery = q },
                         onSetClipboardSearch = { a, q -> isClipboardSearchActive = a; clipboardSearchQuery = q },
+                        onSetClipboardEdit = { a, t -> isClipboardEditActive = a; clipboardEditText = t },
                         onShowQuickSymOverlayChange = { showQuickSymOverlay = it },
                         onQuickSymSelectedIdxChange = { quickSymSelectedIdx = it },
                         onQuickSymAnchorXChange = { quickSymAnchorX = it },

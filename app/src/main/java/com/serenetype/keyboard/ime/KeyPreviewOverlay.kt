@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -25,12 +26,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerId
@@ -42,7 +41,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenetype.keyboard.theme.KeyboardPalette
-import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -56,52 +54,115 @@ internal data class KeyPreviewState(
     val label: String,
     val centerX: Float,
     val topY: Float,
-    val shownAtMs: Long
+    val shownAtMs: Long,
+    val id: Long = 0L,
 )
 
 @Stable
 internal class KeyPreviewController(private val scope: CoroutineScope) {
-    var active by mutableStateOf<KeyPreviewState?>(null)
+    val maxSlots = 6
+    val slots = mutableStateListOf<KeyPreviewState?>(*arrayOfNulls(maxSlots))
+    private val hideJobs = arrayOfNulls<Job>(maxSlots)
+    private var nextId = 1L
+    private var nextSlot = 0
+
+    var active: KeyPreviewState? by mutableStateOf(null)
         private set
-    private var hideJob: Job? = null
 
     fun show(pointerId: PointerId, label: String, centerX: Float, topY: Float) {
-        hideJob?.cancel()
-        hideJob = null
-        active = KeyPreviewState(
+        val now = SystemClock.uptimeMillis()
+        // If this pointer already owns an active preview on a DIFFERENT key, smoothly release the old slot
+        // instead of flying the letter across the keyboard.
+        for (i in 0 until maxSlots) {
+            val existing = slots[i] ?: continue
+            if (existing.pointerId == pointerId) {
+                val sameKey = existing.label == label &&
+                    kotlin.math.abs(existing.centerX - centerX) < 12f &&
+                    kotlin.math.abs(existing.topY - topY) < 12f
+                if (sameKey) {
+                    hideJobs[i]?.cancel()
+                    hideJobs[i] = null
+                    val refreshed = existing.copy(centerX = centerX, topY = topY, shownAtMs = now)
+                    slots[i] = refreshed
+                    active = refreshed
+                    return
+                } else {
+                    hideSlotImmediate(i)
+                }
+            }
+        }
+
+        val slotIdx = pickSlotIndex()
+        hideJobs[slotIdx]?.cancel()
+        hideJobs[slotIdx] = null
+        val state = KeyPreviewState(
             pointerId = pointerId,
             label = label,
             centerX = centerX,
             topY = topY,
-            shownAtMs = SystemClock.uptimeMillis()
+            shownAtMs = now,
+            id = nextId++,
         )
+        slots[slotIdx] = state
+        active = state
+    }
+
+    private fun pickSlotIndex(): Int {
+        for (i in 0 until maxSlots) {
+            if (slots[i] == null) return i
+        }
+        val chosen = nextSlot
+        nextSlot = (nextSlot + 1) % maxSlots
+        return chosen
     }
 
     fun hide(pointerId: PointerId) {
-        val cur = active ?: return
-        if (cur.pointerId != pointerId) return
-        val elapsed = SystemClock.uptimeMillis() - cur.shownAtMs
-        val lingerMs = (95L - elapsed).coerceAtLeast(30L)
-        hideJob?.cancel()
-        hideJob = scope.launch {
-            delay(lingerMs)
-            if (active?.pointerId == pointerId) {
-                active = null
+        val now = SystemClock.uptimeMillis()
+        for (i in 0 until maxSlots) {
+            val cur = slots[i] ?: continue
+            if (cur.pointerId == pointerId) {
+                val elapsed = now - cur.shownAtMs
+                val lingerMs = (75L - elapsed).coerceAtLeast(24L)
+                val targetId = cur.id
+                hideJobs[i]?.cancel()
+                hideJobs[i] = scope.launch {
+                    delay(lingerMs)
+                    if (slots[i]?.id == targetId) {
+                        slots[i] = null
+                        if (active?.id == targetId) {
+                            active = slots.lastOrNull { it != null }
+                        }
+                    }
+                }
             }
         }
     }
 
     fun hideImmediate(pointerId: PointerId) {
-        hideJob?.cancel()
-        hideJob = null
-        if (active?.pointerId == pointerId) {
-            active = null
+        for (i in 0 until maxSlots) {
+            val cur = slots[i] ?: continue
+            if (cur.pointerId == pointerId) {
+                hideSlotImmediate(i)
+            }
+        }
+    }
+
+    private fun hideSlotImmediate(idx: Int) {
+        hideJobs[idx]?.cancel()
+        hideJobs[idx] = null
+        val old = slots[idx]
+        slots[idx] = null
+        if (old != null && active?.id == old.id) {
+            active = slots.lastOrNull { it != null }
         }
     }
 
     fun clear() {
-        hideJob?.cancel()
-        hideJob = null
+        for (i in 0 until maxSlots) {
+            hideJobs[i]?.cancel()
+            hideJobs[i] = null
+            slots[i] = null
+        }
         active = null
     }
 }
@@ -117,42 +178,12 @@ internal fun KeyPreviewOverlay(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
-    val preview = controller.active
-    var lastLabel by remember { mutableStateOf("") }
-    val lastPos = remember {
-        object {
-            var centerX = 0f
-            var topY = 0f
-        }
-    }
-    if (preview != null) {
-        lastPos.centerX = preview.centerX
-        lastPos.topY = preview.topY
-    }
-    SideEffect {
-        if (preview != null && preview.label != lastLabel) {
-            lastLabel = preview.label
-        }
-    }
-    val displayLabel = preview?.label ?: lastLabel
-    val boxW = if (displayLabel.length >= 2) 58.dp else 50.dp
-    val boxH = 58.dp
-    val boxWPx = with(density) { boxW.toPx() }
-    val boxHPx = with(density) { boxH.toPx() }
-    val minXPx = with(density) { 4.dp.toPx() }
-    val minYPx = with(density) { 2.dp.toPx() }
-    val gapYPx = with(density) { 8.dp.toPx() }
-    val liftStartPx = with(density) { 10.dp.toPx() }
-    val settleDropPx = with(density) { 3.dp.toPx() }
-    val slideMaxDistXPx = with(density) { 130.dp.toPx() }
-    val slideMaxDistYPx = with(density) { 90.dp.toPx() }
-    val shape = remember { RoundedCornerShape(16.dp) }
     val isDark = palette.keyBackground.luminance() < 0.5f
     val sheenScale = palette.keyBackground.alpha.coerceIn(0.30f, 1f)
     val glassSheenBrush = remember(palette.keyBackground, isDark, sheenScale) {
         Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = (if (isDark) 0.10f else 0.35f) * sheenScale),
+                Color.White.copy(alpha = (if (isDark) 0.14f else 0.42f) * sheenScale),
                 Color.Transparent,
                 Color.Black.copy(alpha = (if (isDark) 0.08f else 0.03f) * sheenScale)
             )
@@ -167,108 +198,127 @@ internal fun KeyPreviewOverlay(
     }
     val cornerRadPx = with(density) { 16.dp.toPx() }
     val rimWidthPx = with(density) { 0.9.dp.toPx() }
-    val shadowDropPx = with(density) { 2.5.dp.toPx() }
-    val shadowScratchPath = remember { Path() }
+    val shadowDropPx = with(density) { 3.dp.toPx() }
+    val minXPx = with(density) { 4.dp.toPx() }
+    val minYPx = with(density) { 2.dp.toPx() }
+    val gapYPx = with(density) { 8.dp.toPx() }
+    val liftStartPx = with(density) { 10.dp.toPx() }
+    val settleDropPx = with(density) { 4.dp.toPx() }
 
-    val isVisible = preview != null
-    var wasVisible by remember { mutableStateOf(false) }
-    val animAlpha = remember { Animatable(0f) }
-    val popScale = remember { Animatable(0.82f) }
-    val liftOffsetPx = remember { Animatable(0f) }
-    val animCenterX = remember { Animatable(0f) }
-    val animTopY = remember { Animatable(0f) }
-
-    LaunchedEffect(isVisible, preview?.pointerId, preview?.label) {
-        val currentPreview = preview
-        if (currentPreview != null) {
-            val freshOpen = !wasVisible
-            wasVisible = true
-            if (freshOpen) {
-                animCenterX.snapTo(currentPreview.centerX)
-                animTopY.snapTo(currentPreview.topY)
-                coroutineScope {
-                    launch {
-                        animAlpha.snapTo(0.35f)
-                        animAlpha.animateTo(1f, tween(65, easing = SereneMotion.SmoothEase))
-                    }
-                    launch {
-                        popScale.snapTo(0.80f)
-                        popScale.animateTo(1f, SereneMotion.AppleSnappy)
-                    }
-                    launch {
-                        liftOffsetPx.snapTo(liftStartPx)
-                        liftOffsetPx.animateTo(0f, SereneMotion.AppleInteractive)
-                    }
-                }
-            } else {
-                val dx = kotlin.math.abs(currentPreview.centerX - animCenterX.value)
-                val dy = kotlin.math.abs(currentPreview.topY - animTopY.value)
-                val closeMove = dx <= slideMaxDistXPx && dy <= slideMaxDistYPx
-                coroutineScope {
-                    launch { animAlpha.snapTo(1f) }
-                    launch { liftOffsetPx.snapTo(0f) }
-                    if (closeMove) {
-                        val posSpec = spring<Float>(dampingRatio = 0.92f, stiffness = 1400f)
-                        launch { animCenterX.animateTo(currentPreview.centerX, posSpec) }
-                        launch { animTopY.animateTo(currentPreview.topY, posSpec) }
-                        launch {
-                            popScale.snapTo(0.95f)
-                            popScale.animateTo(1f, SereneMotion.AppleInteractive)
-                        }
-                    } else {
-                        animCenterX.snapTo(currentPreview.centerX)
-                        animTopY.snapTo(currentPreview.topY)
-                        launch {
-                            popScale.snapTo(0.88f)
-                            popScale.animateTo(1f, SereneMotion.AppleInteractive)
-                        }
-                    }
-                }
-            }
-        } else {
-            wasVisible = false
-            coroutineScope {
-                launch { animAlpha.animateTo(0f, tween(85, easing = SereneMotion.AppleEase)) }
-                launch { popScale.animateTo(0.88f, tween(85, easing = SereneMotion.AppleEase)) }
-                launch { liftOffsetPx.animateTo(settleDropPx, tween(85, easing = SereneMotion.AppleEase)) }
+    Box(modifier = modifier) {
+        for (idx in 0 until controller.maxSlots) {
+            val preview = controller.slots[idx]
+            key(idx) {
+                AnchoredKeyPreviewBubble(
+                    preview = preview,
+                    palette = palette,
+                    fontFamily = fontFamily,
+                    containerWidthPx = containerWidthPx,
+                    glassRimEnabled = glassRimEnabled,
+                    showRim = showRim,
+                    glassSheenBrush = glassSheenBrush,
+                    rimBrush = rimBrush,
+                    cornerRadPx = cornerRadPx,
+                    rimWidthPx = rimWidthPx,
+                    shadowDropPx = shadowDropPx,
+                    minXPx = minXPx,
+                    minYPx = minYPx,
+                    gapYPx = gapYPx,
+                    liftStartPx = liftStartPx,
+                    settleDropPx = settleDropPx,
+                )
             }
         }
     }
+}
 
-    if (!isVisible && animAlpha.value <= 0.001f) return
+@Composable
+private fun AnchoredKeyPreviewBubble(
+    preview: KeyPreviewState?,
+    palette: KeyboardPalette,
+    fontFamily: FontFamily,
+    containerWidthPx: Float,
+    glassRimEnabled: Boolean,
+    showRim: Boolean,
+    glassSheenBrush: Brush,
+    rimBrush: Brush,
+    cornerRadPx: Float,
+    rimWidthPx: Float,
+    shadowDropPx: Float,
+    minXPx: Float,
+    minYPx: Float,
+    gapYPx: Float,
+    liftStartPx: Float,
+    settleDropPx: Float,
+) {
+    val density = LocalDensity.current
+    var anchored by remember { mutableStateOf<KeyPreviewState?>(null) }
+    val animAlpha = remember { Animatable(0f) }
+    val popScale = remember { Animatable(0.78f) }
+    val liftOffsetPx = remember { Animatable(liftStartPx) }
+    val shadowScratchPath = remember { Path() }
 
+    LaunchedEffect(preview?.id) {
+        if (preview != null) {
+            anchored = preview
+            coroutineScope {
+                launch {
+                    animAlpha.snapTo(0.25f)
+                    animAlpha.animateTo(1f, tween(55, easing = SereneMotion.SmoothEase))
+                }
+                launch {
+                    popScale.snapTo(0.78f)
+                    popScale.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 860f))
+                }
+                launch {
+                    liftOffsetPx.snapTo(liftStartPx)
+                    liftOffsetPx.animateTo(0f, spring(dampingRatio = 0.80f, stiffness = 780f))
+                }
+            }
+        } else if (anchored != null) {
+            coroutineScope {
+                launch { animAlpha.animateTo(0f, tween(115, easing = SereneMotion.AppleEase)) }
+                launch { popScale.animateTo(0.86f, tween(115, easing = SereneMotion.AppleEase)) }
+                launch { liftOffsetPx.animateTo(settleDropPx, tween(115, easing = SereneMotion.AppleEase)) }
+            }
+            anchored = null
+        }
+    }
+
+    val state = anchored ?: return
+    if (preview == null && animAlpha.value <= 0.002f) return
+
+    val displayLabel = state.label
+    val boxW = if (displayLabel.length >= 2) 58.dp else 50.dp
+    val boxH = 58.dp
+    val boxWPx = with(density) { boxW.toPx() }
+    val boxHPx = with(density) { boxH.toPx() }
     val fittedSp = when {
         displayLabel.length <= 1 -> 30.sp
         displayLabel.length == 2 -> 24.sp
         else -> 18.sp
     }
-    val previewVelX = (animCenterX.velocity / 1400f).coerceIn(-1.5f, 1.5f)
-    val previewStretch = (kotlin.math.abs(previewVelX) * 0.12f).coerceIn(0f, 0.16f)
 
     Box(
-        modifier = modifier
+        modifier = Modifier
             .graphicsLayer {
                 val a = animAlpha.value
                 alpha = a
                 val s = popScale.value
-                scaleX = s * (1f + previewStretch)
-                scaleY = s * (1f - previewStretch * 0.45f)
-                if (a > 0.001f) {
-                    val maxXPx = if (containerWidthPx > boxWPx + minXPx * 2f) {
-                        containerWidthPx - boxWPx - minXPx
-                    } else minXPx
-                    val cx = if (animCenterX.value > 0f) animCenterX.value else lastPos.centerX
-                    val ty = if (animTopY.value > 0f) animTopY.value else lastPos.topY
-                    translationX = (cx - boxWPx / 2f).coerceIn(minXPx, maxXPx)
-                    translationY = (ty - boxHPx - gapYPx).coerceAtLeast(minYPx) + liftOffsetPx.value
-                }
+                scaleX = s
+                scaleY = s
+                val maxXPx = if (containerWidthPx > boxWPx + minXPx * 2f) {
+                    containerWidthPx - boxWPx - minXPx
+                } else minXPx
+                translationX = (state.centerX - boxWPx / 2f).coerceIn(minXPx, maxXPx)
+                translationY = (state.topY - boxHPx - gapYPx).coerceAtLeast(minYPx) + liftOffsetPx.value
             }
             .width(boxW)
             .height(boxH)
             .drawBehind {
                 val cr = CornerRadius(cornerRadPx, cornerRadPx)
                 drawKeyShadowRoundRect(
-                    shadowColor = Color.Black.copy(alpha = 0.16f),
+                    shadowColor = Color.Black.copy(alpha = 0.20f),
                     keyBgAlpha = palette.keyBackground.alpha,
                     topLeft = Offset.Zero,
                     size = size,

@@ -111,13 +111,13 @@ fun BinaryDict.findTopCandidates(
     fun centerX(slot: Int): Float = when {
         slot < 100 -> asciiX[slot]
         slot < 200 -> cyrX[slot - 100]
-        else -> extraX!![slot - 200]
+        else -> extraX?.get(slot - 200) ?: 0f
     }
 
     fun centerY(slot: Int): Float = when {
         slot < 100 -> asciiY[slot]
         slot < 200 -> cyrY[slot - 100]
-        else -> extraY!![slot - 200]
+        else -> extraY?.get(slot - 200) ?: 0f
     }
 
     val invWidthSq = if (hasGeom) 1f / (avgKeyWidthPx * avgKeyWidthPx) else 0f

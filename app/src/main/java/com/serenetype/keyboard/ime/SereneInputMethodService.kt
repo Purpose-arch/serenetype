@@ -389,9 +389,11 @@ class SereneInputMethodService : InputMethodService(),
                     onCandidateLongPress = uiActions.onCandidateLongPress,
                     inlineAutofillChips = inlineAutofillChips,
                     forceNumpad = forceNumpad,
-                    onTextEditCommand = { cmd, sel ->
-                        hapticHelper.perform(latestConfig)
-                        inputProcessor.handleTextEditCommand(cmd, sel)
+                    onTextEditCommand = remember {
+                        { cmd, sel ->
+                            hapticHelper.perform(latestConfig)
+                            inputProcessor.handleTextEditCommand(cmd, sel)
+                        }
                     },
                     glideAvailable = isGlideAvailable,
                     onGlideSwipe = remember {

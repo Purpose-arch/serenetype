@@ -46,12 +46,13 @@ class VoiceAudioRecorder(
         )
 
         private val INLINE_ARTIFACT_REGEX = Regex("\\[[^\\]]*\\]|\\([^)]*\\)")
+        private val WHITESPACE_REGEX = Regex("\\s+")
 
         internal fun sanitizeTranscript(raw: String): String {
             val cleaned = raw
                 .replace(INLINE_ARTIFACT_REGEX, " ")
                 .trim()
-                .replace(Regex("\\s+"), " ")
+                .replace(WHITESPACE_REGEX, " ")
             if (cleaned.isEmpty()) return ""
             if (HALLUCINATION_PATTERNS.any { it.matches(cleaned) }) return ""
             return cleaned

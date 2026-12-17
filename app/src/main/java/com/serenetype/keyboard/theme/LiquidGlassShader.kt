@@ -115,8 +115,9 @@ internal class LiquidGlassShaderController {
 
         val glassEffect = RenderEffect.createRuntimeShaderEffect(shader, "content")
         val finalEffect = if (clampedBlur > 0.75f) {
-            val blurEffect = if (abs(clampedBlur - cachedBlurPx) < 0.25f && cachedBlurEffect != null) {
-                cachedBlurEffect!!
+            val existingBlur = cachedBlurEffect
+            val blurEffect = if (abs(clampedBlur - cachedBlurPx) < 0.25f && existingBlur != null) {
+                existingBlur
             } else {
                 RenderEffect.createBlurEffect(clampedBlur, clampedBlur, Shader.TileMode.MIRROR).also {
                     cachedBlurPx = clampedBlur

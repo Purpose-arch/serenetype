@@ -529,7 +529,7 @@ private fun VoiceModelsManagerBlock(
                                     }
                                 }
                             }
-                            if (isDownloading && downloadProgress != null) {
+                            if (isDownloading) {
                                 LinearProgressIndicator(
                                     progress = { downloadProgress.second },
                                     modifier = Modifier

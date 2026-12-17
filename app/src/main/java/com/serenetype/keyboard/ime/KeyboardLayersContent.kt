@@ -10,17 +10,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.EmojiSearchIndex
 import com.serenetype.keyboard.data.KeyboardConfig
-import com.serenetype.keyboard.data.VoiceDictationStyle
-import com.serenetype.keyboard.voice.VoiceEngineState
 import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.data.LanguageLayout
 import com.serenetype.keyboard.gesture.GlidePoint
@@ -43,6 +41,8 @@ internal fun KeyboardLayersContent(
     emojiSearchQuery: String,
     isClipboardSearchActive: Boolean = false,
     clipboardSearchQuery: String = "",
+    isClipboardEditActive: Boolean = false,
+    clipboardEditText: String = "",
     shiftState: Int,
     config: KeyboardConfig,
     palette: KeyboardPalette,
@@ -74,6 +74,9 @@ internal fun KeyboardLayersContent(
     onClipboardSearchQueryChange: (String) -> Unit = {},
     onOpenClipboardSearch: () -> Unit = {},
     onCloseClipboardSearch: () -> Unit = {},
+    onClipboardEditTextChange: (String) -> Unit = {},
+    onOpenClipboardEdit: (String) -> Unit = {},
+    onCloseClipboardEdit: () -> Unit = {},
     onShowQuickSymOverlayChange: (Boolean) -> Unit,
     onQuickSymSelectedIdxChange: (Int) -> Unit,
     onQuickSymAnchorXChange: (Float) -> Unit,
@@ -109,6 +112,31 @@ internal fun KeyboardLayersContent(
     onHaptic: () -> Unit,
     onLightHaptic: () -> Unit
 ) {
+    val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
+    val latestEmojiQuery by rememberUpdatedState(emojiSearchQuery)
+    val latestClipSearchActive by rememberUpdatedState(isClipboardSearchActive)
+    val latestClipQuery by rememberUpdatedState(clipboardSearchQuery)
+    val latestClipEditActive by rememberUpdatedState(isClipboardEditActive)
+    val latestClipEditText by rememberUpdatedState(clipboardEditText)
+    val latestOnHaptic by rememberUpdatedState(onHaptic)
+    val latestOnEmojiQuery by rememberUpdatedState(onEmojiSearchQueryChange)
+    val latestOnClipQuery by rememberUpdatedState(onClipboardSearchQueryChange)
+    val latestOnClipEditText by rememberUpdatedState(onClipboardEditTextChange)
+    val latestOnChar by rememberUpdatedState(onChar)
+    val latestOnCharWithPos by rememberUpdatedState(onCharWithPos)
+    val latestOnBackspace by rememberUpdatedState(onBackspace)
+    val latestOnDeleteWord by rememberUpdatedState(onDeleteWord)
+    val latestOnSpace by rememberUpdatedState(onSpace)
+    val latestOnEnter by rememberUpdatedState(onEnter)
+    val latestPinnedClips by rememberUpdatedState(pinnedClips)
+    val latestClipboardHistory by rememberUpdatedState(clipboardHistory)
+    val latestRecentEmojis by rememberUpdatedState(recentEmojis)
+    val latestOnEmoji by rememberUpdatedState(onEmoji)
+    val latestOnPasteClip by rememberUpdatedState(onPasteClip)
+    val latestOnCloseEmojiSearch by rememberUpdatedState(onCloseEmojiSearch)
+    val latestOnCloseClipboardSearch by rememberUpdatedState(onCloseClipboardSearch)
+    val latestOnCloseClipboardEdit by rememberUpdatedState(onCloseClipboardEdit)
+
     val panelGroup = when (layer) {
         KeyboardLayer.EMOJI -> PanelGroup.EMOJI
         KeyboardLayer.CLIPBOARD -> PanelGroup.CLIPBOARD
@@ -181,6 +209,11 @@ internal fun KeyboardLayersContent(
                         onOpenClipboardSearch()
                         onSwitchLayer(KeyboardLayer.LETTERS)
                     },
+                    onEditClip = { item ->
+                        onHaptic()
+                        onOpenClipboardEdit(item)
+                        onSwitchLayer(KeyboardLayer.LETTERS)
+                    },
                     onBackToLetters = { onHaptic(); onSwitchLayer(KeyboardLayer.LETTERS) }
                 )
             }
@@ -222,12 +255,12 @@ internal fun KeyboardLayersContent(
                         },
                         label = "KeyboardKeysLayerSwitch"
                     ) { currentLayer ->
-                        val useShiftRows = shiftState > 0 && langLayout.shiftRows != null
-                        val rows = remember(currentLayer, langLayout, useShiftRows, config.showNumberRow, sym1Rows, sym2Rows) {
+                        val shiftRows = if (shiftState > 0) langLayout.shiftRows else null
+                        val rows = remember(currentLayer, langLayout, shiftRows, config.showNumberRow, sym1Rows, sym2Rows) {
                             when (currentLayer) {
                                 KeyboardLayer.LETTERS -> buildList {
                                     if (config.showNumberRow) add(KeyboardLayouts.numberRow)
-                                    addAll(if (useShiftRows) langLayout.shiftRows!! else langLayout.rows)
+                                    addAll(shiftRows ?: langLayout.rows)
                                 }
                                 KeyboardLayer.SYM1 -> sym1Rows
                                 KeyboardLayer.SYM2 -> sym2Rows
@@ -254,6 +287,7 @@ internal fun KeyboardLayersContent(
                             maxRowLen == 11 -> (config.keyTextSizeSp - 1.0f).coerceAtLeast(17f)
                             else -> config.keyTextSizeSp
                         }
+                        val latestCurLayer by rememberUpdatedState(currentLayer)
 
                         KeyRowsGrid(
                             currentLayer = currentLayer,
@@ -276,119 +310,103 @@ internal fun KeyboardLayersContent(
                             touchBiasYProvider = touchBiasYProvider,
                             onTouchSample = onTouchSample,
                             onKeyGeometryUpdate = onKeyGeometryUpdate,
-                            onChar = run {
-                                val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
-                                val latestEmojiQuery by rememberUpdatedState(emojiSearchQuery)
-                                val latestClipSearchActive by rememberUpdatedState(isClipboardSearchActive)
-                                val latestClipQuery by rememberUpdatedState(clipboardSearchQuery)
-                                val latestCurLayer by rememberUpdatedState(currentLayer)
-                                val latestOnHaptic by rememberUpdatedState(onHaptic)
-                                val latestOnQueryChange by rememberUpdatedState(onEmojiSearchQueryChange)
-                                val latestOnClipQueryChange by rememberUpdatedState(onClipboardSearchQueryChange)
-                                val latestOnChar by rememberUpdatedState(onChar)
-                                remember {
-                                    { ch: String ->
-                                        if (latestEmojiSearchActive && latestCurLayer == KeyboardLayer.LETTERS) {
+                            onChar = remember {
+                                { ch: String ->
+                                    when {
+                                        latestClipEditActive -> {
                                             latestOnHaptic()
-                                            latestOnQueryChange(latestEmojiQuery + ch)
-                                        } else if (latestClipSearchActive && latestCurLayer == KeyboardLayer.LETTERS) {
-                                            latestOnHaptic()
-                                            latestOnClipQueryChange(latestClipQuery + ch)
-                                        } else {
-                                            latestOnChar(ch)
+                                            latestOnClipEditText(latestClipEditText + ch)
                                         }
+                                        latestEmojiSearchActive && latestCurLayer == KeyboardLayer.LETTERS -> {
+                                            latestOnHaptic()
+                                            latestOnEmojiQuery(latestEmojiQuery + ch)
+                                        }
+                                        latestClipSearchActive && latestCurLayer == KeyboardLayer.LETTERS -> {
+                                            latestOnHaptic()
+                                            latestOnClipQuery(latestClipQuery + ch)
+                                        }
+                                        else -> latestOnChar(ch)
                                     }
                                 }
                             },
-                            onCharWithPos = run {
-                                val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
-                                val latestEmojiQuery by rememberUpdatedState(emojiSearchQuery)
-                                val latestClipSearchActive by rememberUpdatedState(isClipboardSearchActive)
-                                val latestClipQuery by rememberUpdatedState(clipboardSearchQuery)
-                                val latestCurLayer by rememberUpdatedState(currentLayer)
-                                val latestOnHaptic by rememberUpdatedState(onHaptic)
-                                val latestOnQueryChange by rememberUpdatedState(onEmojiSearchQueryChange)
-                                val latestOnClipQueryChange by rememberUpdatedState(onClipboardSearchQueryChange)
-                                val latestOnCharWithPos by rememberUpdatedState(onCharWithPos)
-                                remember {
-                                    { ch: String, tx: Float?, ty: Float? ->
-                                        if (latestEmojiSearchActive && latestCurLayer == KeyboardLayer.LETTERS) {
+                            onCharWithPos = remember {
+                                { ch: String, tx: Float?, ty: Float? ->
+                                    when {
+                                        latestClipEditActive -> {
                                             latestOnHaptic()
-                                            latestOnQueryChange(latestEmojiQuery + ch)
-                                        } else if (latestClipSearchActive && latestCurLayer == KeyboardLayer.LETTERS) {
-                                            latestOnHaptic()
-                                            latestOnClipQueryChange(latestClipQuery + ch)
-                                        } else {
-                                            latestOnCharWithPos(ch, tx, ty)
+                                            latestOnClipEditText(latestClipEditText + ch)
                                         }
+                                        latestEmojiSearchActive && latestCurLayer == KeyboardLayer.LETTERS -> {
+                                            latestOnHaptic()
+                                            latestOnEmojiQuery(latestEmojiQuery + ch)
+                                        }
+                                        latestClipSearchActive && latestCurLayer == KeyboardLayer.LETTERS -> {
+                                            latestOnHaptic()
+                                            latestOnClipQuery(latestClipQuery + ch)
+                                        }
+                                        else -> latestOnCharWithPos(ch, tx, ty)
                                     }
                                 }
                             },
-                            onBackspace = run {
-                                val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
-                                val latestEmojiQuery by rememberUpdatedState(emojiSearchQuery)
-                                val latestClipSearchActive by rememberUpdatedState(isClipboardSearchActive)
-                                val latestClipQuery by rememberUpdatedState(clipboardSearchQuery)
-                                val latestCurLayer by rememberUpdatedState(currentLayer)
-                                val latestOnHaptic by rememberUpdatedState(onHaptic)
-                                val latestOnQueryChange by rememberUpdatedState(onEmojiSearchQueryChange)
-                                val latestOnClipQueryChange by rememberUpdatedState(onClipboardSearchQueryChange)
-                                val latestOnBackspace by rememberUpdatedState(onBackspace)
-                                remember {
-                                    {
-                                        if (latestEmojiSearchActive && latestCurLayer == KeyboardLayer.LETTERS) {
+                            onBackspace = remember {
+                                {
+                                    when {
+                                        latestClipEditActive -> {
+                                            latestOnHaptic()
+                                            if (latestClipEditText.isNotEmpty()) {
+                                                latestOnClipEditText(latestClipEditText.dropLast(1))
+                                            }
+                                        }
+                                        latestEmojiSearchActive && latestCurLayer == KeyboardLayer.LETTERS -> {
                                             latestOnHaptic()
                                             if (latestEmojiQuery.isNotEmpty()) {
-                                                latestOnQueryChange(latestEmojiQuery.dropLast(1))
+                                                latestOnEmojiQuery(latestEmojiQuery.dropLast(1))
                                             }
-                                        } else if (latestClipSearchActive && latestCurLayer == KeyboardLayer.LETTERS) {
+                                        }
+                                        latestClipSearchActive && latestCurLayer == KeyboardLayer.LETTERS -> {
                                             latestOnHaptic()
                                             if (latestClipQuery.isNotEmpty()) {
-                                                latestOnClipQueryChange(latestClipQuery.dropLast(1))
+                                                latestOnClipQuery(latestClipQuery.dropLast(1))
                                             }
-                                        } else {
-                                            latestOnBackspace()
                                         }
+                                        else -> latestOnBackspace()
                                     }
                                 }
                             },
-                            onDeleteWord = run {
-                                val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
-                                val latestClipSearchActive by rememberUpdatedState(isClipboardSearchActive)
-                                val latestOnHaptic by rememberUpdatedState(onHaptic)
-                                val latestOnQueryChange by rememberUpdatedState(onEmojiSearchQueryChange)
-                                val latestOnClipQueryChange by rememberUpdatedState(onClipboardSearchQueryChange)
-                                val latestOnDeleteWord by rememberUpdatedState(onDeleteWord)
-                                remember {
-                                    {
-                                        if (latestEmojiSearchActive) {
+                            onDeleteWord = remember {
+                                {
+                                    when {
+                                        latestClipEditActive -> {
                                             latestOnHaptic()
-                                            latestOnQueryChange("")
-                                        } else if (latestClipSearchActive) {
-                                            latestOnHaptic()
-                                            latestOnClipQueryChange("")
-                                        } else {
-                                            latestOnDeleteWord()
+                                            val trimmed = latestClipEditText.trimEnd()
+                                            val sp = trimmed.lastIndexOfAny(charArrayOf(' ', '\n', '\t'))
+                                            latestOnClipEditText(if (sp >= 0) trimmed.substring(0, sp + 1) else "")
                                         }
+                                        latestEmojiSearchActive -> {
+                                            latestOnHaptic()
+                                            latestOnEmojiQuery("")
+                                        }
+                                        latestClipSearchActive -> {
+                                            latestOnHaptic()
+                                            latestOnClipQuery("")
+                                        }
+                                        else -> latestOnDeleteWord()
                                     }
                                 }
                             },
                             onSwipeDeleteStart = run {
-                                val latestSearchActive by rememberUpdatedState(isEmojiSearchActive || isClipboardSearchActive)
                                 val latestCb by rememberUpdatedState(onSwipeDeleteStart)
-                                remember { { if (!latestSearchActive) latestCb() } }
+                                remember { { if (!latestEmojiSearchActive && !latestClipSearchActive && !latestClipEditActive) latestCb() } }
                             },
                             onSwipeDeleteStep = run {
-                                val latestSearchActive by rememberUpdatedState(isEmojiSearchActive || isClipboardSearchActive)
                                 val latestCb by rememberUpdatedState(onSwipeDeleteStep)
-                                remember { { if (!latestSearchActive) latestCb() } }
+                                remember { { if (!latestEmojiSearchActive && !latestClipSearchActive && !latestClipEditActive) latestCb() } }
                             },
                             onSwipeRestoreStep = run {
-                                val latestSearchActive by rememberUpdatedState(isEmojiSearchActive || isClipboardSearchActive)
                                 val latestCb by rememberUpdatedState(onSwipeRestoreStep)
-                                remember { { if (!latestSearchActive) latestCb() } }
+                                remember { { if (!latestEmojiSearchActive && !latestClipSearchActive && !latestClipEditActive) latestCb() } }
                             },
-                            glideAvailable = glideAvailable && !isEmojiSearchActive && !isClipboardSearchActive,
+                            glideAvailable = glideAvailable && !isEmojiSearchActive && !isClipboardSearchActive && !isClipboardEditActive,
                             onGlideSwipe = onGlideSwipe,
                             onShiftTap = onShiftTap,
                             onSwitchLayer = onSwitchLayer,
@@ -421,84 +439,66 @@ internal fun KeyboardLayersContent(
                         canTriggerUtilityTap = canTriggerUtilityTap,
                         onSwitchLayer = onSwitchLayer,
                         onHaptic = onHaptic,
-                        onChar = run {
-                            val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
-                            val latestEmojiQuery by rememberUpdatedState(emojiSearchQuery)
-                            val latestClipSearchActive by rememberUpdatedState(isClipboardSearchActive)
-                            val latestClipQuery by rememberUpdatedState(clipboardSearchQuery)
-                            val latestOnHaptic by rememberUpdatedState(onHaptic)
-                            val latestOnQueryChange by rememberUpdatedState(onEmojiSearchQueryChange)
-                            val latestOnClipQueryChange by rememberUpdatedState(onClipboardSearchQueryChange)
-                            val latestOnChar by rememberUpdatedState(onChar)
-                            remember {
-                                { ch: String ->
-                                    if (latestEmojiSearchActive) {
+                        onChar = remember {
+                            { ch: String ->
+                                when {
+                                    latestClipEditActive -> {
                                         latestOnHaptic()
-                                        latestOnQueryChange(latestEmojiQuery + ch)
-                                    } else if (latestClipSearchActive) {
-                                        latestOnHaptic()
-                                        latestOnClipQueryChange(latestClipQuery + ch)
-                                    } else {
-                                        latestOnChar(ch)
+                                        latestOnClipEditText(latestClipEditText + ch)
                                     }
+                                    latestEmojiSearchActive -> {
+                                        latestOnHaptic()
+                                        latestOnEmojiQuery(latestEmojiQuery + ch)
+                                    }
+                                    latestClipSearchActive -> {
+                                        latestOnHaptic()
+                                        latestOnClipQuery(latestClipQuery + ch)
+                                    }
+                                    else -> latestOnChar(ch)
                                 }
                             }
                         },
-                        onSpace = run {
-                            val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
-                            val latestEmojiQuery by rememberUpdatedState(emojiSearchQuery)
-                            val latestClipSearchActive by rememberUpdatedState(isClipboardSearchActive)
-                            val latestClipQuery by rememberUpdatedState(clipboardSearchQuery)
-                            val latestOnHaptic by rememberUpdatedState(onHaptic)
-                            val latestOnQueryChange by rememberUpdatedState(onEmojiSearchQueryChange)
-                            val latestOnClipQueryChange by rememberUpdatedState(onClipboardSearchQueryChange)
-                            val latestOnSpace by rememberUpdatedState(onSpace)
-                            remember {
-                                {
-                                    if (latestEmojiSearchActive) {
+                        onSpace = remember {
+                            {
+                                when {
+                                    latestClipEditActive -> {
                                         latestOnHaptic()
-                                        latestOnQueryChange("$latestEmojiQuery ")
-                                    } else if (latestClipSearchActive) {
-                                        latestOnHaptic()
-                                        latestOnClipQueryChange("$latestClipQuery ")
-                                    } else {
-                                        latestOnSpace()
+                                        latestOnClipEditText("$latestClipEditText ")
                                     }
+                                    latestEmojiSearchActive -> {
+                                        latestOnHaptic()
+                                        latestOnEmojiQuery("$latestEmojiQuery ")
+                                    }
+                                    latestClipSearchActive -> {
+                                        latestOnHaptic()
+                                        latestOnClipQuery("$latestClipQuery ")
+                                    }
+                                    else -> latestOnSpace()
                                 }
                             }
                         },
-                        onEnter = run {
-                            val latestEmojiSearchActive by rememberUpdatedState(isEmojiSearchActive)
-                            val latestEmojiQuery by rememberUpdatedState(emojiSearchQuery)
-                            val latestClipSearchActive by rememberUpdatedState(isClipboardSearchActive)
-                            val latestClipQuery by rememberUpdatedState(clipboardSearchQuery)
-                            val latestPinnedClips by rememberUpdatedState(pinnedClips)
-                            val latestClipboardHistory by rememberUpdatedState(clipboardHistory)
-                            val latestRecentEmojis by rememberUpdatedState(recentEmojis)
-                            val latestOnEmoji by rememberUpdatedState(onEmoji)
-                            val latestOnPasteClip by rememberUpdatedState(onPasteClip)
-                            val latestOnCloseEmojiSearch by rememberUpdatedState(onCloseEmojiSearch)
-                            val latestOnCloseClipboardSearch by rememberUpdatedState(onCloseClipboardSearch)
-                            val latestOnEnter by rememberUpdatedState(onEnter)
-                            remember {
-                                {
-                                    if (latestEmojiSearchActive) {
-                                        val first = EmojiSearchIndex.search(latestEmojiQuery, latestRecentEmojis).firstOrNull()
-                                        if (first != null) {
-                                            latestOnEmoji(first)
+                        onEnter = remember {
+                            {
+                                when {
+                                    latestClipEditActive -> {
+                                        if (latestClipEditText.isNotEmpty()) {
+                                            latestOnPasteClip(latestClipEditText)
                                         }
+                                        latestOnCloseClipboardEdit()
+                                    }
+                                    latestEmojiSearchActive -> {
+                                        val first = EmojiSearchIndex.search(latestEmojiQuery, latestRecentEmojis).firstOrNull()
+                                        if (first != null) latestOnEmoji(first)
                                         latestOnCloseEmojiSearch()
-                                    } else if (latestClipSearchActive) {
+                                    }
+                                    latestClipSearchActive -> {
                                         val all = (latestPinnedClips + latestClipboardHistory).distinct()
                                         val q = latestClipQuery.trim()
                                         val first = if (q.isEmpty()) all.firstOrNull() else all.firstOrNull { it.contains(q, ignoreCase = true) }
-                                        if (first != null) {
-                                            latestOnPasteClip(first)
-                                        }
+                                        if (first != null) latestOnPasteClip(first)
                                         latestOnCloseClipboardSearch()
-                                    } else {
-                                        latestOnEnter()
                                     }
+                                    else -> latestOnEnter()
                                 }
                             }
                         },

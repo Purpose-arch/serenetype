@@ -55,6 +55,8 @@ internal fun KeyboardTopSection(
     emojiSearchQuery: String,
     isClipboardSearchActive: Boolean = false,
     clipboardSearchQuery: String = "",
+    isClipboardEditActive: Boolean = false,
+    clipboardEditText: String = "",
     clipboardHistory: List<String> = emptyList(),
     pinnedClips: List<String> = emptyList(),
     oneTimeSensitiveClip: String?,
@@ -74,6 +76,8 @@ internal fun KeyboardTopSection(
     onCloseEmojiSearch: () -> Unit,
     onSelectSearchClip: (String) -> Unit = {},
     onCloseClipboardSearch: () -> Unit = {},
+    onPasteEditedClip: (String) -> Unit = {},
+    onCancelClipboardEdit: () -> Unit = {},
     onCandidateClick: (String) -> Unit,
     onCandidateLongPress: (String) -> Unit,
     onDispatchTopAction: (String) -> Unit,
@@ -149,6 +153,7 @@ internal fun KeyboardTopSection(
         (config.voiceDictationStyle == VoiceDictationStyle.IOS_18_KEYBOARD &&
             voiceEngineState !is VoiceEngineState.Idle)
     val topSectionState = when {
+        isClipboardEditActive && layer != KeyboardLayer.EMOJI && layer != KeyboardLayer.CLIPBOARD && layer != KeyboardLayer.TEXT_EDIT -> 4
         isEmojiSearchActive && layer == KeyboardLayer.LETTERS -> 1
         isClipboardSearchActive && layer == KeyboardLayer.LETTERS -> 3
         showVoiceTopBar || showTopUtility -> 2
@@ -174,6 +179,23 @@ internal fun KeyboardTopSection(
         label = "TopSectionTransition"
     ) { section ->
         when (section) {
+            4 -> Column {
+                ClipboardEditBarStrip(
+                    text = clipboardEditText,
+                    palette = palette,
+                    showBorder = showTopBorder,
+                    onCancel = {
+                        onHaptic()
+                        onCancelClipboardEdit()
+                    },
+                    onPaste = { edited ->
+                        onHaptic()
+                        onPasteEditedClip(edited)
+                    },
+                    modifier = Modifier.padding(horizontal = topBarExtraSideDp.dp),
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
             1 -> Column {
                 val emojiMatches = remember(emojiSearchQuery, recentEmojis) {
                     EmojiSearchIndex.search(emojiSearchQuery, recentEmojis)
