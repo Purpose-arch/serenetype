@@ -1,5 +1,15 @@
 package com.serenetype.keyboard.ime
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +22,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.BottomSideButtonAction
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LanguageLayout
@@ -21,6 +32,7 @@ import com.serenetype.keyboard.gesture.GlidePoint
 import com.serenetype.keyboard.gesture.KeyGeometry
 import com.serenetype.keyboard.input.TypingTimeRecorder
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.SereneMotion
 import com.serenetype.keyboard.voice.VoiceEngineState
 
 @Composable
@@ -258,7 +270,26 @@ internal fun KeyboardMainCardBody(
 
                 val showIos15VoiceOverlay = config.voiceDictationStyle == VoiceDictationStyle.IOS_15_WAVEFORM &&
                     voiceEngineState !is VoiceEngineState.Idle
-                if (showIos15VoiceOverlay) {
+                AnimatedContent(
+                    targetState = showIos15VoiceOverlay,
+                    transitionSpec = {
+                        if (effectiveConfig.animPreset == AnimationPreset.OFF) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            (fadeIn(tween(180, easing = SereneMotion.ButterEase)) +
+                                scaleIn(tween(190, easing = SereneMotion.ButterEase), initialScale = 0.97f))
+                                .togetherWith(
+                                    fadeOut(tween(120, easing = SereneMotion.AppleEase)) +
+                                        scaleOut(tween(120, easing = SereneMotion.AppleEase), targetScale = 0.98f)
+                                )
+                                .using(
+                                    SizeTransform(clip = false) { _, _ -> SereneMotion.PanelResize }
+                                )
+                        }
+                    },
+                    label = "VoiceOverlaySwitch"
+                ) { showVoice ->
+                if (showVoice) {
                     val overlayRows = if (effectiveConfig.showNumberRow) 5 else 4
                     val overlayHeightDp = (effectiveConfig.keyHeightDp * overlayRows + effectiveConfig.verticalGapDp * (overlayRows - 1) + effectiveConfig.keyHeightDp + effectiveConfig.verticalGapDp).dp
                     Ios15VoiceOverlay(
@@ -379,6 +410,7 @@ internal fun KeyboardMainCardBody(
                         onHaptic = onHaptic,
                         onLightHaptic = onLightHaptic,
                     )
+                }
                 }
             }
 

@@ -176,6 +176,16 @@ internal fun KeyboardTopSection(
         transitionSpec = {
             if (config.animPreset == AnimationPreset.OFF) {
                 EnterTransition.None togetherWith ExitTransition.None
+            } else if (initialState == 4 || targetState == 4) {
+                // Keep ClipboardEditBarStrip enter/exit lightweight: fade + deterministic tween resize
+                // so it does not compete with KeyboardLayersContent's PanelResize spring or scale glass layers.
+                fadeIn(tween(160, easing = SereneMotion.ButterEase))
+                    .togetherWith(fadeOut(tween(110, easing = SereneMotion.AppleEase)))
+                    .using(
+                        SizeTransform(clip = true) { _, _ ->
+                            tween(180, easing = SereneMotion.ButterEase)
+                        }
+                    )
             } else {
                 (fadeIn(tween(190, easing = SereneMotion.ButterEase)) +
                     scaleIn(tween(210, easing = SereneMotion.ButterEase), initialScale = 0.98f))
@@ -253,6 +263,7 @@ internal fun KeyboardTopSection(
             }
             2 -> Column {
                 val topMode = when {
+                    showVoiceTopBar -> 3
                     config.candidateBarMode == CandidateBarMode.DYNAMIC && showCandsInLetters -> 1
                     config.candidateBarMode == CandidateBarMode.INLINE && layer == KeyboardLayer.LETTERS -> 2
                     else -> 0
@@ -274,35 +285,34 @@ internal fun KeyboardTopSection(
                     }
                 } else Modifier
                 Box(modifier = Modifier.fillMaxWidth().then(swipeHideMod)) {
-                    if (showVoiceTopBar) {
-                        IosDictationTopBar(
-                            engineState = voiceEngineState,
-                            showNoModelPrompt = showVoiceNoModelPrompt,
-                            palette = palette,
-                            modifier = Modifier.padding(horizontal = topBarExtraSideDp.dp),
-                            onStop = onStopVoiceDictation,
-                            onRetry = onRetryVoiceInput,
-                            onDismissNoModel = onDismissVoiceNoModel,
-                            onOpenModelImport = onOpenVoiceModelSettings,
-                            onUseExternalVoice = onUseExternalVoice,
-                        )
-                    } else AnimatedContent(
+                    AnimatedContent(
                         targetState = topMode,
                         transitionSpec = {
                             if (config.animPreset == AnimationPreset.OFF) {
                                 EnterTransition.None togetherWith ExitTransition.None
                             } else {
-                                (fadeIn(tween(150, easing = SereneMotion.SmoothEase)) +
-                                    scaleIn(tween(160, easing = SereneMotion.SmoothEase), initialScale = 0.96f))
+                                (fadeIn(tween(160, easing = SereneMotion.ButterEase)) +
+                                    scaleIn(tween(170, easing = SereneMotion.ButterEase), initialScale = 0.97f))
                                     .togetherWith(
-                                        fadeOut(tween(105)) +
-                                            scaleOut(tween(110), targetScale = 0.96f)
+                                        fadeOut(tween(110, easing = SereneMotion.AppleEase)) +
+                                            scaleOut(tween(110, easing = SereneMotion.AppleEase), targetScale = 0.97f)
                                     )
                             }
                         },
                         label = "TopBarMode"
                     ) { mode ->
                         when (mode) {
+                            3 -> IosDictationTopBar(
+                                engineState = voiceEngineState,
+                                showNoModelPrompt = showVoiceNoModelPrompt,
+                                palette = palette,
+                                modifier = Modifier.padding(horizontal = topBarExtraSideDp.dp),
+                                onStop = onStopVoiceDictation,
+                                onRetry = onRetryVoiceInput,
+                                onDismissNoModel = onDismissVoiceNoModel,
+                                onOpenModelImport = onOpenVoiceModelSettings,
+                                onUseExternalVoice = onUseExternalVoice,
+                            )
                             1 -> CandidateStrip(
                                 candidates = candidates,
                                 palette = palette,

@@ -11,6 +11,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -173,7 +175,12 @@ internal fun IosEmojiPickerPanel(
                     targetState = pageTitle,
                     transitionSpec = {
                         if (animEnabled) {
-                            fadeIn(tween(120)) togetherWith fadeOut(tween(90))
+                            (fadeIn(tween(130, easing = SereneMotion.ButterEase)) +
+                                slideInVertically(tween(140, easing = SereneMotion.ButterEase)) { it / 3 })
+                                .togetherWith(
+                                    fadeOut(tween(90, easing = SereneMotion.AppleEase)) +
+                                        slideOutVertically(tween(90, easing = SereneMotion.AppleEase)) { -it / 3 }
+                                )
                         } else {
                             androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
                         }
@@ -267,12 +274,11 @@ internal fun IosEmojiPickerPanel(
                         }
                         if (scrollAnimStyle != ScrollAnim.NONE) {
                             LaunchedEffect(page, idx, scrollAnimStyle) {
-                                scrollProgress.snapTo(0f)
                                 if (scrollAnimStyle == ScrollAnim.WAVE) {
-                                    delay(((idx % 8) * 10L).coerceAtMost(70L))
-                                    scrollProgress.animateTo(1f, SereneMotion.WaveSpring)
+                                    delay(((idx % 8) * 5L).coerceAtMost(35L))
+                                    scrollProgress.animateTo(1f, tween(150, easing = SereneMotion.ButterEase))
                                 } else {
-                                    scrollProgress.animateTo(1f, tween(150, easing = SereneMotion.SmoothEase))
+                                    scrollProgress.animateTo(1f, tween(130, easing = SereneMotion.ButterEase))
                                 }
                             }
                         }

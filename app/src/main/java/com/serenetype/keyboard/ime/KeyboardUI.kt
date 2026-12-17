@@ -416,9 +416,14 @@ fun KeyboardUI(
                         onSetEmojiSearch = { a, q -> isEmojiSearchActive = a; emojiSearchQuery = q },
                         onSetClipboardSearch = { a, q -> isClipboardSearchActive = a; clipboardSearchQuery = q },
                         onSetClipboardEdit = { a, t ->
+                            val entering = a && !isClipboardEditActive
                             isClipboardEditActive = a
                             clipboardEditText = t
-                            clipboardEditCursor = if (a) t.length else 0
+                            if (entering) {
+                                clipboardEditCursor = t.length
+                            } else if (!a) {
+                                clipboardEditCursor = 0
+                            }
                         },
                         onClipboardEditCursorChange = { clipboardEditCursor = it },
                         onShowQuickSymOverlayChange = { showQuickSymOverlay = it },

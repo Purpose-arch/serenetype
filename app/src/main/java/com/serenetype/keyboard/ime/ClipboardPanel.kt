@@ -59,6 +59,7 @@ internal fun ClipboardPanel(
     palette: KeyboardPalette,
     clips: List<String>,
     pinnedClips: List<String>,
+    playedWavePages: BooleanArray = remember { BooleanArray(2) },
     onPaste: (String) -> Unit,
     onRemove: (String) -> Unit,
     onTogglePin: (String) -> Unit,
@@ -77,7 +78,6 @@ internal fun ClipboardPanel(
     val visiblePinnedClips = pinnedClips
     val showBorder = config.showKeyBorder || config.glassSpecularRim
     val cardShape = remember(config.cornerRadiusDp) { RoundedCornerShape(config.cornerRadiusDp.dp) }
-    val playedWavePages = remember { BooleanArray(2) }
     val haptic = LocalHapticFeedback.current
     val deleteThresholdPx = with(density) { 96.dp.toPx() }
     val editThresholdPx = with(density) { 84.dp.toPx() }
@@ -220,7 +220,18 @@ internal fun ClipboardPanel(
             val list = if (page == 0) recentClips else visiblePinnedClips
             AnimatedContent(
                 targetState = list.isEmpty(),
-                transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(100)) },
+                transitionSpec = {
+                    if (animEnabled) {
+                        (fadeIn(tween(160, easing = SereneMotion.ButterEase)) +
+                            scaleIn(tween(170, easing = SereneMotion.ButterEase), initialScale = 0.97f))
+                            .togetherWith(
+                                fadeOut(tween(110, easing = SereneMotion.AppleEase)) +
+                                    scaleOut(tween(110, easing = SereneMotion.AppleEase), targetScale = 0.97f)
+                            )
+                    } else {
+                        androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                    }
+                },
                 label = "ClipEmptyTransition"
             ) { isEmpty ->
                 if (isEmpty) {
@@ -275,12 +286,11 @@ internal fun ClipboardPanel(
                             }
                             LaunchedEffect(page, item, animateScroll, scrollAnimStyle) {
                                 if (animateScroll) {
-                                    scrollProgress.snapTo(0f)
                                     if (scrollAnimStyle == ScrollAnim.WAVE) {
-                                        kotlinx.coroutines.delay(((idx % 5) * 14L).coerceAtMost(56L))
-                                        scrollProgress.animateTo(1f, SereneMotion.WaveSpring)
+                                        kotlinx.coroutines.delay(((idx % 4) * 9L).coerceAtMost(36L))
+                                        scrollProgress.animateTo(1f, tween(150, easing = SereneMotion.ButterEase))
                                     } else {
-                                        scrollProgress.animateTo(1f, tween(180, easing = SereneMotion.SmoothEase))
+                                        scrollProgress.animateTo(1f, tween(140, easing = SereneMotion.ButterEase))
                                     }
                                 } else {
                                     scrollProgress.snapTo(1f)

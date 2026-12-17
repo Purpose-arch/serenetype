@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -231,28 +232,31 @@ internal fun ClipboardEditBarStrip(
     val density = LocalDensity.current
     val clampedCursor = cursorIndex.coerceIn(0, text.length)
     var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val latestText by rememberUpdatedState(text)
+    val latestTextLayout by rememberUpdatedState(textLayout)
+    var hasSnappedInitialScroll by remember { mutableStateOf(false) }
 
-    LaunchedEffect(clampedCursor, text.length) {
-        val layout = textLayout
-        if (layout == null) {
-            scrollState.animateScrollTo(scrollState.maxValue)
-            return@LaunchedEffect
-        }
+    LaunchedEffect(clampedCursor, text.length, textLayout != null) {
+        val layout = textLayout ?: return@LaunchedEffect
         val safeOff = clampedCursor.coerceIn(0, layout.layoutInput.text.length)
         val rect = layout.getCursorRect(safeOff)
         val target = (rect.top.toInt() - with(density) { 10.dp.roundToPx() }).coerceIn(0, scrollState.maxValue)
-        scrollState.animateScrollTo(target)
-    }
-
-    var cursorVisible by remember { mutableStateOf(true) }
-    LaunchedEffect(clampedCursor, text.length) {
-        cursorVisible = true
-        while (true) {
-            kotlinx.coroutines.delay(530L)
-            cursorVisible = !cursorVisible
+        if (!hasSnappedInitialScroll) {
+            hasSnappedInitialScroll = true
+            scrollState.scrollTo(target)
+        } else if (scrollState.value != target) {
+            scrollState.animateScrollTo(target)
         }
     }
-    val cursorAlpha = if (cursorVisible) 1f else 0f
+
+    val cursorAlpha = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    LaunchedEffect(clampedCursor, text.length) {
+        cursorAlpha.floatValue = 1f
+        while (true) {
+            kotlinx.coroutines.delay(530L)
+            cursorAlpha.floatValue = if (cursorAlpha.floatValue > 0.5f) 0f else 1f
+        }
+    }
 
     val cursorWidthPx = with(density) { 1.8.dp.toPx() }
     val cursorRadiusPx = with(density) { 1.dp.toPx() }
@@ -319,19 +323,20 @@ internal fun ClipboardEditBarStrip(
                 .background(palette.keyBackground.copy(alpha = 0.86f))
                 .border(0.7.dp, palette.divider.copy(alpha = 0.75f), fieldShape)
                 .verticalScroll(scrollState)
-                .pointerInput(text.length) {
+                .pointerInput(Unit) {
                     detectTapGestures { tapOffset ->
                         val padX = with(density) { 11.dp.toPx() }
                         val padY = with(density) { 8.dp.toPx() }
-                        val layout = textLayout
-                        if (layout == null || text.isEmpty()) {
-                            onCursorChange(text.length)
+                        val layout = latestTextLayout
+                        val curText = latestText
+                        if (layout == null || curText.isEmpty()) {
+                            onCursorChange(curText.length)
                         } else {
                             val local = Offset(
                                 (tapOffset.x - padX).coerceAtLeast(0f),
                                 (tapOffset.y - padY).coerceAtLeast(0f),
                             )
-                            val off = layout.getOffsetForPosition(local).coerceIn(0, text.length)
+                            val off = layout.getOffsetForPosition(local).coerceIn(0, curText.length)
                             onCursorChange(off)
                         }
                     }
@@ -367,7 +372,7 @@ internal fun ClipboardEditBarStrip(
                         }
                         val h = (cursorBottom - cursorTop).coerceAtLeast(with(density) { 14.dp.toPx() })
                         drawRoundRect(
-                            color = palette.accent.copy(alpha = cursorAlpha),
+                            color = palette.accent.copy(alpha = cursorAlpha.floatValue),
                             topLeft = Offset(cursorLeft, cursorTop),
                             size = Size(cursorWidthPx, h),
                             cornerRadius = CornerRadius(cursorRadiusPx, cursorRadiusPx),

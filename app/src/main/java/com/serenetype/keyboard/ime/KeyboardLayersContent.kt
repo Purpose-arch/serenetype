@@ -153,6 +153,7 @@ internal fun KeyboardLayersContent(
     if (snapForSession) {
         SideEffect { lastSessionForAnim = inputSessionId }
     }
+    val clipboardPlayedWavePages = remember(inputSessionId) { BooleanArray(2) }
     AnimatedContent(
         targetState = panelGroup,
         transitionSpec = {
@@ -200,6 +201,7 @@ internal fun KeyboardLayersContent(
                     palette = palette,
                     clips = clipboardHistory,
                     pinnedClips = pinnedClips,
+                    playedWavePages = clipboardPlayedWavePages,
                     onPaste = {
                         onPasteClip(it)
                         onSwitchLayer(KeyboardLayer.LETTERS)
