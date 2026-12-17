@@ -55,6 +55,7 @@ object SereneMotion {
     val AppleSnappyOffset = spring<IntOffset>(dampingRatio = 0.94f, stiffness = 460f)
     val AppleResize = spring<IntSize>(dampingRatio = 1.0f, stiffness = 340f)
     val PanelResize = spring<IntSize>(dampingRatio = 1.0f, stiffness = 500f)
+    val SoftResize = spring<IntSize>(dampingRatio = 1.0f, stiffness = 220f)
 
     val PressSpring = AppleInteractive
     val SettleSpring = AppleSmooth
@@ -65,6 +66,28 @@ object SereneMotion {
 
     val PopupEnter = fadeIn(tween(110, easing = AppleEase)) + scaleIn(AppleSnappy, initialScale = 0.88f)
     val PopupExit = fadeOut(tween(90, easing = AppleEase))
+
+    fun clipboardEditBarTransition(entering: Boolean): ContentTransform =
+        if (entering) {
+            ContentTransform(
+                targetContentEnter = fadeIn(tween(260, delayMillis = 40, easing = ButterEase)) +
+                    scaleIn(tween(340, easing = ButterEase), initialScale = 0.96f) +
+                    slideInVertically(tween(340, easing = ButterEase)) { it / 10 },
+                initialContentExit = fadeOut(tween(150, easing = AppleEase)),
+                targetContentZIndex = 1f,
+                sizeTransform = SizeTransform(clip = true) { _, _ -> SoftResize },
+            )
+        } else {
+            ContentTransform(
+                targetContentEnter = fadeIn(tween(260, delayMillis = 70, easing = ButterEase)) +
+                    scaleIn(tween(280, delayMillis = 70, easing = ButterEase), initialScale = 0.97f),
+                initialContentExit = fadeOut(tween(250, easing = ButterEase)) +
+                    scaleOut(tween(280, easing = ButterEase), targetScale = 0.96f) +
+                    slideOutVertically(tween(300, easing = ButterEase)) { it / 10 },
+                targetContentZIndex = -1f,
+                sizeTransform = SizeTransform(clip = true) { _, _ -> SoftResize },
+            )
+        }
 
     fun panelGroupTransition(
         from: PanelGroup,

@@ -177,15 +177,7 @@ internal fun KeyboardTopSection(
             if (config.animPreset == AnimationPreset.OFF) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else if (initialState == 4 || targetState == 4) {
-                // Keep ClipboardEditBarStrip enter/exit lightweight: fade + deterministic tween resize
-                // so it does not compete with KeyboardLayersContent's PanelResize spring or scale glass layers.
-                fadeIn(tween(160, easing = SereneMotion.ButterEase))
-                    .togetherWith(fadeOut(tween(110, easing = SereneMotion.AppleEase)))
-                    .using(
-                        SizeTransform(clip = true) { _, _ ->
-                            tween(180, easing = SereneMotion.ButterEase)
-                        }
-                    )
+                SereneMotion.clipboardEditBarTransition(entering = targetState == 4)
             } else {
                 (fadeIn(tween(190, easing = SereneMotion.ButterEase)) +
                     scaleIn(tween(210, easing = SereneMotion.ButterEase), initialScale = 0.98f))
@@ -219,6 +211,7 @@ internal fun KeyboardTopSection(
                         onPasteEditedClip(edited)
                     },
                     modifier = Modifier.padding(horizontal = topBarExtraSideDp.dp),
+                    isActive = isClipboardEditActive,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
             }

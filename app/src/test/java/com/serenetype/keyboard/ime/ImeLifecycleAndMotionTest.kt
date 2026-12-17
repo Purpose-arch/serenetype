@@ -47,4 +47,28 @@ class ImeLifecycleAndMotionTest {
         assertTrue(groupTransform.sizeTransform != null)
         assertTrue(keysTransform.sizeTransform != null)
     }
+
+    @Test
+    fun clipboardEditBarTransitionIsSmoothAndProperlyLayered() {
+        val soft = SereneMotion.SoftResize
+        assertEquals(1.0f, soft.dampingRatio, 0.001f)
+        assertTrue(soft.stiffness < SereneMotion.PanelResize.stiffness)
+
+        val enter = SereneMotion.clipboardEditBarTransition(entering = true)
+        val exit = SereneMotion.clipboardEditBarTransition(entering = false)
+        assertEquals(1f, enter.targetContentZIndex, 0.001f)
+        assertEquals(-1f, exit.targetContentZIndex, 0.001f)
+        assertTrue(enter.sizeTransform != null)
+        assertTrue(exit.sizeTransform != null)
+        val enterSizeSpec = enter.sizeTransform!!.createAnimationSpec(
+            initialSize = androidx.compose.ui.unit.IntSize(300, 40),
+            targetSize = androidx.compose.ui.unit.IntSize(300, 150),
+        )
+        val exitSizeSpec = exit.sizeTransform!!.createAnimationSpec(
+            initialSize = androidx.compose.ui.unit.IntSize(300, 150),
+            targetSize = androidx.compose.ui.unit.IntSize(300, 40),
+        )
+        assertEquals(soft, enterSizeSpec)
+        assertEquals(soft, exitSizeSpec)
+    }
 }

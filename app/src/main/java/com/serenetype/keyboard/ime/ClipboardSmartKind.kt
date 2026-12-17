@@ -224,6 +224,7 @@ internal fun ClipboardEditBarStrip(
     onCancel: () -> Unit,
     onPaste: (String) -> Unit,
     modifier: Modifier = Modifier,
+    isActive: Boolean = true,
 ) {
     val s = LocalAppStrings.current
     val outerShape = remember { RoundedCornerShape(18.dp) }
@@ -250,7 +251,11 @@ internal fun ClipboardEditBarStrip(
     }
 
     val cursorAlpha = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
-    LaunchedEffect(clampedCursor, text.length) {
+    LaunchedEffect(isActive, clampedCursor, text.length) {
+        if (!isActive) {
+            cursorAlpha.floatValue = 0f
+            return@LaunchedEffect
+        }
         cursorAlpha.floatValue = 1f
         while (true) {
             kotlinx.coroutines.delay(530L)
