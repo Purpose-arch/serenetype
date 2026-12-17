@@ -96,6 +96,9 @@ internal class KeyTapEffectController {
     var lastTapRootY by mutableFloatStateOf(-1f)
         private set
 
+    var lastTapSeed: Int = 0
+        private set
+
     var backdropImpulse by mutableFloatStateOf(0f)
         private set
 
@@ -136,6 +139,7 @@ internal class KeyTapEffectController {
 
         lastTapRootX = rootX
         lastTapRootY = rootY
+        lastTapSeed = p.seed
         backdropImpulse = 1f
         var count = 0
         for (i in pulses.indices) if (pulses[i].active) count++
@@ -154,10 +158,10 @@ internal class KeyTapEffectController {
         frameTick++
     }
 
-    fun step(dtSec: Float) {
+    fun step(dtSec: Float, updateSparks: Boolean = true) {
         var count = 0
-        val drag = exp(-3.8f * dtSec)
-        val gravDp = 210f * dtSec
+        val drag = if (updateSparks) exp(-3.8f * dtSec) else 1f
+        val gravDp = if (updateSparks) 210f * dtSec else 0f
         for (i in pulses.indices) {
             val p = pulses[i]
             if (!p.active) continue
@@ -165,18 +169,20 @@ internal class KeyTapEffectController {
             if (p.ageSec >= p.durationSec) {
                 p.active = false
             } else {
-                for (s in p.sparks.indices) {
-                    val sp = p.sparks[s]
-                    val speed = hypot(sp.vxDp, sp.vyDp)
-                    if (speed > 1f) {
-                        val curl = sin(p.ageSec * 12f + s * 1.3f) * 55f * sp.curlSign * dtSec
-                        sp.vxDp += (-sp.vyDp / speed) * curl
-                        sp.vyDp += (sp.vxDp / speed) * curl
+                if (updateSparks) {
+                    for (s in p.sparks.indices) {
+                        val sp = p.sparks[s]
+                        val speed = hypot(sp.vxDp, sp.vyDp)
+                        if (speed > 1f) {
+                            val curl = sin(p.ageSec * 12f + s * 1.3f) * 55f * sp.curlSign * dtSec
+                            sp.vxDp += (-sp.vyDp / speed) * curl
+                            sp.vyDp += (sp.vxDp / speed) * curl
+                        }
+                        sp.vxDp *= drag
+                        sp.vyDp = sp.vyDp * drag + gravDp
+                        sp.xDp += sp.vxDp * dtSec
+                        sp.yDp += sp.vyDp * dtSec
                     }
-                    sp.vxDp *= drag
-                    sp.vyDp = sp.vyDp * drag + gravDp
-                    sp.xDp += sp.vxDp * dtSec
-                    sp.yDp += sp.vyDp * dtSec
                 }
                 count++
             }
@@ -352,8 +358,9 @@ internal fun rememberKeyTapEffectController(
     val controller = remember { KeyTapEffectController() }
     controller.defaultDurationSec = (config.keyTapEffectDurationMs.coerceIn(200, 2500) / 1000f)
     val enabled = config.keyTapEffectEnabled && config.animPreset != AnimationPreset.OFF
+    val isParticles = config.keyTapEffectStyle == KeyTapEffectStyle.PARTICLES
 
-    LaunchedEffect(enabled, controller.hasActivePulses) {
+    LaunchedEffect(enabled, controller.hasActivePulses, isParticles) {
         if (!enabled) {
             controller.clear()
             return@LaunchedEffect
@@ -366,7 +373,7 @@ internal fun rememberKeyTapEffectController(
                 if (lastNanos != 0L) {
                     val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.034f)
                     if (dt > 0f) {
-                        controller.step(dt)
+                        controller.step(dt, updateSparks = isParticles)
                     }
                 }
                 lastNanos = now

@@ -249,16 +249,15 @@ internal fun ClipboardEditBarStrip(
         scrollState.animateScrollTo(target)
     }
 
-    val cursorTransition = rememberInfiniteTransition(label = "ClipEditCursor")
-    val cursorAlpha by cursorTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.12f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(520, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "ClipEditCursorAlpha",
-    )
+    var cursorVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(clampedCursor, text.length) {
+        cursorVisible = true
+        while (true) {
+            kotlinx.coroutines.delay(530L)
+            cursorVisible = !cursorVisible
+        }
+    }
+    val cursorAlpha = if (cursorVisible) 1f else 0f
 
     val cursorWidthPx = with(density) { 1.8.dp.toPx() }
     val cursorRadiusPx = with(density) { 1.dp.toPx() }

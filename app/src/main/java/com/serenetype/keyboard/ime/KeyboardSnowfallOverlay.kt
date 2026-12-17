@@ -186,11 +186,16 @@ internal fun rememberKeyboardSnowfallState(
     LaunchedEffect(enabled) {
         if (!enabled) return@LaunchedEffect
         var lastNanos = 0L
+        // Cap ambient snowfall updates to ~60 Hz on 120/144 Hz screens to cut battery draw roughly in half.
+        val minFrameNanos = 15_500_000L
         while (true) {
             withFrameNanos { now ->
-                if (lastNanos != 0L) {
-                    val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.034f)
-                    if (dt > 0f) {
+                if (lastNanos == 0L) {
+                    lastNanos = now
+                } else {
+                    val deltaNanos = now - lastNanos
+                    if (deltaNanos >= minFrameNanos) {
+                        val dt = (deltaNanos / 1_000_000_000f).coerceIn(0f, 0.034f)
                         val mode = latestLayer
                         state.step(
                             dtSec = dt,
@@ -200,9 +205,9 @@ internal fun rememberKeyboardSnowfallState(
                             updateFg = mode == SnowLayerMode.FOREGROUND || mode == SnowLayerMode.BOTH,
                             riseUpward = latestTheme == AmbientParticleTheme.SPARKS,
                         )
+                        lastNanos = now
                     }
                 }
-                lastNanos = now
             }
         }
     }

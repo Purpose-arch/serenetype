@@ -17,8 +17,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -145,16 +147,29 @@ internal fun AltCharsPopup(
     val altOffsetX = if (hasValidAnchor) (clampedLeft - idealLeft).roundToInt() else 0
 
     val stepPx = altCellPx + altGapPx
-    val safeSelectedIdx = selectedIdx.coerceIn(0, alts.lastIndex)
+    val isInBar = selectedIdx in alts.indices
+    val initialIdx = if (isInBar) selectedIdx else 0
 
     // Kyant0/AndroidLiquidGlass-inspired damped spring animation:
     // tracks both continuous index position and instantaneous velocity for volume-preserving squash & stretch.
-    val pillIndexAnim = remember(alts) { Animatable(safeSelectedIdx.toFloat()) }
-    LaunchedEffect(safeSelectedIdx) {
-        pillIndexAnim.animateTo(
-            targetValue = safeSelectedIdx.toFloat(),
-            animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)
-        )
+    // Remember whether the pill was visible so re-entering the bar after dragging down snaps directly
+    // to the hovered item instead of flying across from the leftmost cell (index 0).
+    val pillIndexAnim = remember(alts) { Animatable(initialIdx.toFloat()) }
+    var wasInBar by remember(alts) { mutableStateOf(isInBar) }
+    LaunchedEffect(selectedIdx, alts) {
+        if (selectedIdx in alts.indices) {
+            if (!wasInBar) {
+                pillIndexAnim.snapTo(selectedIdx.toFloat())
+                wasInBar = true
+            } else {
+                pillIndexAnim.animateTo(
+                    targetValue = selectedIdx.toFloat(),
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)
+                )
+            }
+        } else {
+            wasInBar = false
+        }
     }
 
     val isDragging = !touchRootX.isNaN()

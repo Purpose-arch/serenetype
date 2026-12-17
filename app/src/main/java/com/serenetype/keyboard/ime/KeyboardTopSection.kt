@@ -167,13 +167,11 @@ internal fun KeyboardTopSection(
             if (config.animPreset == AnimationPreset.OFF) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
-                (fadeIn(tween(180, easing = SereneMotion.AppleEase)) +
-                    expandVertically(SereneMotion.AppleResize, expandFrom = Alignment.Top) +
-                    scaleIn(SereneMotion.AppleSmooth, initialScale = 0.965f))
+                (fadeIn(tween(170, easing = SereneMotion.ButterEase)) +
+                    scaleIn(tween(200, easing = SereneMotion.ButterEase), initialScale = 0.975f))
                     .togetherWith(
-                        fadeOut(tween(130, easing = SereneMotion.AppleEase)) +
-                            shrinkVertically(SereneMotion.AppleResize, shrinkTowards = Alignment.Top) +
-                            scaleOut(SereneMotion.AppleSmooth, targetScale = 0.965f)
+                        fadeOut(tween(120, easing = SereneMotion.AppleEase)) +
+                            scaleOut(tween(120, easing = SereneMotion.AppleEase), targetScale = 0.975f)
                     )
                     .using(SizeTransform(clip = true) { _, _ -> SereneMotion.AppleResize })
             }

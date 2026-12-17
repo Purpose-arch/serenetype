@@ -106,13 +106,15 @@ internal fun rememberTapWaveBackdropModifier(
         val tintColor = resolveTapEffectColor(
             colorMode = config.keyTapEffectColorMode,
             accent = palette.accent,
-            seed = waves[0][0].toInt() xor waves[0][1].toInt(),
+            seed = controller.lastTapSeed,
             customColor = Color(config.keyTapEffectCustomColorArgb),
             gradientStart = Color(config.keyTapEffectGradientStartArgb),
             gradientEnd = Color(config.keyTapEffectGradientEndArgb),
         )
         val normInt = ((config.keyTapEffectIntensity.coerceIn(0.25f, 1.0f) - 0.25f) / 0.75f).coerceIn(0f, 1f)
         val bandDp = 14f + 8f * normInt
+        // Disable chromatic dispersion in GLOW mode to prevent rare blue edge flashes and save GPU texture fetches.
+        val allowDisp = renderPolicy.allowChromaticDispersion && config.keyTapEffectStyle != KeyTapEffectStyle.GLOW
         val effect = shaderController.buildRenderEffect(
             size = size,
             waves = waves,
@@ -121,7 +123,7 @@ internal fun rememberTapWaveBackdropModifier(
             isDark = isDark,
             tintColor = tintColor,
             bandWidthPx = bandDp * density,
-            allowDispersion = renderPolicy.allowChromaticDispersion,
+            allowDispersion = allowDisp,
         )
         renderEffect = effect?.asComposeRenderEffect()
     }
@@ -144,6 +146,11 @@ internal fun Modifier.keyTapWaveReaction(
 
     val density = LocalDensity.current.density
     val sample = remember { WaveReactionSample() }
+    val sampleCache = remember {
+        object {
+            var lastTick = -1L
+        }
+    }
     val clipPath = remember { Path() }
     val cachedOutline = remember {
         object {
@@ -153,20 +160,26 @@ internal fun Modifier.keyTapWaveReaction(
         }
     }
 
+    fun ensureSampled(tick: Long) {
+        if (sampleCache.lastTick == tick) return
+        val center = keyCenterProvider()
+        if (center.x <= 0f && center.y <= 0f) return
+        controller.sampleWaveAt(
+            rootX = center.x,
+            rootY = center.y,
+            density = density,
+            style = config.keyTapEffectStyle,
+            intensity = config.keyTapEffectIntensity,
+            out = sample,
+        )
+        sampleCache.lastTick = tick
+    }
+
     this
         .graphicsLayer {
             if (!controller.hasActivePulses) return@graphicsLayer
-            controller.frameTick
-            val center = keyCenterProvider()
-            if (center.x <= 0f && center.y <= 0f) return@graphicsLayer
-            controller.sampleWaveAt(
-                rootX = center.x,
-                rootY = center.y,
-                density = density,
-                style = config.keyTapEffectStyle,
-                intensity = config.keyTapEffectIntensity,
-                out = sample,
-            )
+            val tick = controller.frameTick
+            ensureSampled(tick)
             if (abs(sample.signedHeight) > 0.01f) {
                 val lift = sample.signedHeight * 0.022f * config.keyTapEffectIntensity
                 scaleX = 1f + lift
@@ -176,17 +189,8 @@ internal fun Modifier.keyTapWaveReaction(
         .drawWithContent {
             drawContent()
             if (!controller.hasActivePulses) return@drawWithContent
-            controller.frameTick
-            val center = keyCenterProvider()
-            if (center.x <= 0f && center.y <= 0f) return@drawWithContent
-            controller.sampleWaveAt(
-                rootX = center.x,
-                rootY = center.y,
-                density = density,
-                style = config.keyTapEffectStyle,
-                intensity = config.keyTapEffectIntensity,
-                out = sample,
-            )
+            val tick = controller.frameTick
+            ensureSampled(tick)
             val c = sample.crest
             val g = sample.glow
             if (c <= 0.01f && g <= 0.01f) return@drawWithContent
