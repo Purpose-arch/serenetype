@@ -32,6 +32,7 @@ internal data class ImeUiState(
 internal sealed interface ImeAction {
     data class CharInput(val ch: String, val touchX: Float? = null, val touchY: Float? = null) : ImeAction
     data class TouchSample(val ch: Char, val dx: Float, val dy: Float, val keyW: Float, val keyH: Float) : ImeAction
+    @Immutable
     data class KeyGeometryUpdated(val centers: Map<Char, Pair<Float, Float>>, val avgW: Float) : ImeAction
     data class EmojiCommit(val emoji: String) : ImeAction
     data object Backspace : ImeAction

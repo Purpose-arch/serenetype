@@ -1,5 +1,6 @@
 package com.serenetype.keyboard.input
 
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerId
@@ -90,6 +91,7 @@ class PointerTrackerQueue {
     }
 }
 
+@Stable
 class TypingTimeRecorder {
     private var lastKeyInputMs = 0L
 

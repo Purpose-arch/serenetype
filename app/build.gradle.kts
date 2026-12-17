@@ -1,3 +1,4 @@
+import java.util.Locale
 import java.util.Properties
 
 plugins {
@@ -238,6 +239,31 @@ androidComponents {
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+composeCompiler {
+    if (project.findProperty("composeReports")?.toString()?.toBoolean() == true) {
+        reportsDestination = layout.buildDirectory.dir("compose_compiler")
+        metricsDestination = layout.buildDirectory.dir("compose_compiler")
+    }
+}
+
+tasks.register("verifyOnlineApkSize") {
+    group = "verification"
+    description = "Fails if onlineRelease APK exceeds the ~3.5 MB size budget."
+    dependsOn("assembleOnlineRelease")
+    doLast {
+        val apkDir = layout.buildDirectory.dir("outputs/apk/online/release").get().asFile
+        val apk = apkDir.listFiles()?.firstOrNull { it.extension == "apk" }
+            ?: error("onlineRelease APK not found in $apkDir")
+        val sizeBytes = apk.length()
+        val maxBytes = 3_670_016L // 3.5 MiB
+        val sizeMb = String.format(Locale.US, "%.2f", sizeBytes / (1024.0 * 1024.0))
+        println("onlineRelease APK: ${apk.name} = $sizeMb MiB ($sizeBytes bytes)")
+        if (sizeBytes > maxBytes) {
+            error("onlineRelease APK ($sizeMb MiB) exceeded 3.50 MiB budget!")
+        }
     }
 }
 
