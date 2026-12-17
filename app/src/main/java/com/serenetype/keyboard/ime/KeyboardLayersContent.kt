@@ -43,6 +43,7 @@ internal fun KeyboardLayersContent(
     clipboardSearchQuery: String = "",
     isClipboardEditActive: Boolean = false,
     clipboardEditText: String = "",
+    clipboardEditCursor: Int = clipboardEditText.length,
     shiftState: Int,
     config: KeyboardConfig,
     palette: KeyboardPalette,
@@ -75,6 +76,7 @@ internal fun KeyboardLayersContent(
     onOpenClipboardSearch: () -> Unit = {},
     onCloseClipboardSearch: () -> Unit = {},
     onClipboardEditTextChange: (String) -> Unit = {},
+    onClipboardEditCursorChange: (Int) -> Unit = {},
     onOpenClipboardEdit: (String) -> Unit = {},
     onCloseClipboardEdit: () -> Unit = {},
     onShowQuickSymOverlayChange: (Boolean) -> Unit,
@@ -118,10 +120,13 @@ internal fun KeyboardLayersContent(
     val latestClipQuery by rememberUpdatedState(clipboardSearchQuery)
     val latestClipEditActive by rememberUpdatedState(isClipboardEditActive)
     val latestClipEditText by rememberUpdatedState(clipboardEditText)
+    val latestClipEditCursor by rememberUpdatedState(clipboardEditCursor)
     val latestOnHaptic by rememberUpdatedState(onHaptic)
     val latestOnEmojiQuery by rememberUpdatedState(onEmojiSearchQueryChange)
     val latestOnClipQuery by rememberUpdatedState(onClipboardSearchQueryChange)
     val latestOnClipEditText by rememberUpdatedState(onClipboardEditTextChange)
+    val latestOnClipEditCursor by rememberUpdatedState(onClipboardEditCursorChange)
+    val latestOnMoveCursor by rememberUpdatedState(onMoveCursor)
     val latestOnChar by rememberUpdatedState(onChar)
     val latestOnCharWithPos by rememberUpdatedState(onCharWithPos)
     val latestOnBackspace by rememberUpdatedState(onBackspace)
@@ -315,7 +320,10 @@ internal fun KeyboardLayersContent(
                                     when {
                                         latestClipEditActive -> {
                                             latestOnHaptic()
-                                            latestOnClipEditText(latestClipEditText + ch)
+                                            val cur = latestClipEditCursor.coerceIn(0, latestClipEditText.length)
+                                            val next = latestClipEditText.substring(0, cur) + ch + latestClipEditText.substring(cur)
+                                            latestOnClipEditText(next)
+                                            latestOnClipEditCursor(cur + ch.length)
                                         }
                                         latestEmojiSearchActive && latestCurLayer == KeyboardLayer.LETTERS -> {
                                             latestOnHaptic()
@@ -334,7 +342,10 @@ internal fun KeyboardLayersContent(
                                     when {
                                         latestClipEditActive -> {
                                             latestOnHaptic()
-                                            latestOnClipEditText(latestClipEditText + ch)
+                                            val cur = latestClipEditCursor.coerceIn(0, latestClipEditText.length)
+                                            val next = latestClipEditText.substring(0, cur) + ch + latestClipEditText.substring(cur)
+                                            latestOnClipEditText(next)
+                                            latestOnClipEditCursor(cur + ch.length)
                                         }
                                         latestEmojiSearchActive && latestCurLayer == KeyboardLayer.LETTERS -> {
                                             latestOnHaptic()
@@ -353,8 +364,11 @@ internal fun KeyboardLayersContent(
                                     when {
                                         latestClipEditActive -> {
                                             latestOnHaptic()
-                                            if (latestClipEditText.isNotEmpty()) {
-                                                latestOnClipEditText(latestClipEditText.dropLast(1))
+                                            val cur = latestClipEditCursor.coerceIn(0, latestClipEditText.length)
+                                            if (cur > 0) {
+                                                val next = latestClipEditText.removeRange(cur - 1, cur)
+                                                latestOnClipEditText(next)
+                                                latestOnClipEditCursor(cur - 1)
                                             }
                                         }
                                         latestEmojiSearchActive && latestCurLayer == KeyboardLayer.LETTERS -> {
@@ -378,9 +392,13 @@ internal fun KeyboardLayersContent(
                                     when {
                                         latestClipEditActive -> {
                                             latestOnHaptic()
-                                            val trimmed = latestClipEditText.trimEnd()
-                                            val sp = trimmed.lastIndexOfAny(charArrayOf(' ', '\n', '\t'))
-                                            latestOnClipEditText(if (sp >= 0) trimmed.substring(0, sp + 1) else "")
+                                            val cur = latestClipEditCursor.coerceIn(0, latestClipEditText.length)
+                                            val before = latestClipEditText.substring(0, cur).trimEnd()
+                                            val sp = before.lastIndexOfAny(charArrayOf(' ', '\n', '\t'))
+                                            val cutStart = if (sp >= 0) sp + 1 else 0
+                                            val next = latestClipEditText.substring(0, cutStart) + latestClipEditText.substring(cur)
+                                            latestOnClipEditText(next)
+                                            latestOnClipEditCursor(cutStart)
                                         }
                                         latestEmojiSearchActive -> {
                                             latestOnHaptic()
@@ -444,7 +462,10 @@ internal fun KeyboardLayersContent(
                                 when {
                                     latestClipEditActive -> {
                                         latestOnHaptic()
-                                        latestOnClipEditText(latestClipEditText + ch)
+                                        val cur = latestClipEditCursor.coerceIn(0, latestClipEditText.length)
+                                        val next = latestClipEditText.substring(0, cur) + ch + latestClipEditText.substring(cur)
+                                        latestOnClipEditText(next)
+                                        latestOnClipEditCursor(cur + ch.length)
                                     }
                                     latestEmojiSearchActive -> {
                                         latestOnHaptic()
@@ -463,7 +484,10 @@ internal fun KeyboardLayersContent(
                                 when {
                                     latestClipEditActive -> {
                                         latestOnHaptic()
-                                        latestOnClipEditText("$latestClipEditText ")
+                                        val cur = latestClipEditCursor.coerceIn(0, latestClipEditText.length)
+                                        val next = latestClipEditText.substring(0, cur) + " " + latestClipEditText.substring(cur)
+                                        latestOnClipEditText(next)
+                                        latestOnClipEditCursor(cur + 1)
                                     }
                                     latestEmojiSearchActive -> {
                                         latestOnHaptic()
@@ -504,7 +528,18 @@ internal fun KeyboardLayersContent(
                         },
                         onCycleLanguage = onCycleLanguage,
                         onSelectLanguage = onSelectLanguage,
-                        onMoveCursor = onMoveCursor,
+                        onMoveCursor = remember {
+                            { delta: Int ->
+                                if (latestClipEditActive) {
+                                    val next = (latestClipEditCursor + delta).coerceIn(0, latestClipEditText.length)
+                                    if (next != latestClipEditCursor) {
+                                        latestOnClipEditCursor(next)
+                                    }
+                                } else {
+                                    latestOnMoveCursor(delta)
+                                }
+                            }
+                        },
                         onToggleSplit = onToggleSplit,
                         onToggleFloating = onToggleFloating,
                         onToggleOneHanded = onToggleOneHanded,

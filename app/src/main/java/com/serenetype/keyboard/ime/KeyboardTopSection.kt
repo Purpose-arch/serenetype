@@ -57,6 +57,7 @@ internal fun KeyboardTopSection(
     clipboardSearchQuery: String = "",
     isClipboardEditActive: Boolean = false,
     clipboardEditText: String = "",
+    clipboardEditCursor: Int = clipboardEditText.length,
     clipboardHistory: List<String> = emptyList(),
     pinnedClips: List<String> = emptyList(),
     oneTimeSensitiveClip: String?,
@@ -78,6 +79,7 @@ internal fun KeyboardTopSection(
     onCloseClipboardSearch: () -> Unit = {},
     onPasteEditedClip: (String) -> Unit = {},
     onCancelClipboardEdit: () -> Unit = {},
+    onClipboardEditCursorChange: (Int) -> Unit = {},
     onCandidateClick: (String) -> Unit,
     onCandidateLongPress: (String) -> Unit,
     onDispatchTopAction: (String) -> Unit,
@@ -182,6 +184,8 @@ internal fun KeyboardTopSection(
             4 -> Column {
                 ClipboardEditBarStrip(
                     text = clipboardEditText,
+                    cursorIndex = clipboardEditCursor,
+                    onCursorChange = onClipboardEditCursorChange,
                     palette = palette,
                     showBorder = showTopBorder,
                     onCancel = {

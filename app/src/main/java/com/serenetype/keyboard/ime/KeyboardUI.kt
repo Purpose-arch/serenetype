@@ -163,6 +163,7 @@ fun KeyboardUI(
     var clipboardSearchQuery by remember { mutableStateOf("") }
     var isClipboardEditActive by remember { mutableStateOf(false) }
     var clipboardEditText by remember { mutableStateOf("") }
+    var clipboardEditCursor by remember { mutableIntStateOf(0) }
     val switchLayer: (KeyboardLayer) -> Unit = remember {
         { next ->
             if (next != layer) {
@@ -234,6 +235,7 @@ fun KeyboardUI(
         clipboardSearchQuery = ""
         isClipboardEditActive = false
         clipboardEditText = ""
+        clipboardEditCursor = 0
         previewController.clear()
     }
     var isFloatingDraggingLocal by remember { mutableStateOf(false) }
@@ -374,6 +376,7 @@ fun KeyboardUI(
                         clipboardSearchQuery = clipboardSearchQuery,
                         isClipboardEditActive = isClipboardEditActive,
                         clipboardEditText = clipboardEditText,
+                        clipboardEditCursor = clipboardEditCursor,
                         shiftState = shiftState,
                         config = config,
                         effectiveConfig = effectiveConfig,
@@ -411,7 +414,12 @@ fun KeyboardUI(
                         onKeyGeometryUpdate = onKeyGeometryUpdate,
                         onSetEmojiSearch = { a, q -> isEmojiSearchActive = a; emojiSearchQuery = q },
                         onSetClipboardSearch = { a, q -> isClipboardSearchActive = a; clipboardSearchQuery = q },
-                        onSetClipboardEdit = { a, t -> isClipboardEditActive = a; clipboardEditText = t },
+                        onSetClipboardEdit = { a, t ->
+                            isClipboardEditActive = a
+                            clipboardEditText = t
+                            clipboardEditCursor = if (a) t.length else 0
+                        },
+                        onClipboardEditCursorChange = { clipboardEditCursor = it },
                         onShowQuickSymOverlayChange = { showQuickSymOverlay = it },
                         onQuickSymSelectedIdxChange = { quickSymSelectedIdx = it },
                         onQuickSymAnchorXChange = { quickSymAnchorX = it },

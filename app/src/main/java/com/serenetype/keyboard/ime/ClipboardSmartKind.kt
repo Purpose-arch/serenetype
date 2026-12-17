@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,13 +37,22 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -212,6 +221,8 @@ internal fun BoxScope.ClipboardSwipeRevealBackground(
 @Composable
 internal fun ClipboardEditBarStrip(
     text: String,
+    cursorIndex: Int = text.length,
+    onCursorChange: (Int) -> Unit = {},
     palette: KeyboardPalette,
     showBorder: Boolean,
     onCancel: () -> Unit,
@@ -222,8 +233,20 @@ internal fun ClipboardEditBarStrip(
     val outerShape = remember { RoundedCornerShape(18.dp) }
     val fieldShape = remember { RoundedCornerShape(12.dp) }
     val scrollState = rememberScrollState()
-    LaunchedEffect(text) {
-        scrollState.animateScrollTo(scrollState.maxValue)
+    val density = LocalDensity.current
+    val clampedCursor = cursorIndex.coerceIn(0, text.length)
+    var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+
+    LaunchedEffect(clampedCursor, text.length) {
+        val layout = textLayout
+        if (layout == null) {
+            scrollState.animateScrollTo(scrollState.maxValue)
+            return@LaunchedEffect
+        }
+        val safeOff = clampedCursor.coerceIn(0, layout.layoutInput.text.length)
+        val rect = layout.getCursorRect(safeOff)
+        val target = (rect.top.toInt() - with(density) { 10.dp.roundToPx() }).coerceIn(0, scrollState.maxValue)
+        scrollState.animateScrollTo(target)
     }
 
     val cursorTransition = rememberInfiniteTransition(label = "ClipEditCursor")
@@ -236,6 +259,9 @@ internal fun ClipboardEditBarStrip(
         ),
         label = "ClipEditCursorAlpha",
     )
+
+    val cursorWidthPx = with(density) { 1.8.dp.toPx() }
+    val cursorRadiusPx = with(density) { 1.dp.toPx() }
 
     Column(
         modifier = modifier
@@ -299,31 +325,61 @@ internal fun ClipboardEditBarStrip(
                 .background(palette.keyBackground.copy(alpha = 0.86f))
                 .border(0.7.dp, palette.divider.copy(alpha = 0.75f), fieldShape)
                 .verticalScroll(scrollState)
+                .pointerInput(text.length) {
+                    detectTapGestures { tapOffset ->
+                        val padX = with(density) { 11.dp.toPx() }
+                        val padY = with(density) { 8.dp.toPx() }
+                        val layout = textLayout
+                        if (layout == null || text.isEmpty()) {
+                            onCursorChange(text.length)
+                        } else {
+                            val local = Offset(
+                                (tapOffset.x - padX).coerceAtLeast(0f),
+                                (tapOffset.y - padY).coerceAtLeast(0f),
+                            )
+                            val off = layout.getOffsetForPosition(local).coerceIn(0, text.length)
+                            onCursorChange(off)
+                        }
+                    }
+                }
                 .padding(horizontal = 11.dp, vertical = 8.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = text,
-                    color = palette.keyText,
-                    fontSize = 13.5.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.Normal,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Box(
-                    modifier = Modifier
-                        .padding(start = 1.dp, bottom = 1.dp)
-                        .width(1.8.dp)
-                        .height(15.dp)
-                        .graphicsLayer { alpha = cursorAlpha }
-                        .clip(CircleShape)
-                        .background(palette.accent),
-                )
-            }
+            Text(
+                text = text,
+                color = palette.keyText,
+                fontSize = 13.5.sp,
+                lineHeight = 18.sp,
+                fontWeight = FontWeight.Normal,
+                onTextLayout = { textLayout = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawWithContent {
+                        drawContent()
+                        val layout = textLayout
+                        val cursorTop: Float
+                        val cursorBottom: Float
+                        val cursorLeft: Float
+                        if (layout != null && text.isNotEmpty()) {
+                            val safeOff = clampedCursor.coerceIn(0, layout.layoutInput.text.length)
+                            val r = layout.getCursorRect(safeOff)
+                            cursorLeft = r.left.coerceIn(0f, (size.width - cursorWidthPx).coerceAtLeast(0f))
+                            cursorTop = r.top
+                            cursorBottom = r.bottom
+                        } else {
+                            cursorLeft = 0f
+                            cursorTop = 0f
+                            cursorBottom = with(density) { 16.dp.toPx() }
+                        }
+                        val h = (cursorBottom - cursorTop).coerceAtLeast(with(density) { 14.dp.toPx() })
+                        drawRoundRect(
+                            color = palette.accent.copy(alpha = cursorAlpha),
+                            topLeft = Offset(cursorLeft, cursorTop),
+                            size = Size(cursorWidthPx, h),
+                            cornerRadius = CornerRadius(cursorRadiusPx, cursorRadiusPx),
+                        )
+                    },
+            )
         }
 
         Row(
