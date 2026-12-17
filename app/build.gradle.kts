@@ -246,6 +246,9 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     "offlineLiteImplementation"("androidx.profileinstaller:profileinstaller:1.4.1")
     "offlineFullImplementation"("androidx.profileinstaller:profileinstaller:1.4.1")
+    "fossImplementation"("androidx.media3:media3-exoplayer:1.5.1")
+    "offlineLiteImplementation"("androidx.media3:media3-exoplayer:1.5.1")
+    "offlineFullImplementation"("androidx.media3:media3-exoplayer:1.5.1")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
 
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))

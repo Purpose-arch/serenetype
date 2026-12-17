@@ -183,36 +183,3 @@ internal fun resetVideoViewMorphState(v: android.view.View) {
         v.setRenderEffect(null)
     }
 }
-
-@androidx.compose.runtime.Composable
-internal fun CenterCroppedVideoView(
-    path: String,
-    smoothLoop: Boolean,
-    allowDualDecoder: Boolean = true,
-    sampleIntervalMs: Long = 240L,
-    onLightSample: ((BackdropLightSample) -> Unit)? = null,
-    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier
-) {
-    androidx.compose.ui.viewinterop.AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            SmoothLoopingVideoContainer(ctx).apply {
-                setLightSampleListener(onLightSample)
-                setSampleIntervalMs(sampleIntervalMs)
-                setAllowDualDecoder(allowDualDecoder)
-                setSmoothLoopEnabled(smoothLoop)
-                setVideoPath(path)
-            }
-        },
-        update = { view ->
-            view.setLightSampleListener(onLightSample)
-            view.setSampleIntervalMs(sampleIntervalMs)
-            view.setAllowDualDecoder(allowDualDecoder)
-            view.setSmoothLoopEnabled(smoothLoop)
-            view.setVideoPath(path)
-        },
-        onRelease = { view ->
-            view.dispose()
-        }
-    )
-}
