@@ -84,6 +84,7 @@ class VoiceAudioRecorder(
     private var isFinalizing: Boolean = false
 
     private val whisperMutex = Mutex()
+    @Volatile
     private var recordThread: Thread? = null
     private var partialJob: Job? = null
     private var transcribeJob: Job? = null
@@ -179,6 +180,8 @@ class VoiceAudioRecorder(
             var silenceMs = 0L
             var totalIdleSilenceMs = 0L
             var lastPartialFrameCount = 0
+            var lastEmittedRms = -1f
+            var lastRmsEmitMs = 0L
             val noiseTracker = AdaptiveVadNoiseTracker()
             val vadSilenceThresholdMs = config.voiceVadSilenceMs.coerceIn(500, 1200).toLong()
             val whisperLang = config.activeLanguage.lowercase().substringBefore('-').substringBefore('_').ifBlank { "auto" }
@@ -200,7 +203,12 @@ class VoiceAudioRecorder(
                     }
                     val frameCopy = floatBuf.copyOf(read)
                     val rms = computeRms(frameCopy)
-                    _state.value = VoiceEngineState.Listening(rms)
+                    val nowMs = android.os.SystemClock.uptimeMillis()
+                    if (kotlin.math.abs(rms - lastEmittedRms) > 0.015f || (nowMs - lastRmsEmitMs) >= 60L) {
+                        lastEmittedRms = rms
+                        lastRmsEmitMs = nowMs
+                        _state.value = VoiceEngineState.Listening(rms)
+                    }
 
                     val speechProb = WhisperNativeBridge.vadSpeechProbability(frameCopy)
                     val isSpeechFrame = noiseTracker.evaluateAndTrack(speechProb, rms, inSpeech)

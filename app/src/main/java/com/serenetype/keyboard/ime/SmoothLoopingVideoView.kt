@@ -3,7 +3,6 @@ package com.serenetype.keyboard.ime
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaPlayer
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -11,11 +10,8 @@ import android.view.TextureView
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,10 +44,11 @@ internal class SmoothLoopingVideoContainer(context: Context) : FrameLayout(conte
     private var videoW: Int = 0
     private var videoH: Int = 0
     private var preRollPollRunnable: Runnable? = null
+    private var seekFallbackRunnable: Runnable? = null
+    private var posterWaitRunnable: Runnable? = null
     private var morphFrameRunnable: Runnable? = null
     private var morphActiveToken: Int = 0
     private var posterMorphPhase: Int = 0 // 0=idle, 2=seeking behind poster, 3=morphing from poster
-    private var introFrames: List<Bitmap> = emptyList()
     private var tailSnapshotBitmap: Bitmap? = null
     private var lightSampleListener: ((BackdropLightSample) -> Unit)? = null
     private var sampleBitmap: Bitmap? = null
@@ -205,24 +202,17 @@ internal class SmoothLoopingVideoContainer(context: Context) : FrameLayout(conte
     private fun loadPosterAsync(path: String) {
         if (path.isBlank()) return
         val cached = VideoFrameCache.get(path)
-        val cachedIntro = VideoFrameCache.getIntro(path)
-        if (cached != null) posterView.setImageBitmap(cached)
-        if (cachedIntro != null) {
-            introFrames = cachedIntro
-            if (cached == null) posterView.setImageBitmap(cachedIntro.first())
+        if (cached != null) {
+            posterView.setImageBitmap(cached)
             return
         }
-        introFrames = emptyList()
         posterJob?.cancel()
         posterJob = ioScope.launch {
-            val bmp = cached ?: extractVideoFirstFrame(path)
-            val intro = extractVideoIntroFrames(path)
-            if (currentPath == path) {
+            val bmp = extractVideoFirstFrame(path)
+            if (currentPath == path && bmp != null) {
                 withContext(Dispatchers.Main) {
                     if (currentPath == path) {
-                        introFrames = intro
-                        val first = bmp ?: intro.firstOrNull()
-                        if (first != null) posterView.setImageBitmap(first)
+                        posterView.setImageBitmap(bmp)
                     }
                 }
             }
@@ -292,6 +282,10 @@ internal class SmoothLoopingVideoContainer(context: Context) : FrameLayout(conte
         morphActiveToken++
         preRollPollRunnable?.let { mainHandler.removeCallbacks(it) }
         preRollPollRunnable = null
+        seekFallbackRunnable?.let { mainHandler.removeCallbacks(it) }
+        seekFallbackRunnable = null
+        posterWaitRunnable?.let { mainHandler.removeCallbacks(it) }
+        posterWaitRunnable = null
         morphFrameRunnable?.let { removeCallbacks(it) }
         morphFrameRunnable = null
         isPreRolling = false
@@ -461,7 +455,9 @@ internal class SmoothLoopingVideoContainer(context: Context) : FrameLayout(conte
             if (!isPlaying) start()
             seekTo(0L, MediaPlayer.SEEK_PREVIOUS_SYNC)
         }
-        mainHandler.postDelayed({
+        seekFallbackRunnable?.let { mainHandler.removeCallbacks(it) }
+        val fallback = Runnable {
+            seekFallbackRunnable = null
             if (fromSlot.prepared && !fromSlot.seekReady && fromIdx != activeIndex) {
                 fromSlot.seekReady = true
                 if (fromSlot.pendingPauseAfterSeek) {
@@ -469,7 +465,9 @@ internal class SmoothLoopingVideoContainer(context: Context) : FrameLayout(conte
                     fromSlot.player?.runCatching { if (isPlaying) pause() }
                 }
             }
-        }, 900L)
+        }
+        seekFallbackRunnable = fallback
+        mainHandler.postDelayed(fallback, 900L)
         startPolling()
     }
 
@@ -502,17 +500,23 @@ internal class SmoothLoopingVideoContainer(context: Context) : FrameLayout(conte
         }
         val dissolveMs = morphMs.coerceIn(420L, 820L)
         val waitStart = SystemClock.uptimeMillis()
+        posterWaitRunnable?.let { mainHandler.removeCallbacks(it) }
         val waitFrame = object : Runnable {
             override fun run() {
-                if (posterMorphPhase != 2 || visibility != VISIBLE) return
+                if (posterMorphPhase != 2 || visibility != VISIBLE) {
+                    posterWaitRunnable = null
+                    return
+                }
                 val ready = slot.seekReady && slot.framesAfterStart >= 1
                 if (ready || SystemClock.uptimeMillis() - waitStart >= 480L) {
+                    posterWaitRunnable = null
                     revealVideoFromPoster(idx, dissolveMs)
                 } else {
                     mainHandler.postDelayed(this, 16L)
                 }
             }
         }
+        posterWaitRunnable = waitFrame
         mainHandler.postDelayed(waitFrame, 16L)
     }
 

@@ -32,6 +32,7 @@ internal class VideoBackdropSlot(
     var renderingStarted: Boolean = false
     var framesAfterStart: Int = 0
     var preWarming: Boolean = false
+    private var preWarmFallbackRunnable: Runnable? = null
 
     val view: TextureView = TextureView(context).apply {
         isOpaque = false
@@ -124,13 +125,17 @@ internal class VideoBackdropSlot(
                         framesAfterStart = 0
                         if (index == 1) view.alpha = 0.004f
                         runCatching { p.start() }
-                        mainHandler.postDelayed({
+                        preWarmFallbackRunnable?.let { mainHandler.removeCallbacks(it) }
+                        val fallback = Runnable {
+                            preWarmFallbackRunnable = null
                             if (preWarming && prepared && !isActiveSlot(index)) {
                                 preWarming = false
                                 pendingPauseAfterSeek = true
                                 runCatching { p.seekTo(0L, MediaPlayer.SEEK_PREVIOUS_SYNC) }
                             }
-                        }, 320L)
+                        }
+                        preWarmFallbackRunnable = fallback
+                        mainHandler.postDelayed(fallback, 320L)
                     }
                 }
                 setOnCompletionListener {
@@ -155,6 +160,8 @@ internal class VideoBackdropSlot(
     }
 
     fun release() {
+        preWarmFallbackRunnable?.let { mainHandler.removeCallbacks(it) }
+        preWarmFallbackRunnable = null
         prepared = false
         seekReady = false
         pendingPauseAfterSeek = false

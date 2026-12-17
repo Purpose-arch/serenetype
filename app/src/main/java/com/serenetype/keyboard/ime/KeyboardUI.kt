@@ -90,6 +90,7 @@ enum class PanelGroup { KEYS, EMOJI, CLIPBOARD, TEXT_EDIT }
 @Composable
 fun KeyboardUI(
     inputSessionId: Int = 0,
+    isImeVisible: Boolean = true,
     config: KeyboardConfig,
     palette: KeyboardPalette,
     shiftState: Int,
@@ -288,7 +289,7 @@ fun KeyboardUI(
         backdropSample = backdropSample,
         onClearBackdropSample = { backdropSample = BackdropLightSample.Empty },
     )
-    val cardRimBrush = rememberKeyboardCardRimBrush(config.cardBorderMode, livePalette, config.cardBorderAnimated)
+    val cardRimBrush = rememberKeyboardCardRimBrush(config.cardBorderMode, livePalette, config.cardBorderAnimated && isImeVisible)
     val tapEffectController = rememberKeyTapEffectController(config)
     val renderQualityPolicy = rememberRenderQualityPolicy(config.renderQualityMode)
     CompositionLocalProvider(

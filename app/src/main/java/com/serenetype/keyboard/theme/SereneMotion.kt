@@ -54,6 +54,7 @@ object SereneMotion {
     val AppleSmoothOffset = spring<IntOffset>(dampingRatio = 1.0f, stiffness = 310f)
     val AppleSnappyOffset = spring<IntOffset>(dampingRatio = 0.94f, stiffness = 460f)
     val AppleResize = spring<IntSize>(dampingRatio = 1.0f, stiffness = 340f)
+    val PanelResize = spring<IntSize>(dampingRatio = 1.0f, stiffness = 500f)
 
     val PressSpring = AppleInteractive
     val SettleSpring = AppleSmooth
@@ -84,7 +85,7 @@ object SereneMotion {
             initialContentExit = raw.initialContentExit,
             targetContentZIndex = raw.targetContentZIndex,
             sizeTransform = SizeTransform(clip = false) { _, _ ->
-                if (isNone) tween(0) else AppleResize
+                if (isNone) tween(0) else PanelResize
             }
         )
     }
@@ -139,7 +140,7 @@ object SereneMotion {
             initialContentExit = raw.initialContentExit,
             targetContentZIndex = raw.targetContentZIndex,
             sizeTransform = SizeTransform(clip = false) { _, _ ->
-                if (isNone) tween(0) else AppleResize
+                if (isNone) tween(0) else PanelResize
             }
         )
     }

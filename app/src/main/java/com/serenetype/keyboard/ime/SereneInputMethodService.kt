@@ -85,6 +85,7 @@ class SereneInputMethodService : InputMethodService(),
     private var hasActiveSelection = false
     private var forceNumpad by mutableStateOf(false)
     private var isHardwareKeyboardConnected by mutableStateOf(false)
+    private var isImeWindowVisible by mutableStateOf(true)
     private var inlineAutofillChips by mutableStateOf<List<InlineAutofillChip>>(emptyList())
     private var floatingCardBounds: android.graphics.Rect? = null
     private var isFloatingDragging: Boolean = false
@@ -344,6 +345,7 @@ class SereneInputMethodService : InputMethodService(),
 
                 KeyboardUI(
                     inputSessionId = inputSessionId,
+                    isImeVisible = isImeWindowVisible,
                     config = config,
                     palette = palette,
                     shiftState = shiftState,
@@ -448,6 +450,7 @@ class SereneInputMethodService : InputMethodService(),
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        isImeWindowVisible = true
         ImeInsetsAndLifecycle.applyBackgroundBlurIfSupported(
             win = window?.window,
             config = latestConfig,
@@ -499,6 +502,7 @@ class SereneInputMethodService : InputMethodService(),
 
     override fun onWindowShown() {
         super.onWindowShown()
+        isImeWindowVisible = true
         ImeServiceHelpers.handleWindowShown(
             win = window?.window,
             config = latestConfig,
@@ -509,6 +513,7 @@ class SereneInputMethodService : InputMethodService(),
 
     override fun onWindowHidden() {
         super.onWindowHidden()
+        isImeWindowVisible = false
         ImeServiceHelpers.handleWindowHidden(
             lifecycleRegistry = lifecycleRegistry,
             inputProcessor = inputProcessor,
@@ -518,6 +523,7 @@ class SereneInputMethodService : InputMethodService(),
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        isImeWindowVisible = false
         showVoiceNoModelPrompt = false
         forceNumpad = false
         inlineAutofillChips = emptyList()

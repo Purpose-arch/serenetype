@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -38,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.serenetype.keyboard.data.AnimationPreset
@@ -186,9 +184,7 @@ internal fun KeyboardTopSection(
                             scaleOut(tween(150, easing = SereneMotion.AppleEase), targetScale = 0.98f)
                     )
                     .using(
-                        SizeTransform(clip = true) { _, _ ->
-                            spring<IntSize>(dampingRatio = 1.0f, stiffness = 500f)
-                        }
+                        SizeTransform(clip = true) { _, _ -> SereneMotion.PanelResize }
                     )
             }
         },
