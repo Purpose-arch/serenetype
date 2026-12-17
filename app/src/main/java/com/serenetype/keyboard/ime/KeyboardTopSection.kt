@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -27,13 +28,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.serenetype.keyboard.data.AnimationPreset
@@ -154,6 +159,12 @@ internal fun KeyboardTopSection(
     val showVoiceTopBar = showVoiceNoModelPrompt ||
         (config.voiceDictationStyle == VoiceDictationStyle.IOS_18_KEYBOARD &&
             voiceEngineState !is VoiceEngineState.Idle)
+    var lastEditText by remember { mutableStateOf(clipboardEditText) }
+    var lastEditCursor by remember { mutableIntStateOf(clipboardEditCursor) }
+    if (isClipboardEditActive) {
+        lastEditText = clipboardEditText
+        lastEditCursor = clipboardEditCursor
+    }
     val topSectionState = when {
         isClipboardEditActive && layer != KeyboardLayer.EMOJI && layer != KeyboardLayer.CLIPBOARD && layer != KeyboardLayer.TEXT_EDIT -> 4
         isEmojiSearchActive && layer == KeyboardLayer.LETTERS -> 1
@@ -163,26 +174,33 @@ internal fun KeyboardTopSection(
     }
     AnimatedContent(
         targetState = topSectionState,
+        contentAlignment = Alignment.BottomCenter,
         transitionSpec = {
             if (config.animPreset == AnimationPreset.OFF) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else {
-                (fadeIn(tween(170, easing = SereneMotion.ButterEase)) +
-                    scaleIn(tween(200, easing = SereneMotion.ButterEase), initialScale = 0.975f))
+                (fadeIn(tween(190, easing = SereneMotion.ButterEase)) +
+                    scaleIn(tween(210, easing = SereneMotion.ButterEase), initialScale = 0.98f))
                     .togetherWith(
-                        fadeOut(tween(120, easing = SereneMotion.AppleEase)) +
-                            scaleOut(tween(120, easing = SereneMotion.AppleEase), targetScale = 0.975f)
+                        fadeOut(tween(150, easing = SereneMotion.AppleEase)) +
+                            scaleOut(tween(150, easing = SereneMotion.AppleEase), targetScale = 0.98f)
                     )
-                    .using(SizeTransform(clip = true) { _, _ -> SereneMotion.AppleResize })
+                    .using(
+                        SizeTransform(clip = true) { _, _ ->
+                            spring<IntSize>(dampingRatio = 1.0f, stiffness = 500f)
+                        }
+                    )
             }
         },
         label = "TopSectionTransition"
     ) { section ->
         when (section) {
             4 -> Column {
+                val displayText = if (isClipboardEditActive) clipboardEditText else lastEditText
+                val displayCursor = if (isClipboardEditActive) clipboardEditCursor else lastEditCursor
                 ClipboardEditBarStrip(
-                    text = clipboardEditText,
-                    cursorIndex = clipboardEditCursor,
+                    text = displayText,
+                    cursorIndex = displayCursor,
                     onCursorChange = onClipboardEditCursorChange,
                     palette = palette,
                     showBorder = showTopBorder,
