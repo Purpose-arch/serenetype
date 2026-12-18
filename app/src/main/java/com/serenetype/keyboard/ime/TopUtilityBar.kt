@@ -206,11 +206,17 @@ internal fun TopUtilityBar(
                         btnRootOrigin = it.positionInRoot()
                         btnRootCenter = it.boundsInRoot().center
                     }
-                    .graphicsLayer { scaleX = scale; scaleY = scale }
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .sereneTactileCapsule(
+                            enabled = animEnabled,
+                            shape = shape,
+                            pressScale = 1.04f,
+                            maxDragDp = 3f,
+                            glowAlpha = 0.20f,
+                        )
                         .keyTapWaveReaction(
                             shape = shape,
                             config = config,
@@ -459,7 +465,13 @@ internal fun CompactTopBarButton(
                 btnRootOrigin = it.positionInRoot()
                 btnRootCenter = it.boundsInRoot().center
             }
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .sereneTactileCapsule(
+                enabled = animEnabled,
+                shape = shape,
+                pressScale = 1.045f,
+                maxDragDp = 3f,
+                glowAlpha = 0.20f,
+            )
             .keyTapWaveReaction(
                 shape = shape,
                 config = config,

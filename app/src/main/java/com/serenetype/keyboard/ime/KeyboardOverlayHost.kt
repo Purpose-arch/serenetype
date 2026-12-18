@@ -235,7 +235,13 @@ private fun BottomSideIconButton(
         Box(
             modifier = Modifier
                 .size(width = 42.dp, height = 32.dp)
-                .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+                .sereneTactileCapsule(
+                    enabled = config.animPreset != AnimationPreset.OFF,
+                    shape = CircleShape,
+                    pressScale = 1.06f,
+                    maxDragDp = 4f,
+                    glowAlpha = 0.24f,
+                )
                 .keyTapWaveReaction(
                     shape = CircleShape,
                     config = config,

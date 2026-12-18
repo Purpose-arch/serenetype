@@ -72,6 +72,7 @@ import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.collapseLabel
 import com.serenetype.keyboard.data.expandLabel
 import androidx.compose.ui.geometry.Offset
+import com.serenetype.keyboard.ime.sereneTactileCapsule
 import com.serenetype.keyboard.theme.SereneMotion
 import com.serenetype.keyboard.theme.liquidGlassBackdropSource
 import com.serenetype.keyboard.theme.liquidGlassLens
@@ -304,24 +305,21 @@ fun LiquidGlassPillButton(
 ) {
     val isDark = isSystemInDarkTheme()
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.95f else 1f,
-        animationSpec = SereneMotion.PressSpring,
-        label = "GlassPillScale"
-    )
-    val rimColor = if (isDark) Color.White.copy(alpha = 0.16f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    val rimColor = if (isDark) Color.White.copy(alpha = 0.20f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
 
     Box(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                alpha = if (enabled) 1f else 0.45f
-            }
+            .graphicsLayer { alpha = if (enabled) 1f else 0.45f }
+            .sereneTactileCapsule(
+                enabled = enabled,
+                shape = shape,
+                pressScale = if (compact) 1.045f else 1.04f,
+                maxDragDp = 4f,
+                glowAlpha = if (isDark) 0.18f else 0.24f,
+            )
             .clip(shape)
             .background(containerColor)
-            .border(0.8.dp, rimColor, shape)
+            .border(0.75.dp, rimColor, shape)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,

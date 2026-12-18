@@ -71,7 +71,7 @@ internal fun computeTactileCapsuleTransform(
  * Uses [PointerEventPass.Initial] strictly for observation so it never steals clicks,
  * ripples, or accessibility actions from sibling `clickable` modifiers.
  */
-internal fun Modifier.sereneTactileCapsule(
+fun Modifier.sereneTactileCapsule(
     enabled: Boolean = true,
     shape: Shape,
     pressScale: Float = 1.055f,

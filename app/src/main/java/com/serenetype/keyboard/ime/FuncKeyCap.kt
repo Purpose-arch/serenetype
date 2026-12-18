@@ -129,8 +129,8 @@ internal fun FuncKeyCap(
             .graphicsLayer {
                 val wp = waveProgress.value
                 val waveScale = 0.80f + 0.20f * wp
-                scaleX = scale * waveScale
-                scaleY = scale * waveScale
+                scaleX = waveScale
+                scaleY = waveScale
                 alpha = wp.coerceIn(0f, 1f)
                 translationX = (1f - wp) * -14f
                 translationY = (1f - wp) * 18f
@@ -139,6 +139,13 @@ internal fun FuncKeyCap(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .sereneTactileCapsule(
+                    enabled = animEnabled,
+                    shape = shape,
+                    pressScale = 1.035f,
+                    maxDragDp = 2.5f,
+                    glowAlpha = 0.18f,
+                )
                 .keyTapWaveReaction(
                     shape = shape,
                     config = config,

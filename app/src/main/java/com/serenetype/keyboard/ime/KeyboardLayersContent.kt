@@ -154,13 +154,17 @@ internal fun KeyboardLayersContent(
         SideEffect { lastSessionForAnim = inputSessionId }
     }
     val clipboardPlayedWavePages = remember(inputSessionId) { BooleanArray(2) }
+    val wasClipboardEdit = remember { androidx.compose.runtime.mutableStateOf(isClipboardEditActive) }
+    val syncClipboardEditResize = isClipboardEditActive || wasClipboardEdit.value
+    SideEffect { wasClipboardEdit.value = isClipboardEditActive }
     AnimatedContent(
         targetState = panelGroup,
         transitionSpec = {
             if (snapForSession) {
                 androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
             } else {
-                SereneMotion.panelGroupTransition(initialState, targetState, config)
+                val sizeSpec = if (syncClipboardEditResize) SereneMotion.SoftResize else SereneMotion.PanelResize
+                SereneMotion.panelGroupTransition(initialState, targetState, config, sizeSpec = sizeSpec)
             }
         },
         label = "KeyboardPanelSwitch"

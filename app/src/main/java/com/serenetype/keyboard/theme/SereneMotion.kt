@@ -92,7 +92,8 @@ object SereneMotion {
     fun panelGroupTransition(
         from: PanelGroup,
         to: PanelGroup,
-        config: KeyboardConfig
+        config: KeyboardConfig,
+        sizeSpec: androidx.compose.animation.core.FiniteAnimationSpec<IntSize> = PanelResize,
     ): ContentTransform {
         if (config.animPreset == AnimationPreset.OFF) {
             return ContentTransform(
@@ -108,7 +109,7 @@ object SereneMotion {
             initialContentExit = raw.initialContentExit,
             targetContentZIndex = raw.targetContentZIndex,
             sizeTransform = SizeTransform(clip = false) { _, _ ->
-                if (isNone) tween(0) else PanelResize
+                if (isNone) tween(0) else sizeSpec
             }
         )
     }

@@ -251,7 +251,13 @@ private fun EditTextButton(
 
     Box(
         modifier = modifier
-            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .sereneTactileCapsule(
+                enabled = config.animPreset != AnimationPreset.OFF,
+                shape = shape,
+                pressScale = 1.035f,
+                maxDragDp = 3f,
+                glowAlpha = 0.18f,
+            )
             .sereneGlassSurface(
                 shape = shape,
                 backgroundColor = bg,
@@ -335,7 +341,13 @@ private fun EditIconButton(
 
     Box(
         modifier = modifier
-            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .sereneTactileCapsule(
+                enabled = config.animPreset != AnimationPreset.OFF,
+                shape = shape,
+                pressScale = 1.035f,
+                maxDragDp = 3f,
+                glowAlpha = 0.18f,
+            )
             .sereneGlassSurface(
                 shape = shape,
                 backgroundColor = bg,
@@ -381,7 +393,13 @@ private fun EditToggleButton(
     )
     Box(
         modifier = modifier
-            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .sereneTactileCapsule(
+                enabled = config.animPreset != AnimationPreset.OFF,
+                shape = shape,
+                pressScale = 1.035f,
+                maxDragDp = 3f,
+                glowAlpha = 0.18f,
+            )
             .sereneGlassSurface(
                 shape = shape,
                 backgroundColor = bg,
