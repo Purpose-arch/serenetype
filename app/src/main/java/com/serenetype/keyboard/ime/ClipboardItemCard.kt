@@ -81,15 +81,19 @@ internal fun ClipboardFrostedTabPill(
         animationSpec = if (isDragging) {
             spring(dampingRatio = 0.95f, stiffness = Spring.StiffnessHigh)
         } else {
-            spring(dampingRatio = 0.86f, stiffness = 480f)
+            spring(dampingRatio = 0.78f, stiffness = 360f)
         },
         label = "ClipTabPos"
     )
     val pillScale by animateFloatAsState(
-        targetValue = if (isDragging) 1.04f else 1f,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (isDragging) 1.06f else 1f,
+        animationSpec = spring(dampingRatio = 0.76f, stiffness = 400f),
         label = "ClipTabScale"
     )
+    val targetIdx = if (isDragging) dragFraction else selectedIndex.toFloat()
+    val liquidStretch = (abs(animIdx - targetIdx) * 0.24f).coerceIn(0f, 0.14f)
+    val pillScaleX = pillScale * (1f + liquidStretch)
+    val pillScaleY = pillScale / (1f + liquidStretch * 0.65f)
 
     Box(
         modifier = modifier
@@ -150,8 +154,8 @@ internal fun ClipboardFrostedTabPill(
                     .fillMaxHeight()
                     .graphicsLayer {
                         translationX = animIdx * segW
-                        scaleX = pillScale
-                        scaleY = pillScale
+                        scaleX = pillScaleX
+                        scaleY = pillScaleY
                     }
                     .sereneGlassSurface(
                         shape = CircleShape,

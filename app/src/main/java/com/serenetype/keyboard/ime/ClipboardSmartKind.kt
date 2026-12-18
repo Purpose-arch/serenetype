@@ -393,16 +393,16 @@ internal fun ClipboardEditBarStrip(
         ) {
             val cancelInteraction = remember { MutableInteractionSource() }
             val cancelPressed by cancelInteraction.collectIsPressedAsState()
-            val cancelScale by animateFloatAsState(
-                targetValue = if (cancelPressed) 0.96f else 1f,
-                animationSpec = SereneMotion.PressSpring,
-                label = "ClipEditCancelScale",
-            )
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .height(34.dp)
-                    .graphicsLayer { scaleX = cancelScale; scaleY = cancelScale }
+                    .sereneTactileCapsule(
+                        enabled = isActive,
+                        shape = CircleShape,
+                        pressScale = 1.055f,
+                        glowAlpha = 0.20f,
+                    )
                     .sereneGlassSurface(
                         shape = CircleShape,
                         backgroundColor = palette.keyBackground,
@@ -425,30 +425,27 @@ internal fun ClipboardEditBarStrip(
                     color = palette.keyText.copy(alpha = 0.88f),
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Medium,
+                    letterSpacing = (-0.2).sp,
                     maxLines = 1,
                 )
             }
 
             val canPaste = text.isNotEmpty()
             val pasteInteraction = remember { MutableInteractionSource() }
-            val pastePressed by pasteInteraction.collectIsPressedAsState()
-            val pasteScale by animateFloatAsState(
-                targetValue = if (pastePressed && canPaste) 0.96f else 1f,
-                animationSpec = SereneMotion.PressSpring,
-                label = "ClipEditPasteScale",
-            )
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .height(34.dp)
-                    .graphicsLayer {
-                        scaleX = pasteScale
-                        scaleY = pasteScale
-                        alpha = if (canPaste) 1f else 0.42f
-                    }
+                    .graphicsLayer { alpha = if (canPaste) 1f else 0.42f }
+                    .sereneTactileCapsule(
+                        enabled = isActive && canPaste,
+                        shape = CircleShape,
+                        pressScale = 1.06f,
+                        glowAlpha = 0.28f,
+                    )
                     .clip(CircleShape)
                     .background(palette.accent)
-                    .border(0.7.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                    .border(0.6.dp, Color.White.copy(alpha = 0.30f), CircleShape)
                     .clickable(
                         interactionSource = pasteInteraction,
                         indication = null,
@@ -469,6 +466,7 @@ internal fun ClipboardEditBarStrip(
                     color = palette.accentText,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.2).sp,
                     maxLines = 1,
                 )
             }
