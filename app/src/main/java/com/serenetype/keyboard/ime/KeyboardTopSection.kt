@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -159,9 +160,11 @@ internal fun KeyboardTopSection(
             voiceEngineState !is VoiceEngineState.Idle)
     var lastEditText by remember { mutableStateOf(clipboardEditText) }
     var lastEditCursor by remember { mutableIntStateOf(clipboardEditCursor) }
-    if (isClipboardEditActive) {
-        lastEditText = clipboardEditText
-        lastEditCursor = clipboardEditCursor
+    SideEffect {
+        if (isClipboardEditActive) {
+            lastEditText = clipboardEditText
+            lastEditCursor = clipboardEditCursor
+        }
     }
     val topSectionState = when {
         isClipboardEditActive && layer != KeyboardLayer.EMOJI && layer != KeyboardLayer.CLIPBOARD && layer != KeyboardLayer.TEXT_EDIT -> 4

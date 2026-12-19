@@ -130,12 +130,12 @@ fun LiquidGlassSlider(
 
     val thumbWidth by animateDpAsState(
         targetValue = if (isDragging) 34.dp else 26.dp,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium),
         label = "GlassThumbW"
     )
     val thumbHeight by animateDpAsState(
         targetValue = if (isDragging) 24.dp else 20.dp,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium),
         label = "GlassThumbH"
     )
     val thumbFillAlpha by animateFloatAsState(
@@ -145,7 +145,7 @@ fun LiquidGlassSlider(
     )
     val thumbScale by animateFloatAsState(
         targetValue = if (isDragging) 1.08f else 1f,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
+        animationSpec = spring(dampingRatio = 0.90f, stiffness = Spring.StiffnessMedium),
         label = "GlassThumbScale"
     )
 

@@ -227,14 +227,15 @@ internal fun ClipboardEditBarStrip(
     isActive: Boolean = true,
 ) {
     val s = LocalAppStrings.current
-    val outerShape = remember { RoundedCornerShape(18.dp) }
-    val fieldShape = remember { RoundedCornerShape(12.dp) }
+    val outerShape = remember { RoundedCornerShape(20.dp) }
+    val fieldShape = remember { RoundedCornerShape(10.dp) }
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
     val clampedCursor = cursorIndex.coerceIn(0, text.length)
     var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val latestText by rememberUpdatedState(text)
     val latestTextLayout by rememberUpdatedState(textLayout)
+    val latestOnCursorChange by rememberUpdatedState(onCursorChange)
     var hasSnappedInitialScroll by remember { mutableStateOf(false) }
 
     LaunchedEffect(clampedCursor, text.length, textLayout != null) {
@@ -335,14 +336,14 @@ internal fun ClipboardEditBarStrip(
                         val layout = latestTextLayout
                         val curText = latestText
                         if (layout == null || curText.isEmpty()) {
-                            onCursorChange(curText.length)
+                            latestOnCursorChange(curText.length)
                         } else {
                             val local = Offset(
                                 (tapOffset.x - padX).coerceAtLeast(0f),
                                 (tapOffset.y - padY).coerceAtLeast(0f),
                             )
                             val off = layout.getOffsetForPosition(local).coerceIn(0, curText.length)
-                            onCursorChange(off)
+                            latestOnCursorChange(off)
                         }
                     }
                 }

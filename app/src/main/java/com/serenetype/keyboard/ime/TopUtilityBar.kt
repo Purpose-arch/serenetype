@@ -134,11 +134,6 @@ internal fun TopUtilityBar(
 
             val animEnabled = config.animPreset != AnimationPreset.OFF
             var pressed by remember { mutableStateOf(false) }
-            val scale by animateFloatAsState(
-                targetValue = if (pressed) 0.92f else 1f,
-                animationSpec = if (animEnabled) spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessHigh) else tween(0),
-                label = "TopBtnScale"
-            )
             val baseR = config.topBarCornerRadiusDp
             val shape = remember(baseR, concentricOuterDp, isFirst, isLast) {
                 RoundedCornerShape(
@@ -170,12 +165,12 @@ internal fun TopUtilityBar(
                     isPulsing && id == "SELECT_ALL" -> 1.18f
                     else -> 1f
                 },
-                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
+                animationSpec = spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium),
                 label = "TopBtnIconScale"
             )
             val iconRotation by animateFloatAsState(
                 targetValue = when { isPulsing && id == "UNDO" -> -28f; isPulsing && id == "REDO" -> 28f; else -> 0f },
-                animationSpec = spring(dampingRatio = 0.60f, stiffness = Spring.StiffnessMedium),
+                animationSpec = spring(dampingRatio = 0.90f, stiffness = Spring.StiffnessMedium),
                 label = "TopBtnIconRot"
             )
             val iconTint by animateColorAsState(
@@ -435,11 +430,6 @@ internal fun CompactTopBarButton(
     }
     val animEnabled = config.animPreset != AnimationPreset.OFF
     var pressed by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
-        label = "CompactBtnScale"
-    )
     val isSpecialTopAction = id == "EMOJI" || id == "CLIPBOARD"
     val bgState = animateColorAsState(
         targetValue = when {

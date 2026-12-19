@@ -111,8 +111,8 @@ fun LiquidGlassCheckbox(
         label = "GlassCheckBorder"
     )
     val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.86f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium),
         label = "GlassCheckPress"
     )
     val popScale = remember { Animatable(1f) }
@@ -130,7 +130,7 @@ fun LiquidGlassCheckbox(
         }
         if (checked) {
             popScale.snapTo(0.88f)
-            popScale.animateTo(1f, spring(dampingRatio = 0.52f, stiffness = 480f))
+            popScale.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 480f))
         }
     }
 
@@ -216,14 +216,14 @@ fun LiquidGlassRadioButton(
         label = "GlassRadioBorder"
     )
     val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.86f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium),
         label = "GlassRadioPress"
     )
     val popScale = remember { Animatable(1f) }
     val dotScale by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.54f, stiffness = 440f),
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 440f),
         label = "GlassRadioDot"
     )
 
@@ -235,7 +235,7 @@ fun LiquidGlassRadioButton(
         }
         if (selected) {
             popScale.snapTo(0.88f)
-            popScale.animateTo(1f, spring(dampingRatio = 0.54f, stiffness = 460f))
+            popScale.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 460f))
         }
     }
 
@@ -386,8 +386,8 @@ fun <T> LiquidGlassSegmentedRow(
     val segVelocity = if (isDragging) dragVelX else (segAnim.velocity / 9f).coerceIn(-1.5f, 1.5f)
     val segStretch = (abs(segVelocity) * 0.11f).coerceIn(0f, 0.18f)
     val pillScale by animateFloatAsState(
-        targetValue = if (isDragging) 1.10f else 1f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 340f),
+        targetValue = if (isDragging) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = 0.90f, stiffness = 420f),
         label = "FrostedSegScale"
     )
 
