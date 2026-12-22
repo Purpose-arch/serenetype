@@ -1,42 +1,14 @@
 package com.serenetype.keyboard.data
-import com.serenetype.keyboard.nlp.*
-import com.serenetype.keyboard.gesture.*
 
-import android.content.Context
-import com.serenetype.keyboard.BuildConfig
 import android.net.Uri
-import android.os.UserManager
-import com.serenetype.keyboard.gesture.GlideDecoder
-import com.serenetype.keyboard.gesture.GlidePoint
-import com.serenetype.keyboard.gesture.KeyGeometry
-import com.serenetype.keyboard.gesture.WordCorpusProvider
+import com.serenetype.keyboard.BuildConfig
 import com.serenetype.keyboard.nlp.BinaryDict
-import com.serenetype.keyboard.nlp.GrammarContextScorer
-import com.serenetype.keyboard.nlp.MorphologyEngine
-import com.serenetype.keyboard.nlp.NeuralContextEngine
-import com.serenetype.keyboard.nlp.NeuralOnnxEngine
-import com.serenetype.keyboard.nlp.PhraseBeamDecoder
-import com.serenetype.keyboard.nlp.PinyinEngine
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.URL
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.abs
-import kotlin.math.ln
 import kotlin.math.pow
 
 
@@ -175,34 +147,8 @@ suspend fun DictionaryEngine.deleteExtendedDictionary(lang: String) = withContex
     }
 }
 
-internal fun DictionaryEngine.openWithRedirects(initialUrl: String): HttpURLConnection {
-    var current = initialUrl
-    for (hop in 0 until 8) {
-        val conn = (URL(current).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 20_000
-            readTimeout = 60_000
-            instanceFollowRedirects = false
-            setRequestProperty("User-Agent", "SereneType-Android/1.2.5")
-            setRequestProperty("Accept", "*/*")
-        }
-        val code = try {
-            conn.connect()
-            conn.responseCode
-        } catch (t: Throwable) {
-            conn.disconnect()
-            throw t
-        }
-        if (code in 300..399) {
-            val loc = conn.getHeaderField("Location")
-            conn.disconnect()
-            if (loc.isNullOrBlank()) throw IllegalStateException("Empty redirect")
-            current = URL(URL(current), loc).toString()
-        } else {
-            return conn
-        }
-    }
-    throw IllegalStateException("Too many redirects")
-}
+internal fun DictionaryEngine.openWithRedirects(initialUrl: String): HttpURLConnection =
+    HttpDownloadClient.openWithRedirects(initialUrl)
 
 suspend fun DictionaryEngine.downloadExtendedDictionary(
     lang: String,

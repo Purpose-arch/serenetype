@@ -13,11 +13,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 object NeuralModelManager {
     private const val LITE_FILENAME = "serene_neural_v2.bin"
@@ -26,15 +23,15 @@ object NeuralModelManager {
     private const val GLIDE_PRO_FILENAME = "serene_glide_pro.onnx"
 
     private val LITE_URLS = listOf(
-        "https://raw.githubusercontent.com/Purpose-arch/serenetype/main/app/src/offline/assets/models/$LITE_FILENAME",
+        "https://raw.githubusercontent.com/Purpose-arch/serenetype/main/app/src/offlineModels/assets/models/$LITE_FILENAME",
         "https://github.com/Purpose-arch/serenetype/releases/latest/download/$LITE_FILENAME",
     )
     private val T9_PRO_URLS = listOf(
-        "https://raw.githubusercontent.com/Purpose-arch/serenetype/main/app/src/offline/assets/models/$T9_PRO_FILENAME",
+        "https://raw.githubusercontent.com/Purpose-arch/serenetype/main/app/src/offlineModels/assets/models/$T9_PRO_FILENAME",
         "https://github.com/Purpose-arch/serenetype/releases/latest/download/$T9_PRO_FILENAME",
     )
     private val GLIDE_PRO_URLS = listOf(
-        "https://raw.githubusercontent.com/Purpose-arch/serenetype/main/app/src/offline/assets/models/$GLIDE_PRO_FILENAME",
+        "https://raw.githubusercontent.com/Purpose-arch/serenetype/main/app/src/offlineModels/assets/models/$GLIDE_PRO_FILENAME",
         "https://github.com/Purpose-arch/serenetype/releases/latest/download/$GLIDE_PRO_FILENAME",
     )
 
@@ -171,87 +168,39 @@ object NeuralModelManager {
         ensureLoaded(context, enabled)
     }
 
-    private fun openWithRedirects(initialUrl: String): HttpURLConnection {
-        var current = initialUrl
-        for (hop in 0 until 8) {
-            val conn = (URL(current).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 20_000
-                readTimeout = 120_000
-                instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "SereneType-Android/${BuildConfig.VERSION_NAME}")
-                setRequestProperty("Accept", "*/*")
-            }
-            val code = try {
-                conn.connect()
-                conn.responseCode
-            } catch (t: Throwable) {
-                conn.disconnect()
-                throw t
-            }
-            if (code in 300..399) {
-                val loc = conn.getHeaderField("Location")
-                conn.disconnect()
-                if (loc.isNullOrBlank()) throw IllegalStateException("Empty redirect")
-                current = URL(URL(current), loc).toString()
-            } else {
-                return conn
-            }
-        }
-        throw IllegalStateException("Too many redirects")
-    }
+    private const val LITE_SHA256 = "fabbae14263ea15f24a72942bc3e1c2d3ba80aa11994d9e2b384f7197b79ab83"
+    private const val T9_PRO_SHA256 = "9e1ea38996638547f446fc6280c1a5b440ddce3d3abf785d039d5aa35e394bf4"
+    private const val SP_VOCAB_SHA256 = "7a1e57b7d48267faa2ba47e8fc25db1e493f7050659c26875e3b2058c4cee196"
+    private const val GLIDE_PRO_SHA256 = "36ca6732cd966be14036074cb9e20d710b18a436e28b848d1fcad4349ac56816"
 
     private suspend fun downloadSingleFile(
         urls: List<String>,
         target: File,
         minBytes: Long,
+        expectedSha256: String,
         progressBase: Float,
         progressSpan: Float,
         onProgress: (Float?) -> Unit,
     ): Boolean {
         if (target.exists() && target.length() >= minBytes) return true
-        val tmp = File(target.parentFile, "${target.name}.tmp")
         for (url in urls) {
             val ok = runCatching {
-                val conn = openWithRedirects(url)
-                try {
-                    if (conn.responseCode !in 200..299) return@runCatching false
-                    val totalBytes = conn.contentLengthLong
-                    var downloaded = 0L
-                    var lastReport = 0L
-                    BufferedInputStream(conn.inputStream, 32 * 1024).use { input ->
-                        BufferedOutputStream(tmp.outputStream(), 32 * 1024).use { output ->
-                            val buf = ByteArray(32 * 1024)
-                            while (true) {
-                                val read = input.read(buf)
-                                if (read == -1) break
-                                output.write(buf, 0, read)
-                                downloaded += read
-                                if (totalBytes > 0L && downloaded - lastReport >= 32 * 1024) {
-                                    lastReport = downloaded
-                                    val frac = (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
-                                    val pct = (progressBase + frac * progressSpan).coerceIn(0f, 1f)
-                                    withContext(Dispatchers.Main) { onProgress(pct) }
-                                }
-                            }
-                            output.flush()
+                HttpDownloadClient.downloadToFile(
+                    url = url,
+                    target = target,
+                    minBytes = minBytes,
+                    expectedSha256 = expectedSha256,
+                    readTimeoutMs = 120_000,
+                    bufferSize = 32 * 1024,
+                    onProgress = { frac ->
+                        if (frac != null) {
+                            val pct = (progressBase + frac * progressSpan).coerceIn(0f, 1f)
+                            onProgress(pct)
                         }
-                    }
-                    if (tmp.length() < minBytes) {
-                        tmp.delete()
-                        return@runCatching false
-                    }
-                    if (target.exists()) target.delete()
-                    if (!tmp.renameTo(target)) {
-                        tmp.copyTo(target, overwrite = true)
-                        tmp.delete()
-                    }
-                    true
-                } finally {
-                    conn.disconnect()
-                }
+                    },
+                )
             }.onFailure { t ->
                 if (t is CancellationException) throw t
-                tmp.delete()
             }.getOrDefault(false)
             if (ok) return true
         }
@@ -274,7 +223,7 @@ object NeuralModelManager {
             } else if (liteTarget.exists() && liteTarget.length() >= MIN_LITE_BYTES) {
                 true
             } else {
-                downloadSingleFile(LITE_URLS, liteTarget, MIN_LITE_BYTES, 0f, 0.85f, onProgress)
+                downloadSingleFile(LITE_URLS, liteTarget, MIN_LITE_BYTES, LITE_SHA256, 0f, 0.85f, onProgress)
             }
 
             if (liteOk && liteTarget.exists() && liteTarget.length() >= MIN_LITE_BYTES && cachedModel == null) {
@@ -290,9 +239,9 @@ object NeuralModelManager {
                 onProgress((0.08f + frac * 0.16f).coerceIn(0f, 1f))
             }
             val ortLoaded = if (ortDownloaded) OnnxRuntimeDynamicLoader.ensureLoaded(appCtx) else false
-            val t9Downloaded = downloadSingleFile(T9_PRO_URLS, t9Target, MIN_T9_PRO_BYTES, 0.24f, 0.58f, onProgress)
-            val vocabDownloaded = downloadSingleFile(SP_VOCAB_URLS, vocabTarget, MIN_SP_VOCAB_BYTES, 0.82f, 0.06f, onProgress)
-            val glideDownloaded = downloadSingleFile(GLIDE_PRO_URLS, glideTarget, MIN_GLIDE_PRO_BYTES, 0.88f, 0.12f, onProgress)
+            val t9Downloaded = downloadSingleFile(T9_PRO_URLS, t9Target, MIN_T9_PRO_BYTES, T9_PRO_SHA256, 0.24f, 0.58f, onProgress)
+            val vocabDownloaded = downloadSingleFile(SP_VOCAB_URLS, vocabTarget, MIN_SP_VOCAB_BYTES, SP_VOCAB_SHA256, 0.82f, 0.06f, onProgress)
+            val glideDownloaded = downloadSingleFile(GLIDE_PRO_URLS, glideTarget, MIN_GLIDE_PRO_BYTES, GLIDE_PRO_SHA256, 0.88f, 0.12f, onProgress)
             val t9Loaded = if (ortLoaded && t9Downloaded && vocabDownloaded) NeuralOnnxEngine.loadT9Pro(t9Target, vocabTarget) else false
             val glideLoaded = if (ortLoaded && glideDownloaded) NeuralOnnxEngine.loadGlidePro(glideTarget) else false
 

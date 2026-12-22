@@ -184,6 +184,9 @@ internal inline fun DrawScope.drawCometTrail(
 }
 
 @PublishedApi
+internal val cometScratchPath = Path()
+
+@PublishedApi
 internal fun buildCometTaperedRibbon(
     spine: List<Offset>,
     nx: FloatArray,
@@ -192,9 +195,11 @@ internal fun buildCometTaperedRibbon(
     maxHalfWidth: Float,
     startFrac: Float,
     power: Float,
+    outPath: Path = cometScratchPath,
 ): Path {
     val n = spine.size
-    val path = Path()
+    val path = outPath
+    path.rewind()
     val startIndex = ((n - 1) * startFrac).toInt().coerceIn(0, n - 2)
     val span = (n - 1 - startIndex).coerceAtLeast(1)
     path.moveTo(spine[startIndex].x, spine[startIndex].y)

@@ -187,14 +187,17 @@ android {
         getByName("foss").apply {
             java.srcDir("src/offline/java")
             assets.srcDir("src/offlineLite/assets")
+            assets.srcDir("src/offlineModels/assets")
         }
         getByName("offlineLite").apply {
             java.srcDir("src/offline/java")
             assets.srcDir("src/offlineLite/assets")
+            assets.srcDir("src/offlineModels/assets")
         }
         getByName("offlineFull").apply {
             java.srcDir("src/offline/java")
             assets.srcDir("src/offline/assets")
+            assets.srcDir("src/offlineModels/assets")
         }
         val externalTestDir = rootProject.file("../ALLSIDEDTESTFORT9SERENETYPE/src/test/java")
         if (externalTestDir.isDirectory) {

@@ -1,3 +1,0 @@
-- Added dedicated 100% FOSS build flavor (`foss`) with bundled ONNX Runtime and zero proprietary assets.
-- Disabled Google Play `dependenciesInfo` metadata block for F-Droid compatibility.
-- Added Fastlane metadata and screenshots.

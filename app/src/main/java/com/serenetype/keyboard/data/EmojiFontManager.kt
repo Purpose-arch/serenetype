@@ -14,11 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.BufferedInputStream
-import java.io.BufferedOutputStream
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 
 object EmojiFontManager {
     private val FONT_URLS = listOf(
@@ -123,35 +119,6 @@ object EmojiFontManager {
         }
     }
 
-    private fun openWithRedirects(initialUrl: String): HttpURLConnection {
-        var current = initialUrl
-        for (hop in 0 until 8) {
-            val conn = (URL(current).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 20_000
-                readTimeout = 120_000
-                instanceFollowRedirects = false
-                setRequestProperty("User-Agent", "SereneType-Android/${BuildConfig.VERSION_NAME}")
-                setRequestProperty("Accept", "*/*")
-            }
-            val code = try {
-                conn.connect()
-                conn.responseCode
-            } catch (t: Throwable) {
-                conn.disconnect()
-                throw t
-            }
-            if (code in 300..399) {
-                val loc = conn.getHeaderField("Location")
-                conn.disconnect()
-                if (loc.isNullOrBlank()) throw IllegalStateException("Empty redirect")
-                current = URL(URL(current), loc).toString()
-            } else {
-                return conn
-            }
-        }
-        throw IllegalStateException("Too many redirects")
-    }
-
     suspend fun downloadAppleEmojiFont(
         context: Context,
         onProgress: (Float?) -> Unit = {}
@@ -159,50 +126,18 @@ object EmojiFontManager {
         if (BuildConfig.IS_OFFLINE_BUILD || BuildConfig.IS_FOSS_BUILD) return@withContext false
         val appCtx = context.applicationContext
         val target = fontFile(appCtx)
-        val tmp = File(target.parentFile, "$FONT_FILENAME.tmp")
         return@withContext mutex.withLock {
             for (fontUrl in FONT_URLS) {
                 val ok = runCatching {
-                    val conn = openWithRedirects(fontUrl)
-                    try {
-                        if (conn.responseCode !in 200..299) {
-                            return@runCatching false
-                        }
-                        val totalBytes = conn.contentLengthLong
-                        var downloaded = 0L
-                        var lastReport = 0L
-                        withContext(Dispatchers.Main) {
-                            onProgress(if (totalBytes > 0L) 0f else null)
-                        }
-                        BufferedInputStream(conn.inputStream, 64 * 1024).use { input ->
-                            BufferedOutputStream(tmp.outputStream(), 64 * 1024).use { output ->
-                                val buf = ByteArray(64 * 1024)
-                                while (true) {
-                                    val read = input.read(buf)
-                                    if (read < 0) break
-                                    output.write(buf, 0, read)
-                                    downloaded += read
-                                    if (totalBytes > 0L && downloaded - lastReport >= 256 * 1024L) {
-                                        lastReport = downloaded
-                                        val p = (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
-                                        withContext(Dispatchers.Main) { onProgress(p) }
-                                    }
-                                }
-                            }
-                        }
-                    } finally {
-                        conn.disconnect()
-                    }
-
-                    if (!tmp.exists() || tmp.length() < MIN_VALID_BYTES) {
-                        tmp.delete()
-                        return@runCatching false
-                    }
-                    if (target.exists()) target.delete()
-                    if (!tmp.renameTo(target)) {
-                        tmp.delete()
-                        return@runCatching false
-                    }
+                    val downloaded = HttpDownloadClient.downloadToFile(
+                        url = fontUrl,
+                        target = target,
+                        minBytes = MIN_VALID_BYTES,
+                        readTimeoutMs = 120_000,
+                        bufferSize = 64 * 1024,
+                        onProgress = onProgress,
+                    )
+                    if (!downloaded) return@runCatching false
                     val loadedFont = FontFamily(Font(target))
                     cachedAppleFont = loadedFont
                     _fontFamilyFlow.value = loadedFont
@@ -210,7 +145,6 @@ object EmojiFontManager {
                     withContext(Dispatchers.Main) { onProgress(1f) }
                     true
                 }.getOrElse { t ->
-                    tmp.delete()
                     if (t is CancellationException) throw t
                     false
                 }

@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.Looper
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +41,7 @@ internal class ClipboardHistoryManager(
         oneTimeSensitiveClip = null
     }
     private var lastSensitiveClipTs: Long = -1L
+    private var lastSensitiveCapturedElapsedMs: Long = -1L
     private var dismissedSensitiveText: String? = null
     private var dismissedSensitiveTs: Long = -1L
     private var latestPinnedClips: List<String> = emptyList()
@@ -123,7 +125,11 @@ internal class ClipboardHistoryManager(
             if (isSensitive) {
                 if (sensitiveOneTimeEnabled) {
                     val sensitiveTs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) desc.timestamp else -1L
-                    val isFresh = fromListener || (sensitiveTs > 0L && (System.currentTimeMillis() - sensitiveTs) in 0L..90_000L)
+                    val elapsedFresh = sensitiveTs > 0L && sensitiveTs == lastSensitiveClipTs &&
+                        lastSensitiveCapturedElapsedMs > 0L &&
+                        (SystemClock.elapsedRealtime() - lastSensitiveCapturedElapsedMs) in 0L..90_000L
+                    val epochFresh = sensitiveTs > 0L && (System.currentTimeMillis() - sensitiveTs) in 0L..90_000L
+                    val isFresh = fromListener || elapsedFresh || (lastSensitiveCapturedElapsedMs <= 0L && epochFresh)
                     if (isFresh) {
                         val sensitiveText = runCatching {
                             val c = clipboardManager.primaryClip
@@ -133,6 +139,9 @@ internal class ClipboardHistoryManager(
                             val alreadyDismissed = !fromListener &&
                                 ((sensitiveTs > 0L && sensitiveTs == dismissedSensitiveTs) || sensitiveText == dismissedSensitiveText)
                             if (!alreadyDismissed) {
+                                if (fromListener || sensitiveTs != lastSensitiveClipTs) {
+                                    lastSensitiveCapturedElapsedMs = SystemClock.elapsedRealtime()
+                                }
                                 lastSensitiveClipTs = sensitiveTs
                                 if (fromListener) {
                                     dismissedSensitiveTs = -1L

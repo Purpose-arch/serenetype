@@ -1,4 +1,5 @@
 package com.serenetype.keyboard.ui
+import com.serenetype.keyboard.data.cdReturn
 import com.serenetype.keyboard.data.*
 
 import com.serenetype.keyboard.BuildConfig
@@ -373,7 +374,7 @@ internal fun KeyboardMiniPreview(
                 ) {
                     Icon(
                         imageVector = KeyboardIcons.returnIcon(),
-                        contentDescription = "return",
+                        contentDescription = strings.cdReturn,
                         tint = palette.enterText,
                         modifier = Modifier.size(18.dp)
                     )

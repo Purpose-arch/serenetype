@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.ime
 
+import com.serenetype.keyboard.data.cdBackspace
+import com.serenetype.keyboard.data.LocalAppStrings
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -247,7 +249,7 @@ internal fun BackspaceKeyCap(
         ) {
             Icon(
                 imageVector = KeyboardIcons.backspaceIcon(),
-                contentDescription = "backspace",
+                contentDescription = LocalAppStrings.current.cdBackspace,
                 tint = palette.keyText,
                 modifier = Modifier.size(23.dp)
             )

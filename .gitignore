@@ -13,3 +13,6 @@ app/src/offline/assets/fonts/
 app/src/offlineLite/assets/dict/
 *.apk
 keystore.properties
+TODO.md
+FIXME.md
+serene_t9_pro.onnx

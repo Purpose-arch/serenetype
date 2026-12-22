@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/Purpose-arch/serenetype)](https://github.com/Purpose-arch/serenetype/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Lightweight multilingual Android keyboard written in Kotlin and Jetpack Compose, engineered to stay **~3 MB** for the online release APK. Supports Android 8.0+ (API 26–35) with full **EN / RU / UK** UI and typing support.
+Lightweight multilingual Android keyboard written in Kotlin and Jetpack Compose, engineered to stay **~2.03 MiB** (budget **3.50 MiB**) for the online release APK. Supports Android 8.0+ (API 26–35) with **EN / RU** UI and **EN / RU / UK** core typing plus extended layouts (`ar`, `de`, `es`, `fr`, `hi`, `it`, `pt`, `zh` Pinyin).
 
 ## Download
 
@@ -39,7 +39,7 @@ Signed APKs and `SHA256SUMS.txt` are published on the [Releases](https://github.
 - Custom bottom and top strip backdrops: solid color (HEX or presets), center-cropped gallery image, looping GIF, or dual-`TextureView` cross-dissolved muted video, with a live pixel resolution hint in settings.
 - Built-in themes (`iOS Classic`, `iOS 26`, `Graphite`, `Material You`, `OLED`) and a custom palette editor.
 - Split layout (`Auto >= 600dp` / `On` / `Off`), One-Handed mode, Floating mode with dock snap, automatic Numpad, and hardware keyboard detection.
-- Clipboard history with pinned items and fresh one-time OTP paste chips (`EXTRA_IS_SENSITIVE`), emoji picker with `en`/`ru`/`uk` search, text expander snippets, custom symbol layers, JSON settings backup, and **EN / RU / UK** lowercase UI.
+- Local **Whisper** (`whisper.cpp`) voice dictation, **SereneLM-Next** Int8 ONNX prediction, **Key Tap Effects** with `TAP_WAVE_AGSL` backdrop wave reaction, **Falling Snow**, customizable bottom side buttons, clipboard history with pinned items and fresh one-time OTP paste chips (`EXTRA_IS_SENSITIVE`), emoji picker with `en`/`ru`/`uk` search, text expander snippets, custom symbol layers, modular `plugins/`, JSON settings backup, and **EN / RU** lowercase UI.
 
 ## Gestures
 
@@ -66,12 +66,15 @@ Signed APKs and `SHA256SUMS.txt` are published on the [Releases](https://github.
 
 ```text
 app/src/main/java/com/serenetype/keyboard/
-├── data/   # DirectBoot-safe DataStore preferences, layouts, dictionary engine, backup, EN/RU/UK strings
-├── ime/    # InputMethodService, unified letter grid, panels, bottom backdrop, text input processor
-├── input/  # Pointer queue, Sacred Core key hit-testing, composing state, normalized touch bias
-├── nlp/    # BinaryDict (.sdict v2), MorphologyEngine, GrammarContextScorer
-├── theme/  # Theme tokens, Liquid Glass styling, motion specs
-└── ui/     # Compose settings screens, interactive previews, and editors
+├── data/     # DirectBoot-safe DataStore preferences, layouts, dictionary engine, backup, EN/RU strings
+├── gesture/  # Glide trajectory decoder and key geometry
+├── ime/      # InputMethodService, unified letter grid, panels, bottom backdrop, key tap effects, snowfall
+├── input/    # Pointer queue, Sacred Core key hit-testing, composing state, normalized touch bias
+├── nlp/      # BinaryDict (.sdict v6), SereneLM-Next ONNX engine, MorphologyEngine, GrammarContextScorer
+├── plugins/  # Plugin catalog, manager, and SHA-256 package verifier
+├── theme/    # Theme tokens, Liquid Glass styling, AGSL shaders, motion specs
+├── ui/       # Compose settings screens, interactive previews, and editors
+└── voice/    # Local whisper.cpp engine, model manager, and dictation UI
 ```
 
 ## Building from source
@@ -111,12 +114,12 @@ GitHub Actions (`.github/workflows/ci.yml`) runs unit tests, builds both APKs, g
 ```bash
 ./ship.sh none "Docs: update README"       # Push with [skip ci]
 ./ship.sh beta "Fix autocorrect edge case" # Replace old beta pre-release with vX.Y-beta-N
-./ship.sh release "Release v1.1"           # Publish stable release (+0.1 from latest tag)
+./ship.sh release "Release v1.3"           # Publish stable release (+0.1 from latest tag)
 ```
 
 ## FAQ & Troubleshooting
 
-- **Why is the online APK ~3 MB?**
+- **Why is the online APK ~2.03 MiB?**
   SereneType uses R8 full-mode shrinking, Canvas-drawn key grids, and on-demand downloads for ONNX Runtime, extended `.sdict` dictionaries, and the Apple Color Emoji font, while bundling only the compact native Whisper voice library.
 - **Does it work before unlocking the phone (DirectBoot)?**
   Yes. Preferences (`DirectBootDataStoreHolder`), clipboard dismissed state, and touch-bias calibration all use `deviceProtectedStorage` so the keyboard works on lock-screen inputs.

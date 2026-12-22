@@ -1,4 +1,5 @@
 package com.serenetype.keyboard.ime
+import com.serenetype.keyboard.data.cdSearch
 import com.serenetype.keyboard.data.*
 
 import androidx.compose.animation.AnimatedContent
@@ -148,7 +149,7 @@ internal fun ClipboardPanel(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Search,
-                        contentDescription = "search",
+                        contentDescription = strings.cdSearch,
                         tint = palette.topActionHighlight,
                         modifier = Modifier.size(16.dp)
                     )

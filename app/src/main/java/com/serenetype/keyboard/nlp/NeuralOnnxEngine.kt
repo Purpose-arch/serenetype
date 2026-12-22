@@ -92,12 +92,12 @@ object NeuralOnnxEngine {
         val resolvedVocab = vocabFile ?: File(modelFile.parentFile, "serene_sp.vocab")
         val tokenizer = SentencePieceUnigramTokenizer.loadFromFile(resolvedVocab) ?: return false
         return runCatching {
-            val opts = OrtSession.SessionOptions().apply {
-                setIntraOpNumThreads(2)
-                setInterOpNumThreads(1)
-                setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+            val session = OrtSession.SessionOptions().use { opts ->
+                opts.setIntraOpNumThreads(2)
+                opts.setInterOpNumThreads(1)
+                opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                env.createSession(modelFile.absolutePath, opts)
             }
-            val session = env.createSession(modelFile.absolutePath, opts)
             lmSession?.close()
             lmSession = session
             spTokenizer = tokenizer
@@ -111,12 +111,12 @@ object NeuralOnnxEngine {
         val env = ortEnv ?: return false
         if (!modelFile.exists() || modelFile.length() < 10_000L) return false
         return runCatching {
-            val opts = OrtSession.SessionOptions().apply {
-                setIntraOpNumThreads(2)
-                setInterOpNumThreads(1)
-                setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+            val session = OrtSession.SessionOptions().use { opts ->
+                opts.setIntraOpNumThreads(2)
+                opts.setInterOpNumThreads(1)
+                opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                env.createSession(modelFile.absolutePath, opts)
             }
-            val session = env.createSession(modelFile.absolutePath, opts)
             glideSession?.close()
             glideSession = session
             true

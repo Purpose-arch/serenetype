@@ -1,4 +1,9 @@
 package com.serenetype.keyboard.ime
+import com.serenetype.keyboard.data.cdDeleteWord
+import com.serenetype.keyboard.data.cdDictate
+import com.serenetype.keyboard.data.cdKeyboard
+import com.serenetype.keyboard.data.cdStopDictation
+import com.serenetype.keyboard.data.cdClose
 import com.serenetype.keyboard.data.*
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -119,7 +124,7 @@ internal fun IosDictationTopBar(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "close",
+                    contentDescription = strings.cdClose,
                     tint = palette.keyText,
                     modifier = Modifier.size(16.dp)
                 )
@@ -217,7 +222,7 @@ internal fun IosDictationTopBar(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Stop,
-                contentDescription = "stop dictation",
+                contentDescription = strings.cdStopDictation,
                 tint = palette.accentText,
                 modifier = Modifier.size(17.dp)
             )
@@ -297,7 +302,7 @@ internal fun Ios15VoiceOverlay(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Keyboard,
-                    contentDescription = "keyboard",
+                    contentDescription = strings.cdKeyboard,
                     tint = palette.keyText,
                     modifier = Modifier.size(24.dp)
                 )
@@ -328,7 +333,7 @@ internal fun Ios15VoiceOverlay(
                 ) {
                     Icon(
                         imageVector = KeyboardIcons.Mic,
-                        contentDescription = "dictate",
+                        contentDescription = strings.cdDictate,
                         tint = if (isListening) palette.accentText else palette.keyText,
                         modifier = Modifier.size(26.dp)
                     )
@@ -351,7 +356,7 @@ internal fun Ios15VoiceOverlay(
             ) {
                 Icon(
                     imageVector = KeyboardIcons.backspaceIcon(),
-                    contentDescription = "delete word",
+                    contentDescription = strings.cdDeleteWord,
                     tint = palette.keyText,
                     modifier = Modifier.size(22.dp)
                 )

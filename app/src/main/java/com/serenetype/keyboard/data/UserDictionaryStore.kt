@@ -2,42 +2,11 @@ package com.serenetype.keyboard.data
 import com.serenetype.keyboard.nlp.*
 import com.serenetype.keyboard.gesture.*
 
-import android.content.Context
-import com.serenetype.keyboard.BuildConfig
-import android.net.Uri
-import android.os.UserManager
-import com.serenetype.keyboard.gesture.GlideDecoder
-import com.serenetype.keyboard.gesture.GlidePoint
-import com.serenetype.keyboard.gesture.KeyGeometry
-import com.serenetype.keyboard.gesture.WordCorpusProvider
-import com.serenetype.keyboard.nlp.BinaryDict
-import com.serenetype.keyboard.nlp.GrammarContextScorer
-import com.serenetype.keyboard.nlp.MorphologyEngine
-import com.serenetype.keyboard.nlp.NeuralContextEngine
-import com.serenetype.keyboard.nlp.NeuralOnnxEngine
-import com.serenetype.keyboard.nlp.PhraseBeamDecoder
-import com.serenetype.keyboard.nlp.PinyinEngine
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.abs
-import kotlin.math.ln
-import kotlin.math.pow
 
 
 internal fun DictionaryEngine.loadUserDict() {

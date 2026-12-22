@@ -61,26 +61,26 @@ import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropModifier
 
 @Composable
 internal fun rememberKeyboardCutoutShapes(cardRadiusPx: Float): Pair<Shape, Shape> {
+    val fullPath = remember { Path() }
+    val cutoutPath = remember { Path() }
     val backdropShape = remember(cardRadiusPx) {
         if (cardRadiusPx <= 0f) {
             RoundedCornerShape(0.dp)
         } else {
             GenericShape { size, _ ->
-                val full = Path().apply {
-                    addRect(Rect(0f, 0f, size.width, size.height))
-                }
-                val cardCutout = Path().apply {
-                    addRoundRect(
-                        RoundRect(
-                            left = 0f,
-                            top = -cardRadiusPx,
-                            right = size.width,
-                            bottom = cardRadiusPx,
-                            cornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx)
-                        )
+                fullPath.rewind()
+                fullPath.addRect(Rect(0f, 0f, size.width, size.height))
+                cutoutPath.rewind()
+                cutoutPath.addRoundRect(
+                    RoundRect(
+                        left = 0f,
+                        top = -cardRadiusPx,
+                        right = size.width,
+                        bottom = cardRadiusPx,
+                        cornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx)
                     )
-                }
-                op(full, cardCutout, PathOperation.Difference)
+                )
+                op(fullPath, cutoutPath, PathOperation.Difference)
             }
         }
     }
@@ -89,32 +89,30 @@ internal fun rememberKeyboardCutoutShapes(cardRadiusPx: Float): Pair<Shape, Shap
             RoundedCornerShape(0.dp)
         } else {
             GenericShape { size, _ ->
-                val full = Path().apply {
-                    addRoundRect(
-                        RoundRect(
-                            left = 0f,
-                            top = 0f,
-                            right = size.width,
-                            bottom = size.height,
-                            topLeftCornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx),
-                            topRightCornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx),
-                            bottomLeftCornerRadius = CornerRadius.Zero,
-                            bottomRightCornerRadius = CornerRadius.Zero
-                        )
+                fullPath.rewind()
+                fullPath.addRoundRect(
+                    RoundRect(
+                        left = 0f,
+                        top = 0f,
+                        right = size.width,
+                        bottom = size.height,
+                        topLeftCornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx),
+                        topRightCornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx),
+                        bottomLeftCornerRadius = CornerRadius.Zero,
+                        bottomRightCornerRadius = CornerRadius.Zero
                     )
-                }
-                val cardCutout = Path().apply {
-                    addRoundRect(
-                        RoundRect(
-                            left = 0f,
-                            top = size.height - cardRadiusPx,
-                            right = size.width,
-                            bottom = size.height + cardRadiusPx,
-                            cornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx)
-                        )
+                )
+                cutoutPath.rewind()
+                cutoutPath.addRoundRect(
+                    RoundRect(
+                        left = 0f,
+                        top = size.height - cardRadiusPx,
+                        right = size.width,
+                        bottom = size.height + cardRadiusPx,
+                        cornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx)
                     )
-                }
-                op(full, cardCutout, PathOperation.Difference)
+                )
+                op(fullPath, cutoutPath, PathOperation.Difference)
             }
         }
     }

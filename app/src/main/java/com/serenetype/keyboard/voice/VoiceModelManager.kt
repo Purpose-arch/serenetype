@@ -5,14 +5,13 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.compose.runtime.Immutable
 import com.serenetype.keyboard.BuildConfig
+import com.serenetype.keyboard.data.HttpDownloadClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
 
 @Immutable
 data class VoiceModelSpec(
@@ -210,13 +209,12 @@ object VoiceModelManager {
             val tmp = File(modelsDir(appCtx), "${spec.filename}.part")
             val existingBytes = if (tmp.exists()) tmp.length() else 0L
 
-            val conn = (URL(spec.directUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 30_000
-                if (existingBytes > 0L) {
-                    setRequestProperty("Range", "bytes=$existingBytes-")
-                }
-            }
+            val conn = HttpDownloadClient.openWithRedirects(
+                initialUrl = spec.directUrl,
+                connectTimeoutMs = 15_000,
+                readTimeoutMs = 30_000,
+                rangeStartBytes = existingBytes,
+            )
             try {
                 val code = conn.responseCode
                 val append = code == HttpURLConnection.HTTP_PARTIAL
@@ -248,23 +246,9 @@ object VoiceModelManager {
                 require(validateGgmlStream(ins, tmp.length())) { "Downloaded file failed GGML header validation" }
             }
             if (spec.sha256.isNotBlank()) {
-                val digest = MessageDigest.getInstance("SHA-256")
-                tmp.inputStream().use { ins ->
-                    val buf = ByteArray(64 * 1024)
-                    while (true) {
-                        val n = ins.read(buf)
-                        if (n <= 0) break
-                        digest.update(buf, 0, n)
-                    }
-                }
-                val hex = digest.digest().joinToString("") { "%02x".format(it) }
-                require(hex.equals(spec.sha256, ignoreCase = true)) { "SHA-256 verification failed" }
+                require(HttpDownloadClient.verifySha256(tmp, spec.sha256)) { "SHA-256 verification failed" }
             }
-            if (dest.exists()) dest.delete()
-            if (!tmp.renameTo(dest)) {
-                tmp.copyTo(dest, overwrite = true)
-                tmp.delete()
-            }
+            check(HttpDownloadClient.replaceAtomically(tmp, dest)) { "Failed to finalize model file" }
             onProgress(1f)
             InstalledVoiceModel(
                 id = dest.name,

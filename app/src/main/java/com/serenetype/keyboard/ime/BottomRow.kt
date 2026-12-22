@@ -1,5 +1,9 @@
 package com.serenetype.keyboard.ime
 
+import com.serenetype.keyboard.data.cdReturn
+import com.serenetype.keyboard.data.cdEmoji
+import com.serenetype.keyboard.data.cdLanguage
+import com.serenetype.keyboard.data.LocalAppStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
@@ -199,7 +203,7 @@ internal fun KeyboardBottomRow(
                             ) {
                                 Icon(
                                     imageVector = KeyboardIcons.globeIcon(),
-                                    contentDescription = "language",
+                                    contentDescription = LocalAppStrings.current.cdLanguage,
                                     tint = palette.keyText,
                                     modifier = Modifier.size(19.dp)
                                 )
@@ -299,7 +303,7 @@ internal fun KeyboardBottomRow(
                         ) {
                             Icon(
                                 imageVector = KeyboardIcons.emojiIcon(),
-                                contentDescription = "emoji",
+                                contentDescription = LocalAppStrings.current.cdEmoji,
                                 tint = palette.keyText,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -374,7 +378,7 @@ internal fun KeyboardBottomRow(
                         ) {
                             Icon(
                                 imageVector = KeyboardIcons.returnIcon(),
-                                contentDescription = "return",
+                                contentDescription = LocalAppStrings.current.cdReturn,
                                 tint = palette.enterText,
                                 modifier = Modifier.size(23.dp)
                             )

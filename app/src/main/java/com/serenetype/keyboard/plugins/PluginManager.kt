@@ -2,6 +2,7 @@ package com.serenetype.keyboard.plugins
 
 import android.content.Context
 import com.serenetype.keyboard.BuildConfig
+import com.serenetype.keyboard.data.HttpDownloadClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -12,11 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import java.io.BufferedOutputStream
 import java.io.File
-import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 
 class PluginManager private constructor(context: Context) {
 
@@ -185,33 +182,17 @@ class PluginManager private constructor(context: Context) {
         fallbackExpectedBytes: Long,
         onProgress: (Float) -> Unit
     ) {
-        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-        }
-        try {
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                throw IllegalStateException("HTTP $code")
-            }
-            val total = conn.contentLengthLong.takeIf { it > 0L } ?: fallbackExpectedBytes.coerceAtLeast(1L)
-            val buf = ByteArray(16 * 1024)
-            var downloaded = 0L
-            conn.inputStream.use { input ->
-                BufferedOutputStream(FileOutputStream(dest), buf.size).use { out ->
-                    while (true) {
-                        val read = input.read(buf)
-                        if (read <= 0) break
-                        out.write(buf, 0, read)
-                        downloaded += read
-                        onProgress((downloaded.toFloat() / total.toFloat()).coerceIn(0f, 0.99f))
-                    }
-                }
-            }
-        } finally {
-            conn.disconnect()
-        }
+        val ok = HttpDownloadClient.downloadToFile(
+            url = urlStr,
+            target = dest,
+            minBytes = 1L,
+            connectTimeoutMs = 15_000,
+            readTimeoutMs = 30_000,
+            bufferSize = 16 * 1024,
+            fallbackExpectedBytes = fallbackExpectedBytes.coerceAtLeast(1L),
+            onProgress = { p -> if (p != null) onProgress(p.coerceIn(0f, 0.99f)) },
+        )
+        if (!ok) throw IllegalStateException("Download failed for $urlStr")
     }
 
     private fun updateState(pluginId: String, transform: (PluginState) -> PluginState) {

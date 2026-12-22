@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.ime
 
+import com.serenetype.keyboard.data.cdShift
+import com.serenetype.keyboard.data.LocalAppStrings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -448,7 +450,7 @@ internal fun KeyRowsGrid(
                                     ) {
                                         Icon(
                                             imageVector = shiftIcon,
-                                            contentDescription = "shift",
+                                            contentDescription = LocalAppStrings.current.cdShift,
                                             tint = if (shiftState > 0) palette.accentText else palette.keyText,
                                             modifier = Modifier.size(23.dp)
                                         )
