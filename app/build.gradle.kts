@@ -167,12 +167,13 @@ android {
             dir.isDirectory && (dir.listFiles()?.any { d -> d.isDirectory && file("${d.absolutePath}/source.properties").isFile } == true)
         }
     val isCiBuild = System.getenv("CI")?.equals("true", ignoreCase = true) == true
-    val enableNativeWhisper = enableNativeWhisperProp ?: (isCiBuild || hasLocalNdk)
+    val cmakeFile = file("src/main/cpp/CMakeLists.txt")
+    val enableNativeWhisper = (enableNativeWhisperProp ?: (isCiBuild || hasLocalNdk)) && cmakeFile.isFile
 
     if (enableNativeWhisper) {
         externalNativeBuild {
             cmake {
-                path = file("src/main/cpp/CMakeLists.txt")
+                path = cmakeFile
                 version = "3.22.1"
             }
         }
