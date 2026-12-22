@@ -36,7 +36,7 @@ class HttpDownloadClientTest {
 
     @Test
     fun replaceAtomically_movesFileAndCleansTemp() {
-        val dir = createTempDir(prefix = "serene_atomic_")
+        val dir = java.nio.file.Files.createTempDirectory("serene_atomic_").toFile()
         try {
             val tmp = File(dir, "file.tmp").apply { writeText("new-content") }
             val target = File(dir, "file.bin").apply { writeText("old-content") }

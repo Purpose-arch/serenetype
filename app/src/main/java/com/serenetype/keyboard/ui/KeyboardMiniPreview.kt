@@ -374,7 +374,7 @@ internal fun KeyboardMiniPreview(
                 ) {
                     Icon(
                         imageVector = KeyboardIcons.returnIcon(),
-                        contentDescription = strings.cdReturn,
+                        contentDescription = LocalAppStrings.current.cdReturn,
                         tint = palette.enterText,
                         modifier = Modifier.size(18.dp)
                     )

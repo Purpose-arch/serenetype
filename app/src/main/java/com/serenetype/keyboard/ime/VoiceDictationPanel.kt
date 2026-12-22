@@ -124,7 +124,7 @@ internal fun IosDictationTopBar(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = strings.cdClose,
+                    contentDescription = LocalAppStrings.current.cdClose,
                     tint = palette.keyText,
                     modifier = Modifier.size(16.dp)
                 )
@@ -222,7 +222,7 @@ internal fun IosDictationTopBar(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Stop,
-                contentDescription = strings.cdStopDictation,
+                contentDescription = LocalAppStrings.current.cdStopDictation,
                 tint = palette.accentText,
                 modifier = Modifier.size(17.dp)
             )
@@ -302,7 +302,7 @@ internal fun Ios15VoiceOverlay(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Keyboard,
-                    contentDescription = strings.cdKeyboard,
+                    contentDescription = LocalAppStrings.current.cdKeyboard,
                     tint = palette.keyText,
                     modifier = Modifier.size(24.dp)
                 )
@@ -333,7 +333,7 @@ internal fun Ios15VoiceOverlay(
                 ) {
                     Icon(
                         imageVector = KeyboardIcons.Mic,
-                        contentDescription = strings.cdDictate,
+                        contentDescription = LocalAppStrings.current.cdDictate,
                         tint = if (isListening) palette.accentText else palette.keyText,
                         modifier = Modifier.size(26.dp)
                     )
@@ -356,7 +356,7 @@ internal fun Ios15VoiceOverlay(
             ) {
                 Icon(
                     imageVector = KeyboardIcons.backspaceIcon(),
-                    contentDescription = strings.cdDeleteWord,
+                    contentDescription = LocalAppStrings.current.cdDeleteWord,
                     tint = palette.keyText,
                     modifier = Modifier.size(22.dp)
                 )

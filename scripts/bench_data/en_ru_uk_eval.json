@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "autocorrect": {
+    "en": {
+      "typos": [
+        { "input": "teh", "expected": "the" },
+        { "input": "recieve", "expected": "receive" },
+        { "input": "definately", "expected": "definitely" },
+        { "input": "seperate", "expected": "separate" },
+        { "input": "thier", "expected": "their" },
+        { "input": "occured", "expected": "occurred" },
+        { "input": "untill", "expected": "until" },
+        { "input": "accomodate", "expected": "accommodate" }
+      ],
+      "valid_words": [
+        "keyboard",
+        "typing",
+        "already",
+        "between",
+        "thought",
+        "through"
+      ]
+    },
+    "ru": {
+      "typos": [
+        { "input": "привте", "expected": "привет" },
+        { "input": "спаисбо", "expected": "спасибо" },
+        { "input": "сегодняшнй", "expected": "сегодняшний" },
+        { "input": "пожалуста", "expected": "пожалуйста" },
+        { "input": "работате", "expected": "работает" },
+        { "input": "клавитаура", "expected": "клавиатура" }
+      ],
+      "valid_words": [
+        "сегодня",
+        "хорошо",
+        "написал",
+        "потом",
+        "вместе",
+        "быстро"
+      ]
+    },
+    "uk": {
+      "typos": [
+        { "input": "привті", "expected": "привіт" },
+        { "input": "дякуюь", "expected": "дякую" },
+        { "input": "сьогдні", "expected": "сьогодні" },
+        { "input": "будьласка", "expected": "будь ласка" },
+        { "input": "працюте", "expected": "працює" }
+      ],
+      "valid_words": [
+        "доброго",
+        "завтра",
+        "разом",
+        "швидко",
+        "дякую"
+      ]
+    }
+  },
+  "next_word": {
+    "en": [
+      { "context": ["how", "are"], "expected": "you" },
+      { "context": ["thank", "you"], "expected": "so" },
+      { "context": ["on", "my"], "expected": "way" },
+      { "context": ["see", "you"], "expected": "soon" }
+    ],
+    "ru": [
+      { "context": ["как", "у", "тебя"], "expected": "дела" },
+      { "context": ["доброе"], "expected": "утро" },
+      { "context": ["до"], "expected": "встречи" },
+      { "context": ["большое"], "expected": "спасибо" }
+    ],
+    "uk": [
+      { "context": ["як", "твої"], "expected": "справи" },
+      { "context": ["доброго"], "expected": "ранку" },
+      { "context": ["до"], "expected": "зустрічі" }
+    ]
+  }
+}

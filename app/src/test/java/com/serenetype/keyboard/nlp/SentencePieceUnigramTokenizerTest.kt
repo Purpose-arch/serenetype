@@ -11,6 +11,8 @@ class SentencePieceUnigramTokenizerTest {
 
     private fun resolveVocabFile(): File {
         val candidates = listOf(
+            File("app/src/offlineModels/assets/models/serene_sp.vocab"),
+            File("src/offlineModels/assets/models/serene_sp.vocab"),
             File("app/src/offline/assets/models/serene_sp.vocab"),
             File("src/offline/assets/models/serene_sp.vocab"),
         )

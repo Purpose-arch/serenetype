@@ -1,4 +1,5 @@
 package com.serenetype.keyboard.ime
+import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.cdSearch
 import com.serenetype.keyboard.data.*
 
@@ -149,7 +150,7 @@ internal fun ClipboardPanel(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Search,
-                        contentDescription = strings.cdSearch,
+                        contentDescription = LocalAppStrings.current.cdSearch,
                         tint = palette.topActionHighlight,
                         modifier = Modifier.size(16.dp)
                     )

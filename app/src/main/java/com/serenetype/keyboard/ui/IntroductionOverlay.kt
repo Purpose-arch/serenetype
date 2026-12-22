@@ -74,6 +74,10 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -386,6 +390,11 @@ internal fun IntroductionOverlay(
                             animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f),
                             label = "IntroDotWidth",
                         )
+                        val dotLabel = s.pick(
+                            "slide ${idx + 1} of $INTRO_SLIDE_COUNT",
+                            "слайд ${idx + 1} из $INTRO_SLIDE_COUNT",
+                            "слайд ${idx + 1} з $INTRO_SLIDE_COUNT",
+                        )
                         Box(
                             modifier = Modifier
                                 .height(8.dp)
@@ -395,6 +404,10 @@ internal fun IntroductionOverlay(
                                     if (active) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                                 )
+                                .semantics {
+                                    contentDescription = dotLabel
+                                    role = Role.Tab
+                                }
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,

@@ -3,6 +3,7 @@ package com.serenetype.keyboard.voice
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.IBinder
 import android.provider.Settings
 import android.speech.RecognizerIntent
@@ -31,12 +32,14 @@ object ExternalVoiceBridge {
         val targetPkg = packageForSource(source) ?: return ExternalVoiceStatus.INSTALLED_ENABLED
         val pm = context.packageManager
         val installed = runCatching {
-            pm.getPackageInfo(targetPkg, PackageManager.PackageInfoFlags.of(0))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(targetPkg, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(targetPkg, 0)
+            }
             true
-        }.getOrElse {
-            @Suppress("DEPRECATION")
-            runCatching { pm.getPackageInfo(targetPkg, 0); true }.getOrDefault(false)
-        }
+        }.getOrDefault(false)
         if (!installed) return ExternalVoiceStatus.NOT_INSTALLED
 
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager

@@ -26,8 +26,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -102,13 +103,18 @@ internal fun BackdropLayer(
         }
         BottomBackdropType.IMAGE -> {
             val targetWidthPx = context.resources.displayMetrics.widthPixels.coerceAtLeast(720)
-            val decoded by produceState<Pair<Bitmap, BackdropLightSample>?>(initialValue = null, path, targetWidthPx) {
-                value = if (path.isNotBlank()) {
+            var decoded by remember(path, targetWidthPx) {
+                mutableStateOf<Pair<Bitmap, BackdropLightSample>?>(null)
+            }
+            LaunchedEffect(path, targetWidthPx) {
+                decoded = if (path.isNotBlank()) {
                     withContext(Dispatchers.IO) {
                         val bmp = decodeSampledBitmap(path, targetWidthPx) ?: return@withContext null
                         bmp to sampleBitmapAverage(bmp)
                     }
-                } else null
+                } else {
+                    null
+                }
             }
             LaunchedEffect(decoded) {
                 latestOnSample?.invoke(decoded?.second ?: BackdropLightSample.Empty)
@@ -130,9 +136,12 @@ internal fun BackdropLayer(
             val fileExists = remember(path) { path.isNotBlank() && File(path).exists() }
             val isGif = remember(path) { path.endsWith(".gif", ignoreCase = true) }
             val cachedPoster = remember(path) { if (fileExists && !isGif) VideoFrameCache.get(path) else null }
-            val posterBitmap by produceState(initialValue = cachedPoster, path, fileExists, isGif) {
-                if (fileExists && !isGif && value == null) {
-                    value = withContext(Dispatchers.IO) { extractVideoFirstFrame(path) }
+            var posterBitmap by remember(path, fileExists, isGif) {
+                mutableStateOf(cachedPoster)
+            }
+            LaunchedEffect(path, fileExists, isGif) {
+                if (fileExists && !isGif && posterBitmap == null) {
+                    posterBitmap = withContext(Dispatchers.IO) { extractVideoFirstFrame(path) }
                 }
             }
             LaunchedEffect(fileExists, path) {

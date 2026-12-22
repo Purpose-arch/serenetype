@@ -109,8 +109,9 @@ internal fun IosEmojiPickerPanel(
 ) {
     val scope = rememberCoroutineScope()
     val usingSystemFont = emojiFontFamily == FontFamily.Default
-    val categories by produceState(initialValue = KeyboardLayouts.emojiCategories, usingSystemFont) {
-        value = com.serenetype.keyboard.data.EmojiFontManager.getFilteredCategories(usingSystemFont)
+    var categories by remember { mutableStateOf(KeyboardLayouts.emojiCategories) }
+    LaunchedEffect(usingSystemFont) {
+        categories = com.serenetype.keyboard.data.EmojiFontManager.getFilteredCategories(usingSystemFont)
     }
     val totalPages = 1 + categories.size
     val pagerState = rememberPagerState(initialPage = 1, pageCount = { totalPages })
