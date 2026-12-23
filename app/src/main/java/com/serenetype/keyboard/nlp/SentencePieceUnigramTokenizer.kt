@@ -4,6 +4,10 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.InputStream
 import java.io.InputStreamReader
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.channels.FileChannel
 import kotlin.math.min
 
 /**
@@ -179,11 +183,96 @@ class SentencePieceUnigramTokenizer private constructor(
             "я", "в", "и", "с", "к", "у", "о", "а", "з", "й", "і", "i", "a"
         )
 
+        private const val BIN_INDEX_MAGIC = 0x53504931 // "SPI1"
+        private const val BIN_INDEX_VERSION = 1
+
         fun loadFromFile(file: File): SentencePieceUnigramTokenizer? {
             if (!file.exists() || file.length() < 1024L) return null
-            return runCatching {
+            val idxFile = File(file.parentFile, "${file.name}.idx")
+            loadFromMmapIndex(idxFile, file.length(), file.lastModified())?.let { return it }
+            val loaded = runCatching {
                 file.inputStream().use { loadFromStream(it) }
-            }.getOrNull()
+            }.getOrNull() ?: return null
+            runCatching { writeMmapIndex(idxFile, loaded, file.length(), file.lastModified()) }
+            return loaded
+        }
+
+        private fun loadFromMmapIndex(
+            idxFile: File,
+            sourceLen: Long,
+            sourceMtime: Long
+        ): SentencePieceUnigramTokenizer? = runCatching {
+            if (!idxFile.exists() || idxFile.length() < 32L) return@runCatching null
+            RandomAccessFile(idxFile, "r").use { raf ->
+                val buf = raf.channel.map(FileChannel.MapMode.READ_ONLY, 0L, raf.length())
+                buf.order(ByteOrder.LITTLE_ENDIAN)
+                if (buf.int != BIN_INDEX_MAGIC || buf.int != BIN_INDEX_VERSION) return@runCatching null
+                if (buf.long != sourceLen || buf.long != sourceMtime) return@runCatching null
+                val vocabSize = buf.int
+                val maxLen = buf.int
+                if (vocabSize < 100 || vocabSize > 250_000) return@runCatching null
+                val scores = FloatArray(vocabSize) { buf.float }
+                val wordStartFlags = BooleanArray(vocabSize)
+                val wholeWordFlags = BooleanArray(vocabSize)
+                for (i in 0 until vocabSize) {
+                    val flags = buf.get().toInt()
+                    wordStartFlags[i] = (flags and 1) != 0
+                    wholeWordFlags[i] = (flags and 2) != 0
+                }
+                val pieces = Array(vocabSize) { "" }
+                val map = HashMap<String, Int>(vocabSize * 2)
+                for (i in 0 until vocabSize) {
+                    val byteLen = buf.short.toInt() and 0xFFFF
+                    val bytes = ByteArray(byteLen)
+                    buf.get(bytes)
+                    val piece = String(bytes, Charsets.UTF_8)
+                    pieces[i] = piece
+                    map[piece] = i
+                }
+                SentencePieceUnigramTokenizer(
+                    pieces = pieces,
+                    scores = scores,
+                    pieceToId = map,
+                    maxPieceLen = maxLen,
+                    wordStartFlags = wordStartFlags,
+                    wholeWordFlags = wholeWordFlags,
+                )
+            }
+        }.getOrNull()
+
+        private fun writeMmapIndex(
+            idxFile: File,
+            tok: SentencePieceUnigramTokenizer,
+            sourceLen: Long,
+            sourceMtime: Long
+        ) {
+            val encoded = Array(tok.pieces.size) { tok.pieces[it].toByteArray(Charsets.UTF_8) }
+            var totalBytes = 32L + (tok.pieces.size * 5L)
+            for (b in encoded) totalBytes += 2L + b.size
+            val buf = ByteBuffer.allocate(totalBytes.toInt()).order(ByteOrder.LITTLE_ENDIAN)
+            buf.putInt(BIN_INDEX_MAGIC)
+            buf.putInt(BIN_INDEX_VERSION)
+            buf.putLong(sourceLen)
+            buf.putLong(sourceMtime)
+            buf.putInt(tok.pieces.size)
+            buf.putInt(tok.maxPieceLen)
+            for (sc in tok.scores) buf.putFloat(sc)
+            for (i in tok.pieces.indices) {
+                var flags = 0
+                if (tok.wordStartFlags[i]) flags = flags or 1
+                if (tok.wholeWordFlags[i]) flags = flags or 2
+                buf.put(flags.toByte())
+            }
+            for (b in encoded) {
+                buf.putShort(b.size.toShort())
+                buf.put(b)
+            }
+            val tmp = File(idxFile.parentFile, "${idxFile.name}.tmp")
+            tmp.outputStream().use { it.write(buf.array(), 0, buf.position()) }
+            if (!tmp.renameTo(idxFile)) {
+                idxFile.writeBytes(buf.array().copyOf(buf.position()))
+                tmp.delete()
+            }
         }
 
         fun loadFromStream(stream: InputStream): SentencePieceUnigramTokenizer? = runCatching {

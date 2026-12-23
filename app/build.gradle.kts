@@ -42,7 +42,7 @@ android {
         targetSdk = 35
         versionCode = (project.findProperty("versionCodeOverride") as String?)?.toIntOrNull() ?: 1
         versionName = (project.findProperty("versionNameOverride") as String?) ?: "1.3"
-        resourceConfigurations += listOf("en", "ru")
+        resourceConfigurations += listOf("en", "ru", "uk")
         manifestPlaceholders["appLabel"] = "@string/app_name"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")

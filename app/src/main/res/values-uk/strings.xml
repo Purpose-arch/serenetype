@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">serenetype</string>
+    <string name="route_home">serenetype</string>
+    <string name="route_themes">теми</string>
+    <string name="route_appearance">оформлення</string>
+    <string name="route_layout">розмітка</string>
+    <string name="route_animations">анімації</string>
+    <string name="route_typing">введення</string>
+    <string name="route_plugins">плагіни</string>
+    <string name="route_about">про застосунок</string>
+
+    <string name="action_back">назад</string>
+    <string name="action_test">тест</string>
+    <string name="setup_title">увімкнути serenetype</string>
+    <string name="setup_enable">1. увімкнути</string>
+    <string name="setup_enabled">1. увімкнено</string>
+    <string name="setup_select">2. вибрати</string>
+    <string name="setup_selected">2. вибрано</string>
+    <string name="test_placeholder">вводьте тут…</string>
+
+    <string name="home_layout_sub">низ %d dp · верхня панель</string>
+    <string name="home_animations_sub">пресет: %s</string>
+    <string name="home_plugins_sub">мови і glide</string>
+    <string name="home_about_sub">версія, бекап і посилання</string>
+
+    <string name="about_tagline">мінімалістична клавіатура для android у стилі ios з офлайн t9, рідким склом і без стеження.</string>
+    <string name="backup_title">бекап і відновлення</string>
+    <string name="backup_subtitle">експорт або імпорт усіх налаштувань, тем, сніпетів і словника</string>
+    <string name="backup_export">експорт</string>
+    <string name="backup_import">імпорт</string>
+</resources>

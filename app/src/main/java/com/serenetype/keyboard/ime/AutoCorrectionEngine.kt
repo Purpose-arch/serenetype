@@ -46,7 +46,7 @@ internal fun TextInputProcessor.shouldAutoCap(): Boolean {
     ) return false
     val imeCaps = runCatching { ic.getCursorCapsMode(info.inputType) != 0 }.getOrDefault(false)
     if (imeCaps) return true
-    val before = runCatching { ic.getTextBeforeCursor(32, 0)?.toString() }.getOrNull()
+    val before = editorCache.getBefore(32, ic)
         ?: editorCache.getBefore(32, ic)
     if (before.isEmpty() || before.endsWith('\n')) return true
     val trimmed = before.trimEnd()
@@ -81,7 +81,7 @@ internal fun TextInputProcessor.applyJointPhraseFixIfNeeded(
         lang = lang,
         autocorrectMode = autocorrectMode,
     ) ?: return null
-    val before = runCatching { ic.getTextBeforeCursor(80, 0)?.toString() }.getOrNull() ?: return null
+    val before = editorCache.getBefore(80, ic).ifEmpty { return null }
     val expectedSuffix = "$prevOriginalCase $currWord"
     val idx = before.lastIndexOf(expectedSuffix, ignoreCase = true)
     if (idx < 0) return null
@@ -113,7 +113,7 @@ internal fun TextInputProcessor.applyRetroactiveFixIfNeeded(
         lang = lang
     ) ?: return
     if (fixedPrev == prevWord) return
-    val before = runCatching { ic.getTextBeforeCursor(80, 0)?.toString() }.getOrNull() ?: return
+    val before = editorCache.getBefore(80, ic).ifEmpty { return }
     val expectedSuffix = "$prevWord $currentWord"
     val idx = before.lastIndexOf(expectedSuffix, ignoreCase = true)
     if (idx < 0) return
@@ -132,7 +132,7 @@ internal fun TextInputProcessor.applyRetroactiveFixIfNeeded(
 internal fun TextInputProcessor.checkInstantTextExpansion(config: KeyboardConfig, prefetchedBefore: String? = null): Boolean {
     if (isPasswordProvider() || !config.textExpanderEnabled || config.textSnippets.isEmpty()) return false
     val ic = icProvider() ?: return false
-    val before = prefetchedBefore ?: runCatching { ic.getTextBeforeCursor(64, 0)?.toString() }.getOrNull() ?: return false
+    val before = prefetchedBefore ?: editorCache.getBefore(64, ic).ifEmpty { return false }
     for (snippet in config.textSnippets) {
         val trig = snippet.trigger
         val matches = !snippet.requireSpace && trig.isNotEmpty() &&
@@ -176,7 +176,7 @@ internal fun TextInputProcessor.commitWithAutocorrect(
     val needBefore = (config.textExpanderEnabled && config.textSnippets.isNotEmpty()) ||
         (!isNoSugg && config.autocorrectEnabled)
     val before = prefetchedBefore ?: if (needBefore) {
-        runCatching { ic.getTextBeforeCursor(64, 0)?.toString() }.getOrNull() ?: ""
+        editorCache.getBefore(64, ic)
     } else ""
 
     if (config.textExpanderEnabled && config.textSnippets.isNotEmpty()) {

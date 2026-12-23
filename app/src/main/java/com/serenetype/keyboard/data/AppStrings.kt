@@ -445,10 +445,12 @@ internal data class AppStrings(
         )
 
         val RU: AppStrings get() = AppStringsRu
+        val UK: AppStrings get() = AppStringsUk
 
         private val byCode: Map<String, AppStrings> = mapOf(
             "en" to EN,
-            "ru" to RU
+            "ru" to RU,
+            "uk" to UK
         )
 
         fun forCode(resolvedCode: String): AppStrings = byCode[resolvedCode] ?: EN
@@ -459,5 +461,6 @@ internal data class AppStrings(
 internal fun AppStrings.pick(en: String, ru: String, uk: String = ru): String =
     when {
         this === AppStrings.RU -> ru
+        this === AppStrings.UK -> uk
         else -> en
     }

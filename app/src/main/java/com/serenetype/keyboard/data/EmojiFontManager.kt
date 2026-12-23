@@ -19,10 +19,14 @@ import java.io.File
 object EmojiFontManager {
     private data class FontSource(val url: String, val expectedSha256: String = "")
 
+    private const val PINNED_EMOJI_TAG = "macos-26-20260722-484daf4e"
+    private const val PINNED_EMOJI_SHA256 = "e37c7af6265ac4a0af6d57bc65e86109a776d9966e8343334557f63da482516f"
+
     private val FONT_SOURCES = listOf(
-        FontSource("https://github.com/Keinta15/Magisk-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf"),
-        FontSource("https://github.com/dtingley11/KernelSU-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf"),
-        FontSource("https://github.com/samuelngs/apple-emoji-ttf/releases/latest/download/AppleColorEmoji-Linux.ttf")
+        FontSource(
+            url = "https://github.com/samuelngs/apple-emoji-ttf/releases/download/$PINNED_EMOJI_TAG/AppleColorEmoji-Linux.ttf",
+            expectedSha256 = PINNED_EMOJI_SHA256
+        )
     )
     private const val FONT_FILENAME = "AppleColorEmoji.ttf"
     private const val MIN_VALID_BYTES = 1_000_000L

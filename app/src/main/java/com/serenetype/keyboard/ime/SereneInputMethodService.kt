@@ -56,6 +56,32 @@ class SereneInputMethodService : InputMethodService(),
     ViewModelStoreOwner,
     SavedStateRegistryOwner {
 
+    private var uiState by mutableStateOf(ServiceImeUiState())
+    private var showVoiceNoModelPrompt: Boolean
+        get() = uiState.showVoiceNoModelPrompt
+        set(value) { if (uiState.showVoiceNoModelPrompt != value) uiState = uiState.copy(showVoiceNoModelPrompt = value) }
+    private var instantActiveLanguage: String?
+        get() = uiState.instantActiveLanguage
+        set(value) { if (uiState.instantActiveLanguage != value) uiState = uiState.copy(instantActiveLanguage = value) }
+    private var currentCandidates: List<String>
+        get() = uiState.currentCandidates
+        set(value) { if (uiState.currentCandidates != value) uiState = uiState.copy(currentCandidates = value) }
+    private var isIncognitoActive: Boolean
+        get() = uiState.isIncognitoActive
+        set(value) { if (uiState.isIncognitoActive != value) uiState = uiState.copy(isIncognitoActive = value) }
+    private var forceNumpad: Boolean
+        get() = uiState.forceNumpad
+        set(value) { if (uiState.forceNumpad != value) uiState = uiState.copy(forceNumpad = value) }
+    private var isHardwareKeyboardConnected: Boolean
+        get() = uiState.isHardwareKeyboardConnected
+        set(value) { if (uiState.isHardwareKeyboardConnected != value) uiState = uiState.copy(isHardwareKeyboardConnected = value) }
+    private var isImeWindowVisible: Boolean
+        get() = uiState.isImeWindowVisible
+        set(value) { if (uiState.isImeWindowVisible != value) uiState = uiState.copy(isImeWindowVisible = value) }
+    private var inlineAutofillChips: List<InlineAutofillChip>
+        get() = uiState.inlineAutofillChips
+        set(value) { if (uiState.inlineAutofillChips != value) uiState = uiState.copy(inlineAutofillChips = value) }
+
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val store = ViewModelStore()
     private val savedStateRegistryController = SavedStateRegistryController.create(this)
@@ -68,25 +94,17 @@ class SereneInputMethodService : InputMethodService(),
     private lateinit var clipboardHistoryManager: ClipboardHistoryManager
     private lateinit var inputProcessor: TextInputProcessor
     private lateinit var voiceRecorder: VoiceAudioRecorder
-    private var showVoiceNoModelPrompt by mutableStateOf(false)
 
     private var shiftState by mutableIntStateOf(0)
     private var lastShiftTap = 0L
     private var latestConfig = KeyboardConfig()
     private var inputSessionId by mutableIntStateOf(0)
-    private var instantActiveLanguage by mutableStateOf<String?>(null)
-    private var currentCandidates by mutableStateOf<List<String>>(emptyList())
     private var instantEndChars: Set<Char> = emptySet()
 
     private var isPasswordField = false
     private var isNoSuggestions = false
     private var isAppNoPersonalized = false
-    private var isIncognitoActive by mutableStateOf(false)
     private var hasActiveSelection = false
-    private var forceNumpad by mutableStateOf(false)
-    private var isHardwareKeyboardConnected by mutableStateOf(false)
-    private var isImeWindowVisible by mutableStateOf(true)
-    private var inlineAutofillChips by mutableStateOf<List<InlineAutofillChip>>(emptyList())
     private var floatingCardBounds: android.graphics.Rect? = null
     private var isFloatingDragging: Boolean = false
     private val refreshInsetsRunnable = Runnable {

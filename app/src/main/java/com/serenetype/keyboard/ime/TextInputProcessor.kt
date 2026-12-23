@@ -263,7 +263,7 @@ internal class TextInputProcessor(
         val ic = icProvider() ?: return
         val mathResult = InlineMathEvaluator.parseCandidateResult(cand)
         if (mathResult != null) {
-            val before = runCatching { ic.getTextBeforeCursor(40, 0)?.toString() }.getOrNull().orEmpty()
+            val before = editorCache.getBefore(40, ic)
             val eval = InlineMathEvaluator.evaluateBeforeCursor(before)
             if (eval != null) {
                 markSelfEdit()
@@ -283,34 +283,34 @@ internal class TextInputProcessor(
         lastGlideWord = null
         lastGlideFullCommitted = null
         markSelfEdit()
-        ic.withBatchEdit {
         var deletedCur = ""
         val isZh = cfg.activeLanguage == "zh"
-        if (isZh) {
-            ic.finishComposingText()
-            if (cur.isNotEmpty()) {
-                val compLen = PinyinEngine.formatComposing(cur).length
-                val before = runCatching { ic.getTextBeforeCursor(compLen, 0)?.toString() }.getOrNull()
-                if (before != null && before.replace("'", "").equals(cur, ignoreCase = true)) {
-                    ic.deleteSurroundingText(before.length, 0)
+        val commitStr = if (isZh) cand else "$cand "
+        ic.withBatchEdit {
+            if (isZh) {
+                ic.finishComposingText()
+                if (cur.isNotEmpty()) {
+                    val compLen = PinyinEngine.formatComposing(cur).length
+                    val before = runCatching { ic.getTextBeforeCursor(compLen, 0)?.toString() }.getOrNull()
+                    if (before != null && before.replace("'", "").equals(cur, ignoreCase = true)) {
+                        ic.deleteSurroundingText(before.length, 0)
+                        deletedCur = before
+                    }
+                }
+            } else if (cur.isNotEmpty()) {
+                val before = runCatching { ic.getTextBeforeCursor(cur.length, 0)?.toString() }.getOrNull()
+                if (before != null && before.equals(cur, ignoreCase = true)) {
+                    ic.deleteSurroundingText(cur.length, 0)
+                    deletedCur = before
+                }
+            } else if (!glideWord.isNullOrEmpty()) {
+                val before = runCatching { ic.getTextBeforeCursor(glideWord.length, 0)?.toString() }.getOrNull()
+                if (before != null && before == glideWord) {
+                    ic.deleteSurroundingText(glideWord.length, 0)
                     deletedCur = before
                 }
             }
-        } else if (cur.isNotEmpty()) {
-            val before = runCatching { ic.getTextBeforeCursor(cur.length, 0)?.toString() }.getOrNull()
-            if (before != null && before.equals(cur, ignoreCase = true)) {
-                ic.deleteSurroundingText(cur.length, 0)
-                deletedCur = before
-            }
-        } else if (!glideWord.isNullOrEmpty()) {
-            val before = runCatching { ic.getTextBeforeCursor(glideWord.length, 0)?.toString() }.getOrNull()
-            if (before != null && before == glideWord) {
-                ic.deleteSurroundingText(glideWord.length, 0)
-                deletedCur = before
-            }
-        }
-        val commitStr = if (isZh) cand else "$cand "
-        ic.commitText(commitStr, 1)
+            ic.commitText(commitStr, 1)
         }
         if (deletedCur.isNotEmpty()) editorCache.onDeleteSurrounding(deletedCur.length)
         editorCache.onCommitText(commitStr)
@@ -348,7 +348,7 @@ internal class TextInputProcessor(
                 (sepLast in endChars || sepLast.lowercaseChar() in endChars)
             ) {
                 val ic = icProvider()
-                val before = if (ic != null) runCatching { ic.getTextBeforeCursor(64, 0)?.toString() }.getOrNull() ?: "" else ""
+                val before = if (ic != null) editorCache.getBefore(64, ic) else ""
                 prefetched = before
                 val combined = before + ch
                 val matched = config.textSnippets.firstOrNull { s ->
@@ -378,7 +378,7 @@ internal class TextInputProcessor(
             }
             if (!isPassword && config.smartPunctuation && session.currentWord.isEmpty()) {
                 val ic = icProvider()
-                val beforePunct = prefetched ?: (if (ic != null) runCatching { ic.getTextBeforeCursor(4, 0)?.toString() }.getOrNull() else null)
+                val beforePunct = prefetched ?: (if (ic != null) editorCache.getBefore(4, ic) else null)
                 if (ic != null && beforePunct != null && beforePunct.length >= 2 && beforePunct.last() == ' ') {
                     val prevCh = beforePunct[beforePunct.length - 2]
                     if (prevCh.isLetterOrDigit() || prevCh in charArrayOf(')', '"', '»', '’')) {
@@ -448,7 +448,7 @@ internal class TextInputProcessor(
             } else ""
             if ((mightSmartSpace && replacedSelection.isEmpty()) || mightExpandInstant) {
                 val fetchLen = if (mightExpandInstant) 64 else 2
-                prefetchedBefore = runCatching { ic.getTextBeforeCursor(fetchLen, 0)?.toString() }.getOrNull()
+                prefetchedBefore = editorCache.getBefore(fetchLen, ic)
             }
             if (mightSmartSpace && replacedSelection.isEmpty()) {
                 val prev = prefetchedBefore
@@ -542,7 +542,7 @@ internal class TextInputProcessor(
                 }
             }
             val topWord = casedCands.first()
-            val before = runCatching { ic.getTextBeforeCursor(2, 0)?.toString() }.getOrNull().orEmpty()
+            val before = editorCache.getBefore(2, ic)
             val needsLeadingSpace = before.isNotEmpty() &&
                 !before.last().isWhitespace() &&
                 before.last() !in charArrayOf('(', '\"', '«', '\n', '\'')
