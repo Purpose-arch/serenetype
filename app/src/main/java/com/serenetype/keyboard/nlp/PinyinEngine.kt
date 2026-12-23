@@ -5,11 +5,17 @@ import java.util.Locale
 
 internal object PinyinEngine {
 
+    private data class Snapshot(
+        val entries: Map<String, List<String>>,
+        val prefixBuckets: Map<String, List<String>>
+    )
+
     @Volatile
     private var loaded = false
     private val lock = Any()
-    private val entries = HashMap<String, List<String>>(512)
-    private val prefixBuckets = HashMap<String, MutableList<String>>(256)
+
+    @Volatile
+    private var snapshot = Snapshot(emptyMap(), emptyMap())
 
     private val SYLLABLES: Set<String> = hashSetOf(
         "a", "ai", "an", "ang", "ao",
@@ -68,14 +74,18 @@ internal object PinyinEngine {
                     }
                 }
             }
-            entries.clear()
-            prefixBuckets.clear()
+            val newEntries = HashMap<String, List<String>>(temp.size * 2)
+            val newBuckets = HashMap<String, MutableList<String>>(256)
             for ((k, v) in temp) {
-                entries[k] = v
+                newEntries[k] = v.toList()
                 if (k.length >= 2) {
-                    prefixBuckets.getOrPut(k.substring(0, 2)) { ArrayList() }.add(k)
+                    newBuckets.getOrPut(k.substring(0, 2)) { ArrayList() }.add(k)
                 }
             }
+            snapshot = Snapshot(
+                entries = newEntries,
+                prefixBuckets = newBuckets.mapValues { it.value.toList() }
+            )
             loaded = true
         }
     }
@@ -119,6 +129,9 @@ internal object PinyinEngine {
         ensureLoaded(context)
         val py = rawPinyin.lowercase(Locale.ROOT).filter { it in 'a'..'z' }
         if (py.isEmpty()) return emptyList()
+        val snap = snapshot
+        val entries = snap.entries
+        val prefixBuckets = snap.prefixBuckets
 
         val out = LinkedHashSet<String>()
 

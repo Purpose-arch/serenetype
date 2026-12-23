@@ -147,9 +147,6 @@ suspend fun DictionaryEngine.deleteExtendedDictionary(lang: String) = withContex
     }
 }
 
-internal fun DictionaryEngine.openWithRedirects(initialUrl: String): HttpURLConnection =
-    HttpDownloadClient.openWithRedirects(initialUrl)
-
 suspend fun DictionaryEngine.downloadExtendedDictionary(
     lang: String,
     onProgress: (Float?) -> Unit = {}
@@ -167,7 +164,7 @@ suspend fun DictionaryEngine.downloadExtendedDictionary(
 
     for (url in urls) {
         val ok = runCatching {
-            val conn = openWithRedirects(url)
+            val conn = HttpDownloadClient.openWithRedirects(url)
             val extFile = File(downloadedDir, "${lang}_ext.txt")
             val tmpFile = File(downloadedDir, "${lang}_ext.tmp")
             var linesWritten = 0

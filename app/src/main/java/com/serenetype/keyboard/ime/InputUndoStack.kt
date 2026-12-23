@@ -63,10 +63,10 @@ internal fun TextInputProcessor.handleBackspace() {
         val before = runCatching { ic.getTextBeforeCursor(expectedSuffix.length, 0)?.toString() }.getOrNull()
         if (before == expectedSuffix) {
             markSelfEdit()
-            ic.beginBatchEdit()
+            ic.withBatchEdit {
             ic.deleteSurroundingText(expectedSuffix.length, 0)
             ic.commitText(lc.originalWord, 1)
-            ic.endBatchEdit()
+            }
             if (undoStack.lastOrNull()?.committed == expectedSuffix) {
                 undoStack.removeLast()
             }
@@ -92,10 +92,10 @@ internal fun TextInputProcessor.handleBackspace() {
         val prev = runCatching { ic.getTextBeforeCursor(2, 0)?.toString() }.getOrNull()
         if (prev != null && prev.length == 2 && prev[0] == ' ') {
             markSelfEdit()
-            ic.beginBatchEdit()
+            ic.withBatchEdit {
             ic.deleteSurroundingText(2, 0)
             ic.commitText(prev[1].toString(), 1)
-            ic.endBatchEdit()
+            }
             editorCache.onDeleteSurrounding(2)
             editorCache.onCommitText(prev[1].toString())
             if (undoStack.lastOrNull()?.committed == prev) {
@@ -232,10 +232,10 @@ internal fun TextInputProcessor.handleSpaceInput() {
         session.lastCorrection = null
         session.finishWord(null)
         markSelfEdit()
-        ic.beginBatchEdit()
+        ic.withBatchEdit {
         ic.deleteSurroundingText(1, 0)
         ic.commitText(dotStr, 1)
-        ic.endBatchEdit()
+        }
         editorCache.onDeleteSurrounding(1)
         editorCache.onCommitText(dotStr)
         pushUndo(" ", dotStr)
@@ -270,13 +270,18 @@ internal fun TextInputProcessor.pushUndo(deletedBefore: String, committed: Strin
 
 internal fun TextInputProcessor.lastGraphemeLength(text: String): Int {
     if (text.length <= 1) return 1
-    graphemeIterator.setText(text)
-    val end = graphemeIterator.last()
-    val prev = graphemeIterator.previous()
-    return if (prev != BreakIterator.DONE && end > prev) {
-        end - prev
-    } else {
-        1
+    return synchronized(graphemeIteratorLock) {
+        val currentLocale = java.util.Locale.getDefault()
+        val iter = if (graphemeIterator == null || graphemeIteratorLocale != currentLocale) {
+            graphemeIteratorLocale = currentLocale
+            BreakIterator.getCharacterInstance(currentLocale).also { graphemeIterator = it }
+        } else {
+            graphemeIterator!!
+        }
+        iter.setText(text)
+        val end = iter.last()
+        val prev = iter.previous()
+        if (prev != BreakIterator.DONE && end > prev) end - prev else 1
     }
 }
 

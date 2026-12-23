@@ -174,7 +174,10 @@ class VoiceAudioRecorder(
             val shortBuf = ShortArray(FRAME_SAMPLES)
             val floatBuf = FloatArray(FRAME_SAMPLES)
             val preBuffer = ArrayDeque<FloatArray>(PRE_BUFFER_FRAMES)
-            val speechFrames = ArrayList<FloatArray>(256)
+            val speechBuffer = VoicePcmBuffer(MAX_UTTERANCE_FRAMES * FRAME_SAMPLES)
+            val partialPreviewSamples = PARTIAL_PREVIEW_WINDOW_FRAMES * FRAME_SAMPLES
+            val maxUtteranceSamples = MAX_UTTERANCE_FRAMES * FRAME_SAMPLES
+            var speechFrameCount = 0
 
             var inSpeech = false
             var silenceMs = 0L
@@ -219,24 +222,27 @@ class VoiceAudioRecorder(
                         if (!inSpeech) {
                             inSpeech = true
                             while (preBuffer.isNotEmpty()) {
-                                speechFrames.add(preBuffer.removeFirst())
+                                val pre = preBuffer.removeFirst()
+                                speechBuffer.append(pre)
+                                speechFrameCount++
                             }
                         }
-                        speechFrames.add(frameCopy)
+                        speechBuffer.append(floatBuf, read)
+                        speechFrameCount++
 
                         val partialIntervalFrames = when {
-                            speechFrames.size >= 500 -> 67 // ~2.0 s for long utterances (>15 s)
-                            speechFrames.size >= 200 -> 50 // ~1.5 s for medium utterances (>6 s)
+                            speechFrameCount >= 500 -> 67 // ~2.0 s for long utterances (>15 s)
+                            speechFrameCount >= 200 -> 50 // ~1.5 s for medium utterances (>6 s)
                             else -> 34 // ~1.0 s for short utterances
                         }
                         if (config.voiceStreamingPreview &&
                             !isFinalizing &&
                             partialJob?.isActive != true &&
                             !whisperMutex.isLocked &&
-                            speechFrames.size - lastPartialFrameCount >= partialIntervalFrames
+                            speechFrameCount - lastPartialFrameCount >= partialIntervalFrames
                         ) {
-                            lastPartialFrameCount = speechFrames.size
-                            val snapshot = prepareAudioForWhisper(flattenTailFrames(speechFrames, PARTIAL_PREVIEW_WINDOW_FRAMES))
+                            lastPartialFrameCount = speechFrameCount
+                            val snapshot = prepareAudioForWhisper(speechBuffer.copyTail(partialPreviewSamples))
                             val handle = activeHandle
                             partialJob = scope.launch(Dispatchers.IO) {
                                 val partial = whisperMutex.withLock {
@@ -251,20 +257,23 @@ class VoiceAudioRecorder(
                             }
                         }
 
-                        if (speechFrames.size >= MAX_UTTERANCE_FRAMES) {
-                            val segment = flattenFrames(speechFrames)
-                            speechFrames.clear()
+                        if (speechBuffer.sampleCount >= maxUtteranceSamples) {
+                            val segment = speechBuffer.copyAll()
+                            speechBuffer.clear()
+                            speechFrameCount = 0
                             lastPartialFrameCount = 0
                             inSpeech = false
                             dispatchFinalSegment(segment, config.voiceAutoPunctuation, whisperLang)
                         }
                     } else {
                         if (inSpeech) {
-                            speechFrames.add(frameCopy)
+                            speechBuffer.append(floatBuf, read)
+                            speechFrameCount++
                             silenceMs += 30L
                             if (silenceMs >= vadSilenceThresholdMs) {
-                                val segment = flattenFrames(speechFrames)
-                                speechFrames.clear()
+                                val segment = speechBuffer.copyAll()
+                                speechBuffer.clear()
+                                speechFrameCount = 0
                                 lastPartialFrameCount = 0
                                 inSpeech = false
                                 silenceMs = 0L
@@ -284,8 +293,8 @@ class VoiceAudioRecorder(
                 }
 
                 var dispatchedFinal = false
-                if (speechFrames.size >= 5) {
-                    val segment = flattenFrames(speechFrames)
+                if (speechFrameCount >= 5) {
+                    val segment = speechBuffer.copyAll()
                     dispatchedFinal = dispatchFinalSegment(segment, config.voiceAutoPunctuation, whisperLang, transitionIdleOnDone = true)
                 }
                 if (!dispatchedFinal) {
@@ -295,7 +304,9 @@ class VoiceAudioRecorder(
             } finally {
                 runCatching { recorder.stop() }
                 runCatching { recorder.release() }
-                recordThread = null
+                if (recordThread === Thread.currentThread()) {
+                    recordThread = null
+                }
             }
         }, "SereneVoiceAudio")
         recordThread = thread
@@ -354,24 +365,6 @@ class VoiceAudioRecorder(
             padded[SILENCE_PAD_SAMPLES + i] = (samples[i] * gain).coerceIn(-0.98f, 0.98f)
         }
         return padded
-    }
-
-    private fun flattenFrames(frames: List<FloatArray>): FloatArray =
-        flattenTailFrames(frames, frames.size)
-
-    private fun flattenTailFrames(frames: List<FloatArray>, maxFrames: Int): FloatArray {
-        if (frames.isEmpty() || maxFrames <= 0) return FloatArray(0)
-        val startIdx = (frames.size - maxFrames).coerceAtLeast(0)
-        var total = 0
-        for (i in startIdx until frames.size) total += frames[i].size
-        val out = FloatArray(total)
-        var offset = 0
-        for (i in startIdx until frames.size) {
-            val f = frames[i]
-            f.copyInto(out, offset)
-            offset += f.size
-        }
-        return out
     }
 
     override fun stop() {

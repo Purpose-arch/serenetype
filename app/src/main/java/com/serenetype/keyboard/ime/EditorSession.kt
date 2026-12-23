@@ -111,10 +111,10 @@ internal fun TextInputProcessor.onWordFinishedByExternal(commitEmoji: String? = 
     if (commitEmoji != null) {
         icProvider()?.let { ic ->
             markSelfEdit()
-            ic.beginBatchEdit()
+            ic.withBatchEdit {
             ic.finishComposingText()
             ic.commitText(commitEmoji, 1)
-            ic.endBatchEdit()
+            }
             pushUndo("", commitEmoji)
         }
     }
@@ -126,9 +126,9 @@ internal fun TextInputProcessor.commitBeforeEnter() {
         val raw = session.currentWord
         icProvider()?.let { ic ->
             markSelfEdit()
-            ic.beginBatchEdit()
+            ic.withBatchEdit {
             ic.commitText(raw, 1)
-            ic.endBatchEdit()
+            }
             editorCache.onCommitText(raw)
             pushUndo("", raw)
         }
@@ -261,7 +261,7 @@ internal fun TextInputProcessor.handleTopAction(actionId: String) {
                     redoStack.addLast(op)
                     if (redoStack.size > 50) redoStack.removeFirst()
                     markSelfEdit()
-                    ic.beginBatchEdit()
+                    ic.withBatchEdit {
                     if (op.committed.isNotEmpty()) {
                         ic.deleteSurroundingText(op.committed.length, 0)
                         editorCache.onDeleteSurrounding(op.committed.length)
@@ -270,7 +270,7 @@ internal fun TextInputProcessor.handleTopAction(actionId: String) {
                         ic.commitText(op.deletedBefore, 1)
                         editorCache.onCommitText(op.deletedBefore)
                     }
-                    ic.endBatchEdit()
+                    }
                     markSelfEdit()
                     session.resetAll()
                     clearCandidates()
@@ -305,7 +305,7 @@ internal fun TextInputProcessor.handleTopAction(actionId: String) {
                     undoStack.addLast(op)
                     if (undoStack.size > 50) undoStack.removeFirst()
                     markSelfEdit()
-                    ic.beginBatchEdit()
+                    ic.withBatchEdit {
                     if (op.deletedBefore.isNotEmpty()) {
                         ic.deleteSurroundingText(op.deletedBefore.length, 0)
                         editorCache.onDeleteSurrounding(op.deletedBefore.length)
@@ -314,7 +314,7 @@ internal fun TextInputProcessor.handleTopAction(actionId: String) {
                         ic.commitText(op.committed, 1)
                         editorCache.onCommitText(op.committed)
                     }
-                    ic.endBatchEdit()
+                    }
                     markSelfEdit()
                     session.resetAll()
                     clearCandidates()
@@ -362,8 +362,8 @@ internal fun TextInputProcessor.swipeDeleteWordStep() {
     val ic = icProvider() ?: return
     session.resetAll()
     clearCandidates()
-    val before = runCatching { ic.getTextBeforeCursor(64, 0)?.toString() }.getOrNull()
-    if (before.isNullOrEmpty()) return
+    val before = editorCache.getBefore(64, ic)
+    if (before.isEmpty()) return
     var idx = before.length
     while (idx > 0 && before[idx - 1].isWhitespace()) idx--
     while (idx > 0 && !before[idx - 1].isWhitespace()) idx--
@@ -387,3 +387,12 @@ internal fun TextInputProcessor.swipeRestoreWordStep() {
     }
 }
 
+
+internal inline fun InputConnection.withBatchEdit(block: InputConnection.() -> Unit) {
+    beginBatchEdit()
+    try {
+        block()
+    } finally {
+        runCatching { endBatchEdit() }
+    }
+}

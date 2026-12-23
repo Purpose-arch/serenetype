@@ -257,11 +257,12 @@ internal fun ClipboardPanel(
                             playedWavePages[page] = true
                         }
                     }
+                    val uniqueList = remember(list) { list.distinct() }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        itemsIndexed(list, key = { _, it -> "${page}_$it" }, contentType = { _, _ -> "clip_card" }) { idx, item ->
+                        itemsIndexed(uniqueList, key = { _, it -> "${page}_$it" }, contentType = { _, _ -> "clip_card" }) { idx, item ->
                             val isPinned = item in pinnedSet
                             var dragX by remember(item) { mutableFloatStateOf(0f) }
                             var isDragging by remember(item) { mutableStateOf(false) }

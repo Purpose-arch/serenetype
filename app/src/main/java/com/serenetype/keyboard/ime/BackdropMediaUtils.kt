@@ -81,8 +81,14 @@ internal fun sampleBitmapAverage(bmp: Bitmap): BackdropLightSample {
 }
 
 internal object VideoFrameCache {
-    private val cache = object : LruCache<String, Bitmap>(4) {}
-    private val introCache = object : LruCache<String, List<Bitmap>>(2) {}
+    private val cache = object : LruCache<String, Bitmap>(8 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            (value.allocationByteCount / 1024).coerceAtLeast(1)
+    }
+    private val introCache = object : LruCache<String, List<Bitmap>>(12 * 1024) {
+        override fun sizeOf(key: String, value: List<Bitmap>): Int =
+            value.sumOf { (it.allocationByteCount / 1024).coerceAtLeast(1) }.coerceAtLeast(1)
+    }
     fun get(path: String): Bitmap? = cache.get(path)?.takeIf { !it.isRecycled }
     fun put(path: String, bmp: Bitmap) { cache.put(path, bmp) }
     fun getIntro(path: String): List<Bitmap>? =
@@ -92,19 +98,28 @@ internal object VideoFrameCache {
     }
 }
 
-internal fun extractVideoIntroFrames(path: String): List<Bitmap> {
+internal fun extractVideoIntroFrames(
+    path: String,
+    isCancelled: () -> Boolean = { false }
+): List<Bitmap> {
     VideoFrameCache.getIntro(path)?.let { return it }
     val retriever = MediaMetadataRetriever()
     val result = mutableListOf<Bitmap>()
+    var cancelled = false
     runCatching {
         retriever.setDataSource(path)
         val durMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
             ?.toLongOrNull()?.coerceAtLeast(100L) ?: 1000L
         val stepMs = (durMs / 10L).coerceIn(45L, 70L)
         val maxDim = 540
+        val useSyncSeek = durMs >= 3000L
         for (i in 0 until 6) {
+            if (isCancelled()) {
+                cancelled = true
+                break
+            }
             val tUs = (i * stepMs).coerceAtMost((durMs - 30L).coerceAtLeast(0L)) * 1000L
-            val opt = if (i == 0) MediaMetadataRetriever.OPTION_CLOSEST_SYNC else MediaMetadataRetriever.OPTION_CLOSEST
+            val opt = if (i == 0 || useSyncSeek) MediaMetadataRetriever.OPTION_CLOSEST_SYNC else MediaMetadataRetriever.OPTION_CLOSEST
             val frame = retriever.getFrameAtTime(tUs, opt) ?: continue
             val w = frame.width.coerceAtLeast(1)
             val h = frame.height.coerceAtLeast(1)
@@ -115,7 +130,12 @@ internal fun extractVideoIntroFrames(path: String): List<Bitmap> {
             } else frame
             result.add(scaled)
         }
-        VideoFrameCache.putIntro(path, result)
+        if (!cancelled) {
+            VideoFrameCache.putIntro(path, result)
+        } else {
+            result.forEach { if (!it.isRecycled) it.recycle() }
+            result.clear()
+        }
     }
     runCatching { retriever.release() }
     return result

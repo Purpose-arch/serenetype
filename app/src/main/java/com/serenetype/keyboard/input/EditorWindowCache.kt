@@ -28,14 +28,18 @@ class EditorWindowCache(
         isValid = false
     }
 
-    fun syncFromConnection(ic: InputConnection?) {
+    fun syncFromConnection(
+        ic: InputConnection?,
+        fetchAfter: Boolean = true,
+        fetchExtracted: Boolean = true
+    ) {
         if (ic == null) {
             invalidate()
             return
         }
         val before = runCatching { ic.getTextBeforeCursor(maxBefore, 0)?.toString() }.getOrNull()
-        val after = runCatching { ic.getTextAfterCursor(maxAfter, 0)?.toString() }.getOrNull()
-        val extracted = runCatching { ic.getExtractedText(ExtractedTextRequest(), 0) }.getOrNull()
+        val after = if (fetchAfter) runCatching { ic.getTextAfterCursor(maxAfter, 0)?.toString() }.getOrNull() else null
+        val extracted = if (fetchExtracted) runCatching { ic.getExtractedText(ExtractedTextRequest(), 0) }.getOrNull() else null
         beforeBuf.setLength(0)
         if (before != null) beforeBuf.append(before)
         afterBuf.setLength(0)
@@ -58,7 +62,9 @@ class EditorWindowCache(
     fun onCommitText(text: String) {
         if (!isValid) return
         if (cursorStart != cursorEnd && cursorStart >= 0 && cursorEnd >= 0) {
-            cursorStart = cursorEnd
+            // Selection replacement changes an unknown span before/after the cursor; invalidate safely.
+            invalidate()
+            return
         }
         beforeBuf.append(text)
         if (beforeBuf.length > maxBefore) {

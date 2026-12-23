@@ -97,6 +97,8 @@ object HttpDownloadClient {
      * Streams [url] into a `.tmp` sibling and atomically moves it to [target]
      * after verifying [minBytes] and optional [expectedSha256].
      */
+    private const val DEFAULT_MAX_BYTES = 512L * 1024L * 1024L
+
     fun downloadToFile(
         url: String,
         target: File,
@@ -106,6 +108,7 @@ object HttpDownloadClient {
         readTimeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,
         bufferSize: Int = 32 * 1024,
         fallbackExpectedBytes: Long = 0L,
+        maxBytes: Long = DEFAULT_MAX_BYTES,
         isCancelled: () -> Boolean = { false },
         onProgress: (Float?) -> Unit = {},
     ): Boolean {
@@ -120,7 +123,11 @@ object HttpDownloadClient {
             if (conn.responseCode !in 200..299) {
                 return false
             }
-            val totalBytes = conn.contentLengthLong.takeIf { it > 0L } ?: fallbackExpectedBytes
+            val contentLength = conn.contentLengthLong
+            if (maxBytes > 0L && contentLength > maxBytes) {
+                return false
+            }
+            val totalBytes = contentLength.takeIf { it > 0L } ?: fallbackExpectedBytes
             var downloaded = 0L
             var lastReport = 0L
             onProgress(if (totalBytes > 0L) 0f else null)
@@ -134,8 +141,12 @@ object HttpDownloadClient {
                         }
                         val read = input.read(buf)
                         if (read == -1) break
-                        output.write(buf, 0, read)
                         downloaded += read
+                        if (maxBytes > 0L && downloaded > maxBytes) {
+                            tmp.delete()
+                            return false
+                        }
+                        output.write(buf, 0, read)
                         if (totalBytes > 0L && downloaded - lastReport >= bufferSize) {
                             lastReport = downloaded
                             onProgress((downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f))

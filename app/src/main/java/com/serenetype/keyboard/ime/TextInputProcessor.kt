@@ -56,7 +56,9 @@ internal class TextInputProcessor(
     internal val undoStack = ArrayDeque<UndoOp>()
     internal val redoStack = ArrayDeque<UndoOp>()
     internal val swipeDeletedWords = ArrayDeque<String>()
-    internal val graphemeIterator by lazy { BreakIterator.getCharacterInstance() }
+    internal val graphemeIteratorLock = Any()
+    internal var graphemeIteratorLocale: java.util.Locale? = null
+    internal var graphemeIterator: BreakIterator? = null
     internal var pendingSmartSpace = false
     internal var autoInsertedSpaceAfterPunct = false
     internal var lastGlideWord: String? = null
@@ -244,12 +246,12 @@ internal class TextInputProcessor(
             minOf(extracted.selectionStart, extracted.selectionEnd)
         } else -1
         markSelfEdit()
-        ic.beginBatchEdit()
+        ic.withBatchEdit {
         ic.commitText(cycled, 1)
         if (selStart >= 0) {
             ic.setSelection(selStart, selStart + cycled.length)
         }
-        ic.endBatchEdit()
+        }
         editorCache.invalidate()
         pushUndo(selected, cycled)
         return true
@@ -265,10 +267,10 @@ internal class TextInputProcessor(
             val eval = InlineMathEvaluator.evaluateBeforeCursor(before)
             if (eval != null) {
                 markSelfEdit()
-                ic.beginBatchEdit()
+                ic.withBatchEdit {
                 ic.deleteSurroundingText(eval.first.length, 0)
                 ic.commitText(eval.second, 1)
-                ic.endBatchEdit()
+                }
                 editorCache.onDeleteSurrounding(eval.first.length)
                 editorCache.onCommitText(eval.second)
                 pushUndo(eval.first, eval.second)
@@ -281,7 +283,7 @@ internal class TextInputProcessor(
         lastGlideWord = null
         lastGlideFullCommitted = null
         markSelfEdit()
-        ic.beginBatchEdit()
+        ic.withBatchEdit {
         var deletedCur = ""
         val isZh = cfg.activeLanguage == "zh"
         if (isZh) {
@@ -309,7 +311,7 @@ internal class TextInputProcessor(
         }
         val commitStr = if (isZh) cand else "$cand "
         ic.commitText(commitStr, 1)
-        ic.endBatchEdit()
+        }
         if (deletedCur.isNotEmpty()) editorCache.onDeleteSurrounding(deletedCur.length)
         editorCache.onCommitText(commitStr)
         pushUndo(deletedCur, commitStr)
@@ -358,10 +360,10 @@ internal class TextInputProcessor(
                     val deleteBefore = (matched.trigger.length - ch.length).coerceAtLeast(0)
                     val deletedText = if (deleteBefore > 0) before.takeLast(deleteBefore) else ""
                     markSelfEdit()
-                    ic.beginBatchEdit()
+                    ic.withBatchEdit {
                     if (deleteBefore > 0) ic.deleteSurroundingText(deleteBefore, 0)
                     ic.commitText(matched.expansion, 1)
-                    ic.endBatchEdit()
+                    }
                     if (deleteBefore > 0) editorCache.onDeleteSurrounding(deleteBefore)
                     editorCache.onCommitText(matched.expansion)
                     pushUndo(deletedText, matched.expansion)
@@ -547,10 +549,10 @@ internal class TextInputProcessor(
             val committed = if (needsLeadingSpace) " $topWord" else topWord
 
             markSelfEdit()
-            ic.beginBatchEdit()
+            ic.withBatchEdit {
             ic.finishComposingText()
             ic.commitText(committed, 1)
-            ic.endBatchEdit()
+            }
             onClearSelection()
             editorCache.onCommitText(committed)
             pushUndo("", committed)

@@ -90,10 +90,10 @@ internal fun TextInputProcessor.applyJointPhraseFixIfNeeded(
     val deleteCount = before.length - idx
     val replacement = "${joint.prevWord} ${joint.currWord}$tailAfter"
     markSelfEdit()
-    ic.beginBatchEdit()
+    ic.withBatchEdit {
     ic.deleteSurroundingText(deleteCount, 0)
     ic.commitText(replacement, 1)
-    ic.endBatchEdit()
+    }
     editorCache.invalidate()
     return joint.currWord
 }
@@ -122,10 +122,10 @@ internal fun TextInputProcessor.applyRetroactiveFixIfNeeded(
     val deleteCount = before.length - idx
     val replacement = "$fixedPrev $currentWord$tailAfter"
     markSelfEdit()
-    ic.beginBatchEdit()
+    ic.withBatchEdit {
     ic.deleteSurroundingText(deleteCount, 0)
     ic.commitText(replacement, 1)
-    ic.endBatchEdit()
+    }
     editorCache.invalidate()
 }
 
@@ -141,10 +141,10 @@ internal fun TextInputProcessor.checkInstantTextExpansion(config: KeyboardConfig
             val boundaryOk = before.length == trig.length || !before[before.length - trig.length - 1].isLetterOrDigit()
             if (boundaryOk) {
                 markSelfEdit()
-                ic.beginBatchEdit()
+                ic.withBatchEdit {
                 ic.deleteSurroundingText(trig.length, 0)
                 ic.commitText(snippet.expansion, 1)
-                ic.endBatchEdit()
+                }
                 editorCache.onDeleteSurrounding(trig.length)
                 editorCache.onCommitText(snippet.expansion)
                 pushUndo(before.takeLast(trig.length), snippet.expansion)
@@ -189,10 +189,10 @@ internal fun TextInputProcessor.commitWithAutocorrect(
                 if (boundaryOk) {
                     val actualTrig = before.takeLast(trig.length)
                     markSelfEdit()
-                    ic.beginBatchEdit()
+                    ic.withBatchEdit {
                     ic.deleteSurroundingText(trig.length, 0)
                     ic.commitText(snippet.expansion + separator, 1)
-                    ic.endBatchEdit()
+                    }
                     editorCache.onDeleteSurrounding(trig.length)
                     editorCache.onCommitText(snippet.expansion + separator)
                     pushUndo(actualTrig, snippet.expansion + separator)
@@ -242,10 +242,10 @@ internal fun TextInputProcessor.commitWithAutocorrect(
         )
         if (suggestion != null && suggestion != word) {
             markSelfEdit()
-            ic.beginBatchEdit()
+            ic.withBatchEdit {
             ic.deleteSurroundingText(word.length, 0)
             ic.commitText(suggestion + separator, 1)
-            ic.endBatchEdit()
+            }
             editorCache.onDeleteSurrounding(word.length)
             editorCache.onCommitText(suggestion + separator)
             pushUndo(word, suggestion + separator)

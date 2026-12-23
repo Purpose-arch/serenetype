@@ -504,6 +504,8 @@ private suspend fun copyUriToBackdropFile(
             }
         } ?: return@withContext null
         if (outFile.exists() && outFile.length() > 0L) outFile.absolutePath else null
+    }.onFailure { t ->
+        if (t is kotlinx.coroutines.CancellationException) throw t
     }.getOrNull()
 }
 

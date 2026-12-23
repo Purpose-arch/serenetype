@@ -190,13 +190,14 @@ internal fun EmojiSearchBarStrip(
             )
         }
 
+        val uniqueResults = remember(results) { results.distinct() }
         LazyRow(
             state = listState,
             modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            items(results, key = { it }, contentType = { "emoji_chip" }) { emoji ->
+            items(uniqueResults, key = { it }, contentType = { "emoji_chip" }) { emoji ->
                 val interaction = remember { MutableInteractionSource() }
                 val chipPressed by interaction.collectIsPressedAsState()
                 val chipScale by animateFloatAsState(

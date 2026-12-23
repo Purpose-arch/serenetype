@@ -58,9 +58,9 @@ class DictionaryEngine private constructor(internal val context: Context) {
     internal val precalcTrigrams = ConcurrentHashMap<String, MutableMap<String, List<String>>>()
 
     internal val deContext = context.createDeviceProtectedStorageContext()
-    internal val userDictFile = File(context.filesDir, "user_dict.json")
-    internal val userBigramsFile = File(context.filesDir, "user_bigrams.json")
-    internal val userTrigramsFile = File(context.filesDir, "user_trigrams.json")
+    internal val userDictFile by lazy { File(context.filesDir, "user_dict.json") }
+    internal val userBigramsFile by lazy { File(context.filesDir, "user_bigrams.json") }
+    internal val userTrigramsFile by lazy { File(context.filesDir, "user_trigrams.json") }
     internal val downloadedDir = File(deContext.filesDir, "dicts").apply { mkdirs() }
 
     internal fun isUserUnlocked(): Boolean =

@@ -17,10 +17,12 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 object EmojiFontManager {
-    private val FONT_URLS = listOf(
-        "https://github.com/Keinta15/Magisk-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf",
-        "https://github.com/dtingley11/KernelSU-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf",
-        "https://github.com/samuelngs/apple-emoji-ttf/releases/latest/download/AppleColorEmoji-Linux.ttf"
+    private data class FontSource(val url: String, val expectedSha256: String = "")
+
+    private val FONT_SOURCES = listOf(
+        FontSource("https://github.com/Keinta15/Magisk-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf"),
+        FontSource("https://github.com/dtingley11/KernelSU-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf"),
+        FontSource("https://github.com/samuelngs/apple-emoji-ttf/releases/latest/download/AppleColorEmoji-Linux.ttf")
     )
     private const val FONT_FILENAME = "AppleColorEmoji.ttf"
     private const val MIN_VALID_BYTES = 1_000_000L
@@ -127,12 +129,13 @@ object EmojiFontManager {
         val appCtx = context.applicationContext
         val target = fontFile(appCtx)
         return@withContext mutex.withLock {
-            for (fontUrl in FONT_URLS) {
+            for (source in FONT_SOURCES) {
                 val ok = runCatching {
                     val downloaded = HttpDownloadClient.downloadToFile(
-                        url = fontUrl,
+                        url = source.url,
                         target = target,
                         minBytes = MIN_VALID_BYTES,
+                        expectedSha256 = source.expectedSha256,
                         readTimeoutMs = 120_000,
                         bufferSize = 64 * 1024,
                         onProgress = onProgress,
