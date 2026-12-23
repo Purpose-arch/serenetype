@@ -12,6 +12,8 @@ import kotlin.math.round
  */
 object InlineMathEvaluator {
 
+    private const val MAX_RECURSION_DEPTH = 32
+
     private val ALLOWED_CHARS = setOf(
         '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
         '.', ',', '+', '-', '*', '/', '%', '^', '(', ')',
@@ -33,8 +35,11 @@ object InlineMathEvaluator {
 
         // Require at least one binary/arithmetic operator so plain numbers don't trigger
         val hasOperator = expr.anyIndexed { i, c ->
-            (c in charArrayOf('+', '*', '/', '%', '^', '×', '÷', '−')) ||
-                (c == '-' && i > 0)
+            when (c) {
+                '+', '*', '/', '%', '^', '×', '÷', '−' -> true
+                '-' -> i > 0
+                else -> false
+            }
         }
         if (!hasOperator) return null
 
@@ -76,12 +81,15 @@ object InlineMathEvaluator {
 
     private class Parser(private val s: String) {
         private var pos = 0
+        private var depth = 0
 
         fun parseOrNull(): Double? {
             return try {
                 val res = parseExpr()
                 if (pos == s.length) res else null
-            } catch (_: Throwable) {
+            } catch (_: IllegalStateException) {
+                null
+            } catch (_: NumberFormatException) {
                 null
             }
         }
@@ -132,18 +140,23 @@ object InlineMathEvaluator {
         }
 
         private fun parseFactor(): Double {
-            if (pos >= s.length) throw IllegalStateException("Unexpected end")
-            return when (s[pos]) {
-                '+' -> { pos++; parseFactor() }
-                '-' -> { pos++; -parseFactor() }
-                '(' -> {
-                    pos++
-                    val v = parseExpr()
-                    if (pos >= s.length || s[pos] != ')') throw IllegalStateException("Missing )")
-                    pos++
-                    v
+            if (++depth > MAX_RECURSION_DEPTH) throw IllegalStateException("Expression too deeply nested")
+            try {
+                if (pos >= s.length) throw IllegalStateException("Unexpected end")
+                return when (s[pos]) {
+                    '+' -> { pos++; parseFactor() }
+                    '-' -> { pos++; -parseFactor() }
+                    '(' -> {
+                        pos++
+                        val v = parseExpr()
+                        if (pos >= s.length || s[pos] != ')') throw IllegalStateException("Missing )")
+                        pos++
+                        v
+                    }
+                    else -> parseNumber()
                 }
-                else -> parseNumber()
+            } finally {
+                depth--
             }
         }
 

@@ -2,15 +2,14 @@ package com.serenetype.keyboard.nlp
 
 import android.content.Context
 import android.os.Build
-import com.serenetype.keyboard.BuildConfig
+import com.serenetype.keyboard.data.HttpDownloadClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.zip.ZipInputStream
 
 /**
@@ -71,6 +70,7 @@ object OnnxRuntimeDynamicLoader {
     suspend fun ensureDownloaded(
         context: Context,
         aarUrl: String,
+        expectedSha256: String = "",
         onProgress: (Float) -> Unit = {},
     ): Boolean = withContext(Dispatchers.IO) {
         if (isInstalled(context)) {
@@ -83,45 +83,25 @@ object OnnxRuntimeDynamicLoader {
         val abiDir = File(rootDir(context), targetAbi).apply { mkdirs() }
         val aarTmp = File(rootDir(context), "ort-native.aar.tmp")
 
-        val downloaded = runCatching {
-            val conn = (URL(aarUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 20_000
-                readTimeout = 120_000
-                instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "SereneType-Android/${BuildConfig.VERSION_NAME}")
-            }
-            try {
-                if (conn.responseCode !in 200..299) return@runCatching false
-                val total = conn.contentLengthLong
-                var readTotal = 0L
-                var lastReport = 0L
-                BufferedInputStream(conn.inputStream, 32 * 1024).use { input ->
-                    BufferedOutputStream(aarTmp.outputStream(), 32 * 1024).use { output ->
-                        val buf = ByteArray(32 * 1024)
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n == -1) break
-                            output.write(buf, 0, n)
-                            readTotal += n
-                            if (total > 0L && readTotal - lastReport >= 64 * 1024) {
-                                lastReport = readTotal
-                                val frac = (readTotal.toFloat() / total.toFloat()).coerceIn(0f, 0.9f)
-                                withContext(Dispatchers.Main) { onProgress(frac) }
-                            }
-                        }
-                        output.flush()
-                    }
-                }
-                true
-            } finally {
-                conn.disconnect()
-            }
-        }.onFailure { t ->
-            if (t is CancellationException) {
-                aarTmp.delete()
-                throw t
-            }
-        }.getOrDefault(false)
+        val downloaded = try {
+            HttpDownloadClient.downloadToFile(
+                url = aarUrl,
+                target = aarTmp,
+                minBytes = MIN_SO_BYTES,
+                expectedSha256 = expectedSha256,
+                connectTimeoutMs = 20_000,
+                readTimeoutMs = 120_000,
+                isCancelled = { !coroutineContext.isActive },
+                onProgress = { p ->
+                    if (p != null) onProgress((p * 0.9f).coerceIn(0f, 0.9f))
+                },
+            )
+        } catch (ce: CancellationException) {
+            aarTmp.delete()
+            throw ce
+        } catch (_: Throwable) {
+            false
+        }
 
         if (!downloaded || !aarTmp.exists()) {
             aarTmp.delete()

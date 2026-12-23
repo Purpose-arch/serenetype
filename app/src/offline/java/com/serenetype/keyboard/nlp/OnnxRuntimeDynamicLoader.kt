@@ -12,6 +12,7 @@ object OnnxRuntimeDynamicLoader {
     suspend fun ensureDownloaded(
         @Suppress("UNUSED_PARAMETER") context: Context,
         @Suppress("UNUSED_PARAMETER") aarUrl: String,
+        @Suppress("UNUSED_PARAMETER") expectedSha256: String = "",
         onProgress: (Float) -> Unit = {},
     ): Boolean {
         onProgress(1f)

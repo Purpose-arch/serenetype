@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import androidx.compose.runtime.Immutable
 import com.serenetype.keyboard.BuildConfig
 import com.serenetype.keyboard.data.HttpDownloadClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -217,6 +218,11 @@ object VoiceModelManager {
             )
             try {
                 val code = conn.responseCode
+                if (code == 416) {
+                    tmp.delete()
+                    error("HTTP 416 Range Not Satisfiable — stale partial download cleared")
+                }
+                require(code in 200..299) { "Unexpected HTTP status $code" }
                 val append = code == HttpURLConnection.HTTP_PARTIAL
                 val contentLength = conn.contentLengthLong.let { len ->
                     if (len > 0 && append) len + existingBytes else len
@@ -226,7 +232,7 @@ object VoiceModelManager {
                     FileOutputStream(tmp, append).use { output ->
                         val buf = ByteArray(64 * 1024)
                         while (true) {
-                            if (isCancelled()) error("Download cancelled")
+                            if (isCancelled()) throw CancellationException("Download cancelled")
                             val n = input.read(buf)
                             if (n <= 0) break
                             output.write(buf, 0, n)
@@ -256,6 +262,8 @@ object VoiceModelManager {
                 file = dest,
                 sizeBytes = dest.length()
             )
+        }.onFailure { t ->
+            if (t is CancellationException) throw t
         }
     }
 }

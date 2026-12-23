@@ -3,17 +3,22 @@ package com.serenetype.keyboard.plugins
 import android.content.Context
 import com.serenetype.keyboard.BuildConfig
 import com.serenetype.keyboard.data.HttpDownloadClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 class PluginManager private constructor(context: Context) {
 
@@ -21,7 +26,7 @@ class PluginManager private constructor(context: Context) {
     private val deContext: Context = appContext.createDeviceProtectedStorageContext()
     private val pluginsRootDir: File = File(deContext.filesDir, "plugins").apply { mkdirs() }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val activeJobs = HashMap<String, Job>()
+    private val activeJobs = ConcurrentHashMap<String, Job>()
 
     private val _states = MutableStateFlow<Map<String, PluginState>>(buildInitialStates())
     val states: StateFlow<Map<String, PluginState>> = _states.asStateFlow()
@@ -99,15 +104,21 @@ class PluginManager private constructor(context: Context) {
                         val total = desc.languageCodes.size.coerceAtLeast(1)
                         var downloadedAny = false
                         desc.languageCodes.forEachIndexed { idx, lang ->
+                            currentCoroutineContext().ensureActive()
                             val remote = if (lang == "zh") "zh_cn" else lang
                             val langUrl = "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/$remote/${remote}_50k.txt"
                             val destExt = File(dictDir, "${lang}_ext.txt")
-                            val ok = runCatching {
-                                downloadFile(langUrl, destExt, 650_000L) { p ->
+                            val ok = try {
+                                downloadFile(langUrl, destExt, 650_000L, isCancelled = { !coroutineContext.isActive }) { p ->
                                     val overall = (idx + p) / total.toFloat()
                                     updateState(pluginId) { it.copy(progress = overall.coerceIn(0f, 0.98f)) }
                                 }
-                            }.isSuccess
+                                true
+                            } catch (ce: CancellationException) {
+                                throw ce
+                            } catch (_: Throwable) {
+                                false
+                            }
                             if (ok && destExt.exists() && destExt.length() > 100L) {
                                 downloadedAny = true
                                 destExt.copyTo(File(targetDir, "${lang}_ext.txt"), overwrite = true)
@@ -120,13 +131,13 @@ class PluginManager private constructor(context: Context) {
                     }
                     !desc.downloadUrl.endsWith(".zip", ignoreCase = true) -> {
                         val outFile = File(targetDir, "glide_lexicon.txt")
-                        downloadFile(desc.downloadUrl, outFile, desc.estimatedSizeBytes) { progress ->
+                        downloadFile(desc.downloadUrl, outFile, desc.estimatedSizeBytes, isCancelled = { !coroutineContext.isActive }) { progress ->
                             updateState(pluginId) { it.copy(progress = progress) }
                         }
                         updateState(pluginId) { it.copy(status = PluginStatus.VERIFYING, progress = 1f) }
                     }
                     else -> {
-                        downloadFile(desc.downloadUrl, tmpZip, desc.estimatedSizeBytes) { progress ->
+                        downloadFile(desc.downloadUrl, tmpZip, desc.estimatedSizeBytes, isCancelled = { !coroutineContext.isActive }) { progress ->
                             updateState(pluginId) { it.copy(progress = progress) }
                         }
                         updateState(pluginId) { it.copy(status = PluginStatus.VERIFYING, progress = 1f) }
@@ -151,6 +162,9 @@ class PluginManager private constructor(context: Context) {
                         errorMessage = null
                     )
                 }
+            } catch (ce: CancellationException) {
+                targetDir.deleteRecursively()
+                throw ce
             } catch (t: Throwable) {
                 targetDir.deleteRecursively()
                 updateState(pluginId) {
@@ -162,6 +176,7 @@ class PluginManager private constructor(context: Context) {
                 }
             } finally {
                 tmpZip.delete()
+                activeJobs.remove(pluginId)
             }
         }
     }
@@ -180,6 +195,7 @@ class PluginManager private constructor(context: Context) {
         urlStr: String,
         dest: File,
         fallbackExpectedBytes: Long,
+        isCancelled: () -> Boolean,
         onProgress: (Float) -> Unit
     ) {
         val ok = HttpDownloadClient.downloadToFile(
@@ -190,6 +206,7 @@ class PluginManager private constructor(context: Context) {
             readTimeoutMs = 30_000,
             bufferSize = 16 * 1024,
             fallbackExpectedBytes = fallbackExpectedBytes.coerceAtLeast(1L),
+            isCancelled = isCancelled,
             onProgress = { p -> if (p != null) onProgress(p.coerceIn(0f, 0.99f)) },
         )
         if (!ok) throw IllegalStateException("Download failed for $urlStr")

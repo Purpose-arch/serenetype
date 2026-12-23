@@ -573,6 +573,7 @@ internal class SmoothLoopingVideoContainer(context: Context) : FrameLayout(conte
         posterJob = null
         stopPolling()
         cancelPreRollAndMorph()
+        posterView.setImageDrawable(null)
         sampleBitmap?.let { if (!it.isRecycled) it.recycle() }
         sampleBitmap = null
         tailSnapshotBitmap?.let { if (!it.isRecycled) it.recycle() }

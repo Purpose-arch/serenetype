@@ -40,17 +40,36 @@ internal fun IosDictationWaveform(
         animationSpec = SereneMotion.PressSpring,
         label = "IosWaveformRms"
     )
-    val infiniteTransition = rememberInfiniteTransition(label = "IosWavePhase")
-    val phase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1250, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "WavePhase"
-    )
+    val phase = if (isActive) {
+        val infiniteTransition = rememberInfiniteTransition(label = "IosWavePhase")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1250, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "WavePhase"
+        ).value
+    } else {
+        0f
+    }
 
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val strokeMain = remember(compact, density) {
+        Stroke(
+            width = with(density) { (if (compact) 2.2.dp else 2.8.dp).toPx() },
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+        )
+    }
+    val strokeSoft = remember(compact, density) {
+        Stroke(
+            width = with(density) { (if (compact) 1.5.dp else 2.0.dp).toPx() },
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+        )
+    }
     val path1 = remember { Path() }
     val path2 = remember { Path() }
     val path3 = remember { Path() }
@@ -84,9 +103,6 @@ internal fun IosDictationWaveform(
         buildSineWave(path1, freq = 2.6f, phaseShift = 0f, ampScale = 1.0f)
         buildSineWave(path2, freq = 3.4f, phaseShift = 1.35f, ampScale = 0.68f)
         buildSineWave(path3, freq = 1.8f, phaseShift = 2.7f, ampScale = 0.45f)
-
-        val strokeMain = Stroke(width = if (compact) 2.2.dp.toPx() else 2.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val strokeSoft = Stroke(width = if (compact) 1.5.dp.toPx() else 2.0.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
 
         drawPath(path3, color = accentColor.copy(alpha = 0.28f), style = strokeSoft)
         drawPath(path2, color = accentColor.copy(alpha = 0.52f), style = strokeSoft)

@@ -207,6 +207,8 @@ internal fun IntroFingerDot(
         contentAlignment = Alignment.Center,
     ) {
         if (holdRingProgress > 0.02f) {
+            val density = LocalDensity.current
+            val holdRingStroke = remember(density) { Stroke(width = with(density) { 2.2.dp.toPx() }) }
             Box(
                 modifier = Modifier
                     .size(34.dp)
@@ -216,7 +218,7 @@ internal fun IntroFingerDot(
                             startAngle = -90f,
                             sweepAngle = 360f * holdRingProgress.coerceIn(0f, 1f),
                             useCenter = false,
-                            style = Stroke(width = 2.2.dp.toPx()),
+                            style = holdRingStroke,
                         )
                     }
             )
