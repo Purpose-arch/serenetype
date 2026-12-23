@@ -22,7 +22,7 @@ import com.serenetype.keyboard.input.TypingTimeRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.hypot
+import kotlin.math.abs
 
 internal class UnifiedGridMutableState {
     var gridRootOrigin by mutableStateOf(Offset.Zero)
@@ -76,7 +76,7 @@ internal fun Modifier.unifiedGridPointerInput(
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent()
-            val nowMs = android.os.SystemClock.uptimeMillis()
+            val nowMs = SystemClock.uptimeMillis()
             for (change in event.changes) {
                 if (change.changedToDown() && !change.isConsumed) {
                     val rootPos = state.gridRootOrigin + change.position
@@ -105,7 +105,8 @@ internal fun Modifier.unifiedGridPointerInput(
                     )
 
                     val alts = KeyboardLayouts.altChars[bestKey.lowercase()].orEmpty()
-                    val instant = latestInstantCommitProvider() && alts.isEmpty() && !latestGlideActiveProvider()
+                    val glideActive = latestGlideActiveProvider()
+                    val instant = latestInstantCommitProvider() && alts.isEmpty() && !glideActive
                     val ptr = ActivePointer(
                         pointerId = change.id,
                         keyId = bestKey,
@@ -118,7 +119,7 @@ internal fun Modifier.unifiedGridPointerInput(
                     val wasEmpty = pointerQueue.activeCount == 0
                     pointerQueue.add(ptr)
                     latestOnActivePointersChanged(pointerQueue.activeCount)
-                    if (latestGlideActiveProvider() && wasEmpty && !instant) {
+                    if (glideActive && wasEmpty && !instant) {
                         state.glidePointerId = change.id
                         state.isGliding = false
                         state.glideStartKeyId = bestKey
@@ -142,7 +143,7 @@ internal fun Modifier.unifiedGridPointerInput(
                         commitPointerKey(ptr, rootPos)
                     } else if (alts.isNotEmpty()) {
                         ptr.holdJob = scope.launch {
-                            delay(latestAltDelayMsProvider().toLong())
+                            delay(latestAltDelayMsProvider())
                             ptr.altsTriggered = true
                             if (!ptr.visualReleased) {
                                 ptr.visualReleased = true
@@ -199,10 +200,11 @@ internal fun Modifier.unifiedGridPointerInput(
                     }
                     if (ptr.committed) continue
                     ptr.lastPos = rootPos
+                    val glideActive = latestGlideActiveProvider()
                     // Edge back-gesture guard: cancel if started at extreme edge and swiped inward horizontally
                     val startedAtEdge = ptr.downPos.x <= edgeGuardPx || (rootWidthPx > 0f && ptr.downPos.x >= rootWidthPx - edgeGuardPx)
-                    if (!latestGlideActiveProvider() && startedAtEdge && kotlin.math.abs(rootPos.x - ptr.downPos.x) > edgeSwipeCancelPx &&
-                        kotlin.math.abs(rootPos.y - ptr.downPos.y) < flickUpPx
+                    if (!glideActive && startedAtEdge && abs(rootPos.x - ptr.downPos.x) > edgeSwipeCancelPx &&
+                        abs(rootPos.y - ptr.downPos.y) < flickUpPx
                     ) {
                         releaseVisualForPointer(ptr)
                         pointerQueue.remove(change.id)
@@ -210,7 +212,7 @@ internal fun Modifier.unifiedGridPointerInput(
                         continue
                     }
                     // Quick upward flick commits primary alt-char immediately
-                    if (!latestGlideActiveProvider() && latestKeyFlicksProvider() && (rootPos.y - ptr.downPos.y) <= -flickUpPx &&
+                    if (!glideActive && latestKeyFlicksProvider() && (rootPos.y - ptr.downPos.y) <= -flickUpPx &&
                         (nowMs - ptr.downTimeMs) <= 220L
                     ) {
                         val flickAlt = altHintMap[ptr.keyId]
@@ -225,9 +227,16 @@ internal fun Modifier.unifiedGridPointerInput(
                             continue
                         }
                     }
-                    if (latestGlideActiveProvider() && pointerQueue.activeCount == 1 && change.id == state.glidePointerId) {
+                    if (glideActive && pointerQueue.activeCount == 1 && change.id == state.glidePointerId) {
                         val lastPt = glidePoints.lastOrNull()
-                        if (lastPt == null || hypot(rootPos.x - lastPt.x, rootPos.y - lastPt.y) >= 4f) {
+                        val shouldAdd = if (lastPt == null) {
+                            true
+                        } else {
+                            val ddx = rootPos.x - lastPt.x
+                            val ddy = rootPos.y - lastPt.y
+                            ddx * ddx + ddy * ddy >= 16f
+                        }
+                        if (shouldAdd) {
                             glidePoints.add(rootPos)
                             glideTimestamps.add(nowMs)
                             if (state.isGliding) {
@@ -235,9 +244,13 @@ internal fun Modifier.unifiedGridPointerInput(
                                 glideTrailController.onMove(rootPos.x, rootPos.y)
                             }
                         }
-                        val travel = hypot(rootPos.x - ptr.downPos.x, rootPos.y - ptr.downPos.y)
-                        val minThreshold = (keyDetector.avgKeyWidthPx * 1.12f).coerceAtLeast(36f)
-                        if (!state.glideCrossedSecondKey && travel > keyDetector.avgKeyWidthPx * 0.55f) {
+                        val tdx = rootPos.x - ptr.downPos.x
+                        val tdy = rootPos.y - ptr.downPos.y
+                        val travelSq = tdx * tdx + tdy * tdy
+                        val avgW = keyDetector.avgKeyWidthPx
+                        val minThreshold = (avgW * 1.12f).coerceAtLeast(36f)
+                        val crossThreshold = avgW * 0.55f
+                        if (!state.glideCrossedSecondKey && travelSq > crossThreshold * crossThreshold) {
                             val curHover = keyDetector.detectKey(
                                 rootPos = rootPos,
                                 priors = emptyMap(),
@@ -249,8 +262,8 @@ internal fun Modifier.unifiedGridPointerInput(
                                 state.glideCrossedSecondKey = true
                             }
                         }
-                        val strongTravel = (keyDetector.avgKeyWidthPx * 1.45f).coerceAtLeast(48f)
-                        if (!state.isGliding && travel > minThreshold && (state.glideCrossedSecondKey || travel > strongTravel)) {
+                        val strongTravel = (avgW * 1.45f).coerceAtLeast(48f)
+                        if (!state.isGliding && travelSq > minThreshold * minThreshold && (state.glideCrossedSecondKey || travelSq > strongTravel * strongTravel)) {
                             state.isGliding = true
                             state.glideTrailVersion++
                             ptr.holdJob?.cancel()
@@ -297,7 +310,7 @@ internal fun Modifier.unifiedGridPointerInput(
                             val newAlts = KeyboardLayouts.altChars[ptr.keyId.lowercase()].orEmpty()
                             if (newAlts.isNotEmpty()) {
                                 ptr.holdJob = scope.launch {
-                                    delay(latestAltDelayMsProvider().toLong())
+                                    delay(latestAltDelayMsProvider())
                                     ptr.altsTriggered = true
                                     if (!ptr.visualReleased) {
                                         ptr.visualReleased = true
@@ -363,19 +376,34 @@ internal fun Modifier.unifiedGridPointerInput(
                             }
                             state.gridAltsKey = null
                         } else if (state.isGliding && change.id == state.glidePointerId) {
-                            val totalTravel = hypot(rootPos.x - ptr.downPos.x, rootPos.y - ptr.downPos.y)
-                            if (!state.glideCrossedSecondKey && totalTravel < keyDetector.avgKeyWidthPx * 1.55f) {
+                            val tdx = rootPos.x - ptr.downPos.x
+                            val tdy = rootPos.y - ptr.downPos.y
+                            val totalTravelSq = tdx * tdx + tdy * tdy
+                            val tapCancelDist = keyDetector.avgKeyWidthPx * 1.55f
+                            if (!state.glideCrossedSecondKey && totalTravelSq < tapCancelDist * tapCancelDist) {
                                 commitPointerKey(ptr, ptr.downPos)
                             } else {
                                 ptr.committed = true
                                 val lastPt = glidePoints.lastOrNull()
-                                if (lastPt == null || hypot(rootPos.x - lastPt.x, rootPos.y - lastPt.y) >= 1f) {
+                                val needLast = if (lastPt == null) {
+                                    true
+                                } else {
+                                    val ldx = rootPos.x - lastPt.x
+                                    val ldy = rootPos.y - lastPt.y
+                                    ldx * ldx + ldy * ldy >= 1f
+                                }
+                                if (needLast) {
                                     glidePoints.add(rootPos)
                                     glideTimestamps.add(nowMs)
                                 }
-                                if (glidePoints.size >= 2) {
-                                    val pts = glidePoints.mapIndexed { idx, off ->
-                                        GlidePoint(off.x, off.y, glideTimestamps.getOrElse(idx) { nowMs })
+                                val count = glidePoints.size
+                                if (count >= 2) {
+                                    val pts = ArrayList<GlidePoint>(count)
+                                    val tsSize = glideTimestamps.size
+                                    for (idx in 0 until count) {
+                                        val off = glidePoints[idx]
+                                        val ts = if (idx < tsSize) glideTimestamps[idx] else nowMs
+                                        pts.add(GlidePoint(off.x, off.y, ts))
                                     }
                                     val geomMap = HashMap<Char, KeyGeometry>(40)
                                     keyDetector.getAllBounds().forEach { (k, r) ->

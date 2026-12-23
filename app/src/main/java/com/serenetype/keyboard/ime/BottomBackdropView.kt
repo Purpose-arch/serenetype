@@ -1,33 +1,17 @@
 package com.serenetype.keyboard.ime
 
-import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.ImageDecoder
-import android.graphics.Matrix
-import android.graphics.SurfaceTexture
-import android.graphics.drawable.AnimatedImageDrawable
-import android.media.MediaMetadataRetriever
-import android.media.MediaPlayer
-import android.util.LruCache
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
-import android.view.Surface
-import android.view.TextureView
-import android.view.View
-import android.widget.FrameLayout
-import android.widget.ImageView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,12 +19,8 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
 import com.serenetype.keyboard.data.BottomBackdropType
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.theme.KeyboardPalette
@@ -122,8 +102,9 @@ internal fun BackdropLayer(
             Box(modifier = clippedModifier.background(palette.trayBackground)) {
                 val bmp = decoded?.first
                 if (bmp != null) {
+                    val imageBitmap = remember(bmp) { bmp.asImageBitmap() }
                     Image(
-                        bitmap = bmp.asImageBitmap(),
+                        bitmap = imageBitmap,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         alignment = Alignment.Center,
@@ -153,8 +134,9 @@ internal fun BackdropLayer(
                         CenterCroppedGifView(path = path, onLightSample = onLightSample, modifier = Modifier.fillMaxSize())
                     } else {
                         posterBitmap?.let { poster ->
+                            val posterImageBitmap = remember(poster) { poster.asImageBitmap() }
                             Image(
-                                bitmap = poster.asImageBitmap(),
+                                bitmap = posterImageBitmap,
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 alignment = Alignment.Center,
@@ -176,4 +158,3 @@ internal fun BackdropLayer(
         }
     }
 }
-

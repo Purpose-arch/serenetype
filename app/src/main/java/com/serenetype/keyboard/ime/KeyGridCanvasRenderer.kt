@@ -1,7 +1,5 @@
 package com.serenetype.keyboard.ime
 
-import android.os.SystemClock
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -13,24 +11,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.PointerId
-import androidx.compose.ui.input.pointer.changedToDown
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
+import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
-import com.serenetype.keyboard.data.KeyboardLayouts
-import com.serenetype.keyboard.gesture.GlidePoint
-import com.serenetype.keyboard.gesture.KeyGeometry
-import com.serenetype.keyboard.input.ActivePointer
 import com.serenetype.keyboard.input.KeyDetector
-import com.serenetype.keyboard.input.PointerTrackerQueue
-import com.serenetype.keyboard.input.TypingTimeRecorder
 import com.serenetype.keyboard.theme.KeyboardPalette
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.math.hypot
 
 internal fun Modifier.unifiedGridCanvas(
     keyDetector: KeyDetector,
@@ -69,9 +55,14 @@ internal fun Modifier.unifiedGridCanvas(
         val cr = gridCornerRad
         val showShadow = config.showKeyShadow
         val showBorder = (config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent
-        val originX = gridRootOriginProvider().x
-        val originY = gridRootOriginProvider().y
+        val origin = gridRootOriginProvider()
+        val originX = origin.x
+        val originY = origin.y
         val keyBg = palette.keyBackground
+        val hasSheen = innerHighlight != Color.Transparent
+        val hasCaustic = glassCaustic != Color.Transparent
+        val hintOffsetX = 3.5f * densityPx
+        val hintOffsetY = 2.0f * densityPx
         for (i in entries.indices) {
             val e = entries[i]
             val keyId = e.key
@@ -80,11 +71,12 @@ internal fun Modifier.unifiedGridCanvas(
             val left = rect.left - originX
             val top = rect.top - originY
             val sz = Size(rect.width, rect.height)
+            val topLeft = Offset(left, top)
             if (showShadow) {
                 drawKeyShadowRoundRect(
                     shadowColor = palette.keyShadow,
                     keyBgAlpha = keyBg.alpha,
-                    topLeft = Offset(left, top),
+                    topLeft = topLeft,
                     size = sz,
                     cornerRadius = cr,
                     offsetPx = shadowOffsetPx,
@@ -93,14 +85,14 @@ internal fun Modifier.unifiedGridCanvas(
             }
             drawRoundRect(
                 color = keyBg,
-                topLeft = Offset(left, top),
+                topLeft = topLeft,
                 size = sz,
                 cornerRadius = cr
             )
-            if (innerHighlight != Color.Transparent) {
+            if (hasSheen) {
                 val sheenKey = (top.toBits().toLong() shl 32) or (sz.height.toBits().toLong() and 0xFFFFFFFFL)
                 val keySheenBrush = rowSheenBrushes.getOrPut(sheenKey) {
-                    if (glassCaustic != Color.Transparent) {
+                    if (hasCaustic) {
                         Brush.verticalGradient(
                             0.0f to innerHighlight.copy(alpha = (innerHighlight.alpha * 1.25f).coerceAtMost(0.55f)),
                             0.28f to innerHighlight.copy(alpha = innerHighlight.alpha * 0.42f),
@@ -119,7 +111,7 @@ internal fun Modifier.unifiedGridCanvas(
                 }
                 drawRoundRect(
                     brush = keySheenBrush,
-                    topLeft = Offset(left, top),
+                    topLeft = topLeft,
                     size = sz,
                     cornerRadius = cr
                 )
@@ -132,7 +124,7 @@ internal fun Modifier.unifiedGridCanvas(
                             0.34f to glassIridescent,
                             0.68f to rimBotColor,
                             1.0f to glassCaustic,
-                            start = Offset(left, top),
+                            start = topLeft,
                             end = Offset(left + sz.width, top + sz.height)
                         )
                     }
@@ -148,7 +140,7 @@ internal fun Modifier.unifiedGridCanvas(
                 }
                 drawRoundRect(
                     brush = keyRimBrush,
-                    topLeft = Offset(left, top),
+                    topLeft = topLeft,
                     size = sz,
                     cornerRadius = cr,
                     style = gridBorderStroke
@@ -162,8 +154,8 @@ internal fun Modifier.unifiedGridCanvas(
                 drawText(mainLayout, topLeft = Offset(tx, ty))
                 val hintLayout = layouts.second
                 if (hintLayout != null) {
-                    val hx = left + sz.width - hintLayout.size.width - 3.5f * densityPx
-                    val hy = top + 2.0f * densityPx
+                    val hx = left + sz.width - hintLayout.size.width - hintOffsetX
+                    val hy = top + hintOffsetY
                     drawText(hintLayout, topLeft = Offset(hx, hy))
                 }
             }
@@ -175,9 +167,18 @@ internal fun Modifier.unifiedGridCanvas(
         val cr = gridCornerRad
         val showShadow = config.showKeyShadow
         val showBorder = (config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent
-        val originX = gridRootOriginProvider().x
-        val originY = gridRootOriginProvider().y
+        val origin = gridRootOriginProvider()
+        val originX = origin.x
+        val originY = origin.y
         val pressedBg = palette.keyPressedBackground
+        val hasSheen = innerHighlight != Color.Transparent
+        val pressedSheenColor = if (hasSheen) {
+            innerHighlight.copy(alpha = (innerHighlight.alpha * 1.55f).coerceAtMost(0.52f))
+        } else {
+            Color.Transparent
+        }
+        val hintOffsetX = 3.5f * densityPx
+        val hintOffsetY = 2.0f * densityPx
         for (i in entries.indices) {
             val e = entries[i]
             if ((pressedKeyCounts[e.key] ?: 0) <= 0) continue
@@ -185,11 +186,12 @@ internal fun Modifier.unifiedGridCanvas(
             val left = rect.left - originX
             val top = rect.top - originY
             val sz = Size(rect.width, rect.height)
+            val topLeft = Offset(left, top)
             if (showShadow) {
                 drawKeyShadowRoundRect(
                     shadowColor = palette.keyShadow,
                     keyBgAlpha = pressedBg.alpha,
-                    topLeft = Offset(left, top),
+                    topLeft = topLeft,
                     size = sz,
                     cornerRadius = cr,
                     offsetPx = shadowOffsetPx,
@@ -198,14 +200,14 @@ internal fun Modifier.unifiedGridCanvas(
             }
             drawRoundRect(
                 color = pressedBg,
-                topLeft = Offset(left, top),
+                topLeft = topLeft,
                 size = sz,
                 cornerRadius = cr
             )
-            if (innerHighlight != Color.Transparent) {
+            if (hasSheen) {
                 drawRoundRect(
-                    color = innerHighlight.copy(alpha = (innerHighlight.alpha * 1.55f).coerceAtMost(0.52f)),
-                    topLeft = Offset(left, top),
+                    color = pressedSheenColor,
+                    topLeft = topLeft,
                     size = sz,
                     cornerRadius = cr
                 )
@@ -220,7 +222,7 @@ internal fun Modifier.unifiedGridCanvas(
                 if (keyRimBrush != null) {
                     drawRoundRect(
                         brush = keyRimBrush,
-                        topLeft = Offset(left, top),
+                        topLeft = topLeft,
                         size = sz,
                         cornerRadius = cr,
                         style = gridBorderStroke
@@ -235,8 +237,8 @@ internal fun Modifier.unifiedGridCanvas(
                 drawText(mainLayout, topLeft = Offset(tx, ty))
                 val hintLayout = layouts.second
                 if (hintLayout != null) {
-                    val hx = left + sz.width - hintLayout.size.width - 3.5f * densityPx
-                    val hy = top + 2.0f * densityPx
+                    val hx = left + sz.width - hintLayout.size.width - hintOffsetX
+                    val hy = top + hintOffsetY
                     drawText(hintLayout, topLeft = Offset(hx, hy))
                 }
             }
@@ -246,14 +248,22 @@ internal fun Modifier.unifiedGridCanvas(
         drawContent()
         if (tapEffectController != null &&
             config.keyTapEffectEnabled &&
-            config.animPreset != com.serenetype.keyboard.data.AnimationPreset.OFF &&
-            tapEffectController.hasActivePulses
+            config.animPreset != AnimationPreset.OFF &&
+            tapEffectController.hasActivePulses &&
+            tapEffectController.activePulseCount > 0
         ) {
             tapEffectController.frameTick
             val entries = keyDetector.getDrawEntries()
-            val originX = gridRootOriginProvider().x
-            val originY = gridRootOriginProvider().y
+            val origin = gridRootOriginProvider()
+            val originX = origin.x
+            val originY = origin.y
             val intensity = config.keyTapEffectIntensity.coerceIn(0.25f, 1.0f)
+            val style = config.keyTapEffectStyle
+            val colorMode = config.keyTapEffectColorMode
+            val accent = palette.accent
+            val customColor = Color(config.keyTapEffectCustomColorArgb)
+            val gradStart = Color(config.keyTapEffectGradientStartArgb)
+            val gradEnd = Color(config.keyTapEffectGradientEndArgb)
             val cr = gridCornerRad
             for (i in entries.indices) {
                 val rect = entries[i].rect
@@ -261,7 +271,7 @@ internal fun Modifier.unifiedGridCanvas(
                     rootX = rect.center.x,
                     rootY = rect.center.y,
                     density = densityPx,
-                    style = config.keyTapEffectStyle,
+                    style = style,
                     intensity = intensity,
                     out = waveSample,
                 )
@@ -269,33 +279,32 @@ internal fun Modifier.unifiedGridCanvas(
                 val g = waveSample.glow
                 if (c <= 0.01f && g <= 0.01f) continue
 
-                val left = rect.left - originX
-                val top = rect.top - originY
                 val tint = resolveTapEffectColor(
-                    colorMode = config.keyTapEffectColorMode,
-                    accent = palette.accent,
+                    colorMode = colorMode,
+                    accent = accent,
                     seed = waveSample.colorSeed,
-                    customColor = Color(config.keyTapEffectCustomColorArgb),
-                    gradientStart = Color(config.keyTapEffectGradientStartArgb),
-                    gradientEnd = Color(config.keyTapEffectGradientEndArgb),
+                    customColor = customColor,
+                    gradientStart = gradStart,
+                    gradientEnd = gradEnd,
                 )
                 val sheenAlpha = ((c * 0.12f + g * 0.08f) * intensity).coerceIn(0f, 0.20f)
                 drawRoundRect(
                     color = tint.copy(alpha = sheenAlpha),
-                    topLeft = Offset(left, top),
+                    topLeft = Offset(rect.left - originX, rect.top - originY),
                     size = Size(rect.width, rect.height),
                     cornerRadius = cr,
                 )
             }
         }
         if (glideTrailVersionProvider() >= 0) {
+            val origin = gridRootOriginProvider()
             with(glideTrailController) {
                 drawTrail(
                     isGliding = isGlidingProvider(),
                     glidePoints = glidePoints,
                     glideTrailPath = glideTrailPath,
-                    originX = gridRootOriginProvider().x,
-                    originY = gridRootOriginProvider().y,
+                    originX = origin.x,
+                    originY = origin.y,
                     palette = palette,
                 )
             }
