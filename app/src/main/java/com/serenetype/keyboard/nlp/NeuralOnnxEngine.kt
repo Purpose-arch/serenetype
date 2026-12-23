@@ -42,9 +42,8 @@ object NeuralOnnxEngine {
     private const val GLIDE_PATH_STEPS = 32
     private const val GLIDE_MAX_WORD_LEN = 16
 
-    private val SINGLE_CHAR_WORDS = setOf(
-        "я", "в", "и", "с", "к", "у", "о", "а", "з", "й", "і", "i", "a"
-    )
+    private val lmLock = Any()
+    private val glideLock = Any()
 
     @Volatile
     private var cachedOrtEnv: OrtEnvironment? = null
@@ -98,11 +97,13 @@ object NeuralOnnxEngine {
                 opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
                 env.createSession(modelFile.absolutePath, opts)
             }
-            lmSession?.close()
-            lmSession = session
-            spTokenizer = tokenizer
-            contextLogProbsCache.clear()
-            t9ScoreCache.clear()
+            synchronized(lmLock) {
+                runCatching { lmSession?.close() }
+                lmSession = session
+                spTokenizer = tokenizer
+                contextLogProbsCache.clear()
+                t9ScoreCache.clear()
+            }
             true
         }.getOrDefault(false)
     }
@@ -117,20 +118,26 @@ object NeuralOnnxEngine {
                 opts.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
                 env.createSession(modelFile.absolutePath, opts)
             }
-            glideSession?.close()
-            glideSession = session
+            synchronized(glideLock) {
+                runCatching { glideSession?.close() }
+                glideSession = session
+            }
             true
         }.getOrDefault(false)
     }
 
     fun unloadAll() {
-        runCatching { lmSession?.close() }
-        runCatching { glideSession?.close() }
-        lmSession = null
-        spTokenizer = null
-        glideSession = null
-        contextLogProbsCache.clear()
-        t9ScoreCache.clear()
+        synchronized(lmLock) {
+            runCatching { lmSession?.close() }
+            lmSession = null
+            spTokenizer = null
+            contextLogProbsCache.clear()
+            t9ScoreCache.clear()
+        }
+        synchronized(glideLock) {
+            runCatching { glideSession?.close() }
+            glideSession = null
+        }
     }
 
     private fun buildContextKey(history: List<String>): String {
@@ -158,30 +165,32 @@ object NeuralOnnxEngine {
     }
 
     private fun getOrComputeLogProbsForTokens(ctxTokens: IntArray): FloatArray? {
-        val session = lmSession ?: return null
-        val tokenizer = spTokenizer ?: return null
         val env = ortEnv ?: return null
-
         val key = buildTokenKey(ctxTokens)
         contextLogProbsCache[key]?.let { return it }
 
-        return runCatching {
-            val inputIds = tokenizer.encodeTokenIdsToInput(ctxTokens, LM_SEQ_LEN)
-            val tensor = OnnxTensor.createTensor(
-                env,
-                LongBuffer.wrap(inputIds),
-                longArrayOf(1L, LM_SEQ_LEN.toLong()),
-            )
-            tensor.use { t ->
-                session.run(mapOf("input_ids" to t)).use { results ->
-                    val raw = results[0].value as? Array<*> ?: return@runCatching null
-                    val logits = raw.getOrNull(0) as? FloatArray ?: return@runCatching null
-                    val logProbs = toLogProbs(logits)
-                    contextLogProbsCache[key] = logProbs
-                    logProbs
+        return synchronized(lmLock) {
+            contextLogProbsCache[key]?.let { return@synchronized it }
+            val session = lmSession ?: return@synchronized null
+            val tokenizer = spTokenizer ?: return@synchronized null
+            runCatching {
+                val inputIds = tokenizer.encodeTokenIdsToInput(ctxTokens, LM_SEQ_LEN)
+                val tensor = OnnxTensor.createTensor(
+                    env,
+                    LongBuffer.wrap(inputIds),
+                    longArrayOf(1L, LM_SEQ_LEN.toLong()),
+                )
+                tensor.use { t ->
+                    session.run(mapOf("input_ids" to t)).use { results ->
+                        val raw = results[0].value as? Array<*> ?: return@runCatching null
+                        val logits = raw.getOrNull(0) as? FloatArray ?: return@runCatching null
+                        val logProbs = toLogProbs(logits)
+                        contextLogProbsCache[key] = logProbs
+                        logProbs
+                    }
                 }
-            }
-        }.getOrNull()
+            }.getOrNull()
+        }
     }
 
     private fun toLogProbs(logits: FloatArray): FloatArray {
@@ -192,12 +201,19 @@ object NeuralOnnxEngine {
             val v = logits[i]
             if (v > maxVal) maxVal = v
         }
+        if (!maxVal.isFinite()) return FloatArray(n)
         var sumExp = 0.0
         for (i in 0 until n) {
-            sumExp += exp((logits[i] - maxVal).toDouble())
+            val v = logits[i]
+            if (v.isFinite()) {
+                sumExp += exp((v - maxVal).toDouble())
+            }
         }
         val logZ = maxVal + ln(sumExp.coerceAtLeast(1e-12)).toFloat()
-        return FloatArray(n) { i -> logits[i] - logZ }
+        return FloatArray(n) { i ->
+            val v = logits[i]
+            if (v.isFinite()) v - logZ else -100f
+        }
     }
 
     private fun normalizedSequenceLogProb(
@@ -332,10 +348,7 @@ object NeuralOnnxEngine {
         for (id in 4 until limit) {
             val lp = logProbs[id]
             if (lp <= topScores[maxResults - 1]) continue
-            if (!tokenizer.isWordStart(id)) continue
-            val word = tokenizer.wordText(id)
-            if (word.length < 2 && word !in SINGLE_CHAR_WORDS) continue
-            if (!word.all { it.isLetter() || it == '\'' || it == '-' }) continue
+            if (!tokenizer.isWholeWordToken(id)) continue
 
             var pos = maxResults - 1
             while (pos > 0 && lp > topScores[pos - 1]) {
@@ -427,16 +440,19 @@ object NeuralOnnxEngine {
                             "word_keys" to wk,
                             "word_mask" to wm,
                         )
-                        session.run(inputs).use { results ->
-                            val raw = results[0].value as? Array<*> ?: return@runCatching FloatArray(n)
-                            FloatArray(n) { i ->
-                                val row = raw.getOrNull(i) as? FloatArray
-                                val baseScore = tanh(((row?.firstOrNull() ?: 0f) * 0.14f).toDouble()).toFloat() * 2.20f
-                                val letterCount = candidates[i].count { it.isLetter() }
-                                if (letterCount > GLIDE_MAX_WORD_LEN) {
-                                    baseScore * (GLIDE_MAX_WORD_LEN.toFloat() / letterCount.toFloat())
-                                } else {
-                                    baseScore
+                        synchronized(glideLock) {
+                            val activeSession = glideSession ?: return@synchronized FloatArray(n)
+                            activeSession.run(inputs).use { results ->
+                                val raw = results[0].value as? Array<*> ?: return@synchronized FloatArray(n)
+                                FloatArray(n) { i ->
+                                    val row = raw.getOrNull(i) as? FloatArray
+                                    val baseScore = tanh(((row?.firstOrNull() ?: 0f) * 0.14f).toDouble()).toFloat() * 2.20f
+                                    val letterCount = candidates[i].count { it.isLetter() }
+                                    if (letterCount > GLIDE_MAX_WORD_LEN) {
+                                        baseScore * (GLIDE_MAX_WORD_LEN.toFloat() / letterCount.toFloat())
+                                    } else {
+                                        baseScore
+                                    }
                                 }
                             }
                         }

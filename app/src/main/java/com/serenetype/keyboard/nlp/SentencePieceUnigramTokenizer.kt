@@ -17,6 +17,8 @@ class SentencePieceUnigramTokenizer private constructor(
     private val scores: FloatArray,
     private val pieceToId: HashMap<String, Int>,
     private val maxPieceLen: Int,
+    private val wordStartFlags: BooleanArray,
+    private val wholeWordFlags: BooleanArray,
 ) {
     val vocabSize: Int
         get() = pieces.size
@@ -24,11 +26,15 @@ class SentencePieceUnigramTokenizer private constructor(
     fun pieceForId(id: Int): String =
         if (id in pieces.indices) pieces[id] else ""
 
-    fun isWordStart(id: Int): Boolean {
-        if (id < FIRST_REGULAR_ID || id >= pieces.size) return false
-        val p = pieces[id]
-        return p.length >= 2 && p[0] == SPACE_CHAR && p[1].isLetter()
-    }
+    fun isWordStart(id: Int): Boolean =
+        id in wordStartFlags.indices && wordStartFlags[id]
+
+    /**
+     * Fast O(1) check that [id] starts a word and every character after `▁`
+     * is a letter, apostrophe, or hyphen (avoids substring allocations in vocab scans).
+     */
+    fun isWholeWordToken(id: Int): Boolean =
+        id in wholeWordFlags.indices && wholeWordFlags[id]
 
     fun wordText(id: Int): String {
         if (id < FIRST_REGULAR_ID || id >= pieces.size) return ""
@@ -169,6 +175,10 @@ class SentencePieceUnigramTokenizer private constructor(
         private const val NEG_INF_THRESHOLD = -1e17
         private const val UNK_PENALTY = -100.0
 
+        private val SINGLE_CHAR_WORDS = setOf(
+            "я", "в", "и", "с", "к", "у", "о", "а", "з", "й", "і", "i", "a"
+        )
+
         fun loadFromFile(file: File): SentencePieceUnigramTokenizer? {
             if (!file.exists() || file.length() < 1024L) return null
             return runCatching {
@@ -205,11 +215,34 @@ class SentencePieceUnigramTokenizer private constructor(
             }
 
             if (pieceList.size < 100) return@runCatching null
+            val pieceArray = pieceList.toTypedArray()
+            val wordStartFlags = BooleanArray(pieceArray.size)
+            val wholeWordFlags = BooleanArray(pieceArray.size)
+            for (id in FIRST_REGULAR_ID until pieceArray.size) {
+                val p = pieceArray[id]
+                if (p.length >= 2 && p[0] == SPACE_CHAR && p[1].isLetter()) {
+                    wordStartFlags[id] = true
+                    val wordLen = p.length - 1
+                    var valid = wordLen >= 2 || (wordLen == 1 && p.substring(1) in SINGLE_CHAR_WORDS)
+                    if (valid) {
+                        for (cIdx in 1 until p.length) {
+                            val ch = p[cIdx]
+                            if (!ch.isLetter() && ch != '\'' && ch != '-') {
+                                valid = false
+                                break
+                            }
+                        }
+                    }
+                    wholeWordFlags[id] = valid
+                }
+            }
             SentencePieceUnigramTokenizer(
-                pieces = pieceList.toTypedArray(),
+                pieces = pieceArray,
                 scores = scoreList.toFloatArray(),
                 pieceToId = map,
                 maxPieceLen = maxLen,
+                wordStartFlags = wordStartFlags,
+                wholeWordFlags = wholeWordFlags,
             )
         }.getOrNull()
     }

@@ -111,6 +111,7 @@ internal class GlideParticleSystem(
     ) {
         val cap = targetCount.coerceIn(6, MAX_GLIDE_PARTICLE_POOL)
         val p = pool[writeIdx]
+        val wasActive = p.active
         writeIdx = (writeIdx + 1) % cap
 
         p.active = true
@@ -149,10 +150,14 @@ internal class GlideParticleSystem(
                 p.lifeSec = 0.45f + rng.nextFloat() * 0.25f
             }
         }
-        recountActive()
+        if (!wasActive) activeCount++
     }
 
     fun step(dtSec: Float, behavior: GlideParticleBehavior, density: Float) {
+        if (activeCount <= 0) {
+            frameTick++
+            return
+        }
         val dt = dtSec.coerceIn(0.001f, 0.05f)
         var count = 0
         for (p in pool) {
@@ -189,13 +194,5 @@ internal class GlideParticleSystem(
         }
         activeCount = count
         frameTick++
-    }
-
-    private fun recountActive() {
-        var count = 0
-        for (p in pool) {
-            if (p.active) count++
-        }
-        activeCount = count
     }
 }

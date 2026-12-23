@@ -7,7 +7,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.lerp
-import kotlin.math.hypot
 import kotlin.math.sqrt
 
 internal fun DrawScope.drawFingertipGlow(
@@ -76,6 +75,29 @@ internal fun DrawScope.drawFingertipGlow(
     )
 }
 
+@PublishedApi
+internal class CometScratchBuffers {
+    var spineX = FloatArray(128)
+    var spineY = FloatArray(128)
+    var nx = FloatArray(128)
+    var ny = FloatArray(128)
+
+    fun ensureCapacity(cap: Int) {
+        if (spineX.size >= cap) return
+        val newCap = maxOf(cap, spineX.size * 2)
+        spineX = FloatArray(newCap)
+        spineY = FloatArray(newCap)
+        nx = FloatArray(newCap)
+        ny = FloatArray(newCap)
+    }
+}
+
+@PublishedApi
+internal val cometScratchBuffers = CometScratchBuffers()
+
+@PublishedApi
+internal val cometScratchPath = Path()
+
 internal inline fun DrawScope.drawCometTrail(
     points: List<Offset>,
     startIdx: Int,
@@ -89,46 +111,61 @@ internal inline fun DrawScope.drawCometTrail(
     val rawCount = points.size - startIdx
     if (rawCount < 2) return
 
-    // Build a smoothed spine via quadratic midpoint subdivision
-    val spine = ArrayList<Offset>(rawCount * 2)
-    val first = Offset(points[startIdx].x - originX, points[startIdx].y - originY)
-    spine.add(first)
+    val buf = cometScratchBuffers
+    buf.ensureCapacity(rawCount + 4)
+    val sx = buf.spineX
+    val sy = buf.spineY
+    val nx = buf.nx
+    val ny = buf.ny
+
+    // Build a smoothed spine via quadratic midpoint subdivision with zero heap allocations
+    sx[0] = points[startIdx].x - originX
+    sy[0] = points[startIdx].y - originY
+    var n = 1
     for (i in (startIdx + 1) until points.lastIndex) {
-        val prev = Offset(points[i - 1].x - originX, points[i - 1].y - originY)
-        val cur = Offset(points[i].x - originX, points[i].y - originY)
-        val next = Offset(points[i + 1].x - originX, points[i + 1].y - originY)
-        val m1 = Offset((prev.x + cur.x) * 0.5f, (prev.y + cur.y) * 0.5f)
-        val m2 = Offset((cur.x + next.x) * 0.5f, (cur.y + next.y) * 0.5f)
-        val mid = Offset(
-            0.25f * m1.x + 0.5f * cur.x + 0.25f * m2.x,
-            0.25f * m1.y + 0.5f * cur.y + 0.25f * m2.y,
-        )
-        if (spine.isEmpty() || (mid - spine.last()).getDistance() >= 1.5f) {
-            spine.add(mid)
+        val prev = points[i - 1]
+        val cur = points[i]
+        val next = points[i + 1]
+        val m1x = (prev.x + cur.x) * 0.5f - originX
+        val m1y = (prev.y + cur.y) * 0.5f - originY
+        val m2x = (cur.x + next.x) * 0.5f - originX
+        val m2y = (cur.y + next.y) * 0.5f - originY
+        val midX = 0.25f * m1x + 0.5f * (cur.x - originX) + 0.25f * m2x
+        val midY = 0.25f * m1y + 0.5f * (cur.y - originY) + 0.25f * m2y
+        val dxLast = midX - sx[n - 1]
+        val dyLast = midY - sy[n - 1]
+        if (dxLast * dxLast + dyLast * dyLast >= 2.25f) {
+            sx[n] = midX
+            sy[n] = midY
+            n++
         }
     }
-    val tip = Offset(points.last().x - originX, points.last().y - originY)
-    if ((tip - spine.last()).getDistance() >= 0.5f) {
-        spine.add(tip)
+    val tipX = points.last().x - originX
+    val tipY = points.last().y - originY
+    val tipDx = tipX - sx[n - 1]
+    val tipDy = tipY - sy[n - 1]
+    if (tipDx * tipDx + tipDy * tipDy >= 0.25f) {
+        sx[n] = tipX
+        sy[n] = tipY
+        n++
     }
-    if (spine.size < 2) return
+    if (n < 2) return
 
-    val n = spine.size
-    val nx = FloatArray(n)
-    val ny = FloatArray(n)
     for (i in 0 until n) {
-        val pPrev = spine[(i - 1).coerceAtLeast(0)]
-        val pNext = spine[(i + 1).coerceAtMost(n - 1)]
-        val dx = pNext.x - pPrev.x
-        val dy = pNext.y - pPrev.y
-        val len = hypot(dx, dy).coerceAtLeast(0.001f)
-        nx[i] = -dy / len
-        ny[i] = dx / len
+        val pPrev = (i - 1).coerceAtLeast(0)
+        val pNext = (i + 1).coerceAtMost(n - 1)
+        val dx = sx[pNext] - sx[pPrev]
+        val dy = sy[pNext] - sy[pPrev]
+        val lenSq = dx * dx + dy * dy
+        val invLen = if (lenSq > 1e-6f) 1f / sqrt(lenSq) else 1000f
+        nx[i] = -dy * invLen
+        ny[i] = dx * invLen
     }
 
-    val tailPt = spine.first()
-    val headPt = spine.last()
-    val safeHead = if ((headPt - tailPt).getDistance() < 2f) tailPt + Offset(4f, 0f) else headPt
+    val tailPt = Offset(sx[0], sy[0])
+    val headPt = Offset(sx[n - 1], sy[n - 1])
+    val headDistSq = (headPt.x - tailPt.x) * (headPt.x - tailPt.x) + (headPt.y - tailPt.y) * (headPt.y - tailPt.y)
+    val safeHead = if (headDistSq < 4f) Offset(tailPt.x + 4f, tailPt.y) else headPt
     val headColor = resolveColor(1f)
     val midColor = resolveColor(0.55f)
     val tailColor = resolveColor(0f)
@@ -143,7 +180,7 @@ internal inline fun DrawScope.drawCometTrail(
         start = tailPt,
         end = safeHead,
     )
-    drawPath(path = buildCometTaperedRibbon(spine, nx, ny, headPt, headHalfW * 1.85f, 0f, 1.5f), brush = auraBrush)
+    drawPath(path = buildCometTaperedRibbon(sx, sy, n, nx, ny, headPt, headHalfW * 1.85f, 0f, 1.5f), brush = auraBrush)
 
     // 2. Main plasma comet body
     val bodyBrush = Brush.linearGradient(
@@ -154,10 +191,11 @@ internal inline fun DrawScope.drawCometTrail(
         start = tailPt,
         end = safeHead,
     )
-    drawPath(path = buildCometTaperedRibbon(spine, nx, ny, headPt, headHalfW, 0f, 1.5f), brush = bodyBrush)
+    drawPath(path = buildCometTaperedRibbon(sx, sy, n, nx, ny, headPt, headHalfW, 0f, 1.5f), brush = bodyBrush)
 
     // 3. Incandescent inner core (front 70%)
-    val coreStart = spine[((n - 1) * 0.30f).toInt().coerceIn(0, n - 2)]
+    val coreIdx = ((n - 1) * 0.30f).toInt().coerceIn(0, n - 2)
+    val coreStart = Offset(sx[coreIdx], sy[coreIdx])
     val coreColor = lerp(headColor, Color.White, 0.78f)
     val coreBrush = Brush.linearGradient(
         0.0f to coreColor.copy(alpha = 0f),
@@ -166,7 +204,7 @@ internal inline fun DrawScope.drawCometTrail(
         start = coreStart,
         end = safeHead,
     )
-    drawPath(path = buildCometTaperedRibbon(spine, nx, ny, headPt, headHalfW * 0.44f, 0.30f, 1f), brush = coreBrush)
+    drawPath(path = buildCometTaperedRibbon(sx, sy, n, nx, ny, headPt, headHalfW * 0.44f, 0.30f, 1f), brush = coreBrush)
 
     // 4. Soft comet head coma
     val comaRadius = (headHalfW * 2.3f).coerceAtLeast(6f * density)
@@ -184,11 +222,10 @@ internal inline fun DrawScope.drawCometTrail(
 }
 
 @PublishedApi
-internal val cometScratchPath = Path()
-
-@PublishedApi
 internal fun buildCometTaperedRibbon(
-    spine: List<Offset>,
+    sx: FloatArray,
+    sy: FloatArray,
+    n: Int,
     nx: FloatArray,
     ny: FloatArray,
     headPt: Offset,
@@ -197,16 +234,15 @@ internal fun buildCometTaperedRibbon(
     power: Float,
     outPath: Path = cometScratchPath,
 ): Path {
-    val n = spine.size
     val path = outPath
     path.rewind()
     val startIndex = ((n - 1) * startFrac).toInt().coerceIn(0, n - 2)
     val span = (n - 1 - startIndex).coerceAtLeast(1)
-    path.moveTo(spine[startIndex].x, spine[startIndex].y)
+    path.moveTo(sx[startIndex], sy[startIndex])
     for (i in (startIndex + 1) until n) {
         val f = (i - startIndex).toFloat() / span.toFloat()
         val w = maxHalfWidth * (if (power == 1.5f) f * sqrt(f) else f)
-        path.lineTo(spine[i].x + nx[i] * w, spine[i].y + ny[i] * w)
+        path.lineTo(sx[i] + nx[i] * w, sy[i] + ny[i] * w)
     }
     val headTanX = ny[n - 1]
     val headTanY = -nx[n - 1]
@@ -225,7 +261,7 @@ internal fun buildCometTaperedRibbon(
     for (i in (n - 2) downTo (startIndex + 1)) {
         val f = (i - startIndex).toFloat() / span.toFloat()
         val w = maxHalfWidth * (if (power == 1.5f) f * sqrt(f) else f)
-        path.lineTo(spine[i].x - nx[i] * w, spine[i].y - ny[i] * w)
+        path.lineTo(sx[i] - nx[i] * w, sy[i] - ny[i] * w)
     }
     path.close()
     return path

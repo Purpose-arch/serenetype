@@ -36,7 +36,6 @@ import com.serenetype.keyboard.theme.LocalRenderQualityPolicy
 import com.serenetype.keyboard.theme.RenderQualityTier
 import com.serenetype.keyboard.theme.TapWaveBackdropShaderController
 import kotlin.math.abs
-import kotlin.math.pow
 
 internal fun resolveTapEffectColor(
     colorMode: KeyTapEffectColorMode,
@@ -334,7 +333,7 @@ internal fun KeyboardTapEffectCanvas(
             val dur = p.durationSec.coerceAtLeast(0.05f)
             val t = (p.ageSec / dur).coerceIn(0f, 1f)
             if (t >= 1f) continue
-            val easeOut = 1f - (1f - t).pow(1.75f)
+            val easeOut = fastEaseOut175(t)
             val fade = smoothPulseEnvelope(t) * crowd
             val cx = p.rootX - origin.x
             val cy = p.rootY - origin.y
@@ -415,7 +414,7 @@ internal fun KeyboardTapEffectCanvas(
                             }
                             if (t > 0.14f) {
                                 val echoT = ((t - 0.14f) / 0.86f).coerceIn(0f, 1f)
-                                val echoEase = 1f - (1f - echoT).pow(1.65f)
+                                val echoEase = fastEaseOut165(echoT)
                                 val echoR = minRad * 0.8f + maxRadiusPx * 0.78f * echoEase
                                 val echoAlpha = (crestAlpha * 0.45f * (1f - echoT)).coerceIn(0f, 0.08f)
                                 if (echoAlpha > 0.004f) {
@@ -500,7 +499,7 @@ internal fun KeyboardTapEffectCanvas(
                             val sp = p.sparks[k]
                             val localT = (t / sp.lifeRatio).coerceIn(0f, 1f)
                             if (localT >= 1f) continue
-                            val lifeFade = (1f - localT).pow(1.35f) * crowd
+                            val lifeFade = fastSparkFade135(localT) * crowd
                             val haloAlpha = (0.38f * lifeFade * intensity).coerceIn(0f, 0.45f)
                             val coreAlpha = (0.92f * lifeFade * intensity).coerceIn(0f, 0.96f)
                             if (coreAlpha <= 0.01f) continue
