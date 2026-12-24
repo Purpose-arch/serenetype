@@ -23,11 +23,8 @@
 
 -assumenosideeffects class kotlinx.coroutines.internal.DebugProbesKt { *; }
 
-# ONNX Runtime Mobile (keep JNI-facing classes used by OrtEnvironment/OrtSession)
--keep class ai.onnxruntime.OrtEnvironment { *; }
--keep class ai.onnxruntime.OrtSession { *; }
--keep class ai.onnxruntime.OrtSession$* { *; }
--keep class ai.onnxruntime.OnnxTensor { *; }
--keep class ai.onnxruntime.OnnxValue { *; }
--keep class ai.onnxruntime.OrtException { *; }
+# ONNX Runtime Mobile (keep all classes/methods/fields — JNI looks up TensorInfo,
+# OnnxJavaType, NodeInfo, SequenceInfo, MapInfo, ValueInfo, etc. by exact name)
+-keep class ai.onnxruntime.** { *; }
+-keep enum ai.onnxruntime.** { *; }
 -dontwarn ai.onnxruntime.**
