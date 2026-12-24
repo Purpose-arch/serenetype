@@ -17,3 +17,5 @@ TODO.md
 FIXME.md
 serene_t9_pro.onnx
 device_reports/
+.cache/
+serenetype_adb_logs.txt
