@@ -5,6 +5,8 @@ import android.os.Build
 import com.serenetype.keyboard.data.HttpDownloadClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
@@ -99,7 +101,7 @@ object OnnxRuntimeDynamicLoader {
         } catch (ce: CancellationException) {
             aarTmp.delete()
             throw ce
-        } catch (_: Throwable) {
+        } catch (_: Exception) {
             false
         }
 
@@ -114,6 +116,7 @@ object OnnxRuntimeDynamicLoader {
             var gotJni = false
             ZipInputStream(BufferedInputStream(aarTmp.inputStream(), 32 * 1024)).use { zis ->
                 while (true) {
+                    currentCoroutineContext().ensureActive()
                     val entry = zis.nextEntry ?: break
                     if (!entry.isDirectory && entry.name.startsWith(prefix)) {
                         val name = entry.name.removePrefix(prefix)
@@ -123,18 +126,14 @@ object OnnxRuntimeDynamicLoader {
                             BufferedOutputStream(tmpSo.outputStream(), 32 * 1024).use { out ->
                                 val buf = ByteArray(32 * 1024)
                                 while (true) {
+                                    currentCoroutineContext().ensureActive()
                                     val n = zis.read(buf)
                                     if (n == -1) break
                                     out.write(buf, 0, n)
                                 }
                                 out.flush()
                             }
-                            if (tmpSo.length() >= MIN_SO_BYTES) {
-                                if (dest.exists()) dest.delete()
-                                if (!tmpSo.renameTo(dest)) {
-                                    tmpSo.copyTo(dest, overwrite = true)
-                                    tmpSo.delete()
-                                }
+                            if (tmpSo.length() >= MIN_SO_BYTES && HttpDownloadClient.replaceAtomically(tmpSo, dest)) {
                                 if (name == LIB_ORT) gotOrt = true
                                 if (name == LIB_JNI) gotJni = true
                             } else {

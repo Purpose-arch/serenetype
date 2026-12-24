@@ -21,6 +21,7 @@ class PluginVerifierTest {
             assertEquals(64, sha.length)
             assertTrue(PluginVerifier.verifySha256(tmp, sha))
             assertFalse(PluginVerifier.verifySha256(tmp, "0".repeat(64)))
+            assertFalse(PluginVerifier.verifySha256(tmp, ""))
         } finally {
             tmp.delete()
         }
@@ -60,5 +61,29 @@ class PluginVerifierTest {
         } finally {
             tmpDir.deleteRecursively()
         }
+    }
+
+    @Test(expected = SecurityException::class)
+    fun `extractZipSafely blocks zip bomb entry count limit`() {
+        val tmpDir = Files.createTempDirectory("plugin-bomb").toFile()
+        val zipFile = File(tmpDir, "bomb.zip")
+        val target = File(tmpDir, "target")
+        try {
+            ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
+                for (i in 0 until 260) {
+                    zos.putNextEntry(ZipEntry("entry_$i.txt"))
+                    zos.write('a'.code)
+                    zos.closeEntry()
+                }
+            }
+            PluginVerifier.extractZipSafely(zipFile, target)
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `bytesToHexLower encodes bytes accurately`() {
+        assertEquals("000f10ff", PluginVerifier.bytesToHexLower(byteArrayOf(0x00, 0x0f, 0x10, 0xff.toByte())))
     }
 }

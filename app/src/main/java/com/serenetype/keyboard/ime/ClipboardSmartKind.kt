@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.ime
 
+import java.util.Locale
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -85,7 +87,7 @@ fun classifyClipKind(raw: String): ClipKind {
 
     val hasWhitespace = s.any { it.isWhitespace() }
     if (!hasWhitespace) {
-        val lower = s.lowercase()
+        val lower = s.lowercase(Locale.ROOT)
         if ((lower.startsWith("https://") || lower.startsWith("http://") || lower.startsWith("www.")) &&
             lower.contains('.') &&
             s.length >= 6

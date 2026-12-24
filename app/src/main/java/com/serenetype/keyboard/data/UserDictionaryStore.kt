@@ -1,4 +1,6 @@
 package com.serenetype.keyboard.data
+
+import java.util.Locale
 import com.serenetype.keyboard.nlp.*
 import com.serenetype.keyboard.gesture.*
 
@@ -76,7 +78,7 @@ internal fun DictionaryEngine.isBlocked(lowerWord: String): Boolean =
 fun DictionaryEngine.syncBlacklist(words: Set<String>) {
     blacklistedWords.clear()
     words.forEach { raw ->
-        val w = raw.trim().lowercase()
+        val w = raw.trim().lowercase(Locale.ROOT)
         if (w.isNotEmpty()) {
             blacklistedWords.add(w)
             userWordsByLang.values.forEach { it.remove(w) }
@@ -176,7 +178,7 @@ internal fun DictionaryEngine.saveNestedCounts(
 fun DictionaryEngine.learnWord(rawWord: String, lang: String = "en", prevWord1: String? = null, prevWord2: String? = null) {
     val trimmed = rawWord.trim()
     if (hasAccidentalMidUpper(trimmed)) return
-    val w = trimmed.lowercase()
+    val w = trimmed.lowercase(Locale.ROOT)
     if (w.length < 2 || w.length > 32 || !DictionaryTables.isValidWordToken(w)) return
     for (i in 0 until w.length - 2) {
         if (w[i] == w[i + 1] && w[i + 1] == w[i + 2]) return
@@ -216,7 +218,7 @@ fun DictionaryEngine.learnWord(rawWord: String, lang: String = "en", prevWord1: 
     val nowMs = System.currentTimeMillis()
     recentSessionWords["$lang	$w"] = nowMs
     val wKnownForNgram = knownInBase || userWordsByLang[lang]?.containsKey(w) == true
-    val p1 = prevWord1?.trim()?.lowercase()
+    val p1 = prevWord1?.trim()?.lowercase(Locale.ROOT)
     if (!p1.isNullOrEmpty() && p1.length >= 2) {
         recentSessionBigrams["$lang	$p1	$w"] = nowMs
     }
@@ -235,7 +237,7 @@ fun DictionaryEngine.learnWord(rawWord: String, lang: String = "en", prevWord1: 
                 .forEach { langBigrams.remove(it.key) }
         }
 
-        val p2 = prevWord2?.trim()?.lowercase()
+        val p2 = prevWord2?.trim()?.lowercase(Locale.ROOT)
         if (!p2.isNullOrEmpty() && p2.length >= 2) {
             val triKey = "$p2 $p1"
             val langTrigrams = wordTrigramsByLang.getOrPut(lang) { ConcurrentHashMap() }
@@ -257,10 +259,10 @@ fun DictionaryEngine.learnWord(rawWord: String, lang: String = "en", prevWord1: 
 }
 
 fun DictionaryEngine.suppressCorrection(rawWord: String, lang: String = "en", rejectedReplacement: String? = null) {
-    val w = rawWord.trim().lowercase()
+    val w = rawWord.trim().lowercase(Locale.ROOT)
     if (w.isEmpty()) return
     noAutocorrectWords.add(w)
-    val rej = rejectedReplacement?.trim()?.lowercase()
+    val rej = rejectedReplacement?.trim()?.lowercase(Locale.ROOT)
     if (!rej.isNullOrEmpty() && rej != w) {
         rejectedCorrectionPairs.getOrPut(w) { ConcurrentHashMap.newKeySet() }.add(rej)
     }
@@ -280,7 +282,7 @@ fun DictionaryEngine.suppressCorrection(rawWord: String, lang: String = "en", re
 }
 
 fun DictionaryEngine.rejectWord(rawWord: String, lang: String = "en") {
-    val w = rawWord.trim().lowercase()
+    val w = rawWord.trim().lowercase(Locale.ROOT)
     if (w.isEmpty()) return
     suppressedWords.add(w)
     stagingWordsByLang[lang]?.remove(w)
@@ -304,7 +306,7 @@ fun DictionaryEngine.getUserWordsSnapshot(lang: String): List<Pair<String, Int>>
 }
 
 fun DictionaryEngine.removeUserWord(rawWord: String, lang: String) {
-    val w = rawWord.trim().lowercase()
+    val w = rawWord.trim().lowercase(Locale.ROOT)
     if (w.isEmpty()) return
     stagingWordsByLang[lang]?.remove(w)
     val removed = userWordsByLang[lang]?.remove(w) != null
@@ -316,7 +318,7 @@ fun DictionaryEngine.removeUserWord(rawWord: String, lang: String) {
 }
 
 fun DictionaryEngine.addUserWordManual(rawWord: String, lang: String): Boolean {
-    val w = rawWord.trim().lowercase()
+    val w = rawWord.trim().lowercase(Locale.ROOT)
     if (w.length < 2 || w.length > 32 || !DictionaryTables.isValidWordToken(w) || isBlocked(w)) {
         return false
     }

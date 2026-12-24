@@ -7,15 +7,17 @@ import com.serenetype.keyboard.nlp.NeuralOnnxEngine
 import com.serenetype.keyboard.nlp.OnnxRuntimeDynamicLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
 import java.io.File
-import java.security.MessageDigest
 
 object NeuralModelManager {
     private const val LITE_FILENAME = "serene_neural_v2.bin"
@@ -40,7 +42,7 @@ object NeuralModelManager {
         LITE_URLS.map { it.replace(LITE_FILENAME, SP_VOCAB_FILENAME) }
     }
     private val ORT_AAR_URL: String =
-        "https://" + "repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.20.0/onnxruntime-android-1.20.0.aar"
+        "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.20.0/onnxruntime-android-1.20.0.aar"
 
     private const val MIN_LITE_BYTES = 100_000L
     private const val MIN_T9_PRO_BYTES = 500_000L
@@ -51,6 +53,7 @@ object NeuralModelManager {
     private const val T9_PRO_SHA256 = "7aaf84f535fe3e3e18ed39a52f2d6623a7120f839ca086c9b5cc2b7d0cbc8c8b"
     private const val SP_VOCAB_SHA256 = "57beb22fb7ca6387e5c47e43cad6ad1a7db1f5b20d524acdefa98c6265bb1b7c"
     private const val GLIDE_PRO_SHA256 = "36ca6732cd966be14036074cb9e20d710b18a436e28b848d1fcad4349ac56816"
+    private const val ORT_AAR_SHA256 = "07a8f71ef890afed8c6087a56220e6d558a492804276ee2dd7cb7f6262242027"
 
     private val mutex = Mutex()
     private val _isActiveFlow = MutableStateFlow(false)
@@ -80,16 +83,7 @@ object NeuralModelManager {
     }
 
     private fun sha256Of(file: File): String? = runCatching {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buf = ByteArray(32 * 1024)
-            while (true) {
-                val read = input.read(buf)
-                if (read <= 0) break
-                digest.update(buf, 0, read)
-            }
-        }
-        digest.digest().joinToString("") { "%02x".format(it) }
+        HttpDownloadClient.computeSha256(file)
     }.getOrNull()
 
     private fun isUpToDate(
@@ -161,7 +155,7 @@ object NeuralModelManager {
         val glide = modelFile(context, GLIDE_PRO_FILENAME)
         if (isUpToDate(context, T9_PRO_FILENAME, t9, MIN_T9_PRO_BYTES, T9_PRO_SHA256) &&
             isUpToDate(context, SP_VOCAB_FILENAME, vocab, MIN_SP_VOCAB_BYTES, SP_VOCAB_SHA256) &&
-            glide.exists() && glide.length() >= MIN_GLIDE_PRO_BYTES &&
+            isUpToDate(context, GLIDE_PRO_FILENAME, glide, MIN_GLIDE_PRO_BYTES, GLIDE_PRO_SHA256) &&
             OnnxRuntimeDynamicLoader.isInstalled(context)
         ) {
             return true
@@ -236,7 +230,9 @@ object NeuralModelManager {
         onProgress: (Float?) -> Unit,
     ): Boolean {
         if (isUpToDate(context, target.name, target, minBytes, expectedSha256)) return true
+        val ctx = currentCoroutineContext()
         for (url in urls) {
+            ctx.ensureActive()
             val ok = runCatching {
                 HttpDownloadClient.downloadToFile(
                     url = url,
@@ -245,6 +241,7 @@ object NeuralModelManager {
                     expectedSha256 = expectedSha256,
                     readTimeoutMs = 120_000,
                     bufferSize = 32 * 1024,
+                    isCancelled = { !ctx.isActive },
                     onProgress = { frac ->
                         if (frac != null) {
                             val pct = (progressBase + frac * progressSpan).coerceIn(0f, 1f)
@@ -277,7 +274,7 @@ object NeuralModelManager {
             val liteTarget = modelFile(appCtx, LITE_FILENAME)
             val liteOk = if (hasAsset(appCtx, LITE_FILENAME)) {
                 true
-            } else if (liteTarget.exists() && liteTarget.length() >= MIN_LITE_BYTES) {
+            } else if (isUpToDate(appCtx, LITE_FILENAME, liteTarget, MIN_LITE_BYTES, LITE_SHA256)) {
                 true
             } else {
                 downloadSingleFile(appCtx, LITE_URLS, liteTarget, MIN_LITE_BYTES, LITE_SHA256, 0f, 0.85f, onProgress)
@@ -292,7 +289,7 @@ object NeuralModelManager {
             val t9Target = modelFile(appCtx, T9_PRO_FILENAME)
             val vocabTarget = modelFile(appCtx, SP_VOCAB_FILENAME)
             val glideTarget = modelFile(appCtx, GLIDE_PRO_FILENAME)
-            val ortDownloaded = OnnxRuntimeDynamicLoader.ensureDownloaded(appCtx, ORT_AAR_URL) { frac ->
+            val ortDownloaded = OnnxRuntimeDynamicLoader.ensureDownloaded(appCtx, ORT_AAR_URL, ORT_AAR_SHA256) { frac ->
                 onProgress((0.08f + frac * 0.16f).coerceIn(0f, 1f))
             }
             val ortLoaded = if (ortDownloaded) OnnxRuntimeDynamicLoader.ensureLoaded(appCtx) else false

@@ -1,4 +1,6 @@
 package com.serenetype.keyboard.ui
+
+import java.util.Locale
 import com.serenetype.keyboard.data.*
 
 import android.content.Context
@@ -366,7 +368,7 @@ internal fun StripBackdropEditor(
     ) { uri: Uri? ->
         if (uri != null) {
             scope.launch {
-                val mime = context.contentResolver.getType(uri).orEmpty().lowercase()
+                val mime = context.contentResolver.getType(uri).orEmpty().lowercase(Locale.ROOT)
                 val ext = if (mime.contains("gif")) "gif" else "mp4"
                 val path = copyUriToBackdropFile(context, uri, ext, filePrefix)
                 if (path != null) {
@@ -495,16 +497,42 @@ private suspend fun copyUriToBackdropFile(
     ext: String,
     prefix: String
 ): String? = withContext(Dispatchers.IO) {
+    val deCtx = context.createDeviceProtectedStorageContext()
+    val maxBytes = 64L * 1024L * 1024L
+    val outFile = File(deCtx.filesDir, "${prefix}${System.currentTimeMillis()}.$ext")
+    val tmpFile = File(deCtx.filesDir, "${outFile.name}.tmp")
     runCatching {
-        context.filesDir.listFiles { f -> f.name.startsWith(prefix) }?.forEach { it.delete() }
-        val outFile = File(context.filesDir, "${prefix}${System.currentTimeMillis()}.$ext")
         context.contentResolver.openInputStream(uri)?.use { input ->
-            outFile.outputStream().use { output ->
-                input.copyTo(output, 64 * 1024)
+            tmpFile.outputStream().use { output ->
+                val buf = ByteArray(64 * 1024)
+                var total = 0L
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    total += n
+                    if (total > maxBytes) {
+                        tmpFile.delete()
+                        return@withContext null
+                    }
+                    output.write(buf, 0, n)
+                }
+                output.flush()
             }
         } ?: return@withContext null
-        if (outFile.exists() && outFile.length() > 0L) outFile.absolutePath else null
+        if (!tmpFile.exists() || tmpFile.length() <= 0L) {
+            tmpFile.delete()
+            return@withContext null
+        }
+        if (!com.serenetype.keyboard.data.HttpDownloadClient.replaceAtomically(tmpFile, outFile)) {
+            tmpFile.delete()
+            return@withContext null
+        }
+        deCtx.filesDir.listFiles { f ->
+            f.name.startsWith(prefix) && f.name != outFile.name
+        }?.forEach { it.delete() }
+        outFile.absolutePath
     }.onFailure { t ->
+        tmpFile.delete()
         if (t is kotlinx.coroutines.CancellationException) throw t
     }.getOrNull()
 }

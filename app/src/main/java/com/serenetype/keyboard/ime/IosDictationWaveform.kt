@@ -40,7 +40,7 @@ internal fun IosDictationWaveform(
         animationSpec = SereneMotion.PressSpring,
         label = "IosWaveformRms"
     )
-    val phase = if (isActive) {
+    val phaseState = if (isActive) {
         val infiniteTransition = rememberInfiniteTransition(label = "IosWavePhase")
         infiniteTransition.animateFloat(
             initialValue = 0f,
@@ -50,9 +50,9 @@ internal fun IosDictationWaveform(
                 repeatMode = RepeatMode.Restart
             ),
             label = "WavePhase"
-        ).value
+        )
     } else {
-        0f
+        null
     }
 
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -83,6 +83,7 @@ internal fun IosDictationWaveform(
         val h = size.height
         if (w <= 2f || h <= 2f) return@Canvas
 
+        val phase = phaseState?.value ?: 0f
         val cy = h * 0.5f
         val maxAmp = (h * (if (compact) 0.40f else 0.36f)) * smoothRms
         val steps = if (compact) 48 else 72

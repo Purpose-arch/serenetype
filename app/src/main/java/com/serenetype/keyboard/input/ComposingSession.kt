@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.input
 
+import java.util.Locale
+
 data class LastCorrection(
     val originalWord: String,
     val correctedWord: String,
@@ -49,14 +51,14 @@ class ComposingSession {
 
     fun restoreWord(word: String) {
         wordBuf.clear()
-        wordBuf.append(word.lowercase())
+        wordBuf.append(word.lowercase(Locale.ROOT))
         touches.clear()
     }
 
     fun seedContext(p2: String, p1: String) {
         if (prevWord1.isEmpty() && p1.isNotEmpty()) {
-            prevWord2 = p2.lowercase()
-            prevWord1 = p1.lowercase()
+            prevWord2 = p2.lowercase(Locale.ROOT)
+            prevWord1 = p1.lowercase(Locale.ROOT)
             prevWordOriginalCase = p1
             prevWordCandidates = emptyList()
             atSentenceStart = false
@@ -66,7 +68,7 @@ class ComposingSession {
     fun updatePrevBeam(originalCaseWord: String, candidates: List<Pair<String, Int>>) {
         if (originalCaseWord.isNotEmpty()) {
             prevWordOriginalCase = originalCaseWord
-            prevWord1 = originalCaseWord.lowercase()
+            prevWord1 = originalCaseWord.lowercase(Locale.ROOT)
             prevWordCandidates = candidates
         }
     }
@@ -81,14 +83,14 @@ class ComposingSession {
                 for (part in committedWord.split(' ')) {
                     if (part.isNotEmpty()) {
                         prevWord2 = prevWord1
-                        prevWord1 = part.lowercase()
+                        prevWord1 = part.lowercase(Locale.ROOT)
                         prevWordOriginalCase = part
                     }
                 }
                 prevWordCandidates = emptyList()
             } else {
                 prevWord2 = prevWord1
-                prevWord1 = committedWord.lowercase()
+                prevWord1 = committedWord.lowercase(Locale.ROOT)
                 prevWordOriginalCase = committedWord
                 prevWordCandidates = beamCandidates
             }

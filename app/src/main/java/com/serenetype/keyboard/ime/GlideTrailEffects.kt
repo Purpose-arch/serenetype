@@ -92,11 +92,17 @@ internal class CometScratchBuffers {
     }
 }
 
-@PublishedApi
-internal val cometScratchBuffers = CometScratchBuffers()
+private val cometScratchBuffersLocal = ThreadLocal.withInitial { CometScratchBuffers() }
 
 @PublishedApi
-internal val cometScratchPath = Path()
+internal val cometScratchBuffers: CometScratchBuffers
+    get() = cometScratchBuffersLocal.get() ?: CometScratchBuffers()
+
+private val cometScratchPathLocal = ThreadLocal.withInitial { Path() }
+
+@PublishedApi
+internal val cometScratchPath: Path
+    get() = cometScratchPathLocal.get() ?: Path()
 
 internal inline fun DrawScope.drawCometTrail(
     points: List<Offset>,

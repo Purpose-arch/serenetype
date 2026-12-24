@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.data
 
+import java.util.Locale
+
 internal fun AppStrings.dictDisabledLabel(): String = pick(
     en = "disabled",
     ru = "отключён"
@@ -317,7 +319,7 @@ internal fun AppStrings.emojiNoMatchLabel(): String = pick(
     "ничего не найдено"
 )
 
-internal fun AppStrings.emojiCategoryLabel(rawTitle: String): String = when (rawTitle.lowercase()) {
+internal fun AppStrings.emojiCategoryLabel(rawTitle: String): String = when (rawTitle.lowercase(Locale.ROOT)) {
     "recent" -> emojiRecentLabel()
     "smileys" -> pick("smileys", "смайлы")
     "people" -> pick("people", "люди")
@@ -328,7 +330,7 @@ internal fun AppStrings.emojiCategoryLabel(rawTitle: String): String = when (raw
     "objects" -> pick("objects", "предметы")
     "symbols" -> pick("symbols", "символы")
     "flags" -> pick("flags", "флаги")
-    else -> rawTitle.lowercase()
+    else -> rawTitle.lowercase(Locale.ROOT)
 }
 
 internal fun AppStrings.topBarSearchLabel(): String = pick(

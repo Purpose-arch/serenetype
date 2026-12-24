@@ -1,4 +1,6 @@
 package com.serenetype.keyboard.ui
+
+import java.util.Locale
 import com.serenetype.keyboard.data.*
 
 import androidx.compose.animation.AnimatedContent
@@ -114,7 +116,7 @@ internal fun BlacklistSheet(
                 Button(
                     enabled = input.trim().isNotEmpty(),
                     onClick = {
-                        val cleaned = input.trim().lowercase()
+                        val cleaned = input.trim().lowercase(Locale.ROOT)
                         if (cleaned.isNotEmpty()) {
                             onAddWord(cleaned)
                             input = ""

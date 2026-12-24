@@ -1,10 +1,14 @@
 package com.serenetype.keyboard.data
 
+import java.util.Locale
+
 import android.net.Uri
 import com.serenetype.keyboard.BuildConfig
 import com.serenetype.keyboard.nlp.BinaryDict
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -50,7 +54,7 @@ internal fun DictionaryEngine.ensureBinaryDict(lang: String, forceRebuild: Boole
                         if (!isSpace && start == -1) {
                             start = i
                         } else if (isSpace && start != -1) {
-                            val w = line.substring(start, i).lowercase()
+                            val w = line.substring(start, i).lowercase(Locale.ROOT)
                             start = -1
                             val minLen = if (lang == "zh") 1 else 2
                             if (w.length >= minLen && !map.containsKey(w)) {
@@ -80,7 +84,7 @@ internal fun DictionaryEngine.ensureBinaryDict(lang: String, forceRebuild: Boole
                         val trimmed = line.trim()
                         if (trimmed.isEmpty()) continue
                         val sepIdx = trimmed.indexOfFirst { it == '\t' || it == ' ' }
-                        val w = (if (sepIdx > 0) trimmed.substring(0, sepIdx) else trimmed).lowercase()
+                        val w = (if (sepIdx > 0) trimmed.substring(0, sepIdx) else trimmed).lowercase(Locale.ROOT)
                         val minLen = if (lang == "zh") 1 else 2
                         if (w.length < minLen || w.length > 28 || w.any { !DictionaryTables.isWordChar(it) }) continue
                         val rawFreq = if (sepIdx > 0) {
@@ -173,12 +177,36 @@ suspend fun DictionaryEngine.downloadExtendedDictionary(
                     return@runCatching false
                 }
                 withContext(Dispatchers.Main) { onProgress(0f) }
+                val maxDownloadBytes = 64L * 1024L * 1024L
+                val maxLineChars = 256
+                var totalChars = 0L
+                val ctx = currentCoroutineContext()
                 conn.inputStream.bufferedReader().use { reader ->
                     tmpFile.bufferedWriter().use { writer ->
-                        while (linesWritten < DictionaryTables.MAX_EXT_WORDS) {
-                            val line = reader.readLine() ?: break
-                            if (line.isNotBlank()) {
-                                writer.write(line)
+                        val lineBuf = StringBuilder(64)
+                        while (linesWritten < DictionaryTables.MAX_EXT_WORDS && totalChars < maxDownloadBytes) {
+                            ctx.ensureActive()
+                            lineBuf.setLength(0)
+                            var ch = reader.read()
+                            if (ch == -1) break
+                            var lineOverflow = false
+                            while (ch != -1 && ch != '\n'.code) {
+                                totalChars++
+                                if (totalChars > maxDownloadBytes) {
+                                    tmpFile.delete()
+                                    return@runCatching false
+                                }
+                                if (ch != '\r'.code) {
+                                    if (lineBuf.length < maxLineChars) {
+                                        lineBuf.append(ch.toChar())
+                                    } else {
+                                        lineOverflow = true
+                                    }
+                                }
+                                ch = reader.read()
+                            }
+                            if (!lineOverflow && lineBuf.isNotBlank()) {
+                                writer.write(lineBuf.toString())
                                 writer.newLine()
                                 linesWritten++
                                 if (linesWritten % 3000 == 0) {
@@ -196,9 +224,7 @@ suspend fun DictionaryEngine.downloadExtendedDictionary(
                 tmpFile.delete()
                 return@runCatching false
             }
-            if (extFile.exists()) extFile.delete()
-            if (!tmpFile.renameTo(extFile)) {
-                tmpFile.delete()
+            if (!HttpDownloadClient.replaceAtomically(tmpFile, extFile)) {
                 return@runCatching false
             }
             disabledExtendedLangs.remove(lang)
@@ -228,16 +254,17 @@ suspend fun DictionaryEngine.importDictionaryFromUri(uri: Uri, lang: String): Bo
             tmp.delete()
             return@withContext false
         }
-        if (target.exists()) target.delete()
-        if (!tmp.renameTo(target)) {
-            tmp.delete()
+        if (!HttpDownloadClient.replaceAtomically(tmp, target)) {
             return@withContext false
         }
         disabledExtendedLangs.remove(lang)
-        ensureBinaryDict(lang, forceRebuild = true)
+        loadMutex.withLock {
+            ensureBinaryDict(lang, forceRebuild = true)
+        }
         true
-    }.getOrElse {
+    }.getOrElse { t ->
         tmp.delete()
+        if (t is CancellationException) throw t
         false
     }
     ok

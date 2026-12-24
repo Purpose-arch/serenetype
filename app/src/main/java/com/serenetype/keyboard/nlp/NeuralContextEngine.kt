@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.nlp
 
+import java.util.Locale
+
 import com.serenetype.keyboard.data.NeuralModelManager
 import kotlin.math.tanh
 
@@ -106,10 +108,10 @@ object NeuralContextEngine {
         nextWord: String = "",
     ): Float {
         if (candidate.isBlank() || history.isEmpty()) return 0f
-        val cand = candidate.lowercase()
-        val prev1 = history.last().lowercase()
-        val prev2 = if (history.size >= 2) history[history.size - 2].lowercase() else ""
-        val prev3 = if (history.size >= 3) history[history.size - 3].lowercase() else ""
+        val cand = candidate.lowercase(Locale.ROOT)
+        val prev1 = history.last().lowercase(Locale.ROOT)
+        val prev2 = if (history.size >= 2) history[history.size - 2].lowercase(Locale.ROOT) else ""
+        val prev3 = if (history.size >= 3) history[history.size - 3].lowercase(Locale.ROOT) else ""
 
         var h1 = 0f
         var h2 = 0f
@@ -156,7 +158,7 @@ object NeuralContextEngine {
                     h1 -= 1.40f
                 }
                 val hasQuestionCue = history.any {
-                    it.lowercase() in setOf("кто", "что", "где", "когда", "почему", "как", "ли", "хто", "що", "де", "коли", "чому", "як", "чи")
+                    it.lowercase(Locale.ROOT) in setOf("кто", "что", "где", "когда", "почему", "как", "ли", "хто", "що", "де", "коли", "чому", "як", "чи")
                 }
                 if (hasQuestionCue && cand in setOf("ли", "же", "это", "тут", "там", "надо", "можно")) {
                     h2 += 0.65f
@@ -248,9 +250,9 @@ object NeuralContextEngine {
         lang: String,
         contextScorer: (candidate: String) -> Int,
     ): String? {
-        val lower = word.lowercase()
-        val p1 = prevWord1?.trim()?.lowercase()?.ifEmpty { null } ?: return null
-        val p2 = prevWord2?.trim()?.lowercase()?.ifEmpty { null } ?: ""
+        val lower = word.lowercase(Locale.ROOT)
+        val p1 = prevWord1?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null } ?: return null
+        val p2 = prevWord2?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null } ?: ""
         val alts = when (lang) {
             "ru", "uk" -> CONFUSABLES_RU[lower]
             "en" -> CONFUSABLES_EN[lower]
@@ -291,9 +293,9 @@ object NeuralContextEngine {
         bigramScore: (String, String) -> Int,
     ): String? {
         if (prevWord.isBlank() || currentWord.isBlank()) return null
-        val prevLower = prevWord.lowercase()
-        val currLower = currentWord.lowercase()
-        val earlierLower = earlierWord?.lowercase()
+        val prevLower = prevWord.lowercase(Locale.ROOT)
+        val currLower = currentWord.lowercase(Locale.ROOT)
+        val earlierLower = earlierWord?.lowercase(Locale.ROOT)
 
         val model = NeuralModelManager.loadedModel
 
@@ -395,8 +397,8 @@ object NeuralContextEngine {
 
     private fun preserveCase(original: String, target: String): String {
         return when {
-            original.all { it.isUpperCase() } -> target.uppercase()
-            original.firstOrNull()?.isUpperCase() == true -> target.replaceFirstChar { it.uppercase() }
+            original.all { it.isUpperCase() } -> target.uppercase(Locale.ROOT)
+            original.firstOrNull()?.isUpperCase() == true -> target.replaceFirstChar { it.uppercase(Locale.ROOT) }
             else -> target
         }
     }

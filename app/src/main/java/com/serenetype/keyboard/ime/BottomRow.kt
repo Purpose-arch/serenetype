@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.ime
 
+import java.util.Locale
+
 import com.serenetype.keyboard.data.cdReturn
 import com.serenetype.keyboard.data.cdEmoji
 import com.serenetype.keyboard.data.cdLanguage
@@ -270,7 +272,7 @@ internal fun KeyboardBottomRow(
                                                     .padding(horizontal = 14.dp, vertical = 8.dp)
                                             ) {
                                                 Text(
-                                                    text = info.displayName.lowercase(),
+                                                    text = info.displayName.lowercase(Locale.ROOT),
                                                     color = if (active) palette.accentText else palette.keyText,
                                                     fontSize = 14.sp,
                                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,

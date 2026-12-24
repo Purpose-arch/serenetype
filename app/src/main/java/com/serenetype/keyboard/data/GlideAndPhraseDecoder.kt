@@ -1,4 +1,6 @@
 package com.serenetype.keyboard.data
+
+import java.util.Locale
 import com.serenetype.keyboard.nlp.*
 import com.serenetype.keyboard.gesture.*
 
@@ -28,8 +30,8 @@ internal fun DictionaryEngine.trySplitMissedSpace(
     val dict = getOrLoadBinaryDict(lang) ?: return null
     val userMap = userWordsByLang[lang]
     val singleSet = DictionaryTables.ONE_LETTER_WORDS[lang]
-    val p1 = prevWord1?.trim()?.lowercase()?.ifEmpty { null }
-    val p2 = prevWord2?.trim()?.lowercase()?.ifEmpty { null }
+    val p1 = prevWord1?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
+    val p2 = prevWord2?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
 
     fun partFreq(part: String): Int {
         if (part.length == 1) {
@@ -336,7 +338,7 @@ fun DictionaryEngine.decodeGlide(
     val primTopCost = rawCands.firstOrNull()?.spatialCost ?: Float.POSITIVE_INFINITY
     if (secondaryLanguages.isNotEmpty() && (rawCands.isEmpty() || primTopCost > 1.85f)) {
         for (secLang in secondaryLanguages) {
-            val sl = secLang.lowercase()
+            val sl = secLang.lowercase(Locale.ROOT)
             if (sl == lang || sl == "zh") continue
             val secCands = glideDecoder.decode(
                 rawPoints = rawPoints,
@@ -353,13 +355,13 @@ fun DictionaryEngine.decodeGlide(
         }
     }
     if (rawCands.isEmpty()) return emptyList()
-    val p1 = prevWord1?.trim()?.lowercase()?.ifEmpty { null }
-    val p2 = prevWord2?.trim()?.lowercase()?.ifEmpty { null }
+    val p1 = prevWord1?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
+    val p2 = prevWord2?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
     val mappedList = rawCands
         .map { cand ->
             val mappedWord = when (lang) {
-                "en" -> DictionaryTables.ENGLISH_CONTRACTIONS[cand.word.lowercase()] ?: cand.word
-                "ru" -> DictionaryTables.RUSSIAN_HYPHENATED[cand.word.lowercase()] ?: cand.word
+                "en" -> DictionaryTables.ENGLISH_CONTRACTIONS[cand.word.lowercase(Locale.ROOT)] ?: cand.word
+                "ru" -> DictionaryTables.RUSSIAN_HYPHENATED[cand.word.lowercase(Locale.ROOT)] ?: cand.word
                 else -> cand.word
             }
             cand to mappedWord
@@ -384,7 +386,7 @@ fun DictionaryEngine.decodeGlide(
         .toMutableList()
 
     if (lang == "en" && ranked.isNotEmpty()) {
-        val extra = DictionaryTables.ENGLISH_AMBIGUOUS_CONTRACTIONS[ranked.first().lowercase()]
+        val extra = DictionaryTables.ENGLISH_AMBIGUOUS_CONTRACTIONS[ranked.first().lowercase(Locale.ROOT)]
         if (extra != null && !isBlocked(extra) && extra !in ranked) {
             ranked.add(1.coerceAtMost(ranked.size), extra)
         }
@@ -417,7 +419,7 @@ fun DictionaryEngine.decodeGlideBeam(
         keyBiasY = keyBiasY,
     )
     val beam = ranked.mapIndexed { idx, w ->
-        val clean = w.lowercase()
+        val clean = w.lowercase(Locale.ROOT)
         val freq = getOrLoadBinaryDict(lang)?.getWordFrequency(clean) ?: 100
         val base = (ln((freq + 1).toDouble()) * 420.0).toInt() + clean.length * 900 - idx * 950
         clean to base

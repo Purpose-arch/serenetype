@@ -1,4 +1,6 @@
 package com.serenetype.keyboard.data
+
+import java.util.Locale
 import com.serenetype.keyboard.nlp.*
 import com.serenetype.keyboard.gesture.*
 
@@ -58,13 +60,13 @@ class DictionaryEngine private constructor(internal val context: Context) {
     internal val precalcTrigrams = ConcurrentHashMap<String, MutableMap<String, List<String>>>()
 
     internal val deContext = context.createDeviceProtectedStorageContext()
+    // User-learned dictionary data intentionally stays in CE storage, gated by isUserUnlocked().
     internal val userDictFile by lazy { File(context.filesDir, "user_dict.json") }
     internal val userBigramsFile by lazy { File(context.filesDir, "user_bigrams.json") }
     internal val userTrigramsFile by lazy { File(context.filesDir, "user_trigrams.json") }
     internal val downloadedDir = File(deContext.filesDir, "dicts").apply { mkdirs() }
 
-    internal fun isUserUnlocked(): Boolean =
-        context.getSystemService(UserManager::class.java)?.isUserUnlocked != false
+    internal fun isUserUnlocked(): Boolean = context.isUserStorageUnlocked()
 
     internal val loadMutex = Mutex()
     internal val glideDecoder = GlideDecoder()
@@ -136,14 +138,14 @@ class DictionaryEngine private constructor(internal val context: Context) {
 
     fun getWordFreq(word: String, lang: String): Int {
         if (!loaded || word.isBlank()) return 0
-        val lower = word.lowercase()
+        val lower = word.lowercase(Locale.ROOT)
         val userFreq = userWordsByLang[lang]?.get(lower) ?: 0
         val dictFreq = getOrLoadBinaryDict(lang)?.getWordFrequency(lower) ?: 0
         return maxOf(userFreq, dictFreq)
     }
 
     fun isKnown(word: String, lang: String): Boolean {
-        val lower = word.lowercase()
+        val lower = word.lowercase(Locale.ROOT)
         if (lower in blacklistedWords) return false
         if (lang == "en" && lower in DictionaryTables.ENGLISH_CONTRACTION_FORMS) return true
         if (userWordsByLang[lang]?.containsKey(lower) == true) return true
@@ -154,7 +156,7 @@ class DictionaryEngine private constructor(internal val context: Context) {
 
     fun getNextCharPriors(prefix: String, lang: String): Map<Char, Float> {
         if (!loaded || prefix.isEmpty()) return emptyMap()
-        val lower = prefix.lowercase()
+        val lower = prefix.lowercase(Locale.ROOT)
         val dictPriors = getOrLoadBinaryDict(lang)?.getNextCharPriors(lower)
         val bucket = userWordsByFirstChar[lang]?.get(lower[0])
         if (bucket == null || bucket.isEmpty()) {

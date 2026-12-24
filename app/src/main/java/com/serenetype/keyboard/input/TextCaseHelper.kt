@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.input
 
+import java.util.Locale
+
 /**
  * Cycles selected text through lowercase -> Title Case -> UPPERCASE
  * when the user taps Shift while text is highlighted.
@@ -16,8 +18,8 @@ object TextCaseHelper {
 
         return when {
             allLower -> toTitleCase(text)
-            allUpper -> text.lowercase()
-            else -> text.uppercase()
+            allUpper -> text.lowercase(Locale.ROOT)
+            else -> text.uppercase(Locale.ROOT)
         }
     }
 

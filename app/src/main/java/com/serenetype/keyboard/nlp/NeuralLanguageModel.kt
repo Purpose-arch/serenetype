@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.nlp
 
+import java.util.Locale
+
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
@@ -52,7 +54,7 @@ class NeuralLanguageModel private constructor(
 
     fun scoreBigram(prevWord: String, nextWord: String): Int {
         if (bigramKeys.isEmpty() || prevWord.isBlank() || nextWord.isBlank()) return 0
-        val key = fnv1a64("${prevWord.lowercase()}\t${nextWord.lowercase()}")
+        val key = fnv1a64("${prevWord.lowercase(Locale.ROOT)}\t${nextWord.lowercase(Locale.ROOT)}")
         val idx = unsignedBinarySearch(bigramKeys, key)
         if (idx < 0) return 0
         return (bigramScores[idx].toInt() and 0xFF) * 10
@@ -71,10 +73,10 @@ class NeuralLanguageModel private constructor(
         val x = sc.x
         x.fill(0f)
 
-        val p2Lower = prev2.lowercase()
-        val p1Lower = prev1.lowercase()
-        val candLower = candidate.lowercase()
-        val nxLower = nextWord.lowercase()
+        val p2Lower = prev2.lowercase(Locale.ROOT)
+        val p1Lower = prev1.lowercase(Locale.ROOT)
+        val candLower = candidate.lowercase(Locale.ROOT)
+        val nxLower = nextWord.lowercase(Locale.ROOT)
 
         if (p2Lower.isNotEmpty()) fillEmbedding(ctxEmb, ctxScale, p2Lower, x, 0)
         if (p1Lower.isNotEmpty()) fillEmbedding(ctxEmb, ctxScale, p1Lower, x, d)

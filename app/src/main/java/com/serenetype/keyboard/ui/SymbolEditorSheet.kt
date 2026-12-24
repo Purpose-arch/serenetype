@@ -1,4 +1,6 @@
 package com.serenetype.keyboard.ui
+
+import com.serenetype.keyboard.data.SHARED_WHITESPACE_REGEX
 import com.serenetype.keyboard.data.*
 
 import androidx.compose.animation.AnimatedContent
@@ -36,7 +38,6 @@ import com.serenetype.keyboard.ime.KeyboardIcons
 import com.serenetype.keyboard.theme.KeyboardPalette
 import kotlinx.coroutines.launch
 
-private val SYM_WHITESPACE_REGEX = Regex("\\s+")
 
 private val singleCharPresets = listOf(
     "1", "2", "3", "4", "5", "6", "7", "8", "9", "0",
@@ -64,7 +65,7 @@ fun InteractiveSymbolEditor(
     val str = LocalAppStrings.current
 
     fun parse(s: String): MutableList<String> =
-        s.trim().split(SYM_WHITESPACE_REGEX).filter { it.isNotEmpty() }.toMutableList()
+        s.trim().split(SHARED_WHITESPACE_REGEX).filter { it.isNotEmpty() }.toMutableList()
 
     var tab by remember { mutableStateOf(SymTab.PAGE_123) }
 

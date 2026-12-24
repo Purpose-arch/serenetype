@@ -272,7 +272,7 @@ internal fun VoiceSettingsSection(
                 },
                 onCopyDirectUrl = { url ->
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    cm?.setPrimaryClip(ClipData.newPlainText("whisper model url", url))
+                    cm?.setPrimaryClip(ClipData.newPlainText(s.voiceModelsTitle(), url))
                     Toast.makeText(context, s.voiceLinkCopied(), Toast.LENGTH_SHORT).show()
                 },
             )

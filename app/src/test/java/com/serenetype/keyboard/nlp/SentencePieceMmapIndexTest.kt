@@ -10,7 +10,7 @@ class SentencePieceMmapIndexTest {
 
     @Test
     fun `loadFromFile builds sidecar idx cache and reloads identical vocab`() {
-        val dir = createTempDir(prefix = "sp_idx_test")
+        val dir = kotlin.io.path.createTempDirectory(prefix = "sp_idx_test").toFile()
         try {
             val vocabFile = File(dir, "test_sp.vocab")
             val sb = StringBuilder()

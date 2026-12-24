@@ -32,6 +32,9 @@ data class BackupImportResult(
  */
 object SettingsBackupManager {
     private const val SCHEMA_VERSION = 2
+    private const val MAX_BACKUP_JSON_BYTES = 10 * 1024 * 1024
+    private const val MAX_PREF_KEYS = 500
+    private const val MAX_STRING_VALUE_LEN = 256 * 1024
     private val USER_DATA_FILES = listOf(
         "user_dict.json",
         "user_bigrams.json",
@@ -80,10 +83,13 @@ object SettingsBackupManager {
                 prefsJson.put(key.name, entry)
             }
 
+        val deCtx = appCtx.createDeviceProtectedStorageContext()
         val userDataJson = JSONObject()
         for (fileName in USER_DATA_FILES) {
-            val f = File(appCtx.filesDir, fileName)
-            if (f.exists() && f.length() > 0L) {
+            val primaryDir = if (fileName == "touch_bias.json") deCtx.filesDir else appCtx.filesDir
+            val f = File(primaryDir, fileName).takeIf { it.exists() && it.length() > 0L }
+                ?: if (fileName == "touch_bias.json") File(appCtx.filesDir, fileName) else null
+            if (f != null && f.exists() && f.length() > 0L) {
                 runCatching {
                     userDataJson.put(fileName, JSONObject(f.readText()))
                 }
@@ -108,6 +114,7 @@ object SettingsBackupManager {
 
     suspend fun importBackupJson(context: Context, rawJson: String): BackupImportResult = withContext(Dispatchers.IO) {
         val appCtx = context.applicationContext
+        require(rawJson.length <= MAX_BACKUP_JSON_BYTES) { "Backup JSON exceeds maximum allowed size" }
         val root = JSONObject(rawJson)
         val appTag = root.optString("app", "")
         require(appTag == "serenetype" || root.has("preferences")) { "Invalid SereneType backup file" }
@@ -118,7 +125,7 @@ object SettingsBackupManager {
 
         appCtx.keyboardDataStore.edit { mutablePrefs ->
             val keys = prefsJson.keys()
-            while (keys.hasNext()) {
+            while (keys.hasNext() && applied + skipped < MAX_PREF_KEYS) {
                 val keyName = keys.next()
                 val entry = prefsJson.optJSONObject(keyName)
                 if (entry == null) {
@@ -136,20 +143,20 @@ object SettingsBackupManager {
             }
         }
 
+        val deCtx = appCtx.createDeviceProtectedStorageContext()
         var restoredFiles = 0
         val userDataJson = root.optJSONObject("user_data")
         if (userDataJson != null) {
             for (fileName in USER_DATA_FILES) {
                 val obj = userDataJson.optJSONObject(fileName) ?: continue
                 runCatching {
-                    val target = File(appCtx.filesDir, fileName)
-                    val tmp = File(appCtx.filesDir, "$fileName.tmp")
+                    val targetDir = if (fileName == "touch_bias.json") deCtx.filesDir else appCtx.filesDir
+                    val target = File(targetDir, fileName)
+                    val tmp = File(targetDir, "$fileName.tmp")
                     tmp.writeText(obj.toString())
-                    if (!tmp.renameTo(target)) {
-                        target.writeText(obj.toString())
-                        tmp.delete()
+                    if (HttpDownloadClient.replaceAtomically(tmp, target)) {
+                        restoredFiles++
                     }
-                    restoredFiles++
                 }
             }
         }
@@ -188,7 +195,7 @@ object SettingsBackupManager {
             when (type) {
                 "string" -> {
                     val v = entry.getString("value")
-                    if (!validateKnownString(keyName, v)) return@runCatching false
+                    if (v.length > MAX_STRING_VALUE_LEN || !validateKnownString(keyName, v)) return@runCatching false
                     prefs[stringPreferencesKey(keyName)] = v
                     true
                 }

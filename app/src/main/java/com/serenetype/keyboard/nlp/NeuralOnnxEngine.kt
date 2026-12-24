@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.nlp
 
+import java.util.Locale
+
 import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
@@ -145,13 +147,13 @@ object NeuralOnnxEngine {
         val sb = StringBuilder(64)
         for (i in start until history.size) {
             if (i > start) sb.append('\t')
-            sb.append(history[i].trim().lowercase())
+            sb.append(history[i].trim().lowercase(Locale.ROOT))
         }
         return sb.toString()
     }
 
     private fun buildCandidateCacheKey(ctxKey: String, candidate: String, nextWord: String): String =
-        "$ctxKey|${candidate.lowercase()}|${nextWord.lowercase()}"
+        "$ctxKey|${candidate.lowercase(Locale.ROOT)}|${nextWord.lowercase(Locale.ROOT)}"
 
     private fun buildTokenKey(ctxTokens: IntArray): String {
         val maxKeep = LM_SEQ_LEN - 1
@@ -404,7 +406,7 @@ object NeuralOnnxEngine {
             for (b in 0 until n) {
                 System.arraycopy(singlePath, 0, pathBatch, b * GLIDE_PATH_STEPS * 6, GLIDE_PATH_STEPS * 6)
                 fillWordKeyFeatures(
-                    word = candidates[b].lowercase(),
+                    word = candidates[b].lowercase(Locale.ROOT),
                     keys = keys,
                     minX = minX,
                     minY = minY,

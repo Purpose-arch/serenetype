@@ -1,4 +1,6 @@
 package com.serenetype.keyboard.data
+
+import java.util.Locale
 import com.serenetype.keyboard.nlp.*
 import com.serenetype.keyboard.gesture.*
 
@@ -62,8 +64,8 @@ fun DictionaryEngine.suggestNextWords(
     maxResults: Int = 3
 ): List<String> {
     if (!loaded) return emptyList()
-    val p1 = prevWord1?.trim()?.lowercase()?.ifEmpty { null } ?: return emptyList()
-    val p2 = prevWord2?.trim()?.lowercase()?.ifEmpty { null }
+    val p1 = prevWord1?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null } ?: return emptyList()
+    val p2 = prevWord2?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
     val scored = LinkedHashMap<String, Int>(16)
 
     if (!p2.isNullOrEmpty()) {
@@ -143,9 +145,9 @@ fun DictionaryEngine.suggestCandidates(
 ): List<String> {
     if (!loaded || word.isEmpty() || word.length > 18) return emptyList()
     if (!DictionaryTables.isValidWordToken(word)) return emptyList()
-    val lower = word.lowercase()
-    val p1 = prevWord1?.trim()?.lowercase()?.ifEmpty { null }
-    val p2 = prevWord2?.trim()?.lowercase()?.ifEmpty { null }
+    val lower = word.lowercase(Locale.ROOT)
+    val p1 = prevWord1?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
+    val p2 = prevWord2?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
 
     if (lower.length == 1) {
         val scored1 = LinkedHashMap<String, Int>(12)
@@ -180,10 +182,10 @@ fun DictionaryEngine.suggestCandidates(
     if (lang == "en") {
         val directContraction = DictionaryTables.ENGLISH_CONTRACTIONS[lower]
         if (directContraction != null) {
-            scored[directContraction.lowercase()] = 26000
+            scored[directContraction.lowercase(Locale.ROOT)] = 26000
         } else {
             DictionaryTables.ENGLISH_AMBIGUOUS_CONTRACTIONS[lower]?.let { amb ->
-                scored[amb.lowercase()] = 18500
+                scored[amb.lowercase(Locale.ROOT)] = 18500
             }
         }
     }
@@ -319,7 +321,7 @@ fun DictionaryEngine.getScoredBeamCandidates(
     keyBiasY: ((Char) -> Float)? = null,
 ): List<Pair<String, Int>> {
     if (!loaded || word.length < 2 || word.length > 18) return emptyList()
-    val lower = word.lowercase()
+    val lower = word.lowercase(Locale.ROOT)
     val dict = getOrLoadBinaryDict(lang) ?: return emptyList()
     val raw = dict.findTopCandidates(
         lowerWord = lower,

@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.nlp
 
+import java.util.Locale
+
 import com.serenetype.keyboard.data.NeuralModelManager
 
 /**
@@ -46,9 +48,9 @@ object PhraseBeamDecoder {
         if (prevWordCommitted.isBlank() || currWordTyped.isBlank()) return null
         if (prevCandidates.isEmpty() || currCandidates.isEmpty()) return null
 
-        val prevLower = prevWordCommitted.lowercase()
-        val currLower = currWordTyped.lowercase()
-        val earlierLower = earlierWord?.trim()?.lowercase()?.ifEmpty { null }
+        val prevLower = prevWordCommitted.lowercase(Locale.ROOT)
+        val currLower = currWordTyped.lowercase(Locale.ROOT)
+        val earlierLower = earlierWord?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
 
         val prevPool = if (prevLower in PROTECTED_FUNCTION_WORDS) {
             listOf(prevLower to (prevCandidates.firstOrNull { it.first.equals(prevLower, ignoreCase = true) }?.second ?: 14000))
@@ -109,7 +111,7 @@ object PhraseBeamDecoder {
     ): List<Pair<String, Int>> {
         val out = LinkedHashMap<String, Int>(limit + 1)
         for ((w, sc) in candidates) {
-            val lw = w.lowercase()
+            val lw = w.lowercase(Locale.ROOT)
             val existing = out[lw]
             if (existing == null || sc > existing) {
                 out[lw] = sc
@@ -126,10 +128,10 @@ object PhraseBeamDecoder {
     private fun preserveCase(original: String, target: String): String {
         return when {
             original.length > 1 && original.all { !it.isLetter() || it.isUpperCase() } && original.any { it.isLetter() } ->
-                target.uppercase()
+                target.uppercase(Locale.ROOT)
             original.firstOrNull()?.isUpperCase() == true ->
-                target.lowercase().replaceFirstChar { it.uppercase() }
-            else -> target.lowercase()
+                target.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) }
+            else -> target.lowercase(Locale.ROOT)
         }
     }
 }

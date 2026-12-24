@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.ime
 
+import com.serenetype.keyboard.data.isUserStorageUnlocked
+
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
@@ -11,6 +13,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 internal class ClipboardHistoryManager(
@@ -19,10 +22,36 @@ internal class ClipboardHistoryManager(
 ) {
     private val clipboardManager: ClipboardManager =
         context.getSystemService(ClipboardManager::class.java)
-    private val clipPrefs by lazy {
-        context.createDeviceProtectedStorageContext()
-            .getSharedPreferences("serene_clip_state", Context.MODE_PRIVATE)
-    }
+    private val clipPrefs: android.content.SharedPreferences?
+        get() {
+            if (!context.isUserStorageUnlocked()) return null
+            return cachedCePrefs ?: synchronized(this) {
+                cachedCePrefs ?: run {
+                    val ce = context.getSharedPreferences("serene_clip_state", Context.MODE_PRIVATE)
+                    runCatching {
+                        val de = context.createDeviceProtectedStorageContext()
+                            .getSharedPreferences("serene_clip_state", Context.MODE_PRIVATE)
+                        if (de.contains("clip_history_json")) {
+                            if (!ce.contains("clip_history_json")) {
+                                ce.edit()
+                                    .putString("clip_history_json", de.getString("clip_history_json", null))
+                                    .putString("dismissed_text", de.getString("dismissed_text", null))
+                                    .putLong("dismissed_ts", de.getLong("dismissed_ts", -1L))
+                                    .putString("last_captured_text", de.getString("last_captured_text", null))
+                                    .putLong("last_captured_ts", de.getLong("last_captured_ts", -1L))
+                                    .putStringSet("dismissed_set", de.getStringSet("dismissed_set", null))
+                                    .apply()
+                            }
+                            de.edit().clear().apply()
+                        }
+                    }
+                    ce.also { cachedCePrefs = it }
+                }
+            }
+        }
+
+    @Volatile
+    private var cachedCePrefs: android.content.SharedPreferences? = null
 
     val history = mutableStateListOf<String>()
     var oneTimeSensitiveClip by mutableStateOf<String?>(null)
@@ -38,6 +67,7 @@ internal class ClipboardHistoryManager(
     fun dismissOneTimeSensitiveClip() {
         dismissedSensitiveText = oneTimeSensitiveClip
         dismissedSensitiveTs = lastSensitiveClipTs
+        lastSensitiveCapturedElapsedMs = -1L
         oneTimeSensitiveClip = null
     }
     private var lastSensitiveClipTs: Long = -1L
@@ -62,18 +92,18 @@ internal class ClipboardHistoryManager(
     }
 
     fun init() {
-        persistedDismissedText = clipPrefs.getString("dismissed_text", null)
-        persistedDismissedTs = clipPrefs.getLong("dismissed_ts", -1L)
-        lastCapturedClipText = clipPrefs.getString("last_captured_text", persistedDismissedText)
-        lastCapturedClipTimestamp = clipPrefs.getLong("last_captured_ts", persistedDismissedTs)
-        clipPrefs.getStringSet("dismissed_set", null)?.let { dismissedClipTexts.addAll(it) }
+        persistedDismissedText = clipPrefs?.getString("dismissed_text", null)
+        persistedDismissedTs = clipPrefs?.getLong("dismissed_ts", -1L) ?: -1L
+        lastCapturedClipText = clipPrefs?.getString("last_captured_text", persistedDismissedText)
+        lastCapturedClipTimestamp = clipPrefs?.getLong("last_captured_ts", persistedDismissedTs) ?: persistedDismissedTs
+        clipPrefs?.getStringSet("dismissed_set", null)?.let { dismissedClipTexts.addAll(it) }
         loadPersistedHistory()
         clipboardManager.addPrimaryClipChangedListener(clipListener)
         captureClipboard(fromListener = false)
     }
 
     private fun loadPersistedHistory() {
-        val raw = clipPrefs.getString("clip_history_json", null) ?: return
+        val raw = clipPrefs?.getString("clip_history_json", null) ?: return
         runCatching {
             val arr = org.json.JSONArray(raw)
             val loaded = LinkedHashSet<String>(arr.length())
@@ -87,13 +117,18 @@ internal class ClipboardHistoryManager(
     }
 
     private fun persistHistory() {
-        val arr = org.json.JSONArray()
-        history.forEach { arr.put(it) }
-        clipPrefs.edit()
-            .putString("clip_history_json", arr.toString())
-            .putString("last_captured_text", lastCapturedClipText)
-            .putLong("last_captured_ts", lastCapturedClipTimestamp)
-            .apply()
+        val snapshot = history.toList()
+        val lastText = lastCapturedClipText
+        val lastTs = lastCapturedClipTimestamp
+        scope.launch(Dispatchers.IO) {
+            val arr = org.json.JSONArray()
+            snapshot.forEach { arr.put(it) }
+            clipPrefs?.edit()
+                ?.putString("clip_history_json", arr.toString())
+                ?.putString("last_captured_text", lastText)
+                ?.putLong("last_captured_ts", lastTs)
+                ?.apply()
+        }
     }
 
     fun destroy() {
@@ -128,8 +163,7 @@ internal class ClipboardHistoryManager(
                     val elapsedFresh = sensitiveTs > 0L && sensitiveTs == lastSensitiveClipTs &&
                         lastSensitiveCapturedElapsedMs > 0L &&
                         (SystemClock.elapsedRealtime() - lastSensitiveCapturedElapsedMs) in 0L..90_000L
-                    val epochFresh = sensitiveTs > 0L && (System.currentTimeMillis() - sensitiveTs) in 0L..90_000L
-                    val isFresh = fromListener || elapsedFresh || (lastSensitiveCapturedElapsedMs <= 0L && epochFresh)
+                    val isFresh = fromListener || elapsedFresh
                     if (isFresh) {
                         val sensitiveText = runCatching {
                             val c = clipboardManager.primaryClip
@@ -179,13 +213,25 @@ internal class ClipboardHistoryManager(
             if (timestamp > 0L && timestamp == lastCapturedClipTimestamp && text == lastCapturedClipText) return
             if (timestamp <= 0L && text == lastCapturedClipText) return
             if (dismissedClipTexts.remove(text)) {
-                clipPrefs.edit().putStringSet("dismissed_set", HashSet(dismissedClipTexts)).apply()
+                val dismissedSnapshot = HashSet(dismissedClipTexts)
+                scope.launch(Dispatchers.IO) {
+                    clipPrefs?.edit()?.putStringSet("dismissed_set", dismissedSnapshot)?.apply()
+                }
             }
         }
 
         lastCapturedClipText = text
         if (timestamp > 0L) lastCapturedClipTimestamp = timestamp
 
+        if (sensitiveOneTimeEnabled && fromListener) {
+            val otp = extractOtpCode(text)
+            if (otp != null) {
+                lastSensitiveClipTs = timestamp
+                lastSensitiveCapturedElapsedMs = SystemClock.elapsedRealtime()
+                oneTimeSensitiveClip = otp
+                return
+            }
+        }
         if (text !in latestPinnedClips) {
             history.remove(text)
             history.add(0, text)
@@ -194,12 +240,6 @@ internal class ClipboardHistoryManager(
             }
         }
         persistHistory()
-        if (sensitiveOneTimeEnabled && fromListener) {
-            extractOtpCode(text)?.let { otp ->
-                lastSensitiveClipTs = timestamp
-                oneTimeSensitiveClip = otp
-            }
-        }
     }
 
     companion object {
@@ -224,22 +264,37 @@ internal class ClipboardHistoryManager(
             val first = dismissedClipTexts.firstOrNull()
             if (first != null) dismissedClipTexts.remove(first)
         }
-        val editor = clipPrefs.edit().putStringSet("dismissed_set", HashSet(dismissedClipTexts))
-        if (text == lastCapturedClipText) {
+        val dismissedSnapshot = HashSet(dismissedClipTexts)
+        val isLast = text == lastCapturedClipText
+        val lastTs = lastCapturedClipTimestamp
+        if (isLast) {
             persistedDismissedText = text
-            persistedDismissedTs = lastCapturedClipTimestamp
-            editor.putString("dismissed_text", text).putLong("dismissed_ts", lastCapturedClipTimestamp)
+            persistedDismissedTs = lastTs
         }
-        editor.apply()
+        scope.launch(Dispatchers.IO) {
+            val editor = clipPrefs?.edit()?.putStringSet("dismissed_set", dismissedSnapshot)
+            if (isLast) {
+                editor?.putString("dismissed_text", text)?.putLong("dismissed_ts", lastTs)
+            }
+            editor?.apply()
+        }
     }
 
-    fun removeClip(text: String) {
+    private inline fun runOnMain(crossinline block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            block()
+        } else {
+            scope.launch(Dispatchers.Main.immediate) { block() }
+        }
+    }
+
+    fun removeClip(text: String) = runOnMain {
         history.remove(text)
         recordDismissed(text)
         persistHistory()
     }
 
-    fun clearAll() {
+    fun clearAll() = runOnMain {
         history.forEach { if (it.length <= 2048) dismissedClipTexts.add(it) }
         lastCapturedClipText?.let { if (it.length <= 2048) dismissedClipTexts.add(it) }
         if (dismissedClipTexts.size > 40) {
@@ -247,21 +302,26 @@ internal class ClipboardHistoryManager(
             dismissedClipTexts.clear()
             dismissedClipTexts.addAll(keep)
         }
-        persistedDismissedText = lastCapturedClipText
-        persistedDismissedTs = lastCapturedClipTimestamp
-        clipPrefs.edit()
-            .putString("dismissed_text", lastCapturedClipText)
-            .putLong("dismissed_ts", lastCapturedClipTimestamp)
-            .putStringSet("dismissed_set", HashSet(dismissedClipTexts))
-            .remove("clip_history_json")
-            .apply()
+        val lastText = lastCapturedClipText
+        val lastTs = lastCapturedClipTimestamp
+        persistedDismissedText = lastText
+        persistedDismissedTs = lastTs
+        val dismissedSnapshot = HashSet(dismissedClipTexts)
+        scope.launch(Dispatchers.IO) {
+            clipPrefs?.edit()
+                ?.putString("dismissed_text", lastText)
+                ?.putLong("dismissed_ts", lastTs)
+                ?.putStringSet("dismissed_set", dismissedSnapshot)
+                ?.remove("clip_history_json")
+                ?.apply()
+        }
         history.clear()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             runCatching { clipboardManager.clearPrimaryClip() }
         }
     }
 
-    fun onTogglePin(text: String) {
+    fun onTogglePin(text: String) = runOnMain {
         val wasPinned = text in latestPinnedClips
         if (!wasPinned) {
             latestPinnedClips = latestPinnedClips + text
@@ -278,17 +338,19 @@ internal class ClipboardHistoryManager(
     }
 
     fun onRemovePinned(text: String): Boolean {
-        history.remove(text)
         val wasPinned = text in latestPinnedClips
-        if (wasPinned) {
-            latestPinnedClips = latestPinnedClips.filter { it != text }
-            recordDismissed(text)
+        runOnMain {
+            history.remove(text)
+            if (wasPinned) {
+                latestPinnedClips = latestPinnedClips.filter { it != text }
+                recordDismissed(text)
+            }
+            persistHistory()
         }
-        persistHistory()
         return wasPinned
     }
 
-    fun onClearPinned() {
+    fun onClearPinned() = runOnMain {
         val pinnedSnapshot = latestPinnedClips.toSet()
         latestPinnedClips = emptyList()
         history.removeAll { it in pinnedSnapshot }

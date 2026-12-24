@@ -189,7 +189,7 @@ internal fun AboutSettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("github", fontWeight = FontWeight.Medium)
+                        Text(s.openGithub, fontWeight = FontWeight.Medium)
                         Text(
                             text = repoUrl,
                             style = MaterialTheme.typography.bodySmall,

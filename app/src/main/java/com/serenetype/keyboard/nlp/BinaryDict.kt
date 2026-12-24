@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.nlp
 
+import java.util.Locale
+
 import java.io.BufferedOutputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -62,7 +64,7 @@ class BinaryDict private constructor(
                 val charBigrams = HashMap<Int, Long>()
 
                 words.forEach { (raw, freq) ->
-                    val w = raw.trim().lowercase()
+                    val w = raw.trim().lowercase(Locale.ROOT)
                     if (w.length < 2 || w.length > 28) return@forEach
                     val f = freq.coerceIn(1, 65000)
                     var cur = root

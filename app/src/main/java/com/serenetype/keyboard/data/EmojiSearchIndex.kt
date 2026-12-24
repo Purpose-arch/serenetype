@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.data
 
+import java.util.Locale
+
 import android.icu.lang.UCharacter
 
 /**
@@ -104,7 +106,7 @@ internal object EmojiSearchIndex {
     }
 
     fun matchExactKeyword(word: String): String? {
-        val norm = word.trim().lowercase()
+        val norm = word.trim().lowercase(Locale.ROOT)
         if (norm.length < 3) return null
         return EXACT_KEYWORD_EMOJI[norm]
     }
@@ -124,7 +126,7 @@ internal object EmojiSearchIndex {
                     val name = runCatching { UCharacter.getName(cp) }.getOrNull()
                     if (!name.isNullOrEmpty()) {
                         if (sb.isNotEmpty()) sb.append(' ')
-                        sb.append(name.lowercase())
+                        sb.append(name.lowercase(Locale.ROOT))
                     }
                 }
                 if (sb.isNotEmpty()) {
@@ -136,7 +138,7 @@ internal object EmojiSearchIndex {
     }
 
     fun search(query: String, recentFallback: List<String> = emptyList()): List<String> {
-        val raw = query.trim().lowercase()
+        val raw = query.trim().lowercase(Locale.ROOT)
         if (raw.isEmpty()) {
             return if (recentFallback.isNotEmpty()) recentFallback else {
                 KeyboardLayouts.emojiCategories.firstOrNull()?.emojis?.take(24).orEmpty()

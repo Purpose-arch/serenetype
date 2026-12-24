@@ -1,10 +1,13 @@
 package com.serenetype.keyboard.voice
 
+import com.serenetype.keyboard.data.SHARED_WHITESPACE_REGEX
+
 import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Looper
 import android.os.Process
 import com.serenetype.keyboard.data.KeyboardConfig
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +20,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sqrt
 
 class VoiceAudioRecorder(
@@ -46,23 +51,26 @@ class VoiceAudioRecorder(
         )
 
         private val INLINE_ARTIFACT_REGEX = Regex("\\[[^\\]]*\\]|\\([^)]*\\)")
-        private val WHITESPACE_REGEX = Regex("\\s+")
 
         internal fun sanitizeTranscript(raw: String): String {
             val cleaned = raw
                 .replace(INLINE_ARTIFACT_REGEX, " ")
                 .trim()
-                .replace(WHITESPACE_REGEX, " ")
+                .replace(SHARED_WHITESPACE_REGEX, " ")
             if (cleaned.isEmpty()) return ""
             if (HALLUCINATION_PATTERNS.any { it.matches(cleaned) }) return ""
             return cleaned
         }
 
-        internal fun computeRms(frame: FloatArray): Float {
-            if (frame.isEmpty()) return 0f
+        internal fun computeRms(frame: FloatArray, length: Int = frame.size): Float {
+            val count = length.coerceIn(0, frame.size)
+            if (count == 0) return 0f
             var sumSq = 0.0
-            for (s in frame) sumSq += s * s
-            val rms = sqrt(sumSq / frame.size).toFloat()
+            for (i in 0 until count) {
+                val s = frame[i]
+                sumSq += s * s
+            }
+            val rms = sqrt(sumSq / count).toFloat()
             return (rms / 0.16f).coerceIn(0f, 1f)
         }
     }
@@ -77,8 +85,10 @@ class VoiceAudioRecorder(
     @Volatile
     private var activeModelPath: String = ""
 
-    @Volatile
-    private var running: Boolean = false
+    private val runningFlag = AtomicBoolean(false)
+    private var running: Boolean
+        get() = runningFlag.get()
+        set(value) { runningFlag.set(value) }
 
     @Volatile
     private var isFinalizing: Boolean = false
@@ -86,15 +96,19 @@ class VoiceAudioRecorder(
     private val whisperMutex = Mutex()
     @Volatile
     private var recordThread: Thread? = null
+    @Volatile
     private var partialJob: Job? = null
+    @Volatile
     private var transcribeJob: Job? = null
 
     @SuppressLint("MissingPermission")
     override fun start(config: KeyboardConfig) {
-        if (running || recordThread != null) return
+        if (recordThread?.isAlive == true) return
+        if (!runningFlag.compareAndSet(false, true)) return
         val appCtx = context.applicationContext
         val modelFile = VoiceModelManager.resolveActiveModelFile(appCtx, config.activeVoiceModelId)
         if (modelFile == null) {
+            running = false
             _state.value = VoiceEngineState.Idle
             onNoModelFound()
             return
@@ -103,12 +117,12 @@ class VoiceAudioRecorder(
         val granted = appCtx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
         if (!granted) {
+            running = false
             _state.value = VoiceEngineState.Idle
             onPermissionRequired()
             return
         }
 
-        running = true
         _state.value = VoiceEngineState.LoadingModel
 
         scope.launch(Dispatchers.IO) {
@@ -173,7 +187,10 @@ class VoiceAudioRecorder(
             Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
             val shortBuf = ShortArray(FRAME_SAMPLES)
             val floatBuf = FloatArray(FRAME_SAMPLES)
-            val preBuffer = ArrayDeque<FloatArray>(PRE_BUFFER_FRAMES)
+            val preBuffer = Array(PRE_BUFFER_FRAMES) { FloatArray(FRAME_SAMPLES) }
+            val preBufferLengths = IntArray(PRE_BUFFER_FRAMES)
+            var preHead = 0
+            var preCount = 0
             val speechBuffer = VoicePcmBuffer(MAX_UTTERANCE_FRAMES * FRAME_SAMPLES)
             val partialPreviewSamples = PARTIAL_PREVIEW_WINDOW_FRAMES * FRAME_SAMPLES
             val maxUtteranceSamples = MAX_UTTERANCE_FRAMES * FRAME_SAMPLES
@@ -187,16 +204,15 @@ class VoiceAudioRecorder(
             var lastRmsEmitMs = 0L
             val noiseTracker = AdaptiveVadNoiseTracker()
             val vadSilenceThresholdMs = config.voiceVadSilenceMs.coerceIn(500, 1200).toLong()
-            val whisperLang = config.activeLanguage.lowercase().substringBefore('-').substringBefore('_').ifBlank { "auto" }
-
-            runCatching { recorder.startRecording() }.onFailure {
-                running = false
-                recorder.release()
-                _state.value = VoiceEngineState.Error("audio_start_failed")
-                return@Thread
-            }
+            val whisperLang = config.activeLanguage.lowercase(Locale.ROOT).substringBefore('-').substringBefore('_').ifBlank { "auto" }
 
             try {
+                runCatching { recorder.startRecording() }.onFailure {
+                    running = false
+                    _state.value = VoiceEngineState.Error("audio_start_failed")
+                    return@Thread
+                }
+
                 while (running) {
                     val read = recorder.read(shortBuf, 0, FRAME_SAMPLES)
                     if (read <= 0) continue
@@ -204,8 +220,7 @@ class VoiceAudioRecorder(
                     for (i in 0 until read) {
                         floatBuf[i] = shortBuf[i] / 32768.0f
                     }
-                    val frameCopy = floatBuf.copyOf(read)
-                    val rms = computeRms(frameCopy)
+                    val rms = computeRms(floatBuf, read)
                     val nowMs = android.os.SystemClock.uptimeMillis()
                     if (kotlin.math.abs(rms - lastEmittedRms) > 0.015f || (nowMs - lastRmsEmitMs) >= 60L) {
                         lastEmittedRms = rms
@@ -213,7 +228,8 @@ class VoiceAudioRecorder(
                         _state.value = VoiceEngineState.Listening(rms)
                     }
 
-                    val speechProb = WhisperNativeBridge.vadSpeechProbability(frameCopy)
+                    val vadFrame = if (read == floatBuf.size) floatBuf else floatBuf.copyOf(read)
+                    val speechProb = WhisperNativeBridge.vadSpeechProbability(vadFrame)
                     val isSpeechFrame = noiseTracker.evaluateAndTrack(speechProb, rms, inSpeech)
 
                     if (isSpeechFrame) {
@@ -221,11 +237,13 @@ class VoiceAudioRecorder(
                         silenceMs = 0L
                         if (!inSpeech) {
                             inSpeech = true
-                            while (preBuffer.isNotEmpty()) {
-                                val pre = preBuffer.removeFirst()
-                                speechBuffer.append(pre)
+                            val startIdx = (preHead - preCount + PRE_BUFFER_FRAMES) % PRE_BUFFER_FRAMES
+                            for (p in 0 until preCount) {
+                                val idx = (startIdx + p) % PRE_BUFFER_FRAMES
+                                speechBuffer.append(preBuffer[idx], preBufferLengths[idx])
                                 speechFrameCount++
                             }
+                            preCount = 0
                         }
                         speechBuffer.append(floatBuf, read)
                         speechFrameCount++
@@ -238,21 +256,23 @@ class VoiceAudioRecorder(
                         if (config.voiceStreamingPreview &&
                             !isFinalizing &&
                             partialJob?.isActive != true &&
-                            !whisperMutex.isLocked &&
                             speechFrameCount - lastPartialFrameCount >= partialIntervalFrames
                         ) {
                             lastPartialFrameCount = speechFrameCount
                             val snapshot = prepareAudioForWhisper(speechBuffer.copyTail(partialPreviewSamples))
                             val handle = activeHandle
                             partialJob = scope.launch(Dispatchers.IO) {
-                                val partial = whisperMutex.withLock {
+                                if (!whisperMutex.tryLock()) return@launch
+                                val partial = try {
                                     if (!running || isFinalizing || activeHandle != handle || handle == 0L) ""
                                     else sanitizeTranscript(
                                         WhisperNativeBridge.transcribePcm(handle, snapshot, config.voiceAutoPunctuation, whisperLang)
                                     )
+                                } finally {
+                                    whisperMutex.unlock()
                                 }
                                 if (running && !isFinalizing && partial.isNotEmpty()) {
-                                    onPartialText(partial)
+                                    scope.launch(Dispatchers.Main.immediate) { onPartialText(partial) }
                                 }
                             }
                         }
@@ -266,10 +286,11 @@ class VoiceAudioRecorder(
                             dispatchFinalSegment(segment, config.voiceAutoPunctuation, whisperLang)
                         }
                     } else {
+                        val frameDurationMs = ((read * 1000L) / SAMPLE_RATE_HZ).coerceAtLeast(1L)
                         if (inSpeech) {
                             speechBuffer.append(floatBuf, read)
                             speechFrameCount++
-                            silenceMs += 30L
+                            silenceMs += frameDurationMs
                             if (silenceMs >= vadSilenceThresholdMs) {
                                 val segment = speechBuffer.copyAll()
                                 speechBuffer.clear()
@@ -280,11 +301,11 @@ class VoiceAudioRecorder(
                                 dispatchFinalSegment(segment, config.voiceAutoPunctuation, whisperLang)
                             }
                         } else {
-                            if (preBuffer.size >= PRE_BUFFER_FRAMES) {
-                                preBuffer.removeFirst()
-                            }
-                            preBuffer.addLast(frameCopy)
-                            totalIdleSilenceMs += 30L
+                            System.arraycopy(floatBuf, 0, preBuffer[preHead], 0, read)
+                            preBufferLengths[preHead] = read
+                            preHead = (preHead + 1) % PRE_BUFFER_FRAMES
+                            if (preCount < PRE_BUFFER_FRAMES) preCount++
+                            totalIdleSilenceMs += frameDurationMs
                             if (config.voiceAutoStopOnSilence && totalIdleSilenceMs >= LONG_SILENCE_AUTO_STOP_MS) {
                                 running = false
                             }
@@ -298,7 +319,7 @@ class VoiceAudioRecorder(
                     dispatchedFinal = dispatchFinalSegment(segment, config.voiceAutoPunctuation, whisperLang, transitionIdleOnDone = true)
                 }
                 if (!dispatchedFinal) {
-                    onFinishComposing()
+                    scope.launch(Dispatchers.Main.immediate) { onFinishComposing() }
                     _state.value = VoiceEngineState.Idle
                 }
             } finally {
@@ -338,9 +359,9 @@ class VoiceAudioRecorder(
                     )
                 }
                 if (text.isNotEmpty()) {
-                    onFinalSegment(text)
+                    scope.launch(Dispatchers.Main.immediate) { onFinalSegment(text) }
                 } else {
-                    onFinishComposing()
+                    scope.launch(Dispatchers.Main.immediate) { onFinishComposing() }
                 }
             } finally {
                 isFinalizing = false
@@ -370,7 +391,7 @@ class VoiceAudioRecorder(
     override fun stop() {
         val wasRunning = running
         running = false
-        if (!wasRunning || recordThread == null) {
+        if (!wasRunning || recordThread?.isAlive != true) {
             recordThread = null
             _state.value = VoiceEngineState.Idle
         }
@@ -380,21 +401,35 @@ class VoiceAudioRecorder(
         running = false
         partialJob?.cancel()
         transcribeJob?.cancel()
-        recordThread = null
-        onFinishComposing()
+        recordThread?.takeIf { it.isAlive }?.interrupt()
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            onFinishComposing()
+        } else {
+            scope.launch(Dispatchers.Main.immediate) { onFinishComposing() }
+        }
         _state.value = VoiceEngineState.Idle
     }
 
     override fun release() {
+        val pendingPartial = partialJob
+        val pendingTranscribe = transcribeJob
+        val pendingThread = recordThread
         cancel()
-        val h = activeHandle
-        activeHandle = 0L
-        activeModelPath = ""
-        if (h != 0L) {
-            scope.launch(Dispatchers.IO) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                runCatching { pendingThread?.join(500L) }
+                pendingPartial?.join()
+                pendingTranscribe?.join()
                 whisperMutex.withLock {
-                    WhisperNativeBridge.release(h)
+                    val h = activeHandle
+                    activeHandle = 0L
+                    activeModelPath = ""
+                    if (h != 0L) {
+                        WhisperNativeBridge.release(h)
+                    }
                 }
+            } finally {
+                scope.coroutineContext[Job]?.cancel()
             }
         }
     }

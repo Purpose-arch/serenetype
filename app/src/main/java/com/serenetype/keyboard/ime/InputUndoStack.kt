@@ -40,7 +40,7 @@ internal fun TextInputProcessor.handleBackspace() {
     if (glideFull != null) {
         lastGlideWord = null
         lastGlideFullCommitted = null
-        val beforeGlide = runCatching { ic.getTextBeforeCursor(glideFull.length, 0)?.toString() }.getOrNull()
+        val beforeGlide = if (editorCache.isValid) editorCache.getBefore(glideFull.length, ic) else runCatching { ic.getTextBeforeCursor(glideFull.length, 0)?.toString() }.getOrNull()
         if (beforeGlide == glideFull) {
             markSelfEdit()
             ic.deleteSurroundingText(glideFull.length, 0)
@@ -60,7 +60,7 @@ internal fun TextInputProcessor.handleBackspace() {
     val lc = session.lastCorrection
     if (lc != null) {
         val expectedSuffix = lc.correctedWord + lc.separator
-        val before = runCatching { ic.getTextBeforeCursor(expectedSuffix.length, 0)?.toString() }.getOrNull()
+        val before = if (editorCache.isValid) editorCache.getBefore(expectedSuffix.length, ic) else runCatching { ic.getTextBeforeCursor(expectedSuffix.length, 0)?.toString() }.getOrNull()
         if (before == expectedSuffix) {
             markSelfEdit()
             ic.withBatchEdit {
@@ -89,7 +89,7 @@ internal fun TextInputProcessor.handleBackspace() {
     pendingSmartSpace = false
     if (autoInsertedSpaceAfterPunct) {
         autoInsertedSpaceAfterPunct = false
-        val prev = runCatching { ic.getTextBeforeCursor(2, 0)?.toString() }.getOrNull()
+        val prev = if (editorCache.isValid) editorCache.getBefore(2, ic) else runCatching { ic.getTextBeforeCursor(2, 0)?.toString() }.getOrNull()
         if (prev != null && prev.length == 2 && prev[0] == ' ') {
             markSelfEdit()
             ic.withBatchEdit {
@@ -159,7 +159,7 @@ internal fun TextInputProcessor.handleDeleteWord() {
     session.resetAll()
     clearCandidates()
     val ic = icProvider() ?: return
-    val before = runCatching { ic.getTextBeforeCursor(64, 0)?.toString() }.getOrNull()
+    val before = if (editorCache.isValid) editorCache.getBefore(64, ic) else runCatching { ic.getTextBeforeCursor(64, 0)?.toString() }.getOrNull()
     if (before.isNullOrEmpty()) return
     var idx = before.length
     while (idx > 0 && before[idx - 1].isWhitespace()) idx--
@@ -272,11 +272,12 @@ internal fun TextInputProcessor.lastGraphemeLength(text: String): Int {
     if (text.length <= 1) return 1
     return synchronized(graphemeIteratorLock) {
         val currentLocale = java.util.Locale.getDefault()
-        val iter = if (graphemeIterator == null || graphemeIteratorLocale != currentLocale) {
+        val existing = graphemeIterator
+        val iter = if (existing == null || graphemeIteratorLocale != currentLocale) {
             graphemeIteratorLocale = currentLocale
             BreakIterator.getCharacterInstance(currentLocale).also { graphemeIterator = it }
         } else {
-            graphemeIterator!!
+            existing
         }
         iter.setText(text)
         val end = iter.last()

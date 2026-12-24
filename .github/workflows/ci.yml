@@ -8,11 +8,13 @@ on:
     branches: [ main ]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - uses: actions/checkout@v4
@@ -63,7 +65,7 @@ jobs:
             fi
             [ "$COUNT" -lt 1 ] && COUNT=1
             VER="${MAJOR}.${NEXT_MINOR}-beta-${COUNT}"
-            CODE="$((100 + GITHUB_RUN_NUMBER))"
+            CODE="$((10#${MAJOR} * 10000 + 10#${MINOR} * 100 + COUNT))"
             IS_RELEASE="false"
             IS_PRERELEASE="true"
           fi
@@ -108,7 +110,7 @@ jobs:
             "https://github.com/samuelngs/apple-emoji-ttf/releases/latest/download/AppleColorEmoji-Linux.ttf"
 
       - name: Run unit tests & lint
-        run: ./gradlew testOnlineDebugUnitTest testFossDebugUnitTest testOfflineLiteDebugUnitTest testOfflineFullDebugUnitTest lintOnlineDebug --no-daemon
+        run: ./gradlew testOnlineDebugUnitTest testFossDebugUnitTest testOfflineLiteDebugUnitTest testOfflineFullDebugUnitTest lintOnlineDebug lintFossDebug lintOfflineLiteDebug lintOfflineFullDebug --no-daemon
 
       - name: Decode release keystore (if configured)
         env:
@@ -132,7 +134,7 @@ jobs:
         run: |
           VER="${{ steps.version.outputs.name }}"
           CODE="${{ steps.version.outputs.code }}"
-          ./gradlew assembleOnlineRelease assembleFossRelease assembleOfflineLiteRelease assembleOfflineFullRelease \
+          ./gradlew assembleOnlineRelease verifyOnlineApkSize assembleFossRelease assembleOfflineLiteRelease assembleOfflineFullRelease \
             -PversionNameOverride="$VER" \
             -PversionCodeOverride="$CODE" \
             --no-daemon
@@ -166,7 +168,9 @@ jobs:
           gh release list --exclude-drafts --limit 100 --json tagName,isPrerelease -q '.[] | select(.isPrerelease == true) | .tagName' | while IFS= read -r old_tag; do
             if [ -n "$old_tag" ]; then
               echo "Deleting old beta release and tag: $old_tag"
-              gh release delete "$old_tag" --yes --cleanup-tag || true
+              if ! gh release delete "$old_tag" --yes --cleanup-tag; then
+                echo "::warning::Failed to delete old beta release: $old_tag"
+              fi
             fi
           done
 

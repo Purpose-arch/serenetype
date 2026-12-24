@@ -1,4 +1,6 @@
 package com.serenetype.keyboard.ime
+
+import java.util.Locale
 import com.serenetype.keyboard.data.*
 
 import android.icu.text.BreakIterator
@@ -136,7 +138,7 @@ internal fun TextInputProcessor.checkInstantTextExpansion(config: KeyboardConfig
     for (snippet in config.textSnippets) {
         val trig = snippet.trigger
         val matches = !snippet.requireSpace && trig.isNotEmpty() &&
-            (before.endsWith(trig) || (trig == trig.lowercase() && before.endsWith(trig, ignoreCase = true)))
+            (before.endsWith(trig) || (trig == trig.lowercase(Locale.ROOT) && before.endsWith(trig, ignoreCase = true)))
         if (matches) {
             val boundaryOk = before.length == trig.length || !before[before.length - trig.length - 1].isLetterOrDigit()
             if (boundaryOk) {
@@ -183,7 +185,7 @@ internal fun TextInputProcessor.commitWithAutocorrect(
         for (snippet in config.textSnippets) {
             val trig = snippet.trigger
             if (snippet.requireSpace && trig.isNotEmpty() &&
-                (before.endsWith(trig) || (trig == trig.lowercase() && before.endsWith(trig, ignoreCase = true)))
+                (before.endsWith(trig) || (trig == trig.lowercase(Locale.ROOT) && before.endsWith(trig, ignoreCase = true)))
             ) {
                 val boundaryOk = before.length == trig.length || !before[before.length - trig.length - 1].isLetterOrDigit()
                 if (boundaryOk) {

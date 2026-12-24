@@ -1,4 +1,6 @@
 package com.serenetype.keyboard.ui
+
+import java.util.Locale
 import com.serenetype.keyboard.data.*
 
 import androidx.compose.animation.animateContentSize
@@ -225,9 +227,9 @@ internal fun ThemesSettingsScreen(
                                             ),
                                     )
                                     Column {
-                                        Text(custom.name.lowercase(), fontWeight = FontWeight.Medium)
+                                        Text(custom.name.lowercase(Locale.ROOT), fontWeight = FontWeight.Medium)
                                         Text(
-                                            text = custom.trayColorHex.lowercase(),
+                                            text = custom.trayColorHex.lowercase(Locale.ROOT),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )

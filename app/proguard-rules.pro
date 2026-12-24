@@ -21,16 +21,13 @@
     public static void checkReturnedValueIsNotNull(...);
 }
 
-# Vosk & JNA offline speech engine
--keep class com.sun.jna.** { *; }
--keep class * implements com.sun.jna.** { *; }
--keep class org.vosk.** { *; }
--dontwarn com.sun.jna.**
--dontwarn java.awt.**
--dontwarn javax.swing.**
-
 -assumenosideeffects class kotlinx.coroutines.internal.DebugProbesKt { *; }
 
-# ONNX Runtime Mobile
--keep class ai.onnxruntime.** { *; }
+# ONNX Runtime Mobile (keep JNI-facing classes used by OrtEnvironment/OrtSession)
+-keep class ai.onnxruntime.OrtEnvironment { *; }
+-keep class ai.onnxruntime.OrtSession { *; }
+-keep class ai.onnxruntime.OrtSession$* { *; }
+-keep class ai.onnxruntime.OnnxTensor { *; }
+-keep class ai.onnxruntime.OnnxValue { *; }
+-keep class ai.onnxruntime.OrtException { *; }
 -dontwarn ai.onnxruntime.**

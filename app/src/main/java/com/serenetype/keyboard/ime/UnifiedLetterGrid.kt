@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.ime
 
+import java.util.Locale
+
 import com.serenetype.keyboard.data.cdShift
 import com.serenetype.keyboard.data.LocalAppStrings
 import androidx.compose.foundation.layout.Arrangement
@@ -210,7 +212,7 @@ internal fun KeyRowsGrid(
                             softWrap = false
                         )
                         val hintRes = if (config.showKeyHints && meta.alts.isNotEmpty()) {
-                            val hText = if (isUpperCase) meta.alts.first().uppercase() else meta.alts.first()
+                            val hText = if (isUpperCase) meta.alts.first().uppercase(Locale.ROOT) else meta.alts.first()
                             textMeasurer.measure(text = hText, style = hintStyle, maxLines = 1, softWrap = false)
                         } else null
                         put(raw, mainRes to hintRes)

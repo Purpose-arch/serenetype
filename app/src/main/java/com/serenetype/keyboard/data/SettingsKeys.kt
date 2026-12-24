@@ -25,7 +25,7 @@ private object DirectBootDataStoreHolder {
         val deDir = File(deCtx.filesDir, "datastore").apply { mkdirs() }
         val deFile = File(deDir, "serenetype_settings.preferences_pb")
         val um = appCtx.getSystemService(UserManager::class.java)
-        if (!deFile.exists() && (um?.isUserUnlocked != false)) {
+        if (!deFile.exists() && appCtx.isUserStorageUnlocked()) {
             runCatching {
                 val ceFile = File(appCtx.filesDir, "datastore/serenetype_settings.preferences_pb")
                 if (ceFile.exists() && ceFile.length() > 0L) {

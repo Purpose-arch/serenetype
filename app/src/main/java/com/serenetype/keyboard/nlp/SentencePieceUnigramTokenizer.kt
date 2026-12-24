@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.nlp
 
+import java.util.Locale
+
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStream
@@ -51,7 +53,7 @@ class SentencePieceUnigramTokenizer private constructor(
      * into SentencePiece token IDs using Viterbi DP.
      */
     fun encode(text: String): IntArray {
-        val trimmed = text.trim().lowercase()
+        val trimmed = text.trim().lowercase(Locale.ROOT)
         if (trimmed.isEmpty()) return IntArray(0)
 
         val norm = buildString(trimmed.length + 4) {

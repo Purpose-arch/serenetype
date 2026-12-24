@@ -1,4 +1,8 @@
 package com.serenetype.keyboard.ui
+
+import com.serenetype.keyboard.data.SHARED_WHITESPACE_REGEX
+
+import java.util.Locale
 import com.serenetype.keyboard.data.*
 
 import androidx.compose.material.icons.Icons
@@ -154,24 +158,23 @@ internal fun buildSettingsSearchIndex(
     SettingsSearchItem("github", s.openGithub, SettingsRoute.ABOUT, Icons.Rounded.Info, "github source code license version исходный код версия гитхаб"),
 )
 
-private val SEARCH_WHITESPACE_REGEX = Regex("\\s+")
 
 internal fun searchSettings(
     query: String,
     items: List<SettingsSearchItem>,
     routeTitles: Map<SettingsRoute, String>,
 ): List<SettingsSearchMatch> {
-    val norm = query.trim().lowercase()
+    val norm = query.trim().lowercase(Locale.ROOT)
     if (norm.isEmpty()) return emptyList()
-    val tokens = norm.split(SEARCH_WHITESPACE_REGEX).filter { it.isNotEmpty() }
+    val tokens = norm.split(SHARED_WHITESPACE_REGEX).filter { it.isNotEmpty() }
     if (tokens.isEmpty()) return emptyList()
 
     val results = ArrayList<SettingsSearchMatch>()
     for (item in items) {
-        val titleLower = item.title.lowercase()
+        val titleLower = item.title.lowercase(Locale.ROOT)
         val routeTitle = routeTitles[item.route].orEmpty()
-        val routeLower = routeTitle.lowercase()
-        val kwLower = item.keywords.lowercase()
+        val routeLower = routeTitle.lowercase(Locale.ROOT)
+        val kwLower = item.keywords.lowercase(Locale.ROOT)
         val combined = "$titleLower $routeLower $kwLower"
 
         if (!tokens.all { it in combined }) continue
@@ -199,9 +202,9 @@ internal fun highlightQueryMatch(
     query: String,
     highlightColor: Color,
 ): AnnotatedString {
-    val tokens = query.trim().lowercase().split(SEARCH_WHITESPACE_REGEX).filter { it.isNotEmpty() }
+    val tokens = query.trim().lowercase(Locale.ROOT).split(SHARED_WHITESPACE_REGEX).filter { it.isNotEmpty() }
     if (tokens.isEmpty()) return AnnotatedString(text)
-    val lower = text.lowercase()
+    val lower = text.lowercase(Locale.ROOT)
     return buildAnnotatedString {
         append(text)
         for (t in tokens) {

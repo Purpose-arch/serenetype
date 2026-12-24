@@ -1,4 +1,6 @@
 package com.serenetype.keyboard.ui
+
+import java.util.Locale
 import com.serenetype.keyboard.data.*
 
 import androidx.compose.foundation.layout.Arrangement
@@ -41,7 +43,7 @@ internal fun PluginsSettingsScreen(
 ) {
     val statesMap by pluginManager.states.collectAsState()
     val s = LocalAppStrings.current
-    val lang = config.appLanguage.lowercase()
+    val lang = config.appLanguage.lowercase(Locale.ROOT)
 
     val corePlugins = statesMap.values.filter {
         it.descriptor.type == PluginType.GLIDE_ENGINE
@@ -177,13 +179,13 @@ private fun PluginItemCard(
                     }
                     PluginStatus.INSTALLED -> {
                         OutlinedButton(onClick = onUninstall) {
-                            Text("remove")
+                            Text(LocalAppStrings.current.actionRemove)
                         }
                     }
                     PluginStatus.NOT_INSTALLED, PluginStatus.ERROR -> {
                         if (!BuildConfig.IS_OFFLINE_BUILD) {
                             Button(onClick = onInstall) {
-                                Text("install")
+                                Text(LocalAppStrings.current.actionAdd)
                             }
                         } else {
                             Text(

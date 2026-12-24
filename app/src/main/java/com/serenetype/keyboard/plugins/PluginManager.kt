@@ -116,7 +116,7 @@ class PluginManager private constructor(context: Context) {
                                 true
                             } catch (ce: CancellationException) {
                                 throw ce
-                            } catch (_: Throwable) {
+                            } catch (_: Exception) {
                                 false
                             }
                             if (ok && destExt.exists() && destExt.length() > 100L) {
@@ -165,13 +165,13 @@ class PluginManager private constructor(context: Context) {
             } catch (ce: CancellationException) {
                 targetDir.deleteRecursively()
                 throw ce
-            } catch (t: Throwable) {
+            } catch (e: Exception) {
                 targetDir.deleteRecursively()
                 updateState(pluginId) {
                     it.copy(
                         status = PluginStatus.ERROR,
                         progress = 0f,
-                        errorMessage = t.message ?: "Install failed"
+                        errorMessage = e.message ?: "Install failed"
                     )
                 }
             } finally {

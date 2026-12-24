@@ -24,11 +24,12 @@ class HttpDownloadClientTest {
     }
 
     @Test
-    fun verifySha256_blankExpectedPasses() {
+    fun verifySha256_blankExpectedFailsClosed() {
         val tmp = File.createTempFile("serene_sha_blank", ".bin")
         try {
             tmp.writeText("payload")
-            assertTrue(HttpDownloadClient.verifySha256(tmp, ""))
+            assertFalse(HttpDownloadClient.verifySha256(tmp, ""))
+            assertFalse(HttpDownloadClient.verifySha256(tmp, "   "))
         } finally {
             tmp.delete()
         }
@@ -43,6 +44,21 @@ class HttpDownloadClientTest {
             assertTrue(HttpDownloadClient.replaceAtomically(tmp, target))
             assertFalse(tmp.exists())
             assertEquals("new-content", target.readText())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test(expected = SecurityException::class)
+    fun downloadToFile_requireSha256RejectsBlankDigest() {
+        val dir = java.nio.file.Files.createTempDirectory("serene_req_sha_").toFile()
+        try {
+            HttpDownloadClient.downloadToFile(
+                url = "https://example.invalid/model.bin",
+                target = File(dir, "model.bin"),
+                expectedSha256 = "",
+                requireSha256 = true,
+            )
         } finally {
             dir.deleteRecursively()
         }

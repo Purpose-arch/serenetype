@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.data
 
+import java.util.Locale
+
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -122,7 +124,7 @@ internal class SettingsSerializers {
             val arr = JSONArray(raw)
             buildSet(arr.length()) {
                 for (i in 0 until arr.length()) {
-                    val w = arr.optString(i, "").trim().lowercase()
+                    val w = arr.optString(i, "").trim().lowercase(Locale.ROOT)
                     if (w.isNotEmpty()) add(w)
                 }
             }

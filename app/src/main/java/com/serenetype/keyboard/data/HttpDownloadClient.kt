@@ -1,6 +1,8 @@
 package com.serenetype.keyboard.data
 
 import com.serenetype.keyboard.BuildConfig
+import com.serenetype.keyboard.plugins.PluginVerifier
+import kotlinx.coroutines.CancellationException
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
@@ -8,6 +10,7 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.util.Locale
 
 /**
  * Shared HTTP download client with strict HTTPS-only redirect handling,
@@ -48,6 +51,7 @@ object HttpDownloadClient {
                 conn.responseCode
             } catch (t: Throwable) {
                 conn.disconnect()
+                if (t is Error) throw t
                 throw t
             }
             if (code in 300..399) {
@@ -62,32 +66,45 @@ object HttpDownloadClient {
         throw IllegalStateException("Too many redirects")
     }
 
-    fun computeSha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buf = ByteArray(64 * 1024)
-            while (true) {
-                val read = input.read(buf)
-                if (read <= 0) break
-                digest.update(buf, 0, read)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
+    fun computeSha256(file: File): String = PluginVerifier.computeSha256(file)
 
     fun verifySha256(file: File, expectedSha256: String): Boolean {
-        if (expectedSha256.isBlank()) return true
-        return computeSha256(file).equals(expectedSha256.trim(), ignoreCase = true)
+        val expected = expectedSha256.trim().lowercase(Locale.ROOT)
+        if (expected.isEmpty()) return false
+        val actual = computeSha256(file)
+        return MessageDigest.isEqual(
+            actual.toByteArray(Charsets.US_ASCII),
+            expected.toByteArray(Charsets.US_ASCII),
+        )
     }
 
     fun replaceAtomically(tmpFile: File, targetFile: File): Boolean {
-        if (targetFile.exists()) targetFile.delete()
+        if (!tmpFile.exists()) return false
+        targetFile.parentFile?.mkdirs()
         if (tmpFile.renameTo(targetFile)) return true
+        val backup = File(targetFile.parentFile, "${targetFile.name}.bak")
+        val hadTarget = targetFile.exists()
+        val movedBackup = if (hadTarget) {
+            if (backup.exists() && !backup.delete()) {
+                return false
+            }
+            targetFile.renameTo(backup)
+        } else {
+            false
+        }
+        if (hadTarget && !movedBackup) {
+            return false
+        }
         return runCatching {
             tmpFile.copyTo(targetFile, overwrite = true)
             tmpFile.delete()
+            if (movedBackup) backup.delete()
             true
         }.getOrElse {
+            if (movedBackup) {
+                targetFile.delete()
+                backup.renameTo(targetFile)
+            }
             tmpFile.delete()
             false
         }
@@ -96,6 +113,7 @@ object HttpDownloadClient {
     /**
      * Streams [url] into a `.tmp` sibling and atomically moves it to [target]
      * after verifying [minBytes] and optional [expectedSha256].
+     * When [requireSha256] is true, an empty [expectedSha256] fails closed.
      */
     private const val DEFAULT_MAX_BYTES = 512L * 1024L * 1024L
 
@@ -104,6 +122,7 @@ object HttpDownloadClient {
         target: File,
         minBytes: Long = 1L,
         expectedSha256: String = "",
+        requireSha256: Boolean = false,
         connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS,
         readTimeoutMs: Int = DEFAULT_READ_TIMEOUT_MS,
         bufferSize: Int = 32 * 1024,
@@ -112,6 +131,9 @@ object HttpDownloadClient {
         isCancelled: () -> Boolean = { false },
         onProgress: (Float?) -> Unit = {},
     ): Boolean {
+        if (requireSha256 && expectedSha256.isBlank()) {
+            throw SecurityException("Missing required SHA-256 digest for ${target.name}")
+        }
         target.parentFile?.mkdirs()
         val tmp = File(target.parentFile, "${target.name}.tmp")
         val conn = openWithRedirects(
@@ -165,7 +187,9 @@ object HttpDownloadClient {
             }
             replaceAtomically(tmp, target)
         } catch (t: Throwable) {
+            if (t is Error) throw t
             tmp.delete()
+            if (t is CancellationException) throw t
             throw t
         } finally {
             conn.disconnect()

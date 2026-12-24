@@ -1,4 +1,8 @@
 package com.serenetype.keyboard.ime
+
+import com.serenetype.keyboard.data.isUserStorageUnlocked
+
+import java.util.Locale
 import com.serenetype.keyboard.data.*
 import android.content.res.Configuration
 
@@ -71,7 +75,7 @@ internal object ImeServiceHelpers {
                     val enablePostProcess = (cfg.neuralT9Enabled || cfg.autocorrectEnabled) && !isNoSuggestionsProvider()
                     val processed = withContext(Dispatchers.Default) {
                         val priorWords = VoiceTranscriptPostProcessor.extractPriorWords(beforeText)
-                        val lang = cfg.activeLanguage.lowercase().substringBefore('-').substringBefore('_')
+                        val lang = cfg.activeLanguage.lowercase(Locale.ROOT).substringBefore('-').substringBefore('_')
                         VoiceTranscriptPostProcessor.process(
                             rawText = finalText,
                             priorWords = priorWords,
@@ -191,7 +195,7 @@ internal object ImeServiceHelpers {
         if (!isIncognitoActive) {
             clipboardHistoryManager.captureClipboard(fromListener = false)
         }
-        if (context.getSystemService(UserManager::class.java)?.isUserUnlocked != false) {
+        if (context.isUserStorageUnlocked()) {
             if (dictionary.getUserWordCount() == 0) {
                 serviceScope.launch { dictionary.reloadUserData() }
             }

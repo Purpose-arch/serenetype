@@ -8,6 +8,7 @@ import com.serenetype.keyboard.BuildConfig
 import com.serenetype.keyboard.data.HttpDownloadClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -154,21 +155,38 @@ object VoiceModelManager {
                 .replace(UNSAFE_FILENAME_REGEX, "_")
                 .let { if (it.endsWith(".bin", ignoreCase = true)) it else "$it.bin" }
 
-            resolver.openInputStream(uri)?.use { headerCheck ->
-                require(validateGgmlStream(headerCheck, totalBytes)) { "Invalid GGML Whisper model file" }
-            } ?: error("Unable to open selected file")
-
+            val ctx = kotlinx.coroutines.currentCoroutineContext()
+            val maxImportBytes = 2L * 1024L * 1024L * 1024L
             val dest = File(modelsDir(appCtx), safeName)
             val tmp = File(modelsDir(appCtx), "$safeName.tmp")
             var copied = 0L
             resolver.openInputStream(uri)?.use { input ->
+                val header = ByteArray(4)
+                var headerRead = 0
+                while (headerRead < 4) {
+                    val n = input.read(header, headerRead, 4 - headerRead)
+                    if (n <= 0) break
+                    headerRead += n
+                }
+                require(
+                    headerRead == 4 &&
+                        validateGgmlMagic(header) &&
+                        (totalBytes < 0 || totalBytes >= MIN_MODEL_BYTES)
+                ) { "Invalid GGML Whisper model file" }
                 FileOutputStream(tmp).use { output ->
+                    output.write(header, 0, headerRead)
+                    copied = headerRead.toLong()
                     val buf = ByteArray(64 * 1024)
                     while (true) {
+                        ctx.ensureActive()
                         val n = input.read(buf)
                         if (n <= 0) break
-                        output.write(buf, 0, n)
                         copied += n
+                        if (copied > maxImportBytes) {
+                            tmp.delete()
+                            error("Model file exceeds maximum allowed size")
+                        }
+                        output.write(buf, 0, n)
                         if (totalBytes > 0) {
                             onProgress((copied.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f))
                         }
@@ -181,11 +199,7 @@ object VoiceModelManager {
                 tmp.delete()
                 error("File is too small to be a Whisper GGML model")
             }
-            if (dest.exists()) dest.delete()
-            if (!tmp.renameTo(dest)) {
-                tmp.copyTo(dest, overwrite = true)
-                tmp.delete()
-            }
+            check(HttpDownloadClient.replaceAtomically(tmp, dest)) { "Failed to finalize model file" }
             onProgress(1f)
             InstalledVoiceModel(
                 id = dest.name,
@@ -194,6 +208,8 @@ object VoiceModelManager {
                 file = dest,
                 sizeBytes = dest.length()
             )
+        }.onFailure { t ->
+            if (t is CancellationException) throw t
         }
     }
 

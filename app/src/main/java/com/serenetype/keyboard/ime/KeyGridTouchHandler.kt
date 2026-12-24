@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.ime
 
+import java.util.Locale
+
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -92,7 +94,7 @@ internal fun Modifier.unifiedGridPointerInput(
                     ) ?: continue
 
                     val (bestKey, rect) = best
-                    val label = if (latestShiftStateProvider() > 0) bestKey.uppercase() else bestKey
+                    val label = if (latestShiftStateProvider() > 0) bestKey.uppercase(Locale.ROOT) else bestKey
                     typingRecorder.onKeyInput(nowMs)
                     latestOnTapEffect(rootPos.x, rootPos.y)
 
@@ -104,7 +106,7 @@ internal fun Modifier.unifiedGridPointerInput(
                         topY = rect.top
                     )
 
-                    val alts = KeyboardLayouts.altChars[bestKey.lowercase()].orEmpty()
+                    val alts = KeyboardLayouts.altChars[bestKey.lowercase(Locale.ROOT)].orEmpty()
                     val glideActive = latestGlideActiveProvider()
                     val instant = latestInstantCommitProvider() && alts.isEmpty() && !glideActive
                     val ptr = ActivePointer(
@@ -171,7 +173,7 @@ internal fun Modifier.unifiedGridPointerInput(
                     val rootPos = state.gridRootOrigin + change.position
                     if (ptr.altsTriggered) {
                         state.gridAltsTouchRootX = rootPos.x
-                        val alts = KeyboardLayouts.altChars[ptr.keyId.lowercase()].orEmpty()
+                        val alts = KeyboardLayouts.altChars[ptr.keyId.lowercase(Locale.ROOT)].orEmpty()
                         if (alts.isNotEmpty()) {
                             val popupTopY = ptr.rect.top - altCellPx * 1.55f
                             val cancelMarginPx = altCellPx * 1.10f
@@ -219,7 +221,7 @@ internal fun Modifier.unifiedGridPointerInput(
                         if (flickAlt != null) {
                             ptr.holdJob?.cancel()
                             ptr.committed = true
-                            val outAlt = if (latestShiftStateProvider() > 0) flickAlt.uppercase() else flickAlt
+                            val outAlt = if (latestShiftStateProvider() > 0) flickAlt.uppercase(Locale.ROOT) else flickAlt
                             typingRecorder.markActivity(nowMs)
                             latestOnCharWithPos(outAlt, null, null)
                             latestOnHaptic()
@@ -299,7 +301,7 @@ internal fun Modifier.unifiedGridPointerInput(
                             ptr.visualReleased = false
                             ptr.keyId = moved.first
                             ptr.rect = moved.second
-                            ptr.label = if (latestShiftStateProvider() > 0) moved.first.uppercase() else moved.first
+                            ptr.label = if (latestShiftStateProvider() > 0) moved.first.uppercase(Locale.ROOT) else moved.first
                             pressedKeyCounts[ptr.keyId] = (pressedKeyCounts[ptr.keyId] ?: 0) + 1
                             previewController.show(
                                 pointerId = change.id,
@@ -307,7 +309,7 @@ internal fun Modifier.unifiedGridPointerInput(
                                 centerX = ptr.rect.center.x,
                                 topY = ptr.rect.top
                             )
-                            val newAlts = KeyboardLayouts.altChars[ptr.keyId.lowercase()].orEmpty()
+                            val newAlts = KeyboardLayouts.altChars[ptr.keyId.lowercase(Locale.ROOT)].orEmpty()
                             if (newAlts.isNotEmpty()) {
                                 ptr.holdJob = scope.launch {
                                     delay(latestAltDelayMsProvider())
@@ -343,10 +345,10 @@ internal fun Modifier.unifiedGridPointerInput(
                         pointerQueue.releaseOlderThan(change.id) { older ->
                             releaseVisualForPointer(older)
                             if (older.altsTriggered) {
-                                val alts = KeyboardLayouts.altChars[older.keyId.lowercase()].orEmpty()
+                                val alts = KeyboardLayouts.altChars[older.keyId.lowercase(Locale.ROOT)].orEmpty()
                                 val rawAlt = alts.getOrNull(state.gridAltsSelectedIdx)
                                 if (rawAlt != null) {
-                                    val outAlt = if (latestShiftStateProvider() > 0) rawAlt.uppercase() else rawAlt
+                                    val outAlt = if (latestShiftStateProvider() > 0) rawAlt.uppercase(Locale.ROOT) else rawAlt
                                     latestOnCharWithPos(outAlt, null, null)
                                 }
                                 if (state.gridAltsKey == older.keyId) state.gridAltsKey = null
@@ -368,10 +370,10 @@ internal fun Modifier.unifiedGridPointerInput(
                             }
                             if (state.gridAltsKey == ptr.keyId) state.gridAltsKey = null
                         } else if (ptr.altsTriggered) {
-                            val alts = KeyboardLayouts.altChars[ptr.keyId.lowercase()].orEmpty()
+                            val alts = KeyboardLayouts.altChars[ptr.keyId.lowercase(Locale.ROOT)].orEmpty()
                             val rawAlt = alts.getOrNull(state.gridAltsSelectedIdx)
                             if (rawAlt != null) {
-                                val outAlt = if (latestShiftStateProvider() > 0) rawAlt.uppercase() else rawAlt
+                                val outAlt = if (latestShiftStateProvider() > 0) rawAlt.uppercase(Locale.ROOT) else rawAlt
                                 latestOnCharWithPos(outAlt, null, null)
                             }
                             state.gridAltsKey = null

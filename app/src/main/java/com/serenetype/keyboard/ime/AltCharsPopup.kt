@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.ime
 
+import java.util.Locale
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -313,7 +315,7 @@ internal fun AltCharsPopup(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     alts.forEachIndexed { idx, rawAlt ->
-                        val alt = if (uppercaseAlts) rawAlt.uppercase() else rawAlt
+                        val alt = if (uppercaseAlts) rawAlt.uppercase(Locale.ROOT) else rawAlt
                         val isSel = idx == selectedIdx
                         val cellScale by animateFloatAsState(
                             targetValue = if (isSel) 1.08f else 1f,

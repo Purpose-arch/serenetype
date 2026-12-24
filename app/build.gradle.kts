@@ -40,7 +40,7 @@ android {
         applicationId = "com.serenetype.keyboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = (project.findProperty("versionCodeOverride") as String?)?.toIntOrNull() ?: 1
+        versionCode = (project.findProperty("versionCodeOverride") as String?)?.toIntOrNull() ?: 10300
         versionName = (project.findProperty("versionNameOverride") as String?) ?: "1.3"
         resourceConfigurations += listOf("en", "ru", "uk")
         manifestPlaceholders["appLabel"] = "@string/app_name"
@@ -52,7 +52,7 @@ android {
     signingConfigs {
         if (hasReleaseKeystore) {
             create("release") {
-                storeFile = file(releaseStorePath!!)
+                storeFile = file(requireNotNull(releaseStorePath))
                 storePassword = releaseStorePassword
                 keyAlias = releaseKeyAlias
                 keyPassword = releaseKeyPassword
@@ -71,6 +71,7 @@ android {
             dimension = "distribution"
             if (devTestSuffix != null) applicationIdSuffix = devTestSuffix
             if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST Online $devTestTag"
+            // Keep online APK within the 3.50 MiB budget by targeting arm64-v8a only.
             ndk {
                 abiFilters.clear()
                 abiFilters += "arm64-v8a"
@@ -200,8 +201,9 @@ android {
             assets.srcDir("src/offline/assets")
             assets.srcDir("src/offlineModels/assets")
         }
+        val includeExternalTests = project.findProperty("includeExternalTests")?.toString()?.toBooleanStrictOrNull() == true
         val externalTestDir = rootProject.file("../ALLSIDEDTESTFORT9SERENETYPE/src/test/java")
-        if (externalTestDir.isDirectory) {
+        if (includeExternalTests && externalTestDir.isDirectory) {
             getByName("test").java.srcDir(externalTestDir)
         }
     }
@@ -276,6 +278,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
+    // online flavor excludes baseline.prof/baseline.profm to stay within its 3.50 MiB budget.
+    "fossImplementation"("androidx.profileinstaller:profileinstaller:1.4.1")
     "offlineLiteImplementation"("androidx.profileinstaller:profileinstaller:1.4.1")
     "offlineFullImplementation"("androidx.profileinstaller:profileinstaller:1.4.1")
     "fossImplementation"("androidx.media3:media3-exoplayer:1.5.1")

@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.ui
 
+import java.util.Locale
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -103,7 +105,7 @@ internal fun UserDictionarySheet(
         dictionary.getUserWordsSnapshot(selectedLang)
     }
     val filteredWords = remember(words, searchQuery) {
-        val q = searchQuery.trim().lowercase()
+        val q = searchQuery.trim().lowercase(Locale.ROOT)
         if (q.isEmpty()) words else words.filter { it.first.contains(q) }
     }
 

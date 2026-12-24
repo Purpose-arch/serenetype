@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.data
 
+import java.util.Locale
+
 internal fun AppStrings.oneHandedModeTitle(): String = pick(
     "one-handed mode",
     "управление одной рукой"
@@ -571,7 +573,7 @@ internal fun AppStrings.voiceErrorLocalized(code: String): String = when (code) 
         "микрофон недоступен",
         "мікрофон недоступний"
     )
-    else -> code.lowercase()
+    else -> code.lowercase(Locale.ROOT)
 }
 
 internal fun AppStrings.voiceRetryBtn(): String = pick(

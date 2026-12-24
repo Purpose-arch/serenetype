@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.gesture
 
+import java.util.Locale
+
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.ln
@@ -67,7 +69,7 @@ class GlideDecoder {
         val results = ArrayList<GlideCandidate>(24)
 
         for ((wordRaw, freq) in corpus.wordsForStartEnd(startChars, endChars, corridorChars)) {
-            val word = wordRaw.lowercase()
+            val word = wordRaw.lowercase(Locale.ROOT)
             if (word.length < 2) continue
 
             val idealPoints = buildIdealPoints(word, keys, avgKeyWidthPx) ?: continue

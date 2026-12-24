@@ -1,4 +1,6 @@
 package com.serenetype.keyboard.ime
+
+import com.serenetype.keyboard.data.SHARED_WHITESPACE_REGEX
 import com.serenetype.keyboard.data.*
 
 import android.os.Build
@@ -82,7 +84,6 @@ import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropModifier
 import com.serenetype.keyboard.theme.rememberRenderQualityPolicy
 import com.serenetype.keyboard.theme.SereneMotion
 
-private val WHITESPACE_REGEX = Regex("\\s+")
 
 enum class KeyboardLayer { LETTERS, SYM1, SYM2, NUMPAD, EMOJI, CLIPBOARD, TEXT_EDIT }
 enum class PanelGroup { KEYS, EMOJI, CLIPBOARD, TEXT_EDIT }
@@ -216,7 +217,7 @@ fun KeyboardUI(
         ?: KeyboardLayouts.languages.getValue("en")
 
     val quickSymbols = remember(config.quickSymbolPopupChars) {
-        config.quickSymbolPopupChars.trim().split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
+        config.quickSymbolPopupChars.trim().split(SHARED_WHITESPACE_REGEX).filter { it.isNotEmpty() }
     }
     val uiScope = rememberCoroutineScope()
     val previewController = remember(uiScope) { KeyPreviewController(uiScope) }

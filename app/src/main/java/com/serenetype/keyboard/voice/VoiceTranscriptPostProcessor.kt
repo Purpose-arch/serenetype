@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.voice
 
+import java.util.Locale
+
 import com.serenetype.keyboard.nlp.NeuralContextEngine
 import com.serenetype.keyboard.nlp.NeuralOnnxEngine
 
@@ -38,7 +40,7 @@ object VoiceTranscriptPostProcessor {
     ): String {
         val trimmed = rawText.trim()
         if (trimmed.isEmpty() || !enableNeural) return trimmed
-        val normalizedLang = lang.lowercase().substringBefore('-').substringBefore('_')
+        val normalizedLang = lang.lowercase(Locale.ROOT).substringBefore('-').substringBefore('_')
         if (normalizedLang !in setOf("ru", "uk", "en")) return trimmed
 
         val matches = TOKEN_REGEX.findAll(trimmed).toList()
@@ -80,7 +82,7 @@ object VoiceTranscriptPostProcessor {
                 prevWord2 = prev2,
                 lang = normalizedLang,
                 contextScorer = { cand ->
-                    if (prev1 != null) bigramScore(prev1.lowercase(), cand) else 0
+                    if (prev1 != null) bigramScore(prev1.lowercase(Locale.ROOT), cand) else 0
                 },
             )
             if (forwardFix != null) {

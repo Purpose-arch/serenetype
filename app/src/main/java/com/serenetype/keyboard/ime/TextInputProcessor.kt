@@ -1,4 +1,6 @@
 package com.serenetype.keyboard.ime
+
+import java.util.Locale
 import com.serenetype.keyboard.data.*
 
 import android.icu.text.BreakIterator
@@ -353,7 +355,7 @@ internal class TextInputProcessor(
                 val combined = before + ch
                 val matched = config.textSnippets.firstOrNull { s ->
                     !s.requireSpace && s.trigger.isNotEmpty() &&
-                        (combined.endsWith(s.trigger) || (s.trigger == s.trigger.lowercase() && combined.endsWith(s.trigger, ignoreCase = true))) &&
+                        (combined.endsWith(s.trigger) || (s.trigger == s.trigger.lowercase(Locale.ROOT) && combined.endsWith(s.trigger, ignoreCase = true))) &&
                         (combined.length == s.trigger.length || !combined[combined.length - s.trigger.length - 1].isLetterOrDigit())
                 }
                 if (matched != null && ic != null) {
@@ -408,7 +410,7 @@ internal class TextInputProcessor(
 
         session.lastCorrection = null
         val shift = shiftStateProvider()
-        val out = if (shift > 0) ch.uppercase() else ch
+        val out = if (shift > 0) ch.uppercase(Locale.ROOT) else ch
         if (!isPassword && config.activeLanguage == "zh" && out.length == 1 && out[0] in 'a'..'z') {
             session.appendChar(out[0], touchX, touchY)
             icProvider()?.let { ic ->
@@ -536,8 +538,8 @@ internal class TextInputProcessor(
             val autoCapNow = !isPasswordProvider() && cfg.autoCap && shouldAutoCap()
             val casedCands = rawCands.map { w ->
                 when {
-                    shift == 2 -> w.uppercase()
-                    shift == 1 || autoCapNow -> w.lowercase().replaceFirstChar { it.uppercase() }
+                    shift == 2 -> w.uppercase(Locale.ROOT)
+                    shift == 1 || autoCapNow -> w.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) }
                     else -> w
                 }
             }

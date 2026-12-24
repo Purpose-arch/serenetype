@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.data
 
+import java.util.Locale
+
 import androidx.datastore.preferences.core.edit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -244,7 +246,7 @@ suspend fun SettingsRepository.setIncognitoMode(mode: IncognitoMode) = appContex
 }
 
 suspend fun SettingsRepository.addBlacklistedWord(word: String) = appContext.keyboardDataStore.edit { prefs ->
-    val cleaned = word.trim().lowercase()
+    val cleaned = word.trim().lowercase(Locale.ROOT)
     if (cleaned.isEmpty()) return@edit
     val cur = prefs[SettingsKeys.WORD_BLACKLIST_JSON]?.let(serializers::parseBlacklist)?.toMutableSet() ?: mutableSetOf()
     if (cur.add(cleaned)) {
@@ -253,7 +255,7 @@ suspend fun SettingsRepository.addBlacklistedWord(word: String) = appContext.key
 }
 
 suspend fun SettingsRepository.removeBlacklistedWord(word: String) = appContext.keyboardDataStore.edit { prefs ->
-    val cleaned = word.trim().lowercase()
+    val cleaned = word.trim().lowercase(Locale.ROOT)
     val cur = prefs[SettingsKeys.WORD_BLACKLIST_JSON]?.let(serializers::parseBlacklist)?.toMutableSet() ?: return@edit
     if (cur.remove(cleaned)) {
         prefs[SettingsKeys.WORD_BLACKLIST_JSON] = serializers.serializeBlacklist(cur)

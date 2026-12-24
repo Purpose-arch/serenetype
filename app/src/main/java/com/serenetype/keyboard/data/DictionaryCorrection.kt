@@ -1,4 +1,6 @@
 package com.serenetype.keyboard.data
+
+import java.util.Locale
 import com.serenetype.keyboard.nlp.*
 import com.serenetype.keyboard.gesture.*
 
@@ -27,10 +29,10 @@ fun DictionaryEngine.suggestCorrection(
     val len = word.length
     if (len < 2 || len > 18) return null
     if (!DictionaryTables.isValidWordToken(word)) return null
-    if (word.all { it.isUpperCase() } && len > 1 && (len <= 3 || isKnown(word.lowercase(), lang))) return null
+    if (word.all { it.isUpperCase() } && len > 1 && (len <= 3 || isKnown(word.lowercase(Locale.ROOT), lang))) return null
 
     val midUpper = hasAccidentalMidUpper(word)
-    val lower = word.lowercase()
+    val lower = word.lowercase(Locale.ROOT)
     if (lower in noAutocorrectWords || isBlocked(lower)) return null
     val rejectedForLower = rejectedCorrectionPairs[lower]
     if (lang == "en") {
@@ -48,8 +50,8 @@ fun DictionaryEngine.suggestCorrection(
             }
         }
     }
-    val p1 = prevWord1?.trim()?.lowercase()?.ifEmpty { null }
-    val p2 = prevWord2?.trim()?.lowercase()?.ifEmpty { null }
+    val p1 = prevWord1?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
+    val p2 = prevWord2?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
 
     if (isKnown(lower, lang)) {
         if (midUpper) return preserveCase(word, lower)
@@ -59,7 +61,7 @@ fun DictionaryEngine.suggestCorrection(
             prevWord2 = p2,
             lang = lang,
         ) { cand -> contextBonus(cand, lang, p1, p2) }
-        if (realWordFix != null && rejectedForLower?.contains(realWordFix.lowercase()) != true) {
+        if (realWordFix != null && rejectedForLower?.contains(realWordFix.lowercase(Locale.ROOT)) != true) {
             return realWordFix
         }
         // General Gboard-style noisy-channel check for 1-edit real-word typos
@@ -221,12 +223,12 @@ internal fun DictionaryEngine.preserveCase(original: String, corrected: String):
         return "I" + corrected.substring(1)
     }
     if (original.length > 1 && original.all { !it.isLetter() || it.isUpperCase() } && original.any { it.isLetter() }) {
-        return corrected.uppercase()
+        return corrected.uppercase(Locale.ROOT)
     }
     val base = if (original.firstOrNull()?.isUpperCase() == true) {
-        corrected.lowercase().replaceFirstChar { it.uppercase() }
+        corrected.lowercase(Locale.ROOT).replaceFirstChar { it.uppercase(Locale.ROOT) }
     } else {
-        corrected.lowercase()
+        corrected.lowercase(Locale.ROOT)
     }
     if (' ' in base && corrected.any { it == 'I' }) {
         return base.split(' ').joinToString(" ") { token ->

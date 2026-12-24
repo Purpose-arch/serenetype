@@ -1,5 +1,9 @@
 package com.serenetype.keyboard.ime
 
+import com.serenetype.keyboard.data.SHARED_WHITESPACE_REGEX
+
+import java.util.Locale
+
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
@@ -27,7 +31,6 @@ import com.serenetype.keyboard.input.TypingTimeRecorder
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
 
-private val SYM_WHITESPACE_REGEX = Regex("\\s+")
 
 @Composable
 internal fun KeyboardLayersContent(
@@ -233,7 +236,7 @@ internal fun KeyboardLayersContent(
                 val keysLayer = if (layer == KeyboardLayer.SYM1 || layer == KeyboardLayer.SYM2 || layer == KeyboardLayer.NUMPAD) layer else KeyboardLayer.LETTERS
                 val sym1Rows = remember(config.sym1Row1, config.sym1Row2, config.sym1Row3) {
                     fun parseRow(raw: String, fallback: List<String>): List<String> =
-                        raw.trim().split(SYM_WHITESPACE_REGEX).filter { it.isNotEmpty() }.ifEmpty { fallback }
+                        raw.trim().split(SHARED_WHITESPACE_REGEX).filter { it.isNotEmpty() }.ifEmpty { fallback }
                     listOf(
                         parseRow(config.sym1Row1, KeyboardLayouts.symbolsPage1[0]),
                         parseRow(config.sym1Row2, KeyboardLayouts.symbolsPage1[1]),
@@ -242,7 +245,7 @@ internal fun KeyboardLayersContent(
                 }
                 val sym2Rows = remember(config.sym2Row1, config.sym2Row2, config.sym2Row3) {
                     fun parseRow(raw: String, fallback: List<String>): List<String> =
-                        raw.trim().split(SYM_WHITESPACE_REGEX).filter { it.isNotEmpty() }.ifEmpty { fallback }
+                        raw.trim().split(SHARED_WHITESPACE_REGEX).filter { it.isNotEmpty() }.ifEmpty { fallback }
                     listOf(
                         parseRow(config.sym2Row1, KeyboardLayouts.symbolsPage2[0]),
                         parseRow(config.sym2Row2, KeyboardLayouts.symbolsPage2[1]),
@@ -282,11 +285,11 @@ internal fun KeyboardLayersContent(
                         val rowMeta = remember(rows) {
                             rows.map { r ->
                                 r.map { k ->
-                                    val lower = k.lowercase()
+                                    val lower = k.lowercase(Locale.ROOT)
                                     LetterKeyMeta(
                                         raw = k,
                                         lower = lower,
-                                        upper = k.uppercase(),
+                                        upper = k.uppercase(Locale.ROOT),
                                         alts = KeyboardLayouts.altChars[lower].orEmpty()
                                     )
                                 }

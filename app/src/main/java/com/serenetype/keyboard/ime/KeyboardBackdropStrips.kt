@@ -28,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.border
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -61,17 +60,19 @@ import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropModifier
 
 @Composable
 internal fun rememberKeyboardCutoutShapes(cardRadiusPx: Float): Pair<Shape, Shape> {
-    val fullPath = remember { Path() }
-    val cutoutPath = remember { Path() }
+    val bottomFullPath = remember { Path() }
+    val bottomCutoutPath = remember { Path() }
+    val topFullPath = remember { Path() }
+    val topCutoutPath = remember { Path() }
     val backdropShape = remember(cardRadiusPx) {
         if (cardRadiusPx <= 0f) {
             RoundedCornerShape(0.dp)
         } else {
             GenericShape { size, _ ->
-                fullPath.rewind()
-                fullPath.addRect(Rect(0f, 0f, size.width, size.height))
-                cutoutPath.rewind()
-                cutoutPath.addRoundRect(
+                bottomFullPath.rewind()
+                bottomFullPath.addRect(Rect(0f, 0f, size.width, size.height))
+                bottomCutoutPath.rewind()
+                bottomCutoutPath.addRoundRect(
                     RoundRect(
                         left = 0f,
                         top = -cardRadiusPx,
@@ -80,7 +81,7 @@ internal fun rememberKeyboardCutoutShapes(cardRadiusPx: Float): Pair<Shape, Shap
                         cornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx)
                     )
                 )
-                op(fullPath, cutoutPath, PathOperation.Difference)
+                op(bottomFullPath, bottomCutoutPath, PathOperation.Difference)
             }
         }
     }
@@ -89,8 +90,8 @@ internal fun rememberKeyboardCutoutShapes(cardRadiusPx: Float): Pair<Shape, Shap
             RoundedCornerShape(0.dp)
         } else {
             GenericShape { size, _ ->
-                fullPath.rewind()
-                fullPath.addRoundRect(
+                topFullPath.rewind()
+                topFullPath.addRoundRect(
                     RoundRect(
                         left = 0f,
                         top = 0f,
@@ -102,8 +103,8 @@ internal fun rememberKeyboardCutoutShapes(cardRadiusPx: Float): Pair<Shape, Shap
                         bottomRightCornerRadius = CornerRadius.Zero
                     )
                 )
-                cutoutPath.rewind()
-                cutoutPath.addRoundRect(
+                topCutoutPath.rewind()
+                topCutoutPath.addRoundRect(
                     RoundRect(
                         left = 0f,
                         top = size.height - cardRadiusPx,
@@ -112,7 +113,7 @@ internal fun rememberKeyboardCutoutShapes(cardRadiusPx: Float): Pair<Shape, Shap
                         cornerRadius = CornerRadius(cardRadiusPx, cardRadiusPx)
                     )
                 )
-                op(fullPath, cutoutPath, PathOperation.Difference)
+                op(topFullPath, topCutoutPath, PathOperation.Difference)
             }
         }
     }
@@ -397,6 +398,7 @@ internal fun rememberKeyboardLayoutMetrics(
     )
 }
 
+@Composable
 internal fun Modifier.keyboardCardRimBorder(
     cardRimBrush: Brush?,
     showBottomStrip: Boolean,
@@ -404,9 +406,9 @@ internal fun Modifier.keyboardCardRimBorder(
     cardRadiusPx: Float,
     cardBorderWidthDp: Float,
     cardShape: Shape,
-): Modifier = composed {
-    if (cardRimBrush == null) return@composed this
-    if (showBottomStrip || isFloating) {
+): Modifier {
+    if (cardRimBrush == null) return this
+    return if (showBottomStrip || isFloating) {
         border(cardBorderWidthDp.coerceIn(0.5f, 3.0f).dp, cardRimBrush, cardShape)
     } else {
         val density = LocalDensity.current

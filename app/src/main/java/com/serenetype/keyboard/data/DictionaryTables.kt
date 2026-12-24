@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.data
 
+import java.util.Locale
+
 internal object DictionaryTables {
     internal val SUPPORTED_LANGS = listOf(
             "en", "ru", "uk", "es", "fr", "de", "pt", "it", "ar", "hi", "zh",
@@ -90,8 +92,8 @@ internal object DictionaryTables {
         )
 
     internal val ENGLISH_CONTRACTION_FORMS: Set<String> = HashSet<String>(96).apply {
-            ENGLISH_CONTRACTIONS.values.forEach { add(it.lowercase()) }
-            ENGLISH_AMBIGUOUS_CONTRACTIONS.values.forEach { add(it.lowercase()) }
+            ENGLISH_CONTRACTIONS.values.forEach { add(it.lowercase(Locale.ROOT)) }
+            ENGLISH_AMBIGUOUS_CONTRACTIONS.values.forEach { add(it.lowercase(Locale.ROOT)) }
         }
 
     internal val RUSSIAN_HYPHENATED: Map<String, String> = hashMapOf(

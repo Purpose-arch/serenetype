@@ -1,5 +1,7 @@
 package com.serenetype.keyboard.ime
 
+import java.util.Locale
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -370,7 +372,7 @@ internal fun CharKeyCap(
                                         if (released && altsTriggered) {
                                             val rawAlt = latestAlts.getOrNull(chosenIdx)
                                             if (rawAlt != null) {
-                                                val outAlt = if (latestUppercaseAlts) rawAlt.uppercase() else rawAlt
+                                                val outAlt = if (latestUppercaseAlts) rawAlt.uppercase(Locale.ROOT) else rawAlt
                                                 latestOnCommit(outAlt)
                                             }
                                         }
