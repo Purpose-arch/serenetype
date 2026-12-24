@@ -576,6 +576,15 @@ internal fun TypingSettingsScreen(
         }
 
 
+        if (!BuildConfig.IS_OFFLINE_BUILD) {
+            item {
+                TranslateSettingsSection(
+                    config = config,
+                    repository = repository,
+                )
+            }
+        }
+
         typingKeysAndHapticsItems(config = config, repository = repository, scope = scope, s = s)
 
         item {

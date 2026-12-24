@@ -38,6 +38,7 @@ import com.serenetype.keyboard.ime.KeyboardIcons
 private val CURATED_BOTTOM_SIDE_ACTIONS = listOf(
     BottomSideButtonAction.EMOJI,
     BottomSideButtonAction.VOICE,
+    BottomSideButtonAction.TRANSLATE,
     BottomSideButtonAction.LANGUAGE,
     BottomSideButtonAction.CLIPBOARD,
     BottomSideButtonAction.TEXT_EDIT,

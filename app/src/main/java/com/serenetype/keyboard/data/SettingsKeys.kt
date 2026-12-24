@@ -218,6 +218,9 @@ internal object SettingsKeys {
     val KEY_TAP_EFFECT_INTENSITY = floatPreferencesKey("key_tap_effect_intensity")
     val KEY_TAP_EFFECT_DURATION_MS = intPreferencesKey("key_tap_effect_duration_ms")
     val RENDER_QUALITY_MODE = stringPreferencesKey("render_quality_mode")
+    val TRANSLATE_PROVIDER_ID = stringPreferencesKey("translate_provider_id")
+    val TRANSLATE_SOURCE_LANG = stringPreferencesKey("translate_source_lang")
+    val TRANSLATE_TARGET_LANG = stringPreferencesKey("translate_target_lang")
     val HAS_SEEN_INTRO = booleanPreferencesKey("has_seen_intro")
 }
 

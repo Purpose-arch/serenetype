@@ -399,6 +399,7 @@ internal fun AppStrings.labelFor(action: BottomSideButtonAction): String = when 
     BottomSideButtonAction.ONE_HANDED -> pick("one-handed", "одной рукой", "однією рукою")
     BottomSideButtonAction.TEXT_EDIT -> pick("cursor / edit", "курсор / правка", "курсор / правка")
     BottomSideButtonAction.SEARCH_PASTE -> pick("search / paste", "поиск / вставка", "пошук / вставка")
+    BottomSideButtonAction.TRANSLATE -> pick("translate", "перевод", "переклад")
     BottomSideButtonAction.HIDE_KEYBOARD -> pick("hide keyboard", "скрыть", "сховати")
     BottomSideButtonAction.SETTINGS -> pick("settings", "настройки", "налаштування")
     BottomSideButtonAction.OFF -> pick("off", "выкл", "вимк")

@@ -240,6 +240,9 @@ internal fun Preferences.toKeyboardConfig(
         keyTapEffectIntensity = (prefs[SettingsKeys.KEY_TAP_EFFECT_INTENSITY] ?: default.keyTapEffectIntensity).coerceIn(0.25f, 1.0f),
         keyTapEffectDurationMs = (prefs[SettingsKeys.KEY_TAP_EFFECT_DURATION_MS] ?: default.keyTapEffectDurationMs).coerceIn(200, 2500),
         renderQualityMode = RenderQualityMode.fromId(prefs[SettingsKeys.RENDER_QUALITY_MODE]),
+        translateProviderId = prefs[SettingsKeys.TRANSLATE_PROVIDER_ID]?.takeIf { it.isNotBlank() } ?: default.translateProviderId,
+        translateSourceLang = prefs[SettingsKeys.TRANSLATE_SOURCE_LANG]?.takeIf { it.isNotBlank() } ?: default.translateSourceLang,
+        translateTargetLang = prefs[SettingsKeys.TRANSLATE_TARGET_LANG]?.takeIf { it.isNotBlank() } ?: default.translateTargetLang,
         hasSeenIntro = prefs[SettingsKeys.HAS_SEEN_INTRO] ?: default.hasSeenIntro
     )
 }

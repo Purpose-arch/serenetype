@@ -67,6 +67,7 @@ enum class BottomSideButtonAction(val id: String) {
     ONE_HANDED("one_handed"),
     TEXT_EDIT("text_edit"),
     SEARCH_PASTE("search_paste"),
+    TRANSLATE("translate"),
     HIDE_KEYBOARD("hide_keyboard"),
     SETTINGS("settings"),
     OFF("off");
@@ -291,6 +292,7 @@ enum class TopBarButton(val id: String, val label: String) {
     SPLIT("SPLIT", "split"),
     ONE_HANDED("ONE_HANDED", "one-handed"),
     TEXT_EDIT("TEXT_EDIT", "cursor"),
+    TRANSLATE("TRANSLATE", "translate"),
     VOICE("VOICE", "voice")
 }
 
@@ -579,6 +581,9 @@ data class KeyboardConfig(
     val keyTapEffectIntensity: Float = 0.72f,
     val keyTapEffectDurationMs: Int = 700,
     val renderQualityMode: RenderQualityMode = RenderQualityMode.AUTO,
+    val translateProviderId: String = "yandex",
+    val translateSourceLang: String = "auto",
+    val translateTargetLang: String = "en",
     val hasSeenIntro: Boolean = false
 ) {
     companion object {

@@ -64,6 +64,7 @@ internal fun PluginsSettingsScreen(
                 Column(modifier = Modifier.padding(16.dp)) {
                     val tierLabel = when (BuildConfig.BUILD_TIER) {
                         "offline_full" -> s.pluginsTierOfflineFull()
+                        "standard" -> s.pluginsTierStandard()
                         "offline_lite" -> s.pluginsTierOfflineLite()
                         "foss" -> s.pluginsTierFoss()
                         else -> s.pluginsTierOnline()

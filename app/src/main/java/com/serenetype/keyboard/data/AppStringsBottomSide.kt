@@ -130,6 +130,11 @@ internal fun AppStrings.pluginsOnlineHint(): String = pick(
 internal fun AppStrings.pluginsStatusBundled(): String = pick("bundled", "встроен", "вбудовано")
 internal fun AppStrings.pluginsStatusNotIncluded(): String = pick("not included", "не входит", "не входить")
 internal fun AppStrings.pluginsStatusVerifying(): String = pick("verifying", "проверка", "перевірка")
+internal fun AppStrings.pluginsTierStandard(): String = pick(
+    "standard (neural + online)",
+    "standard (нейросеть + онлайн)",
+    "standard (нейромережа + онлайн)"
+)
 internal fun AppStrings.pluginsTierOfflineFull(): String = pick(
     "offline full (all bundled)",
     "offline full (всё встроено)",
@@ -149,4 +154,35 @@ internal fun AppStrings.pluginsTierOnline(): String = pick(
     "online (~3 MB core + plugins)",
     "online (~3 МБ ядро + плагины)",
     "online (~3 МБ ядро + плагіни)"
+)
+
+internal fun AppStrings.translateSectionTitle(): String = pick(
+    "translator",
+    "переводчик",
+    "перекладач"
+)
+internal fun AppStrings.translateSectionHint(): String = pick(
+    "button selects text, translates via chosen provider and replaces it (undo/redo supported)",
+    "кнопка выделяет текст, переводит выбранным провайдером и заменяет его (работает undo/redo)",
+    "кнопка виділяє текст, перекладає обраним провайдером і замінює його (працює undo/redo)"
+)
+internal fun AppStrings.translateProviderLabel(): String = pick(
+    "provider",
+    "провайдер",
+    "провайдер"
+)
+internal fun AppStrings.translateFromLabel(): String = pick(
+    "from",
+    "из",
+    "з"
+)
+internal fun AppStrings.translateToLabel(): String = pick(
+    "to",
+    "в",
+    "на"
+)
+internal fun AppStrings.translateSwapDesc(): String = pick(
+    "swap languages",
+    "поменять языки местами",
+    "поміняти мови місцями"
 )

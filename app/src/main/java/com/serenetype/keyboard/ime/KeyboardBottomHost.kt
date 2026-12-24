@@ -205,6 +205,7 @@ internal fun dispatchBottomSideAction(
             onSetClipboardSearch(false, "")
             onSwitchLayer(if (layer == KeyboardLayer.TEXT_EDIT) KeyboardLayer.LETTERS else KeyboardLayer.TEXT_EDIT)
         }
+        BottomSideButtonAction.TRANSLATE -> onTopAction("TRANSLATE")
         BottomSideButtonAction.HIDE_KEYBOARD -> {
             onHaptic()
             onHideKeyboard()

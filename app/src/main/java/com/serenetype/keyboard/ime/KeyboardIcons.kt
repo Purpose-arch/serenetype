@@ -371,6 +371,19 @@ object KeyboardIcons {
         }.build()
     }
 
+    val Translate: ImageVector by lazy {
+        ImageVector.Builder("Translate", 24.dp, 24.dp, 24f, 24f).apply {
+            path(stroke = stroke, strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
+                moveTo(4f, 6.2f); horizontalLineTo(13.2f)
+                moveTo(8.6f, 4f); verticalLineTo(6.2f)
+                moveTo(11.6f, 6.2f); curveTo(10.6f, 9.8f, 8.2f, 12.8f, 4.6f, 14.8f)
+                moveTo(6.4f, 9.4f); curveTo(7.4f, 11.4f, 9.2f, 13.2f, 11.4f, 14.4f)
+                moveTo(13.2f, 20f); lineTo(16.6f, 11.2f); lineTo(20f, 20f)
+                moveTo(14.5f, 17.2f); horizontalLineTo(18.7f)
+            }
+        }.build()
+    }
+
     fun globeIcon(): ImageVector = Globe
 
     fun bottomSideIcon(action: BottomSideButtonAction): ImageVector? = when (action) {
@@ -389,6 +402,7 @@ object KeyboardIcons {
         BottomSideButtonAction.ONE_HANDED -> OneHanded
         BottomSideButtonAction.TEXT_EDIT -> TextEdit
         BottomSideButtonAction.SEARCH_PASTE -> Paste
+        BottomSideButtonAction.TRANSLATE -> Translate
         BottomSideButtonAction.HIDE_KEYBOARD -> KeyboardHide
         BottomSideButtonAction.SETTINGS -> Settings
         BottomSideButtonAction.OFF -> null
@@ -472,6 +486,7 @@ object KeyboardIcons {
         "SPLIT" -> SplitKeyboard
         "ONE_HANDED" -> OneHanded
         "TEXT_EDIT" -> TextEdit
+        "TRANSLATE" -> Translate
         "VOICE" -> Mic
         else -> More
     }

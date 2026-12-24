@@ -60,6 +60,7 @@ internal fun AppStrings.labelFor(btn: TopBarButton): String = when (btn) {
     TopBarButton.SPLIT -> pick("split", "разделение")
     TopBarButton.ONE_HANDED -> pick("one-handed", "одной рукой")
     TopBarButton.TEXT_EDIT -> pick("cursor", "курсор")
+    TopBarButton.TRANSLATE -> pick("translate", "перевод", "переклад")
     TopBarButton.VOICE -> pick("voice", "голос")
 }
 

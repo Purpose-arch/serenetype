@@ -550,3 +550,21 @@ suspend fun SettingsRepository.setKeyTapEffectDurationMs(durationMs: Int) {
         it[SettingsKeys.KEY_TAP_EFFECT_DURATION_MS] = durationMs.coerceIn(200, 2500)
     }
 }
+
+suspend fun SettingsRepository.setTranslateProvider(providerId: String) {
+    appContext.keyboardDataStore.edit {
+        it[SettingsKeys.TRANSLATE_PROVIDER_ID] = providerId.trim().ifEmpty { "yandex" }
+    }
+}
+
+suspend fun SettingsRepository.setTranslateSourceLang(code: String) {
+    appContext.keyboardDataStore.edit {
+        it[SettingsKeys.TRANSLATE_SOURCE_LANG] = code.trim().ifEmpty { "auto" }
+    }
+}
+
+suspend fun SettingsRepository.setTranslateTargetLang(code: String) {
+    appContext.keyboardDataStore.edit {
+        it[SettingsKeys.TRANSLATE_TARGET_LANG] = code.trim().ifEmpty { "en" }
+    }
+}

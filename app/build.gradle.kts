@@ -1,4 +1,3 @@
-import java.util.Locale
 import java.util.Properties
 
 plugins {
@@ -67,42 +66,13 @@ android {
 
     flavorDimensions += "distribution"
     productFlavors {
-        create("online") {
+        create("standard") {
             dimension = "distribution"
             if (devTestSuffix != null) applicationIdSuffix = devTestSuffix
-            if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST Online $devTestTag"
-            // Keep online APK within the 3.50 MiB budget by targeting arm64-v8a only.
-            ndk {
-                abiFilters.clear()
-                abiFilters += "arm64-v8a"
-            }
+            if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST $devTestTag"
             buildConfigField("boolean", "IS_OFFLINE_BUILD", "false")
             buildConfigField("boolean", "IS_FOSS_BUILD", "false")
-            buildConfigField("String", "BUILD_TIER", "\"online\"")
-            buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "false")
-            buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "false")
-            buildConfigField("boolean", "HAS_BUNDLED_NEURAL_MODEL", "false")
-            buildConfigField("boolean", "HAS_BUNDLED_PRO_NEURAL_MODELS", "false")
-        }
-        create("foss") {
-            dimension = "distribution"
-            if (devTestSuffix != null) applicationIdSuffix = devTestSuffix
-            if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST FOSS $devTestTag"
-            buildConfigField("boolean", "IS_OFFLINE_BUILD", "false")
-            buildConfigField("boolean", "IS_FOSS_BUILD", "true")
-            buildConfigField("String", "BUILD_TIER", "\"foss\"")
-            buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "true")
-            buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "false")
-            buildConfigField("boolean", "HAS_BUNDLED_NEURAL_MODEL", "true")
-            buildConfigField("boolean", "HAS_BUNDLED_PRO_NEURAL_MODELS", "true")
-        }
-        create("offlineLite") {
-            dimension = "distribution"
-            applicationIdSuffix = (devTestSuffix ?: "") + ".offlinelite"
-            if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST Lite $devTestTag"
-            buildConfigField("boolean", "IS_OFFLINE_BUILD", "true")
-            buildConfigField("boolean", "IS_FOSS_BUILD", "false")
-            buildConfigField("String", "BUILD_TIER", "\"offline_lite\"")
+            buildConfigField("String", "BUILD_TIER", "\"standard\"")
             buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "true")
             buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "false")
             buildConfigField("boolean", "HAS_BUNDLED_NEURAL_MODEL", "true")
@@ -186,12 +156,7 @@ android {
     }
 
     sourceSets {
-        getByName("foss").apply {
-            java.srcDir("src/offline/java")
-            assets.srcDir("src/offlineLite/assets")
-            assets.srcDir("src/offlineModels/assets")
-        }
-        getByName("offlineLite").apply {
+        getByName("standard").apply {
             java.srcDir("src/offline/java")
             assets.srcDir("src/offlineLite/assets")
             assets.srcDir("src/offlineModels/assets")
@@ -232,16 +197,6 @@ android {
     }
 }
 
-androidComponents {
-    onVariants(selector().withFlavor("distribution" to "online")) { variant ->
-        variant.packaging.jniLibs.excludes.add("**/libonnxruntime*.so")
-        variant.packaging.resources.excludes.addAll(
-            "**/baseline.prof",
-            "**/baseline.profm",
-        )
-    }
-}
-
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
@@ -255,36 +210,13 @@ composeCompiler {
     }
 }
 
-tasks.register("verifyOnlineApkSize") {
-    group = "verification"
-    description = "Fails if onlineRelease APK exceeds the ~3.5 MB size budget."
-    dependsOn("assembleOnlineRelease")
-    doLast {
-        val apkDir = layout.buildDirectory.dir("outputs/apk/online/release").get().asFile
-        val apk = apkDir.listFiles()?.firstOrNull { it.extension == "apk" }
-            ?: error("onlineRelease APK not found in $apkDir")
-        val sizeBytes = apk.length()
-        val maxBytes = 3_670_016L // 3.5 MiB
-        val sizeMb = String.format(Locale.US, "%.2f", sizeBytes / (1024.0 * 1024.0))
-        println("onlineRelease APK: ${apk.name} = $sizeMb MiB ($sizeBytes bytes)")
-        if (sizeBytes > maxBytes) {
-            error("onlineRelease APK ($sizeMb MiB) exceeded 3.50 MiB budget!")
-        }
-    }
-}
-
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
-    // online flavor excludes baseline.prof/baseline.profm to stay within its 3.50 MiB budget.
-    "fossImplementation"("androidx.profileinstaller:profileinstaller:1.4.1")
-    "offlineLiteImplementation"("androidx.profileinstaller:profileinstaller:1.4.1")
-    "offlineFullImplementation"("androidx.profileinstaller:profileinstaller:1.4.1")
-    "fossImplementation"("androidx.media3:media3-exoplayer:1.5.1")
-    "offlineLiteImplementation"("androidx.media3:media3-exoplayer:1.5.1")
-    "offlineFullImplementation"("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
 
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
@@ -292,7 +224,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
-
 
     testImplementation("junit:junit:4.13.2")
 }
