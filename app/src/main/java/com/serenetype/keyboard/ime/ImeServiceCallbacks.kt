@@ -68,10 +68,10 @@ internal fun createServiceUiActions(
     onTopAction = { actionId ->
         val cfg = latestConfigProvider()
         hapticHelper.perform(cfg)
+        inputProcessor.onWordFinishedByExternal()
         if (actionId == "TRANSLATE") {
             inputProcessor.translateTextAsync(serviceScope, cfg)
         } else {
-            inputProcessor.onWordFinishedByExternal()
             inputProcessor.handleTopAction(actionId)
         }
     },

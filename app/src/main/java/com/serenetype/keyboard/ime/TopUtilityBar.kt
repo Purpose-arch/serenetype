@@ -1,8 +1,6 @@
 package com.serenetype.keyboard.ime
 
 import java.util.Locale
-import com.serenetype.keyboard.data.*
-
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -10,50 +8,44 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.Text
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInRoot
@@ -62,16 +54,9 @@ import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
-import com.serenetype.keyboard.data.clipEmptyLabel
-import com.serenetype.keyboard.data.clipSearchHint
-import com.serenetype.keyboard.data.topBarCloseSearchDesc
-import com.serenetype.keyboard.data.topBarDismissDesc
-import com.serenetype.keyboard.data.topBarSearchLabel
-import com.serenetype.keyboard.data.topBarPastePasswordLabel
-import com.serenetype.keyboard.data.topBarSensitiveDesc
+import com.serenetype.keyboard.data.TopBarButton
+import com.serenetype.keyboard.data.labelFor
 import com.serenetype.keyboard.theme.KeyboardPalette
-import com.serenetype.keyboard.theme.LocalLiquidGlassBackdrop
-import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -449,6 +434,9 @@ internal fun CompactTopBarButton(
     val latestCanTrigger by rememberUpdatedState(canTriggerAction)
     val shadowOffsetPx = with(LocalDensity.current) { 1.5.dp.toPx() }
     val shadowScratchPath = remember { Path() }
+    val sheenBrush = remember(palette.keyInnerHighlight, palette.glassBottomCaustic) {
+        buildLiquidGlassSheenBrush(palette)
+    }
     val tapEffectController = LocalKeyTapEffectController.current
     var btnRootOrigin by remember { mutableStateOf(Offset.Zero) }
     var btnRootCenter by remember { mutableStateOf(Offset.Zero) }
@@ -485,12 +473,22 @@ internal fun CompactTopBarButton(
                     )
                 }
                 drawOutline(outline = outline, color = bgColor)
+                drawLiquidGlassKeySheenOutline(
+                    sheenBrush = sheenBrush,
+                    innerHighlightColor = palette.keyInnerHighlight,
+                    outline = outline,
+                    isPressed = pressed,
+                )
             }
             .then(
                 if ((config.showKeyBorder || config.glassSpecularRim) && palette.keyBorder != Color.Transparent) {
-                    val topRim = if (config.glassSpecularRim && palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
-                    val botRim = if (config.glassSpecularRim && palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
-                    val rimBrush = remember(topRim, botRim) { Brush.verticalGradient(listOf(topRim, botRim)) }
+                    val rimBrush = remember(
+                        config.glassSpecularRim, palette.glassRimTop, palette.glassRimBottom,
+                        palette.keyBorder, palette.glassIridescentTint, palette.glassBottomCaustic,
+                    ) {
+                        if (config.glassSpecularRim) buildLiquidGlassRimBrush(palette)
+                        else Brush.verticalGradient(listOf(palette.keyBorder, palette.keyBorder))
+                    }
                     Modifier.border(0.85.dp, rimBrush, shape)
                 } else Modifier
             )

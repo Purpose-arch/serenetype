@@ -24,7 +24,6 @@ internal fun TextInputProcessor.translateTextAsync(
     var original = runCatching { ic.getSelectedText(0)?.toString() }.getOrNull().orEmpty()
     val hadSelection = original.isNotEmpty()
     if (!hadSelection) {
-        runCatching { ic.performContextMenuAction(android.R.id.selectAll) }
         val extracted = runCatching { ic.getExtractedText(ExtractedTextRequest(), 0) }.getOrNull()
         original = extracted?.text?.toString().orEmpty()
         if (original.isEmpty()) {
@@ -56,17 +55,12 @@ internal fun TextInputProcessor.translateTextAsync(
                 withContext(Dispatchers.Main) {
                     val liveIc = icProvider() ?: return@withContext
                     markSelfEdit()
+                    val hasLiveSelection = !liveIc.getSelectedText(0).isNullOrEmpty()
                     liveIc.withBatchEdit {
-                        if (!hadSelection && !liveIc.getSelectedText(0).isNullOrEmpty()) {
-                            // Selection from selectAll is still active; commitText replaces it.
-                            liveIc.commitText(translated, 1)
-                        } else if (hadSelection) {
-                            liveIc.commitText(translated, 1)
-                        } else {
-                            // Fallback if editor cleared selection during request.
+                        if (!hadSelection && !hasLiveSelection) {
                             runCatching { liveIc.performContextMenuAction(android.R.id.selectAll) }
-                            liveIc.commitText(translated, 1)
                         }
+                        liveIc.commitText(translated, 1)
                     }
                     editorCache.invalidate()
                     session.resetAll()

@@ -303,6 +303,7 @@ object KeyboardIcons {
                 moveTo(7.15f, 16.85f); lineTo(5.85f, 18.15f)
                 moveTo(12f, 5.1f)
                 arcTo(6.9f, 6.9f, 0f, true, true, 11.99f, 5.1f)
+                close()
             }
         }.build()
     }
@@ -374,12 +375,28 @@ object KeyboardIcons {
     val Translate: ImageVector by lazy {
         ImageVector.Builder("Translate", 24.dp, 24.dp, 24f, 24f).apply {
             path(stroke = stroke, strokeLineWidth = 2.2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round) {
-                moveTo(4f, 6.2f); horizontalLineTo(13.2f)
-                moveTo(8.6f, 4f); verticalLineTo(6.2f)
-                moveTo(11.6f, 6.2f); curveTo(10.6f, 9.8f, 8.2f, 12.8f, 4.6f, 14.8f)
-                moveTo(6.4f, 9.4f); curveTo(7.4f, 11.4f, 9.2f, 13.2f, 11.4f, 14.4f)
-                moveTo(13.2f, 20f); lineTo(16.6f, 11.2f); lineTo(20f, 20f)
-                moveTo(14.5f, 17.2f); horizontalLineTo(18.7f)
+                moveTo(5.8f, 4f)
+                horizontalLineTo(13.4f)
+                curveTo(14.84f, 4f, 16f, 5.16f, 16f, 6.6f)
+                verticalLineTo(11.4f)
+                curveTo(16f, 12.84f, 14.84f, 14f, 13.4f, 14f)
+                horizontalLineTo(8.2f)
+                lineTo(5f, 16.4f)
+                verticalLineTo(14f)
+                curveTo(4.06f, 13.66f, 3.4f, 12.66f, 3.4f, 11.4f)
+                verticalLineTo(6.6f)
+                curveTo(3.4f, 5.16f, 4.46f, 4f, 5.8f, 4f)
+                close()
+                moveTo(18.6f, 9.8f)
+                curveTo(19.7f, 9.8f, 20.6f, 10.7f, 20.6f, 11.8f)
+                verticalLineTo(15.8f)
+                curveTo(20.6f, 16.78f, 20.04f, 17.6f, 19.2f, 17.95f)
+                verticalLineTo(20.4f)
+                lineTo(16.2f, 18.2f)
+                horizontalLineTo(11.4f)
+                curveTo(10.45f, 18.2f, 9.65f, 17.6f, 9.35f, 16.75f)
+                moveTo(7.2f, 7.8f); horizontalLineTo(12.2f)
+                moveTo(7.2f, 10.7f); horizontalLineTo(10.2f)
             }
         }.build()
     }
