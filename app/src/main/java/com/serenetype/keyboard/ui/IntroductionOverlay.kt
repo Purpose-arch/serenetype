@@ -397,13 +397,7 @@ internal fun IntroductionOverlay(
                         )
                         Box(
                             modifier = Modifier
-                                .height(8.dp)
-                                .width(dotWidth)
-                                .clip(CircleShape)
-                                .background(
-                                    if (active) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                )
+                                .height(48.dp)
                                 .semantics {
                                     contentDescription = dotLabel
                                     role = Role.Tab
@@ -419,7 +413,19 @@ internal fun IntroductionOverlay(
                                         )
                                     }
                                 },
-                        )
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .height(8.dp)
+                                    .width(dotWidth)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (active) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    ),
+                            )
+                        }
                     }
                 }
 

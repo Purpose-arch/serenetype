@@ -19,26 +19,30 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import com.serenetype.keyboard.theme.SereneMotion
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.CustomThemeSpec
@@ -158,55 +162,74 @@ internal fun ThemesSettingsScreen(
         }
 
         item {
-            Surface(
-                shape = SereneTokens.OuterShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+            val reducedMotion = rememberReducedMotion()
+            val isDark = isSystemInDarkTheme()
+            val glassRim = if (isDark) Color.White.copy(alpha = 0.16f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .animateContentSize(spring()),
+                    .animateContentSize(if (reducedMotion) tween(0) else spring()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(s.customThemes, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(end = 8.dp))
-                        FilledTonalIconButton(
-                            onClick = { onEditTheme(null) },
-                            modifier = Modifier.size(34.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = s.addTheme,
-                                modifier = Modifier.size(19.dp),
-                            )
-                        }
-                    }
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    Text(
+                        text = s.customThemes,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        config.customThemes.forEach { custom ->
-                            val active = config.themeMode == ThemeMode.CUSTOM &&
-                                config.activeCustomThemeId == custom.id
+                    LiquidGlassPillButton(
+                        text = "+",
+                        onClick = { onEditTheme(null) },
+                        compact = true,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.sizeIn(minWidth = 40.dp, minHeight = 36.dp),
+                    )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    val customList = config.customThemes
+                    customList.forEachIndexed { idx, custom ->
+                        val active = config.themeMode == ThemeMode.CUSTOM &&
+                            config.activeCustomThemeId == custom.id
+                        val rowShape = expressiveShape(idx, customList.size)
+                        val rowInteraction = remember(custom.id) { MutableInteractionSource() }
+                        val rowPressed by rowInteraction.collectIsPressedAsState()
+                        val rowScale by animateFloatAsState(
+                            targetValue = if (rowPressed) 0.98f else 1f,
+                            animationSpec = if (reducedMotion) tween(0) else SereneMotion.PressSpring,
+                            label = "CustomThemeRowScale",
+                        )
+                        Surface(
+                            shape = rowShape,
+                            color = if (active) {
+                                MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    scaleX = rowScale
+                                    scaleY = rowScale
+                                }
+                                .border(0.75.dp, glassRim, rowShape)
+                                .clickable(
+                                    interactionSource = rowInteraction,
+                                    indication = null,
+                                ) { scope.launch { repository.selectCustomTheme(custom.id) } },
+                        ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(SereneTokens.InnerShape)
-                                    .background(
-                                        if (active) {
-                                            MaterialTheme.colorScheme.secondaryContainer
-                                        } else {
-                                            MaterialTheme.colorScheme.surfaceContainer
-                                        },
-                                    )
-                                    .clickable { scope.launch { repository.selectCustomTheme(custom.id) } }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -235,27 +258,38 @@ internal fun ThemesSettingsScreen(
                                         )
                                     }
                                 }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(
-                                        onClick = { onEditTheme(custom) },
-                                        modifier = Modifier.size(34.dp),
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .clickable { onEditTheme(custom) },
+                                        contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Edit,
                                             contentDescription = s.actionEdit,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp),
                                         )
                                     }
-                                    if (config.customThemes.size > 1) {
-                                        IconButton(
-                                            onClick = {
-                                                scope.launch { repository.deleteCustomTheme(custom.id) }
-                                            },
-                                            modifier = Modifier.size(34.dp),
+                                    if (customList.size > 1) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(CircleShape)
+                                                .clickable {
+                                                    scope.launch { repository.deleteCustomTheme(custom.id) }
+                                                },
+                                            contentAlignment = Alignment.Center,
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Rounded.DeleteOutline,
                                                 contentDescription = s.actionDelete,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(18.dp),
                                             )
                                         }

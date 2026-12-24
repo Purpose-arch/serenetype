@@ -153,7 +153,7 @@ internal fun ClipboardPanel(
                 val activeHasItems = if (pagerState.targetPage == 0) recentClips.isNotEmpty() else visiblePinnedClips.isNotEmpty()
                 val clearAlpha by animateFloatAsState(
                     targetValue = if (activeHasItems) 1f else 0.35f,
-                    animationSpec = tween(140),
+                    animationSpec = if (animEnabled) tween(140) else tween(0),
                     label = "ClearBtnAlpha"
                 )
                 val clearText = s.clipClearLabel()

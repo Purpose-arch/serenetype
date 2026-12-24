@@ -78,13 +78,14 @@ internal fun OneTimeSensitivePasteChip(
     showBorder: Boolean,
     onPaste: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    animEnabled: Boolean = true,
 ) {
     val chipInteraction = remember { MutableInteractionSource() }
     val chipPressed by chipInteraction.collectIsPressedAsState()
     val chipScale by animateFloatAsState(
         targetValue = if (chipPressed) 0.97f else 1f,
-        animationSpec = SereneMotion.PressSpring,
+        animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
         label = "SensitiveChipScale"
     )
     Row(
@@ -100,7 +101,7 @@ internal fun OneTimeSensitivePasteChip(
                 isPressed = chipPressed
             )
             .clickable(interactionSource = chipInteraction, indication = null, onClick = onPaste)
-            .padding(horizontal = 12.dp),
+            .padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -118,20 +119,34 @@ internal fun OneTimeSensitivePasteChip(
             modifier = Modifier.weight(1f),
             maxLines = 1
         )
+        val closeInteraction = remember { MutableInteractionSource() }
+        val closePressed by closeInteraction.collectIsPressedAsState()
+        val closeScale by animateFloatAsState(
+            targetValue = if (closePressed) 0.88f else 1f,
+            animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
+            label = "SensitiveCloseScale"
+        )
         Box(
             modifier = Modifier
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(palette.keyBackground.copy(alpha = 0.7f))
-                .clickable(onClick = onDismiss),
+                .size(28.dp)
+                .graphicsLayer { scaleX = closeScale; scaleY = closeScale }
+                .clickable(interactionSource = closeInteraction, indication = null, onClick = onDismiss),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Close,
-                contentDescription = LocalAppStrings.current.topBarDismissDesc(),
-                tint = palette.secondaryText,
-                modifier = Modifier.size(13.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(palette.keyBackground.copy(alpha = 0.7f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = LocalAppStrings.current.topBarDismissDesc(),
+                    tint = palette.secondaryText,
+                    modifier = Modifier.size(13.dp)
+                )
+            }
         }
     }
 }
@@ -146,7 +161,8 @@ internal fun EmojiSearchBarStrip(
     showBorder: Boolean,
     onSelectEmoji: (String) -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    animEnabled: Boolean = true,
 ) {
     val baseStyle = LocalTextStyle.current
     val emojiStyle = remember(emojiFontFamily, baseStyle) {
@@ -202,7 +218,7 @@ internal fun EmojiSearchBarStrip(
                 val chipPressed by interaction.collectIsPressedAsState()
                 val chipScale by animateFloatAsState(
                     targetValue = if (chipPressed) 0.86f else 1f,
-                    animationSpec = SereneMotion.PressSpring,
+                    animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
                     label = "EmojiSearchChipScale"
                 )
                 Box(
@@ -233,7 +249,7 @@ internal fun EmojiSearchBarStrip(
         val closePressed by closeInteraction.collectIsPressedAsState()
         val closeScale by animateFloatAsState(
             targetValue = if (closePressed) 0.88f else 1f,
-            animationSpec = SereneMotion.PressSpring,
+            animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
             label = "EmojiCloseScale"
         )
         Box(
@@ -269,7 +285,8 @@ internal fun ClipboardSearchBarStrip(
     showBorder: Boolean,
     onSelectClip: (String) -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    animEnabled: Boolean = true,
 ) {
     val s = LocalAppStrings.current
     val listState = rememberLazyListState()
@@ -332,7 +349,7 @@ internal fun ClipboardSearchBarStrip(
                     val chipPressed by interaction.collectIsPressedAsState()
                     val chipScale by animateFloatAsState(
                         targetValue = if (chipPressed) 0.94f else 1f,
-                        animationSpec = SereneMotion.PressSpring,
+                        animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
                         label = "ClipSearchChipScale"
                     )
                     Box(
@@ -369,7 +386,7 @@ internal fun ClipboardSearchBarStrip(
         val closePressed by closeInteraction.collectIsPressedAsState()
         val closeScale by animateFloatAsState(
             targetValue = if (closePressed) 0.88f else 1f,
-            animationSpec = SereneMotion.PressSpring,
+            animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
             label = "ClipCloseScale"
         )
         Box(

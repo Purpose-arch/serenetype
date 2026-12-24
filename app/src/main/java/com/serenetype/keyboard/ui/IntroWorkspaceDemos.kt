@@ -469,7 +469,7 @@ internal fun IntroFloatingDockDemo(palette: KeyboardPalette, cardRimBrush: Brush
                             modifier = Modifier
                                 .weight(1f)
                                 .height(22.dp)
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(SereneTokens.SmallShape)
                                 .background(palette.funcKeyBackground),
                         )
                     }
@@ -482,21 +482,21 @@ internal fun IntroFloatingDockDemo(palette: KeyboardPalette, cardRimBrush: Brush
                         modifier = Modifier
                             .weight(1f)
                             .height(22.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(SereneTokens.SmallShape)
                             .background(palette.funcKeyBackground),
                     )
                     Box(
                         modifier = Modifier
                             .weight(2.6f)
                             .height(22.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(SereneTokens.SmallShape)
                             .background(palette.funcKeyBackground),
                     )
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .height(22.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(SereneTokens.SmallShape)
                             .background(palette.enterBackground),
                     )
                 }

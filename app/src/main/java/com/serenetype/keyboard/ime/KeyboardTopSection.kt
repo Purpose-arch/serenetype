@@ -106,16 +106,18 @@ internal fun KeyboardTopSection(
     val latestOnHaptic by rememberUpdatedState(onHaptic)
     val latestOnHideKeyboard by rememberUpdatedState(onHideKeyboard)
 
+    val animEnabled = config.animPreset != AnimationPreset.OFF
     AnimatedVisibility(
         visible = oneTimeSensitiveClip != null && config.sensitiveOneTimePaste,
-        enter = if (config.animPreset == AnimationPreset.OFF) EnterTransition.None else expandVertically(tween(160, easing = SereneMotion.SmoothEase)) + fadeIn(tween(140)),
-        exit = if (config.animPreset == AnimationPreset.OFF) ExitTransition.None else shrinkVertically(tween(120)) + fadeOut(tween(90))
+        enter = if (!animEnabled) EnterTransition.None else expandVertically(tween(160, easing = SereneMotion.SmoothEase)) + fadeIn(tween(140)),
+        exit = if (!animEnabled) ExitTransition.None else shrinkVertically(tween(120)) + fadeOut(tween(90))
     ) {
         if (oneTimeSensitiveClip != null) {
             Column {
                 OneTimeSensitivePasteChip(
                     palette = palette,
                     showBorder = showTopBorder,
+                    animEnabled = animEnabled,
                     onPaste = {
                         onHaptic()
                         onPasteSensitiveClip(oneTimeSensitiveClip)
@@ -133,8 +135,8 @@ internal fun KeyboardTopSection(
 
     AnimatedVisibility(
         visible = config.inlineAutofillEnabled && inlineAutofillChips.isNotEmpty() && layer == KeyboardLayer.LETTERS,
-        enter = if (config.animPreset == AnimationPreset.OFF) EnterTransition.None else expandVertically(tween(150, easing = SereneMotion.SmoothEase)) + fadeIn(tween(130)),
-        exit = if (config.animPreset == AnimationPreset.OFF) ExitTransition.None else shrinkVertically(tween(115)) + fadeOut(tween(90))
+        enter = if (!animEnabled) EnterTransition.None else expandVertically(tween(150, easing = SereneMotion.SmoothEase)) + fadeIn(tween(130)),
+        exit = if (!animEnabled) ExitTransition.None else shrinkVertically(tween(115)) + fadeOut(tween(90))
     ) {
         Column {
             LazyRow(
@@ -177,7 +179,7 @@ internal fun KeyboardTopSection(
         targetState = topSectionState,
         contentAlignment = Alignment.BottomCenter,
         transitionSpec = {
-            if (config.animPreset == AnimationPreset.OFF) {
+            if (!animEnabled) {
                 EnterTransition.None togetherWith ExitTransition.None
             } else if (initialState == 4 || targetState == 4) {
                 SereneMotion.clipboardEditBarTransition(entering = targetState == 4)
@@ -205,6 +207,7 @@ internal fun KeyboardTopSection(
                     onCursorChange = onClipboardEditCursorChange,
                     palette = palette,
                     showBorder = showTopBorder,
+                    animEnabled = animEnabled,
                     onCancel = {
                         onHaptic()
                         onCancelClipboardEdit()
@@ -228,6 +231,7 @@ internal fun KeyboardTopSection(
                     emojiFontFamily = emojiFontFamily,
                     palette = palette,
                     showBorder = showTopBorder,
+                    animEnabled = animEnabled,
                     onSelectEmoji = onSelectSearchEmoji,
                     onClose = {
                         onHaptic()
@@ -248,6 +252,7 @@ internal fun KeyboardTopSection(
                     results = clipMatches,
                     palette = palette,
                     showBorder = showTopBorder,
+                    animEnabled = animEnabled,
                     onSelectClip = onSelectSearchClip,
                     onClose = {
                         onHaptic()

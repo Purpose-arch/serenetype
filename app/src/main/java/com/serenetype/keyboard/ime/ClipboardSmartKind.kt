@@ -174,15 +174,18 @@ internal fun BoxScope.ClipboardSwipeRevealBackground(
         }
     } else if (offsetX < -1f) {
         val prog = (-offsetX / editThresholdPx).coerceIn(0f, 1f)
-        val editBrush = Brush.verticalGradient(
-            listOf(
-                palette.accent.copy(alpha = 0.62f + 0.28f * prog),
-                palette.accent.copy(alpha = 0.50f + 0.34f * prog),
-            ),
-        )
+        val editBrush = remember(palette.accent) {
+            Brush.verticalGradient(
+                listOf(
+                    palette.accent.copy(alpha = 0.88f),
+                    palette.accent.copy(alpha = 0.80f),
+                ),
+            )
+        }
         Box(
             modifier = Modifier
                 .matchParentSize()
+                .graphicsLayer { alpha = 0.68f + 0.32f * prog }
                 .background(editBrush)
                 .border(0.6.dp, Color.White.copy(alpha = 0.20f), cardShape)
                 .padding(horizontal = 14.dp),
@@ -227,6 +230,7 @@ internal fun ClipboardEditBarStrip(
     onPaste: (String) -> Unit,
     modifier: Modifier = Modifier,
     isActive: Boolean = true,
+    animEnabled: Boolean = true,
 ) {
     val s = LocalAppStrings.current
     val outerShape = remember { RoundedCornerShape(20.dp) }
@@ -403,8 +407,8 @@ internal fun ClipboardEditBarStrip(
                     .sereneTactileCapsule(
                         enabled = isActive,
                         shape = CircleShape,
-                        pressScale = 1.055f,
-                        glowAlpha = 0.20f,
+                        pressScale = if (animEnabled) 1.055f else 1f,
+                        glowAlpha = if (animEnabled) 0.20f else 0f,
                     )
                     .sereneGlassSurface(
                         shape = CircleShape,
@@ -443,8 +447,8 @@ internal fun ClipboardEditBarStrip(
                     .sereneTactileCapsule(
                         enabled = isActive && canPaste,
                         shape = CircleShape,
-                        pressScale = 1.06f,
-                        glowAlpha = 0.28f,
+                        pressScale = if (animEnabled) 1.06f else 1f,
+                        glowAlpha = if (animEnabled) 0.28f else 0f,
                     )
                     .clip(CircleShape)
                     .background(palette.accent)

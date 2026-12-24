@@ -171,9 +171,9 @@ internal fun IntroBackspaceDemo(palette: KeyboardPalette, isActive: Boolean) {
     ) {
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(14.dp))
+                .clip(SereneTokens.InnerShape)
                 .background(palette.funcKeyBackground.copy(alpha = 0.55f))
-                .border(0.75.dp, palette.keyBorder.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                .border(0.75.dp, palette.keyBorder.copy(alpha = 0.45f), SereneTokens.InnerShape)
                 .padding(horizontal = 16.dp, vertical = 9.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically,
