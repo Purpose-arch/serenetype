@@ -19,7 +19,7 @@ import kotlin.math.pow
 internal fun DictionaryEngine.getOrLoadBinaryDict(lang: String): BinaryDict? {
     binaryDicts[lang]?.let { return it }
     if (lang !in DictionaryTables.SUPPORTED_LANGS) return null
-    val sdictFile = File(downloadedDir, "${lang}_v6.sdict")
+    val sdictFile = File(downloadedDir, "${lang}_v7.sdict")
     if (sdictFile.exists()) {
         val opened = BinaryDict.open(sdictFile)
         if (opened != null) {
@@ -36,7 +36,8 @@ internal fun DictionaryEngine.ensureBinaryDict(lang: String, forceRebuild: Boole
     File(downloadedDir, "${lang}_v3.sdict").delete()
     File(downloadedDir, "${lang}_v4.sdict").delete()
     File(downloadedDir, "${lang}_v5.sdict").delete()
-    val sdictFile = File(downloadedDir, "${lang}_v6.sdict")
+    File(downloadedDir, "${lang}_v6.sdict").delete()
+    val sdictFile = File(downloadedDir, "${lang}_v7.sdict")
     val extFile = File(downloadedDir, "${lang}_ext.txt")
     val needsBuild = forceRebuild ||
         !sdictFile.exists() ||
@@ -67,8 +68,7 @@ internal fun DictionaryEngine.ensureBinaryDict(lang: String, forceRebuild: Boole
                 }
             }
         }
-        val hasBundledExt = BuildConfig.IS_OFFLINE_BUILD &&
-            (runCatching { context.assets.list("dict")?.contains("${lang}_ext.txt") == true }.getOrDefault(false))
+        val hasBundledExt = hasBundledExtDict(lang)
         if ((extFile.exists() || hasBundledExt) && lang !in disabledExtendedLangs) {
             runCatching {
                 val reader = if (extFile.exists()) {
@@ -121,7 +121,11 @@ internal fun DictionaryEngine.ensureBinaryDict(lang: String, forceRebuild: Boole
     }
 }
 
-fun DictionaryEngine.hasExtendedDict(lang: String): Boolean = BuildConfig.IS_OFFLINE_BUILD || File(downloadedDir, "${lang}_ext.txt").exists()
+private fun DictionaryEngine.hasBundledExtDict(lang: String): Boolean =
+    runCatching { context.assets.list("dict")?.contains("${lang}_ext.txt") == true }.getOrDefault(false)
+
+fun DictionaryEngine.hasExtendedDict(lang: String): Boolean =
+    BuildConfig.IS_OFFLINE_BUILD || File(downloadedDir, "${lang}_ext.txt").exists() || hasBundledExtDict(lang)
 
 fun DictionaryEngine.getDownloadedExtendedLangs(): List<String> = DictionaryTables.SUPPORTED_LANGS.filter { hasExtendedDict(it) }
 
