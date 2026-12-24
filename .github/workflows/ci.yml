@@ -125,11 +125,6 @@ jobs:
             echo "SERENETYPE_KEYSTORE_PATH=$PWD/release.keystore" >> "$GITHUB_ENV"
           fi
 
-      - name: Prepare standard assets (dictionaries)
-        run: |
-          mkdir -p app/src/offlineLite/assets/dict
-          cp -f app/src/offline/assets/dict/*.txt app/src/offlineLite/assets/dict/
-
       - name: Build release APKs
         env:
           SERENETYPE_KEYSTORE_PASSWORD: ${{ secrets.SERENETYPE_KEYSTORE_PASSWORD }}

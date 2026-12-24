@@ -74,7 +74,7 @@ android {
             buildConfigField("boolean", "IS_FOSS_BUILD", "false")
             buildConfigField("String", "BUILD_TIER", "\"standard\"")
             buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "true")
-            buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "false")
+            buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "true")
             buildConfigField("boolean", "HAS_BUNDLED_NEURAL_MODEL", "true")
             buildConfigField("boolean", "HAS_BUNDLED_PRO_NEURAL_MODELS", "true")
         }
@@ -158,7 +158,7 @@ android {
     sourceSets {
         getByName("standard").apply {
             java.srcDir("src/offline/java")
-            assets.srcDir("src/offlineLite/assets")
+            assets.srcDir("src/offline/assets")
             assets.srcDir("src/offlineModels/assets")
         }
         getByName("offlineFull").apply {

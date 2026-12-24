@@ -53,7 +53,7 @@ class PluginManager private constructor(context: Context) {
 
     private fun resolveInitialStatus(desc: PluginDescriptor): PluginStatus {
         val isBundled = when (BuildConfig.BUILD_TIER) {
-            "offline_full" -> desc.bundledInOfflineFull
+            "offline_full", "standard" -> desc.bundledInOfflineFull
             "offline_lite" -> desc.bundledInOfflineLite
             "foss" -> desc.type == PluginType.GLIDE_ENGINE && BuildConfig.HAS_BUNDLED_GLIDE
             else -> false
@@ -71,7 +71,7 @@ class PluginManager private constructor(context: Context) {
 
     fun isLanguagePackAvailable(langCode: String): Boolean {
         if (langCode in setOf("en", "ru", "uk")) return true
-        if (BuildConfig.BUILD_TIER == "offline_full") return true
+        if (BuildConfig.BUILD_TIER == "offline_full" || BuildConfig.BUILD_TIER == "standard") return true
         return _states.value.values.any { state ->
             state.descriptor.type == PluginType.LANG_PACK &&
                 (state.status == PluginStatus.INSTALLED || state.status == PluginStatus.BUNDLED) &&
