@@ -1,46 +1,7 @@
 package com.serenetype.keyboard.ime
-import com.serenetype.keyboard.data.*
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
-import android.content.Context
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.runtime.LaunchedEffect
-import com.serenetype.keyboard.theme.KeyboardThemeEngine
-import android.os.Build
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.shape.GenericShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.zIndex
-import com.serenetype.keyboard.data.BottomBackdropType
-import com.serenetype.keyboard.data.CardBorderMode
-import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropModifier
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -50,10 +11,13 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,32 +25,48 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.BottomSideButtonAction
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.floatingDockLabel
+import com.serenetype.keyboard.data.labelFor
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
 import com.serenetype.keyboard.voice.VoiceEngineState
-
-internal const val BOTTOM_SIDE_BUTTONS_BAR_HEIGHT_DP = 44f
-internal const val BOTTOM_SIDE_BUTTONS_TOP_GAP_DP = 4f
-internal const val BOTTOM_SIDE_BUTTONS_BOTTOM_EXTRA_DP = 4f
 
 @Composable
 internal fun BottomSideButtonsBar(
@@ -107,14 +87,16 @@ internal fun BottomSideButtonsBar(
         return
     }
 
-    val isDictating = voiceEngineState is VoiceEngineState.Listening || voiceEngineState is VoiceEngineState.LoadingModel || voiceEngineState is VoiceEngineState.Processing
+    val isDictating = voiceEngineState is VoiceEngineState.Listening ||
+        voiceEngineState is VoiceEngineState.LoadingModel ||
+        voiceEngineState is VoiceEngineState.Processing
     val rms = (voiceEngineState as? VoiceEngineState.Listening)?.rms ?: 0f
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(heightDp)
-            .padding(horizontal = maxOf(config.sidePaddingDp, 10f).dp),
+            .padding(horizontal = config.bottomSideHorizontalPaddingDp.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -146,59 +128,78 @@ private fun BottomSideIconButton(
     rms: Float,
     onClick: () -> Unit,
 ) {
+    val btnW = config.bottomSideButtonWidthDp.dp
+    val btnH = config.bottomSideButtonHeightDp.dp
+    val hitW = btnW + 8.dp
+    val hitH = maxOf(btnH + 8.dp, config.bottomSideBarHeightDp.dp)
     val icon = KeyboardIcons.bottomSideIcon(action)
     if (icon == null) {
-        Spacer(modifier = Modifier.size(48.dp, 40.dp))
+        Spacer(modifier = Modifier.size(hitW, hitH))
         return
     }
+    val s = LocalAppStrings.current
+    val animEnabled = config.animPreset != AnimationPreset.OFF
     val activeVoicePill = action == BottomSideButtonAction.VOICE && isDictating
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.90f else 1f,
-        animationSpec = SereneMotion.PressSpring,
+        targetValue = if (isPressed) config.bottomSidePressScale else 1f,
+        animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
         label = "BottomBtnScale"
     )
     val haloScale by animateFloatAsState(
         targetValue = if (activeVoicePill) 1.0f + rms * 0.32f else 1.0f,
-        animationSpec = SereneMotion.PressSpring,
+        animationSpec = if (animEnabled) SereneMotion.PressSpring else tween(0),
         label = "BottomMicHalo"
     )
+    val baseAlpha = config.bottomSideOpacity.coerceIn(0.15f, 1.0f)
+    val pressedAlpha = (baseAlpha + 0.22f).coerceAtMost(0.98f)
     val pillBackground by animateColorAsState(
         targetValue = when {
+            activeVoicePill && isPressed -> androidx.compose.ui.graphics.lerp(palette.accent, Color.White, 0.18f)
             activeVoicePill -> palette.accent
-            isPressed -> palette.funcKeyPressedBackground.copy(alpha = 0.92f)
-            else -> palette.funcKeyBackground.copy(alpha = 0.68f)
+            isPressed -> palette.funcKeyPressedBackground.copy(alpha = pressedAlpha)
+            else -> palette.funcKeyBackground.copy(alpha = baseAlpha)
         },
-        animationSpec = tween(durationMillis = 120),
+        animationSpec = if (animEnabled) tween(durationMillis = 85) else tween(0),
         label = "BottomBtnBg"
     )
+    val maxCorner = config.bottomSideButtonHeightDp * 0.5f
+    val pillShape = remember(config.bottomSideCornerRadiusDp, maxCorner) {
+        if (config.bottomSideCornerRadiusDp >= maxCorner - 0.5f) CircleShape
+        else RoundedCornerShape(config.bottomSideCornerRadiusDp.dp)
+    }
     val rimModifier = when {
         activeVoicePill -> Modifier
         config.glassSpecularRim -> Modifier.border(
-            width = 0.65.dp,
+            width = 0.7.dp,
             brush = Brush.verticalGradient(
                 listOf(
-                    palette.glassRimTop.copy(alpha = 0.55f),
-                    palette.glassRimBottom.copy(alpha = 0.16f)
+                    palette.glassRimTop.copy(alpha = 0.58f),
+                    palette.glassRimBottom.copy(alpha = 0.18f)
                 )
             ),
-            shape = CircleShape
+            shape = pillShape
         )
         config.showKeyBorder -> Modifier.border(
-            width = 0.65.dp,
+            width = 0.7.dp,
             color = palette.keyBorder.copy(alpha = 0.45f),
-            shape = CircleShape
+            shape = pillShape
         )
         else -> Modifier
     }
+    val sheenBrush = remember(palette.keyInnerHighlight, palette.glassBottomCaustic) {
+        buildLiquidGlassSheenBrush(palette)
+    }
+    val shadowOffsetPx = with(LocalDensity.current) { 1.4.dp.toPx() }
+    val shadowScratchPath = remember { Path() }
 
     val tapEffectController = LocalKeyTapEffectController.current
     var btnRootOrigin by remember { mutableStateOf(Offset.Zero) }
     var btnRootCenter by remember { mutableStateOf(Offset.Zero) }
     Box(
         modifier = Modifier
-            .size(width = 48.dp, height = 40.dp)
+            .size(width = hitW, height = hitH)
             .onPlaced {
                 btnRootOrigin = it.positionInRoot()
                 btnRootCenter = it.boundsInRoot().center
@@ -212,6 +213,13 @@ private fun BottomSideIconButton(
                     )
                 }
             }
+            .sereneTactileCapsule(
+                enabled = animEnabled && config.bottomSidePressGlowEnabled,
+                shape = pillShape,
+                pressScale = if (config.bottomSidePressScale > 1.0f) 1.03f else 1.0f,
+                maxDragDp = 4f,
+                glowAlpha = 0.24f,
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -222,42 +230,56 @@ private fun BottomSideIconButton(
         if (activeVoicePill) {
             Box(
                 modifier = Modifier
-                    .size(width = 44.dp, height = 34.dp)
+                    .size(width = btnW + 2.dp, height = btnH + 2.dp)
                     .graphicsLayer {
                         scaleX = haloScale
                         scaleY = haloScale
                         alpha = 0.28f
                     }
-                    .clip(CircleShape)
+                    .clip(pillShape)
                     .background(palette.accent)
             )
         }
         Box(
             modifier = Modifier
-                .size(width = 42.dp, height = 32.dp)
-                .sereneTactileCapsule(
-                    enabled = config.animPreset != AnimationPreset.OFF,
-                    shape = CircleShape,
-                    pressScale = 1.06f,
-                    maxDragDp = 4f,
-                    glowAlpha = 0.24f,
-                )
+                .size(width = btnW, height = btnH)
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
                 .keyTapWaveReaction(
-                    shape = CircleShape,
+                    shape = pillShape,
                     config = config,
                     palette = palette,
                     keyCenterProvider = { btnRootCenter },
                 )
-                .clip(CircleShape)
-                .background(pillBackground)
+                .drawBehind {
+                    val outline = pillShape.createOutline(size, layoutDirection, this)
+                    if (config.showKeyShadow && !activeVoicePill) {
+                        drawKeyShadowOutline(
+                            shadowColor = palette.keyShadow,
+                            keyBgAlpha = pillBackground.alpha,
+                            outline = outline,
+                            offsetPx = shadowOffsetPx,
+                            scratchPath = shadowScratchPath,
+                        )
+                    }
+                    drawOutline(outline = outline, color = pillBackground)
+                    drawLiquidGlassKeySheenOutline(
+                        sheenBrush = sheenBrush,
+                        innerHighlightColor = palette.keyInnerHighlight,
+                        outline = outline,
+                        isPressed = isPressed,
+                    )
+                }
                 .then(rimModifier),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = action.id,
-                tint = if (activeVoicePill) palette.accentText else palette.keyText.copy(alpha = 0.88f),
-                modifier = Modifier.size(19.dp)
+                contentDescription = s.labelFor(action),
+                tint = if (activeVoicePill) palette.accentText else palette.keyText.copy(alpha = 0.92f),
+                modifier = Modifier.size(config.bottomSideIconSizeDp.dp)
             )
         }
     }
@@ -307,8 +329,6 @@ internal fun FloatingDockOverlay(
     }
 }
 
-
-
 @Composable
 internal fun BoxScope.KeyboardFloatingOverlays(
     config: KeyboardConfig,
@@ -356,5 +376,3 @@ internal fun BoxScope.KeyboardFloatingOverlays(
             .zIndex(50f)
     )
 }
-
-

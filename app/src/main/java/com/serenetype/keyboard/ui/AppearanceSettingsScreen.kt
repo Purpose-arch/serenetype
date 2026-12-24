@@ -295,10 +295,11 @@ internal fun AppearanceSettingsScreen(
                     expanded = fineTuneExpanded,
                     onToggle = { fineTuneExpanded = !fineTuneExpanded },
                 ) {
-                    FilledTonalButton(
+                    LiquidGlassPillButton(
+                        text = s.syncConcentricLabel(),
                         onClick = {
                             val baseCard = topCornerDraft.coerceAtLeast(16f)
-                            val pad = maxOf(config.sidePaddingDp, 10f)
+                            val pad = if (baseCard > 0f) maxOf(config.sidePaddingDp, 3f) else 3f
                             val syncedOuter = (baseCard - pad).coerceIn(6f, 20f)
                             val syncedKey = (syncedOuter * 0.68f).coerceIn(4f, 16f)
                             topCornerDraft = baseCard
@@ -312,16 +313,10 @@ internal fun AppearanceSettingsScreen(
                                 repository.setFloat("cornerRadius", syncedKey)
                             }
                         },
-                        shape = androidx.compose.foundation.shape.CircleShape,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoFixHigh,
-                            contentDescription = null,
-                            modifier = Modifier.padding(end = 8.dp).size(18.dp),
-                        )
-                        AutoShrinkSingleLineText(s.syncConcentricLabel())
-                    }
+                    )
                     SliderItem(
                         title = s.keyRadius,
                         valueText = "${formatCleanFloat(cornerRadiusDraft)} dp",

@@ -198,6 +198,18 @@ internal fun Preferences.toKeyboardConfig(
         bottomRightButtonAction = prefs[SettingsKeys.BOTTOM_RIGHT_BUTTON_ACTION]
             ?.let { BottomSideButtonAction.fromId(it) }
             ?: default.bottomRightButtonAction,
+        bottomSideBarHeightDp = (prefs[SettingsKeys.BOTTOM_SIDE_BAR_HEIGHT] ?: default.bottomSideBarHeightDp).coerceIn(26f, 64f),
+        bottomSideTopGapDp = (prefs[SettingsKeys.BOTTOM_SIDE_TOP_GAP] ?: default.bottomSideTopGapDp).coerceIn(0f, 24f),
+        bottomSideBottomPaddingDp = (prefs[SettingsKeys.BOTTOM_SIDE_BOTTOM_PAD] ?: default.bottomSideBottomPaddingDp).coerceIn(0f, 48f),
+        bottomSideHorizontalPaddingDp = (prefs[SettingsKeys.BOTTOM_SIDE_HORIZONTAL_PAD] ?: default.bottomSideHorizontalPaddingDp).coerceIn(0f, 32f),
+        bottomSideButtonWidthDp = (prefs[SettingsKeys.BOTTOM_SIDE_BTN_WIDTH] ?: default.bottomSideButtonWidthDp).coerceIn(28f, 68f),
+        bottomSideButtonHeightDp = (prefs[SettingsKeys.BOTTOM_SIDE_BTN_HEIGHT] ?: default.bottomSideButtonHeightDp).coerceIn(24f, 52f),
+        bottomSideIconSizeDp = (prefs[SettingsKeys.BOTTOM_SIDE_ICON_SIZE] ?: default.bottomSideIconSizeDp).coerceIn(14f, 28f),
+        bottomSideCornerRadiusDp = (prefs[SettingsKeys.BOTTOM_SIDE_CORNER_RADIUS] ?: default.bottomSideCornerRadiusDp).coerceIn(4f, 28f),
+        bottomSideOpacity = (prefs[SettingsKeys.BOTTOM_SIDE_OPACITY] ?: default.bottomSideOpacity).coerceIn(0.15f, 1.0f),
+        bottomSidePressScale = (prefs[SettingsKeys.BOTTOM_SIDE_PRESS_SCALE] ?: default.bottomSidePressScale).coerceIn(0.78f, 1.12f),
+        bottomSidePressGlowEnabled = prefs[SettingsKeys.BOTTOM_SIDE_PRESS_GLOW] ?: default.bottomSidePressGlowEnabled,
+        bottomSideFollowBottomPad = prefs[SettingsKeys.BOTTOM_SIDE_FOLLOW_BOTTOM_PAD] ?: default.bottomSideFollowBottomPad,
         voiceInputSource = VoiceInputSource.fromId(prefs[SettingsKeys.VOICE_INPUT_SOURCE]),
         voiceDictationStyle = VoiceDictationStyle.fromId(prefs[SettingsKeys.VOICE_DICTATION_STYLE]),
         voiceVadSilenceMs = (prefs[SettingsKeys.VOICE_VAD_SILENCE_MS] ?: default.voiceVadSilenceMs).coerceIn(500, 1200),

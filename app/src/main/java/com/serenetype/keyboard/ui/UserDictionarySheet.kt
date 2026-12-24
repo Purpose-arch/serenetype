@@ -24,8 +24,8 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
@@ -188,7 +188,7 @@ internal fun UserDictionarySheet(
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
-                Button(
+                FilledTonalIconButton(
                     enabled = newWordInput.trim().length >= 2,
                     onClick = {
                         if (dictionary.addUserWordManual(newWordInput, selectedLang)) {

@@ -9,6 +9,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -18,6 +19,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,8 +45,6 @@ import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -59,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -154,23 +156,24 @@ internal fun HomeSettingsScreen(
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(
+                                LiquidGlassPillButton(
+                                    text = appStringRes(if (isEnabled) R.string.setup_enabled else R.string.setup_enable),
                                     onClick = {
                                         context.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
                                     },
-                                    modifier = Modifier.weight(1f),
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
                                     shape = SereneTokens.InnerShape,
-                                ) {
-                                    AutoShrinkSingleLineText(appStringRes(if (isEnabled) R.string.setup_enabled else R.string.setup_enable))
-                                }
+                                    modifier = Modifier.weight(1f),
+                                )
                                 LiquidGlassPillButton(
                                     text = appStringRes(if (isSelected) R.string.setup_selected else R.string.setup_select),
                                     onClick = {
                                         imm?.showInputMethodPicker()
                                         onRefreshImeStatus()
                                     },
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
                                     shape = SereneTokens.InnerShape,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -181,61 +184,31 @@ internal fun HomeSettingsScreen(
             }
 
             item {
-                Surface(
-                    shape = SereneTokens.OuterShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    Column {
-                        val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+                val navRows = listOf(
+                    Triple(Icons.Rounded.Palette, appStringRes(R.string.route_themes), s.labelFor(config.themeMode)) to SettingsRoute.THEMES,
+                    Triple(
+                        Icons.Rounded.Tune,
+                        appStringRes(R.string.route_appearance),
+                        "${formatCleanFloat(config.keyTextSizeSp)} sp · ${formatCleanFloat(config.horizontalGapDp)} dp ${s.homeGapLabel}"
+                    ) to SettingsRoute.APPEARANCE,
+                    Triple(Icons.Rounded.OpenWith, appStringRes(R.string.route_layout), appStringRes(R.string.home_layout_sub, config.bottomPaddingDp.toInt())) to SettingsRoute.LAYOUT,
+                    Triple(Icons.Rounded.AutoAwesome, appStringRes(R.string.route_animations), appStringRes(R.string.home_animations_sub, s.labelFor(config.animPreset))) to SettingsRoute.ANIMATIONS,
+                    Triple(
+                        Icons.Rounded.Language,
+                        appStringRes(R.string.route_typing),
+                        config.enabledLanguages.joinToString(", ") { s.languageDisplayName(it) }
+                    ) to SettingsRoute.TYPING,
+                    Triple(Icons.Rounded.Extension, appStringRes(R.string.route_plugins), appStringRes(R.string.home_plugins_sub)) to SettingsRoute.PLUGINS,
+                    Triple(Icons.Rounded.Info, appStringRes(R.string.route_about), appStringRes(R.string.home_about_sub)) to SettingsRoute.ABOUT,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    navRows.forEachIndexed { idx, (meta, route) ->
                         CleanNavRow(
-                            icon = Icons.Rounded.Palette,
-                            title = appStringRes(R.string.route_themes),
-                            subtitle = s.labelFor(config.themeMode),
-                            onClick = { onNavigate(SettingsRoute.THEMES) },
-                        )
-                        HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
-                        CleanNavRow(
-                            icon = Icons.Rounded.Tune,
-                            title = appStringRes(R.string.route_appearance),
-                            subtitle = "${formatCleanFloat(config.keyTextSizeSp)} sp · ${formatCleanFloat(config.horizontalGapDp)} dp ${s.homeGapLabel}",
-                            onClick = { onNavigate(SettingsRoute.APPEARANCE) },
-                        )
-                        HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
-                        CleanNavRow(
-                            icon = Icons.Rounded.OpenWith,
-                            title = appStringRes(R.string.route_layout),
-                            subtitle = appStringRes(R.string.home_layout_sub, config.bottomPaddingDp.toInt()),
-                            onClick = { onNavigate(SettingsRoute.LAYOUT) },
-                        )
-                        HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
-                        CleanNavRow(
-                            icon = Icons.Rounded.AutoAwesome,
-                            title = appStringRes(R.string.route_animations),
-                            subtitle = appStringRes(R.string.home_animations_sub, s.labelFor(config.animPreset)),
-                            onClick = { onNavigate(SettingsRoute.ANIMATIONS) },
-                        )
-                        HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
-                        CleanNavRow(
-                            icon = Icons.Rounded.Language,
-                            title = appStringRes(R.string.route_typing),
-                            subtitle = config.enabledLanguages.joinToString(", ") {
-                                s.languageDisplayName(it)
-                            },
-                            onClick = { onNavigate(SettingsRoute.TYPING) },
-                        )
-                        HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
-                        CleanNavRow(
-                            icon = Icons.Rounded.Extension,
-                            title = appStringRes(R.string.route_plugins),
-                            subtitle = appStringRes(R.string.home_plugins_sub),
-                            onClick = { onNavigate(SettingsRoute.PLUGINS) },
-                        )
-                        HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
-                        CleanNavRow(
-                            icon = Icons.Rounded.Info,
-                            title = appStringRes(R.string.route_about),
-                            subtitle = appStringRes(R.string.home_about_sub),
-                            onClick = { onNavigate(SettingsRoute.ABOUT) },
+                            icon = meta.first,
+                            title = meta.second,
+                            subtitle = meta.third,
+                            shape = expressiveShape(idx, navRows.size),
+                            onClick = { onNavigate(route) },
                         )
                     }
                 }
@@ -264,19 +237,31 @@ internal fun HomeSettingsScreen(
                             )
                         }
                     } else {
-                        Surface(
-                            shape = SereneTokens.OuterShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        val highlightColor = MaterialTheme.colorScheme.primary
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
-                            Column {
-                                val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                                val highlightColor = MaterialTheme.colorScheme.primary
-                                matches.forEachIndexed { idx, match ->
+                            matches.forEachIndexed { idx, match ->
+                                val interactionSource = remember(match.item.route, match.item.title) { MutableInteractionSource() }
+                                val isPressed by interactionSource.collectIsPressedAsState()
+                                val pressScale by animateFloatAsState(
+                                    targetValue = if (isPressed) 0.98f else 1f,
+                                    animationSpec = SereneMotion.PressSpring,
+                                    label = "SearchRowScale",
+                                )
+                                Surface(
+                                    onClick = { onNavigate(match.item.route) },
+                                    interactionSource = interactionSource,
+                                    shape = expressiveShape(idx, matches.size),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .graphicsLayer { scaleX = pressScale; scaleY = pressScale },
+                                ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable { onNavigate(match.item.route) }
                                             .padding(horizontal = 16.dp, vertical = 13.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -316,9 +301,6 @@ internal fun HomeSettingsScreen(
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp),
                                         )
-                                    }
-                                    if (idx < matches.lastIndex) {
-                                        HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
                                     }
                                 }
                             }

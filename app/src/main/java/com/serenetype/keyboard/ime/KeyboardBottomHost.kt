@@ -108,7 +108,7 @@ internal fun KeyboardBottomHost(
             BottomSideButtonsBar(
                 config = effectiveConfig,
                 palette = livePalette,
-                heightDp = maxOf(effectiveBottomDp, BOTTOM_SIDE_BUTTONS_BAR_HEIGHT_DP.dp),
+                heightDp = maxOf(effectiveBottomDp, effectiveConfig.bottomSideBarHeightDp.dp),
                 voiceEngineState = voiceEngineState,
                 onAction = { action ->
                     dispatchBottomSideAction(

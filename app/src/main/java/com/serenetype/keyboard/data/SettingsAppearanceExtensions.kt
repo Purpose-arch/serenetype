@@ -32,6 +32,32 @@ suspend fun SettingsRepository.setBottomSideButtonsEnabled(enabled: Boolean) {
     appContext.keyboardDataStore.edit { it[SettingsKeys.BOTTOM_SIDE_BUTTONS_ENABLED] = enabled }
 }
 
+suspend fun SettingsRepository.setBottomSideFloat(key: String, value: Float) {
+    appContext.keyboardDataStore.edit { prefs ->
+        when (key) {
+            "barHeight" -> prefs[SettingsKeys.BOTTOM_SIDE_BAR_HEIGHT] = value.coerceIn(26f, 64f)
+            "topGap" -> prefs[SettingsKeys.BOTTOM_SIDE_TOP_GAP] = value.coerceIn(0f, 24f)
+            "bottomPad" -> prefs[SettingsKeys.BOTTOM_SIDE_BOTTOM_PAD] = value.coerceIn(0f, 48f)
+            "horizontalPad" -> prefs[SettingsKeys.BOTTOM_SIDE_HORIZONTAL_PAD] = value.coerceIn(0f, 32f)
+            "btnWidth" -> prefs[SettingsKeys.BOTTOM_SIDE_BTN_WIDTH] = value.coerceIn(28f, 68f)
+            "btnHeight" -> prefs[SettingsKeys.BOTTOM_SIDE_BTN_HEIGHT] = value.coerceIn(24f, 52f)
+            "iconSize" -> prefs[SettingsKeys.BOTTOM_SIDE_ICON_SIZE] = value.coerceIn(14f, 28f)
+            "cornerRadius" -> prefs[SettingsKeys.BOTTOM_SIDE_CORNER_RADIUS] = value.coerceIn(4f, 28f)
+            "opacity" -> prefs[SettingsKeys.BOTTOM_SIDE_OPACITY] = value.coerceIn(0.15f, 1.0f)
+            "pressScale" -> prefs[SettingsKeys.BOTTOM_SIDE_PRESS_SCALE] = value.coerceIn(0.78f, 1.12f)
+        }
+    }
+}
+
+suspend fun SettingsRepository.setBottomSideBool(key: String, value: Boolean) {
+    appContext.keyboardDataStore.edit { prefs ->
+        when (key) {
+            "pressGlow" -> prefs[SettingsKeys.BOTTOM_SIDE_PRESS_GLOW] = value
+            "followBottomPad" -> prefs[SettingsKeys.BOTTOM_SIDE_FOLLOW_BOTTOM_PAD] = value
+        }
+    }
+}
+
 suspend fun SettingsRepository.setBottomStripEnabled(enabled: Boolean) {
     appContext.keyboardDataStore.edit { it[SettingsKeys.BOTTOM_STRIP_ENABLED] = enabled }
 }

@@ -383,10 +383,24 @@ internal fun KeyboardMiniPreview(
             if (!config.floatingModeEnabled && config.bottomSideButtonsEnabled &&
                 (config.bottomLeftButtonAction != BottomSideButtonAction.OFF || config.bottomRightButtonAction != BottomSideButtonAction.OFF)
             ) {
+                val miniSideHPad = (config.bottomSideHorizontalPaddingDp * 0.57f).coerceIn(4f, 20f).dp
+                val miniSideW = (config.bottomSideButtonWidthDp * 0.57f).coerceIn(18f, 36f).dp
+                val miniSideH = (config.bottomSideButtonHeightDp * 0.57f).coerceIn(14f, 28f).dp
+                val miniSideIcon = (config.bottomSideIconSizeDp * 0.62f).coerceIn(9f, 18f).dp
+                val miniSideRadius = (config.bottomSideCornerRadiusDp * 0.57f).coerceIn(4f, 18f).dp
+                val miniSideShape = remember(miniSideRadius) { RoundedCornerShape(miniSideRadius) }
+                val miniSideOpacity = config.bottomSideOpacity.coerceIn(0.2f, 1f)
+                val miniSideTopGap = (config.bottomSideTopGapDp * 0.5f).coerceIn(0f, 10f).dp
+                val miniSideBotPad = (config.bottomSideBottomPaddingDp * 0.5f).coerceIn(0f, 12f).dp
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = maxOf(config.sidePaddingDp * 0.85f, 8f).dp, vertical = 3.dp),
+                        .padding(
+                            start = miniSideHPad,
+                            end = miniSideHPad,
+                            top = miniSideTopGap,
+                            bottom = miniSideBotPad,
+                        ),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -395,15 +409,15 @@ internal fun KeyboardMiniPreview(
                         if (actIcon != null) {
                             Box(
                                 modifier = Modifier
-                                    .size(width = 24.dp, height = 18.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.funcKeyBackground.copy(alpha = 0.72f))
+                                    .size(width = miniSideW, height = miniSideH)
+                                    .clip(miniSideShape)
+                                    .background(palette.funcKeyBackground.copy(alpha = miniSideOpacity))
                                     .then(
                                         if (config.glassSpecularRim || config.showKeyBorder) {
                                             Modifier.border(
                                                 0.5.dp,
                                                 (if (config.glassSpecularRim) palette.glassRimTop else palette.keyBorder).copy(alpha = 0.48f),
-                                                CircleShape
+                                                miniSideShape
                                             )
                                         } else Modifier
                                     ),
@@ -413,11 +427,11 @@ internal fun KeyboardMiniPreview(
                                     imageVector = actIcon,
                                     contentDescription = null,
                                     tint = palette.keyText.copy(alpha = 0.88f),
-                                    modifier = Modifier.size(12.dp)
+                                    modifier = Modifier.size(miniSideIcon)
                                 )
                             }
                         } else {
-                            Spacer(Modifier.size(width = 24.dp, height = 18.dp))
+                            Spacer(Modifier.size(width = miniSideW, height = miniSideH))
                         }
                     }
                 }

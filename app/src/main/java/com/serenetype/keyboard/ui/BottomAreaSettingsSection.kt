@@ -21,22 +21,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -56,12 +52,6 @@ import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.data.bottomStripSectionTitle
-import com.serenetype.keyboard.data.cardBackdropDimLabel
-import com.serenetype.keyboard.data.cardBackdropMediaTitle
-import com.serenetype.keyboard.data.cardBackdropStretchHint
-import com.serenetype.keyboard.data.cardBackdropBlurLabel
-import com.serenetype.keyboard.data.cardBackdropTitle
-import com.serenetype.keyboard.data.keyOpacityLabel
 import com.serenetype.keyboard.data.cornerRadiusHintLabel
 import com.serenetype.keyboard.data.statusOffLabel
 import com.serenetype.keyboard.data.topStripHeightLabel
@@ -83,6 +73,13 @@ private val PRESET_STRIP_COLORS = listOf(
     0xFFEDEDEDL
 )
 
+private fun backdropModeLabel(type: BottomBackdropType, s: AppStrings): String = when (type) {
+    BottomBackdropType.NONE -> s.backdropModeDefault
+    BottomBackdropType.COLOR -> s.backdropModeColor
+    BottomBackdropType.IMAGE -> s.backdropModePhoto
+    BottomBackdropType.VIDEO -> s.backdropModeVideo
+}
+
 @Composable
 internal fun BottomStripSettingsSection(
     context: Context,
@@ -102,14 +99,7 @@ internal fun BottomStripSettingsSection(
     val recWidthPx = dm.widthPixels
     val recHeightPx = (totalHeightDp * dm.density).roundToInt().coerceAtLeast(1)
 
-    val backdropLabel: (BottomBackdropType) -> String = { type ->
-        when (type) {
-            BottomBackdropType.NONE -> s.backdropModeDefault
-            BottomBackdropType.COLOR -> s.backdropModeColor
-            BottomBackdropType.IMAGE -> s.backdropModePhoto
-            BottomBackdropType.VIDEO -> s.backdropModeVideo
-        }
-    }
+    val backdropLabel: (BottomBackdropType) -> String = { backdropModeLabel(it, s) }
 
     val summaryText = if (config.bottomStripEnabled) {
         "${backdropLabel(config.bottomBackdropType)} · ${bottomHeightDraft.roundToInt()} dp · ${recWidthPx}×${recHeightPx} px"
@@ -139,54 +129,60 @@ internal fun BottomStripSettingsSection(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Spacer(modifier = Modifier.height(2.dp))
-        SliderItem(
-            title = s.bottomStripHeight,
-            valueText = "${bottomHeightDraft.roundToInt()} dp",
-            value = bottomHeightDraft,
-            range = 2f..96f,
-            onChange = { bottomHeightDraft = it },
-            onChangeFinished = { scope.launch { repository.setFloat("bottomPad", bottomHeightDraft) } }
-        )
+                SliderItem(
+                    title = s.bottomStripHeight,
+                    valueText = "${bottomHeightDraft.roundToInt()} dp",
+                    value = bottomHeightDraft,
+                    range = 2f..102f,
+                    onChange = { bottomHeightDraft = it },
+                    onChangeFinished = { scope.launch { repository.setFloat("bottomPad", bottomHeightDraft) } }
+                )
 
-        StripBackdropEditor(
-            context = context,
-            title = s.bottomBackground,
-            filePrefix = "bottom_backdrop_media_",
-            backdropType = config.bottomBackdropType,
-            colorArgb = config.bottomBackdropColorArgb,
-            mediaPath = config.bottomBackdropPath,
-            strings = s,
-            backdropLabel = backdropLabel,
-            onTypeChange = { type -> scope.launch { repository.setBottomBackdrop(type) } },
-            onColorChange = { argb -> scope.launch { repository.setBottomBackdrop(BottomBackdropType.COLOR, colorArgb = argb) } },
-            onMediaPicked = { type, path -> scope.launch { repository.setBottomBackdrop(type, path = path) } },
-            onClearMedia = {
-                deletePrefixedMedia(context, "bottom_backdrop_media_")
-                scope.launch { repository.setBottomBackdrop(BottomBackdropType.NONE, path = "") }
-            }
-        )
-
-
-
-
-        if (config.bottomBackdropType == BottomBackdropType.VIDEO) {
-            ExpressiveSwitchRow(
-                title = s.smoothVideoLoop,
-                checked = config.smoothVideoLoop,
-                shape = SereneTokens.InnerShape,
-                onCheckedChange = { enabled ->
-                    scope.launch { repository.setSmoothVideoLoop(enabled) }
+                if (config.bottomSideButtonsEnabled) {
+                    Text(
+                        text = s.bottomStripSideButtonsHint(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
                 }
-            )
-        }
 
-        RecommendedStripSizeCard(
-            strings = s,
-            recWidthPx = recWidthPx,
-            recHeightPx = recHeightPx,
-            effectiveStripDp = effectiveBottomDp,
-            topCornerDraft = topCornerDraft
-        )
+                StripBackdropEditor(
+                    context = context,
+                    title = s.bottomBackground,
+                    filePrefix = "bottom_backdrop_media_",
+                    backdropType = config.bottomBackdropType,
+                    colorArgb = config.bottomBackdropColorArgb,
+                    mediaPath = config.bottomBackdropPath,
+                    strings = s,
+                    backdropLabel = backdropLabel,
+                    onTypeChange = { type -> scope.launch { repository.setBottomBackdrop(type) } },
+                    onColorChange = { argb -> scope.launch { repository.setBottomBackdrop(BottomBackdropType.COLOR, colorArgb = argb) } },
+                    onMediaPicked = { type, path -> scope.launch { repository.setBottomBackdrop(type, path = path) } },
+                    onClearMedia = {
+                        deletePrefixedMedia(context, "bottom_backdrop_media_")
+                        scope.launch { repository.setBottomBackdrop(BottomBackdropType.NONE, path = "") }
+                    }
+                )
+
+                if (config.bottomBackdropType == BottomBackdropType.VIDEO) {
+                    ExpressiveSwitchRow(
+                        title = s.smoothVideoLoop,
+                        checked = config.smoothVideoLoop,
+                        shape = SereneTokens.InnerShape,
+                        onCheckedChange = { enabled ->
+                            scope.launch { repository.setSmoothVideoLoop(enabled) }
+                        }
+                    )
+                }
+
+                RecommendedStripSizeCard(
+                    strings = s,
+                    recWidthPx = recWidthPx,
+                    recHeightPx = recHeightPx,
+                    effectiveStripDp = effectiveBottomDp,
+                    topCornerDraft = topCornerDraft
+                )
             }
         }
     }
@@ -210,14 +206,7 @@ internal fun TopStripSettingsSection(
     val recWidthPx = dm.widthPixels
     val recHeightPx = (totalHeightDp * dm.density).roundToInt().coerceAtLeast(1)
 
-    val backdropLabel: (BottomBackdropType) -> String = { type ->
-        when (type) {
-            BottomBackdropType.NONE -> s.backdropModeDefault
-            BottomBackdropType.COLOR -> s.backdropModeColor
-            BottomBackdropType.IMAGE -> s.backdropModePhoto
-            BottomBackdropType.VIDEO -> s.backdropModeVideo
-        }
-    }
+    val backdropLabel: (BottomBackdropType) -> String = { backdropModeLabel(it, s) }
 
     val summaryText = if (config.topStripEnabled) {
         "${backdropLabel(config.topBackdropType)} · ${topHeightDraft.roundToInt()} dp · ${recWidthPx}×${recHeightPx} px"
@@ -251,7 +240,7 @@ internal fun TopStripSettingsSection(
                     title = s.topStripHeightLabel(),
                     valueText = "${topHeightDraft.roundToInt()} dp",
                     value = topHeightDraft,
-                    range = 2f..96f,
+                    range = 2f..102f,
                     onChange = { topHeightDraft = it },
                     onChangeFinished = { scope.launch { repository.setFloat("topPad", topHeightDraft) } }
                 )
@@ -443,14 +432,15 @@ internal fun StripBackdropEditor(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
+                LiquidGlassPillButton(
+                    text = strings.choosePhoto,
                     onClick = {
                         photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.weight(1f)
-                ) {
-                    AutoShrinkSingleLineText(strings.choosePhoto)
-                }
+                )
                 if (mediaPath.isNotBlank()) {
                     LiquidGlassPillButton(
                         text = strings.clearMedia,
@@ -465,14 +455,15 @@ internal fun StripBackdropEditor(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
+                LiquidGlassPillButton(
+                    text = strings.chooseVideoOrGif,
                     onClick = {
                         videoOrGifPicker.launch(arrayOf("video/*", "image/gif"))
                     },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.weight(1f)
-                ) {
-                    AutoShrinkSingleLineText(strings.chooseVideoOrGif)
-                }
+                )
                 if (mediaPath.isNotBlank()) {
                     LiquidGlassPillButton(
                         text = strings.clearMedia,
@@ -536,4 +527,3 @@ private suspend fun copyUriToBackdropFile(
         if (t is kotlinx.coroutines.CancellationException) throw t
     }.getOrNull()
 }
-

@@ -197,6 +197,8 @@ internal fun KeyboardLayersContent(
                 TextEditPanel(
                     config = config,
                     palette = palette,
+                    concentricBottomStartDp = concentricBottomStartDp,
+                    concentricBottomEndDp = concentricBottomEndDp,
                     onCommand = onTextEditCommand,
                     onBackToLetters = { onHaptic(); onSwitchLayer(KeyboardLayer.LETTERS) }
                 )

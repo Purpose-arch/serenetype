@@ -2,22 +2,14 @@ package com.serenetype.keyboard.ui
 import com.serenetype.keyboard.data.*
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.RestartAlt
 import com.serenetype.keyboard.ime.KeyboardIcons
 import androidx.compose.material3.*
@@ -25,13 +17,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInParent
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,9 +49,19 @@ fun InteractiveLayoutEditor(
     var order by remember(config.bottomRowOrder) { mutableStateOf(config.bottomRowOrder) }
     var topButtons by remember(config.topBarButtons) { mutableStateOf(config.topBarButtons) }
     var dimensionsExpanded by remember { mutableStateOf(false) }
+    var bottomSideCustomizeExpanded by remember { mutableStateOf(false) }
 
-    val currentOrder by rememberUpdatedState(order)
-    val currentTop by rememberUpdatedState(topButtons)
+    var bsBarHeight by remember(config.bottomSideBarHeightDp) { mutableFloatStateOf(config.bottomSideBarHeightDp) }
+    var bsTopGap by remember(config.bottomSideTopGapDp) { mutableFloatStateOf(config.bottomSideTopGapDp) }
+    var bsBottomPad by remember(config.bottomSideBottomPaddingDp) { mutableFloatStateOf(config.bottomSideBottomPaddingDp) }
+    var bsSidePad by remember(config.bottomSideHorizontalPaddingDp) { mutableFloatStateOf(config.bottomSideHorizontalPaddingDp) }
+    var bsBtnWidth by remember(config.bottomSideButtonWidthDp) { mutableFloatStateOf(config.bottomSideButtonWidthDp) }
+    var bsBtnHeight by remember(config.bottomSideButtonHeightDp) { mutableFloatStateOf(config.bottomSideButtonHeightDp) }
+    var bsIconSize by remember(config.bottomSideIconSizeDp) { mutableFloatStateOf(config.bottomSideIconSizeDp) }
+    var bsCornerRadius by remember(config.bottomSideCornerRadiusDp) { mutableFloatStateOf(config.bottomSideCornerRadiusDp) }
+    var bsOpacity by remember(config.bottomSideOpacity) { mutableFloatStateOf(config.bottomSideOpacity) }
+    var bsPressScale by remember(config.bottomSidePressScale) { mutableFloatStateOf(config.bottomSidePressScale) }
+
     val curSymW by rememberUpdatedState(symWeight)
     val curSpaceW by rememberUpdatedState(spaceWeight)
     val curEnterW by rememberUpdatedState(enterWeight)
@@ -198,7 +193,6 @@ fun InteractiveLayoutEditor(
                         }
                     }
                 }
-
             }
 
             // Bottom keys toggles (comma, period, emoji, language)
@@ -218,63 +212,59 @@ fun InteractiveLayoutEditor(
                         "GLOBE" to s.keyLabelLanguage
                     )
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(SereneTokens.InnerShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         optionalKeys.forEachIndexed { idx, (id, title) ->
                             val enabled = id in order
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { scope.launch { repository.toggleBottomKey(id) } }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Surface(
+                                onClick = { scope.launch { repository.toggleBottomKey(id) } },
+                                shape = expressiveShape(idx, optionalKeys.size, SereneTokens.RadiusInner),
+                                color = MaterialTheme.colorScheme.surfaceContainer
                             ) {
                                 Row(
-                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (enabled) MaterialTheme.colorScheme.secondaryContainer
-                                                else MaterialTheme.colorScheme.surfaceContainerHigh
-                                            ),
-                                        contentAlignment = Alignment.Center
+                                    Row(
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        val badgeTint = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                        when (id) {
-                                            "EMOJI" -> Icon(KeyboardIcons.emojiIcon(), contentDescription = null, tint = badgeTint, modifier = Modifier.size(17.dp))
-                                            "GLOBE" -> Icon(KeyboardIcons.globeIcon(), contentDescription = null, tint = badgeTint, modifier = Modifier.size(17.dp))
-                                            "COMMA" -> Text(",", color = badgeTint, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                                            else -> Text(".", color = badgeTint, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (enabled) MaterialTheme.colorScheme.secondaryContainer
+                                                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            val badgeTint = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                            when (id) {
+                                                "EMOJI" -> Icon(KeyboardIcons.emojiIcon(), contentDescription = null, tint = badgeTint, modifier = Modifier.size(17.dp))
+                                                "GLOBE" -> Icon(KeyboardIcons.globeIcon(), contentDescription = null, tint = badgeTint, modifier = Modifier.size(17.dp))
+                                                "COMMA" -> Text(",", color = badgeTint, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                                else -> Text(".", color = badgeTint, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                            }
                                         }
+                                        Text(
+                                            text = title,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            fontWeight = if (enabled) FontWeight.Medium else FontWeight.Normal,
+                                            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
-                                    Text(
-                                        text = title,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        fontWeight = if (enabled) FontWeight.Medium else FontWeight.Normal,
-                                        color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                    LiquidGlassCheckbox(
+                                        checked = enabled,
+                                        onCheckedChange = { scope.launch { repository.toggleBottomKey(id) } }
                                     )
                                 }
-                                LiquidGlassCheckbox(
-                                    checked = enabled,
-                                    onCheckedChange = { scope.launch { repository.toggleBottomKey(id) } }
-                                )
-                            }
-                            if (idx < optionalKeys.lastIndex) {
-                                HorizontalDivider(
-                                    thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                                    modifier = Modifier.padding(horizontal = 14.dp)
-                                )
                             }
                         }
                     }
@@ -301,13 +291,6 @@ fun InteractiveLayoutEditor(
                 }
 
                 if (config.showTopBar) {
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                    )
-
-
-
                     if (topButtons.isNotEmpty()) {
                         Text(
                             s.holdDragReorder,
@@ -366,67 +349,61 @@ fun InteractiveLayoutEditor(
                     }
 
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(SereneTokens.InnerShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainer),
-                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         TopBarButton.entries.forEachIndexed { idx, btn ->
                             val enabled = btn.id in topButtons
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { scope.launch { repository.toggleTopBarButton(btn.id) } }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Surface(
+                                onClick = { scope.launch { repository.toggleTopBarButton(btn.id) } },
+                                shape = expressiveShape(idx, TopBarButton.entries.size, SereneTokens.RadiusInner),
+                                color = MaterialTheme.colorScheme.surfaceContainer
                             ) {
                                 Row(
-                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (enabled) MaterialTheme.colorScheme.secondaryContainer
-                                                else MaterialTheme.colorScheme.surfaceContainerHigh
-                                            ),
-                                        contentAlignment = Alignment.Center
+                                    Row(
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = KeyboardIcons.topBarIcon(btn.id),
-                                            contentDescription = null,
-                                            tint = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.size(17.dp)
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (enabled) MaterialTheme.colorScheme.secondaryContainer
+                                                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = KeyboardIcons.topBarIcon(btn.id),
+                                                contentDescription = null,
+                                                tint = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(17.dp)
+                                            )
+                                        }
+                                        Text(
+                                            text = s.labelFor(btn),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            fontWeight = if (enabled) FontWeight.Medium else FontWeight.Normal,
+                                            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    Text(
-                                        text = s.labelFor(btn),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        fontWeight = if (enabled) FontWeight.Medium else FontWeight.Normal,
-                                        color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                    LiquidGlassCheckbox(
+                                        checked = enabled,
+                                        onCheckedChange = { scope.launch { repository.toggleTopBarButton(btn.id) } }
                                     )
                                 }
-                                LiquidGlassCheckbox(
-                                    checked = enabled,
-                                    onCheckedChange = { scope.launch { repository.toggleTopBarButton(btn.id) } }
-                                )
-                            }
-                            if (idx < TopBarButton.entries.lastIndex) {
-                                HorizontalDivider(
-                                    thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
-                                    modifier = Modifier.padding(horizontal = 12.dp)
-                                )
                             }
                         }
                     }
-
                 }
             }
         }
@@ -456,10 +433,6 @@ fun InteractiveLayoutEditor(
                 }
 
                 if (config.bottomSideButtonsEnabled) {
-                    HorizontalDivider(
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -479,6 +452,109 @@ fun InteractiveLayoutEditor(
                             modifier = Modifier.weight(1f)
                         )
                     }
+
+                    ExpandableGlassSection(
+                        title = s.bottomSideCustomizeLabel(),
+                        summary = "${bsBarHeight.toInt()} dp · ${bsBtnWidth.toInt()}×${bsBtnHeight.toInt()} dp · ${(bsPressScale * 100).toInt()}%",
+                        expanded = bottomSideCustomizeExpanded,
+                        onToggle = { bottomSideCustomizeExpanded = !bottomSideCustomizeExpanded }
+                    ) {
+                        LabeledSlider(
+                            title = s.bottomSideBarHeightLabel(),
+                            valueText = "${bsBarHeight.toInt()} dp",
+                            value = bsBarHeight,
+                            range = 26f..64f,
+                            onChange = { bsBarHeight = it },
+                            onChangeFinished = { scope.launch { repository.setBottomSideFloat("barHeight", bsBarHeight) } }
+                        )
+                        LabeledSlider(
+                            title = s.bottomSideTopGapLabel(),
+                            valueText = "${bsTopGap.toInt()} dp",
+                            value = bsTopGap,
+                            range = 0f..24f,
+                            onChange = { bsTopGap = it },
+                            onChangeFinished = { scope.launch { repository.setBottomSideFloat("topGap", bsTopGap) } }
+                        )
+                        LabeledSlider(
+                            title = s.bottomSideBottomPadLabel(),
+                            valueText = "${bsBottomPad.toInt()} dp",
+                            value = bsBottomPad,
+                            range = 0f..48f,
+                            onChange = { bsBottomPad = it },
+                            onChangeFinished = { scope.launch { repository.setBottomSideFloat("bottomPad", bsBottomPad) } }
+                        )
+                        LabeledSlider(
+                            title = s.bottomSideSidePadLabel(),
+                            valueText = "${bsSidePad.toInt()} dp",
+                            value = bsSidePad,
+                            range = 0f..32f,
+                            onChange = { bsSidePad = it },
+                            onChangeFinished = { scope.launch { repository.setBottomSideFloat("horizontalPad", bsSidePad) } }
+                        )
+                        LabeledSlider(
+                            title = s.bottomSideBtnWidthLabel(),
+                            valueText = "${bsBtnWidth.toInt()} dp",
+                            value = bsBtnWidth,
+                            range = 28f..68f,
+                            onChange = { bsBtnWidth = it },
+                            onChangeFinished = { scope.launch { repository.setBottomSideFloat("btnWidth", bsBtnWidth) } }
+                        )
+                        LabeledSlider(
+                            title = s.bottomSideBtnHeightLabel(),
+                            valueText = "${bsBtnHeight.toInt()} dp",
+                            value = bsBtnHeight,
+                            range = 24f..52f,
+                            onChange = { bsBtnHeight = it },
+                            onChangeFinished = { scope.launch { repository.setBottomSideFloat("btnHeight", bsBtnHeight) } }
+                        )
+                        LabeledSlider(
+                            title = s.bottomSideIconSizeLabel(),
+                            valueText = "${bsIconSize.toInt()} dp",
+                            value = bsIconSize,
+                            range = 14f..28f,
+                            onChange = { bsIconSize = it },
+                            onChangeFinished = { scope.launch { repository.setBottomSideFloat("iconSize", bsIconSize) } }
+                        )
+                        LabeledSlider(
+                            title = s.bottomSideCornerRadiusLabel(),
+                            valueText = "${bsCornerRadius.toInt()} dp",
+                            value = bsCornerRadius,
+                            range = 4f..28f,
+                            onChange = { bsCornerRadius = it },
+                            onChangeFinished = { scope.launch { repository.setBottomSideFloat("cornerRadius", bsCornerRadius) } }
+                        )
+                        LabeledSlider(
+                            title = s.bottomSideOpacityLabel(),
+                            valueText = "${(bsOpacity * 100).toInt()}%",
+                            value = bsOpacity,
+                            range = 0.15f..1.0f,
+                            onChange = { bsOpacity = it },
+                            onChangeFinished = { scope.launch { repository.setBottomSideFloat("opacity", bsOpacity) } }
+                        )
+                        LabeledSlider(
+                            title = s.bottomSidePressScaleLabel(),
+                            valueText = "${String.format(Locale.US, "%.2f", bsPressScale)}x",
+                            value = bsPressScale,
+                            range = 0.78f..1.12f,
+                            onChange = { bsPressScale = it },
+                            onChangeFinished = { scope.launch { repository.setBottomSideFloat("pressScale", bsPressScale) } }
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            ExpressiveSwitchRow(
+                                title = s.bottomSidePressGlowLabel(),
+                                checked = config.bottomSidePressGlowEnabled,
+                                shape = expressiveShape(0, 2, SereneTokens.RadiusInner),
+                                onCheckedChange = { scope.launch { repository.setBottomSideBool("pressGlow", it) } }
+                            )
+                            ExpressiveSwitchRow(
+                                title = s.bottomSideFollowPadLabel(),
+                                subtitle = s.bottomSideFollowPadSub(),
+                                checked = config.bottomSideFollowBottomPad,
+                                shape = expressiveShape(1, 2, SereneTokens.RadiusInner),
+                                onCheckedChange = { scope.launch { repository.setBottomSideBool("followBottomPad", it) } }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -489,63 +565,62 @@ fun InteractiveLayoutEditor(
             expanded = dimensionsExpanded,
             onToggle = { dimensionsExpanded = !dimensionsExpanded }
         ) {
-                LabeledSlider(
-                    title = s.keyHeight,
-                    valueText = "${keyHeight.toInt()} dp",
-                    value = keyHeight,
-                    range = 36f..62f,
-                    onChange = { keyHeight = it },
-                    onChangeFinished = { scope.launch { repository.setFloat("keyHeight", keyHeight) } }
-                )
-                LabeledSlider(
-                    title = s.sidePadding,
-                    valueText = "${sidePad.toInt()} dp",
-                    value = sidePad,
-                    range = 0f..24f,
-                    onChange = { sidePad = it },
-                    onChangeFinished = { scope.launch { repository.setFloat("sidePad", sidePad) } }
-                )
-                LabeledSlider(
-                    title = s.bottomPadding,
-                    valueText = "${bottomPad.toInt()} dp",
-                    value = bottomPad,
-                    range = 2f..102f,
-                    onChange = { bottomPad = it },
-                    onChangeFinished = { scope.launch { repository.setFloat("bottomPad", bottomPad) } }
-                )
-                LabeledSlider(
-                    title = s.spaceWidth,
-                    valueText = "${String.format(Locale.US, "%.1f", spaceWeight)}x",
-                    value = spaceWeight,
-                    range = 2.4f..6.5f,
-                    onChange = { spaceWeight = it },
-                    onChangeFinished = { scope.launch { repository.setFloat("spaceWeight", spaceWeight) } }
-                )
-                LabeledSlider(
-                    title = s.commaAndPeriodWidth,
-                    valueText = "${String.format(Locale.US, "%.1f", punctWeight)}x",
-                    value = punctWeight,
-                    range = 0.6f..1.5f,
-                    onChange = { punctWeight = it },
-                    onChangeFinished = { scope.launch { repository.setFloat("punctWeight", punctWeight) } }
-                )
-                LabeledSlider(
-                    title = s.enterWidth,
-                    valueText = "${String.format(Locale.US, "%.1f", enterWeight)}x",
-                    value = enterWeight,
-                    range = 1.1f..2.6f,
-                    onChange = { enterWeight = it },
-                    onChangeFinished = { scope.launch { repository.setFloat("enterWeight", enterWeight) } }
-                )
-                LabeledSlider(
-                    title = s.sym123Width,
-                    valueText = "${String.format(Locale.US, "%.1f", symWeight)}x",
-                    value = symWeight,
-                    range = 0.9f..2.2f,
-                    onChange = { symWeight = it },
-                    onChangeFinished = { scope.launch { repository.setFloat("symWeight", symWeight) } }
-                )
+            LabeledSlider(
+                title = s.keyHeight,
+                valueText = "${keyHeight.toInt()} dp",
+                value = keyHeight,
+                range = 36f..62f,
+                onChange = { keyHeight = it },
+                onChangeFinished = { scope.launch { repository.setFloat("keyHeight", keyHeight) } }
+            )
+            LabeledSlider(
+                title = s.sidePadding,
+                valueText = "${sidePad.toInt()} dp",
+                value = sidePad,
+                range = 0f..24f,
+                onChange = { sidePad = it },
+                onChangeFinished = { scope.launch { repository.setFloat("sidePad", sidePad) } }
+            )
+            LabeledSlider(
+                title = s.bottomPadding,
+                valueText = "${bottomPad.toInt()} dp",
+                value = bottomPad,
+                range = 2f..102f,
+                onChange = { bottomPad = it },
+                onChangeFinished = { scope.launch { repository.setFloat("bottomPad", bottomPad) } }
+            )
+            LabeledSlider(
+                title = s.spaceWidth,
+                valueText = "${String.format(Locale.US, "%.1f", spaceWeight)}x",
+                value = spaceWeight,
+                range = 2.4f..6.5f,
+                onChange = { spaceWeight = it },
+                onChangeFinished = { scope.launch { repository.setFloat("spaceWeight", spaceWeight) } }
+            )
+            LabeledSlider(
+                title = s.commaAndPeriodWidth,
+                valueText = "${String.format(Locale.US, "%.1f", punctWeight)}x",
+                value = punctWeight,
+                range = 0.6f..1.5f,
+                onChange = { punctWeight = it },
+                onChangeFinished = { scope.launch { repository.setFloat("punctWeight", punctWeight) } }
+            )
+            LabeledSlider(
+                title = s.enterWidth,
+                valueText = "${String.format(Locale.US, "%.1f", enterWeight)}x",
+                value = enterWeight,
+                range = 1.1f..2.6f,
+                onChange = { enterWeight = it },
+                onChangeFinished = { scope.launch { repository.setFloat("enterWeight", enterWeight) } }
+            )
+            LabeledSlider(
+                title = s.sym123Width,
+                valueText = "${String.format(Locale.US, "%.1f", symWeight)}x",
+                value = symWeight,
+                range = 0.9f..2.2f,
+                onChange = { symWeight = it },
+                onChangeFinished = { scope.launch { repository.setFloat("symWeight", symWeight) } }
+            )
         }
     }
 }
-

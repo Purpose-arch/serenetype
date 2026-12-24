@@ -4,7 +4,10 @@ import com.serenetype.keyboard.data.*
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,26 +20,27 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.serenetype.keyboard.R
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.appStringRes
 import com.serenetype.keyboard.data.introReplaySubtitle
 import com.serenetype.keyboard.data.introReplayTitle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import com.serenetype.keyboard.R
+import com.serenetype.keyboard.theme.SereneMotion
 
 @Composable
 internal fun AboutSettingsScreen(
@@ -128,23 +132,33 @@ internal fun AboutSettingsScreen(
                             shape = SereneTokens.InnerShape,
                             modifier = Modifier.weight(1f),
                         )
-                        Button(
+                        LiquidGlassPillButton(
+                            text = appStringRes(R.string.backup_import),
                             onClick = onImportClick,
-                            modifier = Modifier.weight(1f),
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                             shape = SereneTokens.InnerShape,
-                        ) {
-                            AutoShrinkSingleLineText(appStringRes(R.string.backup_import))
-                        }
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
         }
 
         item {
+            val replayInteraction = remember { MutableInteractionSource() }
+            val replayPressed by replayInteraction.collectIsPressedAsState()
+            val replayScale by animateFloatAsState(
+                targetValue = if (replayPressed) 0.98f else 1f,
+                animationSpec = SereneMotion.PressSpring,
+                label = "ReplayCardScale",
+            )
             Surface(
                 onClick = onReplayIntroClick,
+                interactionSource = replayInteraction,
                 shape = SereneTokens.OuterShape,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.graphicsLayer { scaleX = replayScale; scaleY = replayScale },
             ) {
                 Row(
                     modifier = Modifier
@@ -172,14 +186,23 @@ internal fun AboutSettingsScreen(
         }
 
         item {
+            val githubInteraction = remember { MutableInteractionSource() }
+            val githubPressed by githubInteraction.collectIsPressedAsState()
+            val githubScale by animateFloatAsState(
+                targetValue = if (githubPressed) 0.98f else 1f,
+                animationSpec = SereneMotion.PressSpring,
+                label = "GithubCardScale",
+            )
             Surface(
                 onClick = {
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repoUrl)))
                     }
                 },
+                interactionSource = githubInteraction,
                 shape = SereneTokens.OuterShape,
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.graphicsLayer { scaleX = githubScale; scaleY = githubScale },
             ) {
                 Row(
                     modifier = Modifier

@@ -129,8 +129,8 @@ internal fun FuncKeyCap(
             .graphicsLayer {
                 val wp = waveProgress.value
                 val waveScale = 0.80f + 0.20f * wp
-                scaleX = waveScale
-                scaleY = waveScale
+                scaleX = scale * waveScale
+                scaleY = scale * waveScale
                 alpha = wp.coerceIn(0f, 1f)
                 translationX = (1f - wp) * -14f
                 translationY = (1f - wp) * 18f

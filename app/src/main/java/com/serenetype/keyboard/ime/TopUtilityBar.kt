@@ -301,7 +301,9 @@ internal fun TopUtilityBar(
                 ) {
                     Icon(
                         imageVector = icon,
-                        contentDescription = id.replace('_', ' ').lowercase(Locale.ROOT),
+                        contentDescription = TopBarButton.entries.find { it.id == id }
+                            ?.let { LocalAppStrings.current.labelFor(it) }
+                            ?: id.replace('_', ' ').lowercase(Locale.ROOT),
                         tint = iconTint,
                         modifier = Modifier
                             .size(20.dp)
@@ -534,7 +536,9 @@ internal fun CompactTopBarButton(
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = id.replace('_', ' ').lowercase(Locale.ROOT),
+            contentDescription = TopBarButton.entries.find { it.id == id }
+                ?.let { LocalAppStrings.current.labelFor(it) }
+                ?: id.replace('_', ' ').lowercase(Locale.ROOT),
             tint = if (selected) (if (isSpecialTopAction) palette.topActionHighlightText else palette.accentText) else palette.keyText,
             modifier = Modifier.size(18.dp)
         )

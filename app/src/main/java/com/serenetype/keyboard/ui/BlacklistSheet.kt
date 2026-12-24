@@ -24,17 +24,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -113,7 +111,7 @@ internal fun BlacklistSheet(
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
-                Button(
+                FilledTonalIconButton(
                     enabled = input.trim().isNotEmpty(),
                     onClick = {
                         val cleaned = input.trim().lowercase(Locale.ROOT)
@@ -122,7 +120,7 @@ internal fun BlacklistSheet(
                             input = ""
                         }
                     },
-                    shape = SereneTokens.InnerShape
+                    shape = SereneTokens.InnerShape,
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = s.actionAdd, modifier = Modifier.size(18.dp))
                 }

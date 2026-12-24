@@ -84,21 +84,16 @@ internal fun ClipboardPanel(
     val deleteThresholdPx = with(density) { 96.dp.toPx() }
     val editThresholdPx = with(density) { 84.dp.toPx() }
     val maxSwipePx = with(density) { 136.dp.toPx() }
-    val armedRedBrush = remember {
-        Brush.verticalGradient(
-            listOf(
-                Color(0xFFBA4440).copy(alpha = 0.88f),
-                Color(0xFF93302C).copy(alpha = 0.92f)
-            )
-        )
+    val isDarkPalette = palette.trayBackground.red + palette.trayBackground.green + palette.trayBackground.blue < 1.5f
+    val armedRedBrush = remember(isDarkPalette) {
+        val top = if (isDarkPalette) Color(0xFFD04A45) else Color(0xFFC93D38)
+        val bot = if (isDarkPalette) Color(0xFFA1332E) else Color(0xFF9F2F2A)
+        Brush.verticalGradient(listOf(top.copy(alpha = 0.90f), bot.copy(alpha = 0.94f)))
     }
-    val unarmedRedBrush = remember {
-        Brush.verticalGradient(
-            listOf(
-                Color(0xFFBA4440).copy(alpha = 0.68f),
-                Color(0xFF93302C).copy(alpha = 0.76f)
-            )
-        )
+    val unarmedRedBrush = remember(isDarkPalette) {
+        val top = if (isDarkPalette) Color(0xFFD04A45) else Color(0xFFC93D38)
+        val bot = if (isDarkPalette) Color(0xFFA1332E) else Color(0xFF9F2F2A)
+        Brush.verticalGradient(listOf(top.copy(alpha = 0.68f), bot.copy(alpha = 0.76f)))
     }
     val rowCount = if (config.showNumberRow) 5 else 4
     val animEnabled = config.animPreset != AnimationPreset.OFF

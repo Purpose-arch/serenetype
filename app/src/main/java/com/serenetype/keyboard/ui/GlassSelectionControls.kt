@@ -95,42 +95,46 @@ import kotlin.math.roundToInt
 fun LiquidGlassCheckbox(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    expandTouchTarget: Boolean = false,
 ) {
+    val reducedMotion = rememberReducedMotion()
     var pressed by remember { mutableStateOf(false) }
     val latestChecked by rememberUpdatedState(checked)
     val latestOnCheckedChange by rememberUpdatedState(onCheckedChange)
     val bg by animateColorAsState(
         targetValue = if (checked) MaterialTheme.colorScheme.primary else Color.Transparent,
-        animationSpec = tween(180),
+        animationSpec = if (reducedMotion) tween(0) else tween(180),
         label = "GlassCheckBg"
     )
     val borderColor by animateColorAsState(
         targetValue = if (checked) Color.White.copy(alpha = 0.42f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-        animationSpec = tween(180),
+        animationSpec = if (reducedMotion) tween(0) else tween(180),
         label = "GlassCheckBorder"
     )
     val pressScale by animateFloatAsState(
         targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium),
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium),
         label = "GlassCheckPress"
     )
     val popScale = remember { Animatable(1f) }
     val checkProgress by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = tween(durationMillis = if (checked) 210 else 130, easing = FastOutSlowInEasing),
+        animationSpec = if (reducedMotion) tween(0) else tween(durationMillis = if (checked) 210 else 130, easing = FastOutSlowInEasing),
         label = "GlassCheckPath"
     )
 
     var firstRender by remember { mutableStateOf(true) }
-    LaunchedEffect(checked) {
+    LaunchedEffect(checked, reducedMotion) {
         if (firstRender) {
             firstRender = false
             return@LaunchedEffect
         }
-        if (checked) {
+        if (checked && !reducedMotion) {
             popScale.snapTo(0.88f)
             popScale.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 480f))
+        } else {
+            popScale.snapTo(1f)
         }
     }
 
@@ -141,19 +145,7 @@ fun LiquidGlassCheckbox(
 
     Box(
         modifier = modifier
-            .size(24.dp)
-            .graphicsLayer {
-                val s = pressScale * popScale.value
-                scaleX = s
-                scaleY = s
-            }
-            .then(
-                if (checked) Modifier.shadow(2.dp, CircleShape, ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f))
-                else Modifier
-            )
-            .clip(CircleShape)
-            .background(bg)
-            .border(1.5.dp, borderColor, CircleShape)
+            .then(if (expandTouchTarget) Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp) else Modifier)
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
@@ -164,31 +156,49 @@ fun LiquidGlassCheckbox(
                     onTap = { latestOnCheckedChange(!latestChecked) }
                 )
             },
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val p = checkProgress
-            if (p > 0.01f) {
-                val w = size.width
-                val h = size.height
-                srcPath.rewind()
-                srcPath.moveTo(w * 0.28f, h * 0.52f)
-                srcPath.lineTo(w * 0.44f, h * 0.68f)
-                srcPath.lineTo(w * 0.73f, h * 0.35f)
-
-                dstPath.rewind()
-                pathMeasure.setPath(srcPath, false)
-                pathMeasure.getSegment(0f, pathMeasure.length * p, dstPath, true)
-
-                drawPath(
-                    path = dstPath,
-                    color = checkTint,
-                    style = Stroke(
-                        width = (w / 24f) * 2.2f,
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round
-                    )
+        Box(
+            modifier = Modifier
+                .size(24.dp)
+                .graphicsLayer {
+                    val s = pressScale * popScale.value
+                    scaleX = s
+                    scaleY = s
+                }
+                .then(
+                    if (checked) Modifier.shadow(2.dp, CircleShape, ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f))
+                    else Modifier
                 )
+                .clip(CircleShape)
+                .background(bg)
+                .border(1.5.dp, borderColor, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val p = checkProgress
+                if (p > 0.01f) {
+                    val w = size.width
+                    val h = size.height
+                    srcPath.rewind()
+                    srcPath.moveTo(w * 0.28f, h * 0.52f)
+                    srcPath.lineTo(w * 0.44f, h * 0.68f)
+                    srcPath.lineTo(w * 0.73f, h * 0.35f)
+
+                    dstPath.rewind()
+                    pathMeasure.setPath(srcPath, false)
+                    pathMeasure.getSegment(0f, pathMeasure.length * p, dstPath, true)
+
+                    drawPath(
+                        path = dstPath,
+                        color = checkTint,
+                        style = Stroke(
+                            width = (w / 24f) * 2.2f,
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
+                    )
+                }
             }
         }
     }
@@ -201,59 +211,51 @@ fun LiquidGlassCheckbox(
 fun LiquidGlassRadioButton(
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    expandTouchTarget: Boolean = false,
 ) {
+    val reducedMotion = rememberReducedMotion()
     var pressed by remember { mutableStateOf(false) }
     val latestOnClick by rememberUpdatedState(onClick)
     val bg by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        animationSpec = tween(180),
+        animationSpec = if (reducedMotion) tween(0) else tween(180),
         label = "GlassRadioBg"
     )
     val borderColor by animateColorAsState(
         targetValue = if (selected) Color.White.copy(alpha = 0.42f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-        animationSpec = tween(180),
+        animationSpec = if (reducedMotion) tween(0) else tween(180),
         label = "GlassRadioBorder"
     )
     val pressScale by animateFloatAsState(
         targetValue = if (pressed) 0.92f else 1f,
-        animationSpec = spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium),
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium),
         label = "GlassRadioPress"
     )
     val popScale = remember { Animatable(1f) }
     val dotScale by animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.88f, stiffness = 440f),
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.88f, stiffness = 440f),
         label = "GlassRadioDot"
     )
 
     var firstRender by remember { mutableStateOf(true) }
-    LaunchedEffect(selected) {
+    LaunchedEffect(selected, reducedMotion) {
         if (firstRender) {
             firstRender = false
             return@LaunchedEffect
         }
-        if (selected) {
+        if (selected && !reducedMotion) {
             popScale.snapTo(0.88f)
             popScale.animateTo(1f, spring(dampingRatio = 0.88f, stiffness = 460f))
+        } else {
+            popScale.snapTo(1f)
         }
     }
 
     Box(
         modifier = modifier
-            .size(24.dp)
-            .graphicsLayer {
-                val s = pressScale * popScale.value
-                scaleX = s
-                scaleY = s
-            }
-            .then(
-                if (selected) Modifier.shadow(2.dp, CircleShape, ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f))
-                else Modifier
-            )
-            .clip(CircleShape)
-            .background(bg)
-            .border(1.5.dp, borderColor, CircleShape)
+            .then(if (expandTouchTarget) Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp) else Modifier)
             .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = {
@@ -264,19 +266,37 @@ fun LiquidGlassRadioButton(
                     onTap = { latestOnClick() }
                 )
             },
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .size(9.dp)
+                .size(24.dp)
                 .graphicsLayer {
-                    scaleX = dotScale
-                    scaleY = dotScale
-                    alpha = dotScale.coerceIn(0f, 1f)
+                    val s = pressScale * popScale.value
+                    scaleX = s
+                    scaleY = s
                 }
-                .shadow(1.5.dp, CircleShape)
-                .background(Color.White.copy(alpha = 0.96f), CircleShape)
-        )
+                .then(
+                    if (selected) Modifier.shadow(2.dp, CircleShape, ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f))
+                    else Modifier
+                )
+                .clip(CircleShape)
+                .background(bg)
+                .border(1.5.dp, borderColor, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .graphicsLayer {
+                        scaleX = dotScale
+                        scaleY = dotScale
+                        alpha = dotScale.coerceIn(0f, 1f)
+                    }
+                    .shadow(1.5.dp, CircleShape)
+                    .background(Color.White.copy(alpha = 0.96f), CircleShape)
+            )
+        }
     }
 }
 

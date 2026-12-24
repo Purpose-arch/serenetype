@@ -10,19 +10,16 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Keyboard
@@ -51,6 +48,43 @@ import com.serenetype.keyboard.data.voiceNoModelTitle
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
 import com.serenetype.keyboard.voice.VoiceEngineState
+
+@Composable
+private fun TactileVoiceButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    pressedScale: Float = 0.90f,
+    content: @Composable () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) pressedScale else 1f,
+        animationSpec = SereneMotion.PressSpring,
+        label = "VoiceBtnScale"
+    )
+    val alpha by animateFloatAsState(
+        targetValue = if (isPressed) 0.80f else 1f,
+        animationSpec = SereneMotion.PressSpring,
+        label = "VoiceBtnAlpha"
+    )
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                this.alpha = alpha
+            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
 
 @Composable
 internal fun IosDictationTopBar(
@@ -83,13 +117,13 @@ internal fun IosDictationTopBar(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
             )
-            Box(
+            TactileVoiceButton(
+                onClick = onOpenModelImport,
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(palette.accent)
-                    .clickable(onClick = onOpenModelImport)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center
+                pressedScale = 0.93f
             ) {
                 Text(
                     text = s.voiceImportModelBtn(),
@@ -99,13 +133,13 @@ internal fun IosDictationTopBar(
                     maxLines = 1
                 )
             }
-            Box(
+            TactileVoiceButton(
+                onClick = onUseExternalVoice,
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(palette.funcKeyBackground)
-                    .clickable(onClick = onUseExternalVoice)
                     .padding(horizontal = 10.dp, vertical = 6.dp),
-                contentAlignment = Alignment.Center
+                pressedScale = 0.93f
             ) {
                 Text(
                     text = s.voiceExternalBtn(),
@@ -114,13 +148,13 @@ internal fun IosDictationTopBar(
                     maxLines = 1
                 )
             }
-            Box(
+            TactileVoiceButton(
+                onClick = onDismissNoModel,
                 modifier = Modifier
                     .size(28.dp)
                     .clip(CircleShape)
-                    .background(palette.funcKeyBackground)
-                    .clickable(onClick = onDismissNoModel),
-                contentAlignment = Alignment.Center
+                    .background(palette.funcKeyBackground),
+                pressedScale = 0.88f
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
@@ -157,13 +191,13 @@ internal fun IosDictationTopBar(
                     modifier = Modifier.weight(1f)
                 )
                 if (onRetry != null) {
-                    Box(
+                    TactileVoiceButton(
+                        onClick = onRetry,
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(palette.accent)
-                            .clickable(onClick = onRetry)
                             .padding(horizontal = 10.dp, vertical = 5.dp),
-                        contentAlignment = Alignment.Center
+                        pressedScale = 0.93f
                     ) {
                         Text(
                             text = s.voiceRetryBtn(),
@@ -174,13 +208,13 @@ internal fun IosDictationTopBar(
                         )
                     }
                 }
-                Box(
+                TactileVoiceButton(
+                    onClick = onUseExternalVoice,
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(palette.funcKeyBackground)
-                        .clickable(onClick = onUseExternalVoice)
                         .padding(horizontal = 10.dp, vertical = 5.dp),
-                    contentAlignment = Alignment.Center
+                    pressedScale = 0.93f
                 ) {
                     Text(
                         text = s.voiceSystemFallbackBtn(),
@@ -212,13 +246,13 @@ internal fun IosDictationTopBar(
             }
         }
 
-        Box(
+        TactileVoiceButton(
+            onClick = onStop,
             modifier = Modifier
                 .size(30.dp)
                 .clip(CircleShape)
-                .background(palette.accent)
-                .clickable(onClick = onStop),
-            contentAlignment = Alignment.Center
+                .background(palette.accent),
+            pressedScale = 0.88f
         ) {
             Icon(
                 imageVector = Icons.Rounded.Stop,
@@ -286,19 +320,16 @@ internal fun Ios15VoiceOverlay(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
+            TactileVoiceButton(
+                onClick = {
+                    onLightHaptic()
+                    onStopAndReturn()
+                },
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {
-                            onLightHaptic()
-                            onStopAndReturn()
-                        }
-                    ),
-                contentAlignment = Alignment.Center
+                    .background(palette.funcKeyBackground.copy(alpha = 0.5f)),
+                pressedScale = 0.88f
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Keyboard,
@@ -320,16 +351,16 @@ internal fun Ios15VoiceOverlay(
                         .clip(CircleShape)
                         .background(palette.accent)
                 )
-                Box(
+                TactileVoiceButton(
+                    onClick = {
+                        onLightHaptic()
+                        onTogglePause()
+                    },
                     modifier = Modifier
                         .size(54.dp)
                         .clip(CircleShape)
-                        .background(if (isListening) palette.accent else palette.funcKeyBackground)
-                        .clickable {
-                            onLightHaptic()
-                            onTogglePause()
-                        },
-                    contentAlignment = Alignment.Center
+                        .background(if (isListening) palette.accent else palette.funcKeyBackground),
+                    pressedScale = 0.90f
                 ) {
                     Icon(
                         imageVector = KeyboardIcons.Mic,
@@ -340,19 +371,16 @@ internal fun Ios15VoiceOverlay(
                 }
             }
 
-            Box(
+            TactileVoiceButton(
+                onClick = {
+                    onHaptic()
+                    onDeleteLastWord()
+                },
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {
-                            onHaptic()
-                            onDeleteLastWord()
-                        }
-                    ),
-                contentAlignment = Alignment.Center
+                    .background(palette.funcKeyBackground.copy(alpha = 0.5f)),
+                pressedScale = 0.88f
             ) {
                 Icon(
                     imageVector = KeyboardIcons.backspaceIcon(),

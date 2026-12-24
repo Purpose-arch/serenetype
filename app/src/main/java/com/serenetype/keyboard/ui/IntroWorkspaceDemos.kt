@@ -215,7 +215,7 @@ internal fun IntroClipboardDemo(palette: KeyboardPalette, isActive: Boolean) {
                         scaleX = sc
                         scaleY = sc
                     }
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(SereneTokens.InnerShape)
                     .background(palette.keyBackground),
             ) {
                 Row(
@@ -261,7 +261,7 @@ internal fun IntroClipboardDemo(palette: KeyboardPalette, isActive: Boolean) {
                         scaleY = cardDismissScale
                         alpha = (1f - dp).coerceIn(0f, 1f)
                     }
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(SereneTokens.InnerShape)
                     .background(palette.keyBackground),
                 contentAlignment = Alignment.CenterStart,
             ) {
@@ -273,7 +273,7 @@ internal fun IntroClipboardDemo(palette: KeyboardPalette, isActive: Boolean) {
                             .border(
                                 width = 0.6.dp,
                                 color = Color.White.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(16.dp),
+                                shape = SereneTokens.InnerShape,
                             )
                             .padding(horizontal = 14.dp),
                         contentAlignment = Alignment.CenterStart,

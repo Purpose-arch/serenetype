@@ -148,7 +148,8 @@ fun ThemeEditorDialog(
             ColorFieldRow(s.themeAccent, accentHex, onChange = { accentHex = it }, onOpenWheel = { pickerTarget = s.themeAccent })
             ColorFieldRow(topActionLabel, topActionHex, onChange = { topActionHex = it }, onOpenWheel = { pickerTarget = topActionLabel })
 
-            Button(
+            LiquidGlassPillButton(
+                text = s.actionSave,
                 enabled = allHexValid,
                 onClick = {
                     onSave(
@@ -164,13 +165,13 @@ fun ThemeEditorDialog(
                         )
                     )
                 },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shape = SereneTokens.InnerShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
-                shape = SereneTokens.InnerShape
-            ) {
-                Text(s.actionSave)
-            }
+            )
         }
     }
 
@@ -479,7 +480,8 @@ internal fun ColorWheelPickerDialog(
             }
         },
         confirmButton = {
-            Button(
+            LiquidGlassPillButton(
+                text = str.actionApply,
                 enabled = hexValid,
                 onClick = {
                     val clean = hexText.trim().removePrefix("#")
@@ -489,10 +491,10 @@ internal fun ColorWheelPickerDialog(
                         colorToHex(KeyboardThemeEngine.parseHexColor(hexText, selectedColor))
                     }
                     onConfirm(out)
-                }
-            ) {
-                Text(str.actionApply)
-            }
+                },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            )
         },
         dismissButton = {
             LiquidGlassPillButton(

@@ -425,15 +425,23 @@ internal fun KeyboardMainCardBody(
             }
         }
         if (!showBottomStrip && showBottomSideButtons) {
+            val sideExtraBottom = if (config.bottomSideFollowBottomPad) {
+                maxOf(config.bottomPaddingDp.dp, navBottomDp + config.bottomSideBottomPaddingDp.dp)
+            } else {
+                navBottomDp + config.bottomSideBottomPaddingDp.dp
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = maxOf(config.bottomPaddingDp.dp, navBottomDp + BOTTOM_SIDE_BUTTONS_BOTTOM_EXTRA_DP.dp))
+                    .padding(
+                        top = config.bottomSideTopGapDp.dp,
+                        bottom = sideExtraBottom,
+                    )
             ) {
                 BottomSideButtonsBar(
                     config = effectiveConfig,
                     palette = livePalette,
-                    heightDp = BOTTOM_SIDE_BUTTONS_BAR_HEIGHT_DP.dp,
+                    heightDp = config.bottomSideBarHeightDp.dp,
                     voiceEngineState = voiceEngineState,
                     onAction = { action ->
                         dispatchBottomSideAction(

@@ -232,7 +232,8 @@ fun TextExpanderSheet(
                 )
             },
             confirmButton = {
-                Button(
+                LiquidGlassPillButton(
+                    text = s.actionSave,
                     enabled = trigger.isNotBlank() && expansion.isNotBlank(),
                     onClick = {
                         onSaveSnippet(
@@ -245,10 +246,10 @@ fun TextExpanderSheet(
                         )
                         showForm = false
                     },
-                    shape = SereneTokens.SmallShape
-                ) {
-                    Text(s.actionSave)
-                }
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shape = SereneTokens.SmallShape,
+                )
             }
         )
     }

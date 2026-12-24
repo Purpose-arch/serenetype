@@ -40,12 +40,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.OpenInFull
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import android.content.res.Resources
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -162,7 +160,7 @@ internal fun rememberKeyRimBrush(palette: KeyboardPalette): Brush? {
 internal fun IntroKeyTile(
     palette: KeyboardPalette,
     backgroundColor: Color,
-    shape: Shape = RoundedCornerShape(10.dp),
+    shape: Shape = SereneTokens.SmallShape,
     pressFraction: Float = 0f,
     pressScaleTarget: Float = 0.93f,
     modifier: Modifier = Modifier,
@@ -303,13 +301,13 @@ internal fun IntroductionOverlay(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = onDismiss) {
-                        Text(
-                            text = s.introSkip(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
+                    LiquidGlassPillButton(
+                        text = s.introSkip(),
+                        onClick = onDismiss,
+                        compact = true,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
                 HorizontalPager(
@@ -426,7 +424,8 @@ internal fun IntroductionOverlay(
                 }
 
                 val isLast = pagerState.currentPage == INTRO_SLIDE_COUNT - 1
-                Button(
+                LiquidGlassPillButton(
+                    text = if (isLast) s.introDone() else s.introNext(),
                     onClick = {
                         if (isLast) {
                             onDismiss()
@@ -439,26 +438,13 @@ internal fun IntroductionOverlay(
                             }
                         }
                     },
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     shape = CircleShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
-                ) {
-                    AnimatedContent(
-                        targetState = isLast,
-                        transitionSpec = {
-                            (fadeIn(tween(150, easing = SereneMotion.AppleEase)) +
-                                scaleIn(tween(160), initialScale = 0.94f))
-                                .togetherWith(fadeOut(tween(100)))
-                        },
-                        label = "IntroButtonText",
-                    ) { last ->
-                        Text(
-                            text = if (last) s.introDone() else s.introNext(),
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
+                )
             }
         }
         }

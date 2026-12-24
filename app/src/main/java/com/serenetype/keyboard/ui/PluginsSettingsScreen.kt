@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,16 +56,20 @@ internal fun PluginsSettingsScreen(
         contentPadding = PaddingValues(vertical = 10.dp)
     ) {
         item {
-            Surface(modifier = Modifier.fillMaxWidth(), shape = SereneTokens.OuterShape, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = SereneTokens.OuterShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     val tierLabel = when (BuildConfig.BUILD_TIER) {
-                        "offline_full" -> "offline full (all bundled)"
-                        "offline_lite" -> "offline lite (base languages + glide)"
-                        "foss" -> "foss (100% open source + bundled onnx)"
-                        else -> "online (~3 MB core + plugins)"
+                        "offline_full" -> s.pluginsTierOfflineFull()
+                        "offline_lite" -> s.pluginsTierOfflineLite()
+                        "foss" -> s.pluginsTierFoss()
+                        else -> s.pluginsTierOnline()
                     }
                     Text(
-                        text = "build: $tierLabel",
+                        text = "${s.pluginsBuildPrefix()} $tierLabel",
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.onSurface
@@ -75,9 +77,9 @@ internal fun PluginsSettingsScreen(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = if (BuildConfig.IS_OFFLINE_BUILD) {
-                            "offline build has zero network permission; features below reflect bundled modules."
+                            s.pluginsOfflineHint()
                         } else {
-                            "download only the engines and language groups you need."
+                            s.pluginsOnlineHint()
                         },
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -88,7 +90,7 @@ internal fun PluginsSettingsScreen(
 
         item {
             Text(
-                text = if (s.appLanguageTitle.contains("Язык", true)) "Движки ввода" else "input engines",
+                text = s.pluginsSectionEngines(),
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.primary,
@@ -107,7 +109,7 @@ internal fun PluginsSettingsScreen(
 
         item {
             Text(
-                text = if (s.appLanguageTitle.contains("Язык", true)) "Языковые паки" else "language packs",
+                text = s.pluginsSectionLangPacks(),
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.primary,
@@ -133,6 +135,7 @@ private fun PluginItemCard(
     onInstall: () -> Unit,
     onUninstall: () -> Unit
 ) {
+    val s = LocalAppStrings.current
     val desc = state.descriptor
     val title = when {
         lang.startsWith("ru") -> desc.titleRu
@@ -144,9 +147,13 @@ private fun PluginItemCard(
         lang.startsWith("uk") -> desc.descriptionUk
         else -> desc.descriptionEn
     }
-    val sizeMb = String.format("%.1f MB", desc.estimatedSizeBytes / (1024f * 1024f))
+    val sizeMb = String.format(Locale.US, "%.1f MB", desc.estimatedSizeBytes / (1024f * 1024f))
 
-    Surface(modifier = Modifier.fillMaxWidth(), shape = SereneTokens.OuterShape, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = SereneTokens.OuterShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -171,25 +178,33 @@ private fun PluginItemCard(
                 when (state.status) {
                     PluginStatus.BUNDLED -> {
                         Text(
-                            text = "bundled",
+                            text = s.pluginsStatusBundled(),
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                     PluginStatus.INSTALLED -> {
-                        OutlinedButton(onClick = onUninstall) {
-                            Text(LocalAppStrings.current.actionRemove)
-                        }
+                        LiquidGlassPillButton(
+                            text = s.actionRemove,
+                            onClick = onUninstall,
+                            compact = true,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        )
                     }
                     PluginStatus.NOT_INSTALLED, PluginStatus.ERROR -> {
                         if (!BuildConfig.IS_OFFLINE_BUILD) {
-                            Button(onClick = onInstall) {
-                                Text(LocalAppStrings.current.actionAdd)
-                            }
+                            LiquidGlassPillButton(
+                                text = s.actionAdd,
+                                onClick = onInstall,
+                                compact = true,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            )
                         } else {
                             Text(
-                                text = "not included",
+                                text = s.pluginsStatusNotIncluded(),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -197,7 +212,11 @@ private fun PluginItemCard(
                     }
                     PluginStatus.DOWNLOADING, PluginStatus.VERIFYING -> {
                         Text(
-                            text = if (state.status == PluginStatus.VERIFYING) "verifying" else "${(state.progress * 100).toInt()}%",
+                            text = if (state.status == PluginStatus.VERIFYING) {
+                                s.pluginsStatusVerifying()
+                            } else {
+                                "${(state.progress * 100).toInt()}%"
+                            },
                             fontSize = 12.5.sp,
                             color = MaterialTheme.colorScheme.primary
                         )

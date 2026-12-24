@@ -96,6 +96,23 @@ object SereneTokens {
 }
 
 /**
+ * Checks the system animator duration scale so settings controls respect Reduce Motion.
+ */
+@Composable
+internal fun rememberReducedMotion(): Boolean {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return remember(context) {
+        runCatching {
+            android.provider.Settings.Global.getFloat(
+                context.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) == 0f
+        }.getOrDefault(false)
+    }
+}
+
+/**
  * Lightweight iOS-inspired Liquid Glass slider:
  * - Crisp frosted track with subtle specular rim.
  * - Glass capsule thumb that gently expands and turns translucent frosted glass while dragging.
@@ -111,13 +128,14 @@ fun LiquidGlassSlider(
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val isDark = isSystemInDarkTheme()
+    val reducedMotion = rememberReducedMotion()
     val sliderBackdropState = rememberLiquidGlassBackdropState()
     var trackWidthPx by remember { mutableIntStateOf(0) }
     var isDragging by remember { mutableStateOf(false) }
     var dragVelX by remember { mutableFloatStateOf(0f) }
     val animDragVelX by animateFloatAsState(
         targetValue = if (isDragging) dragVelX else 0f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 480f),
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.78f, stiffness = 480f),
         label = "SliderGlassVelX"
     )
 
@@ -130,22 +148,22 @@ fun LiquidGlassSlider(
 
     val thumbWidth by animateDpAsState(
         targetValue = if (isDragging) 34.dp else 26.dp,
-        animationSpec = spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium),
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium),
         label = "GlassThumbW"
     )
     val thumbHeight by animateDpAsState(
         targetValue = if (isDragging) 24.dp else 20.dp,
-        animationSpec = spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium),
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.92f, stiffness = Spring.StiffnessMedium),
         label = "GlassThumbH"
     )
     val thumbFillAlpha by animateFloatAsState(
         targetValue = if (isDragging) 0.06f else 0.86f,
-        animationSpec = tween(140),
+        animationSpec = if (reducedMotion) tween(0) else tween(140),
         label = "GlassThumbAlpha"
     )
     val thumbScale by animateFloatAsState(
         targetValue = if (isDragging) 1.08f else 1f,
-        animationSpec = spring(dampingRatio = 0.90f, stiffness = Spring.StiffnessMedium),
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.90f, stiffness = Spring.StiffnessMedium),
         label = "GlassThumbScale"
     )
 
@@ -306,28 +324,29 @@ fun LiquidGlassSwitch(
     modifier: Modifier = Modifier
 ) {
     val isDark = isSystemInDarkTheme()
+    val reducedMotion = rememberReducedMotion()
     val switchBackdropState = rememberLiquidGlassBackdropState()
     var pressed by remember { mutableStateOf(false) }
     val latestChecked by rememberUpdatedState(checked)
     val latestOnCheckedChange by rememberUpdatedState(onCheckedChange)
     val trackColor by animateColorAsState(
         targetValue = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
-        animationSpec = tween(180),
+        animationSpec = if (reducedMotion) tween(0) else tween(180),
         label = "GlassSwitchTrack"
     )
     val thumbOffset by animateDpAsState(
         targetValue = if (checked) (if (pressed) 19.dp else 24.dp) else 3.dp,
-        animationSpec = spring(dampingRatio = 0.92f, stiffness = 580f),
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.92f, stiffness = 580f),
         label = "GlassSwitchOffset"
     )
     val thumbWidth by animateDpAsState(
         targetValue = if (pressed) 29.dp else 24.dp,
-        animationSpec = spring(dampingRatio = 0.92f, stiffness = 580f),
+        animationSpec = if (reducedMotion) tween(0) else spring(dampingRatio = 0.92f, stiffness = 580f),
         label = "GlassSwitchThumbW"
     )
     val thumbAlpha by animateFloatAsState(
         targetValue = if (pressed) 0.08f else 0.88f,
-        animationSpec = tween(120),
+        animationSpec = if (reducedMotion) tween(0) else tween(120),
         label = "GlassSwitchThumbAlpha"
     )
 
