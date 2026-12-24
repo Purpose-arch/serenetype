@@ -15,6 +15,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.BufferedOutputStream
 import java.io.File
+import java.security.MessageDigest
 
 object NeuralModelManager {
     private const val LITE_FILENAME = "serene_neural_v2.bin"
@@ -46,6 +47,11 @@ object NeuralModelManager {
     private const val MIN_SP_VOCAB_BYTES = 50_000L
     private const val MIN_GLIDE_PRO_BYTES = 30_000L
 
+    private const val LITE_SHA256 = "fabbae14263ea15f24a72942bc3e1c2d3ba80aa11994d9e2b384f7197b79ab83"
+    private const val T9_PRO_SHA256 = "7aaf84f535fe3e3e18ed39a52f2d6623a7120f839ca086c9b5cc2b7d0cbc8c8b"
+    private const val SP_VOCAB_SHA256 = "57beb22fb7ca6387e5c47e43cad6ad1a7db1f5b20d524acdefa98c6265bb1b7c"
+    private const val GLIDE_PRO_SHA256 = "36ca6732cd966be14036074cb9e20d710b18a436e28b848d1fcad4349ac56816"
+
     private val mutex = Mutex()
     private val _isActiveFlow = MutableStateFlow(false)
     val isActiveFlow: StateFlow<Boolean> = _isActiveFlow.asStateFlow()
@@ -68,13 +74,62 @@ object NeuralModelManager {
         return File(dir, filename)
     }
 
+    private fun stampFile(context: Context, filename: String): File {
+        val dir = File(context.applicationContext.filesDir, "models").apply { mkdirs() }
+        return File(dir, "$filename.sha256")
+    }
+
+    private fun sha256Of(file: File): String? = runCatching {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(32 * 1024)
+            while (true) {
+                val read = input.read(buf)
+                if (read <= 0) break
+                digest.update(buf, 0, read)
+            }
+        }
+        digest.digest().joinToString("") { "%02x".format(it) }
+    }.getOrNull()
+
+    private fun isUpToDate(
+        context: Context,
+        filename: String,
+        target: File,
+        minBytes: Long,
+        expectedSha256: String,
+    ): Boolean {
+        if (!target.exists() || target.length() < minBytes) return false
+        val stamp = stampFile(context, filename)
+        if (stamp.exists() && runCatching { stamp.readText().trim() }.getOrNull().equals(expectedSha256, ignoreCase = true)) {
+            return true
+        }
+        val actual = sha256Of(target) ?: return false
+        if (actual.equals(expectedSha256, ignoreCase = true)) {
+            runCatching { stamp.writeText(expectedSha256) }
+            return true
+        }
+        return false
+    }
+
+    private fun deleteStaleVocabIndex(target: File) {
+        if (target.name == SP_VOCAB_FILENAME) {
+            File(target.parentFile, "${target.name}.idx").delete()
+        }
+    }
+
     private fun hasAsset(context: Context, filename: String): Boolean = runCatching {
         context.applicationContext.assets.list("models")?.contains(filename) == true
     }.getOrDefault(false)
 
-    private fun ensureAssetExtracted(context: Context, filename: String, minBytes: Long): File? {
+    private fun ensureAssetExtracted(
+        context: Context,
+        filename: String,
+        minBytes: Long,
+        expectedSha256: String,
+    ): File? {
         val target = modelFile(context, filename)
-        if (target.exists() && target.length() >= minBytes) return target
+        if (isUpToDate(context, filename, target, minBytes, expectedSha256)) return target
         if (!hasAsset(context, filename)) return null
         val tmp = File(target.parentFile, "$filename.tmp")
         return runCatching {
@@ -93,6 +148,8 @@ object NeuralModelManager {
                 tmp.copyTo(target, overwrite = true)
                 tmp.delete()
             }
+            deleteStaleVocabIndex(target)
+            runCatching { stampFile(context, filename).writeText(expectedSha256) }
             target
         }.onFailure { tmp.delete() }.getOrNull()
     }
@@ -102,8 +159,8 @@ object NeuralModelManager {
         val t9 = modelFile(context, T9_PRO_FILENAME)
         val vocab = modelFile(context, SP_VOCAB_FILENAME)
         val glide = modelFile(context, GLIDE_PRO_FILENAME)
-        if (t9.exists() && t9.length() >= MIN_T9_PRO_BYTES &&
-            vocab.exists() && vocab.length() >= MIN_SP_VOCAB_BYTES &&
+        if (isUpToDate(context, T9_PRO_FILENAME, t9, MIN_T9_PRO_BYTES, T9_PRO_SHA256) &&
+            isUpToDate(context, SP_VOCAB_FILENAME, vocab, MIN_SP_VOCAB_BYTES, SP_VOCAB_SHA256) &&
             glide.exists() && glide.length() >= MIN_GLIDE_PRO_BYTES &&
             OnnxRuntimeDynamicLoader.isInstalled(context)
         ) {
@@ -144,12 +201,12 @@ object NeuralModelManager {
             loadedModel = liteModel
 
             // 2. Load Pro ONNX models (bundled in offlineLite/offlineFull, downloadable in online)
-            val t9File = ensureAssetExtracted(appCtx, T9_PRO_FILENAME, MIN_T9_PRO_BYTES)
-                ?: modelFile(appCtx, T9_PRO_FILENAME).takeIf { it.exists() && it.length() >= MIN_T9_PRO_BYTES }
-            val vocabFile = ensureAssetExtracted(appCtx, SP_VOCAB_FILENAME, MIN_SP_VOCAB_BYTES)
-                ?: modelFile(appCtx, SP_VOCAB_FILENAME).takeIf { it.exists() && it.length() >= MIN_SP_VOCAB_BYTES }
-            val glideFile = ensureAssetExtracted(appCtx, GLIDE_PRO_FILENAME, MIN_GLIDE_PRO_BYTES)
-                ?: modelFile(appCtx, GLIDE_PRO_FILENAME).takeIf { it.exists() && it.length() >= MIN_GLIDE_PRO_BYTES }
+            val t9File = ensureAssetExtracted(appCtx, T9_PRO_FILENAME, MIN_T9_PRO_BYTES, T9_PRO_SHA256)
+                ?: modelFile(appCtx, T9_PRO_FILENAME).takeIf { isUpToDate(appCtx, T9_PRO_FILENAME, it, MIN_T9_PRO_BYTES, T9_PRO_SHA256) }
+            val vocabFile = ensureAssetExtracted(appCtx, SP_VOCAB_FILENAME, MIN_SP_VOCAB_BYTES, SP_VOCAB_SHA256)
+                ?: modelFile(appCtx, SP_VOCAB_FILENAME).takeIf { isUpToDate(appCtx, SP_VOCAB_FILENAME, it, MIN_SP_VOCAB_BYTES, SP_VOCAB_SHA256) }
+            val glideFile = ensureAssetExtracted(appCtx, GLIDE_PRO_FILENAME, MIN_GLIDE_PRO_BYTES, GLIDE_PRO_SHA256)
+                ?: modelFile(appCtx, GLIDE_PRO_FILENAME).takeIf { isUpToDate(appCtx, GLIDE_PRO_FILENAME, it, MIN_GLIDE_PRO_BYTES, GLIDE_PRO_SHA256) }
 
             val ortReady = if ((t9File != null && vocabFile != null) || glideFile != null) {
                 OnnxRuntimeDynamicLoader.ensureLoaded(appCtx)
@@ -168,12 +225,8 @@ object NeuralModelManager {
         ensureLoaded(context, enabled)
     }
 
-    private const val LITE_SHA256 = "fabbae14263ea15f24a72942bc3e1c2d3ba80aa11994d9e2b384f7197b79ab83"
-    private const val T9_PRO_SHA256 = "9e1ea38996638547f446fc6280c1a5b440ddce3d3abf785d039d5aa35e394bf4"
-    private const val SP_VOCAB_SHA256 = "7a1e57b7d48267faa2ba47e8fc25db1e493f7050659c26875e3b2058c4cee196"
-    private const val GLIDE_PRO_SHA256 = "36ca6732cd966be14036074cb9e20d710b18a436e28b848d1fcad4349ac56816"
-
     private suspend fun downloadSingleFile(
+        context: Context,
         urls: List<String>,
         target: File,
         minBytes: Long,
@@ -182,7 +235,7 @@ object NeuralModelManager {
         progressSpan: Float,
         onProgress: (Float?) -> Unit,
     ): Boolean {
-        if (target.exists() && target.length() >= minBytes) return true
+        if (isUpToDate(context, target.name, target, minBytes, expectedSha256)) return true
         for (url in urls) {
             val ok = runCatching {
                 HttpDownloadClient.downloadToFile(
@@ -202,7 +255,11 @@ object NeuralModelManager {
             }.onFailure { t ->
                 if (t is CancellationException) throw t
             }.getOrDefault(false)
-            if (ok) return true
+            if (ok) {
+                deleteStaleVocabIndex(target)
+                runCatching { stampFile(context, target.name).writeText(expectedSha256) }
+                return true
+            }
         }
         return false
     }
@@ -223,7 +280,7 @@ object NeuralModelManager {
             } else if (liteTarget.exists() && liteTarget.length() >= MIN_LITE_BYTES) {
                 true
             } else {
-                downloadSingleFile(LITE_URLS, liteTarget, MIN_LITE_BYTES, LITE_SHA256, 0f, 0.85f, onProgress)
+                downloadSingleFile(appCtx, LITE_URLS, liteTarget, MIN_LITE_BYTES, LITE_SHA256, 0f, 0.85f, onProgress)
             }
 
             if (liteOk && liteTarget.exists() && liteTarget.length() >= MIN_LITE_BYTES && cachedModel == null) {
@@ -239,9 +296,9 @@ object NeuralModelManager {
                 onProgress((0.08f + frac * 0.16f).coerceIn(0f, 1f))
             }
             val ortLoaded = if (ortDownloaded) OnnxRuntimeDynamicLoader.ensureLoaded(appCtx) else false
-            val t9Downloaded = downloadSingleFile(T9_PRO_URLS, t9Target, MIN_T9_PRO_BYTES, T9_PRO_SHA256, 0.24f, 0.58f, onProgress)
-            val vocabDownloaded = downloadSingleFile(SP_VOCAB_URLS, vocabTarget, MIN_SP_VOCAB_BYTES, SP_VOCAB_SHA256, 0.82f, 0.06f, onProgress)
-            val glideDownloaded = downloadSingleFile(GLIDE_PRO_URLS, glideTarget, MIN_GLIDE_PRO_BYTES, GLIDE_PRO_SHA256, 0.88f, 0.12f, onProgress)
+            val t9Downloaded = downloadSingleFile(appCtx, T9_PRO_URLS, t9Target, MIN_T9_PRO_BYTES, T9_PRO_SHA256, 0.24f, 0.58f, onProgress)
+            val vocabDownloaded = downloadSingleFile(appCtx, SP_VOCAB_URLS, vocabTarget, MIN_SP_VOCAB_BYTES, SP_VOCAB_SHA256, 0.82f, 0.06f, onProgress)
+            val glideDownloaded = downloadSingleFile(appCtx, GLIDE_PRO_URLS, glideTarget, MIN_GLIDE_PRO_BYTES, GLIDE_PRO_SHA256, 0.88f, 0.12f, onProgress)
             val t9Loaded = if (ortLoaded && t9Downloaded && vocabDownloaded) NeuralOnnxEngine.loadT9Pro(t9Target, vocabTarget) else false
             val glideLoaded = if (ortLoaded && glideDownloaded) NeuralOnnxEngine.loadGlidePro(glideTarget) else false
 
@@ -263,12 +320,17 @@ object NeuralModelManager {
             if (!BuildConfig.HAS_BUNDLED_PRO_NEURAL_MODELS) {
                 modelFile(appCtx, T9_PRO_FILENAME).delete()
                 modelFile(appCtx, SP_VOCAB_FILENAME).delete()
+                File(modelFile(appCtx, SP_VOCAB_FILENAME).parentFile, "$SP_VOCAB_FILENAME.idx").delete()
                 modelFile(appCtx, GLIDE_PRO_FILENAME).delete()
+                stampFile(appCtx, T9_PRO_FILENAME).delete()
+                stampFile(appCtx, SP_VOCAB_FILENAME).delete()
+                stampFile(appCtx, GLIDE_PRO_FILENAME).delete()
                 NeuralOnnxEngine.unloadAll()
                 OnnxRuntimeDynamicLoader.deleteNativeLibs(appCtx)
             }
             if (!BuildConfig.HAS_BUNDLED_NEURAL_MODEL) {
                 modelFile(appCtx, LITE_FILENAME).delete()
+                stampFile(appCtx, LITE_FILENAME).delete()
                 cachedModel = null
                 loadedModel = null
             }
