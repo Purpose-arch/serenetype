@@ -3,17 +3,15 @@ package com.serenetype.keyboard.ime
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,17 +32,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -60,7 +59,6 @@ import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneDockPhysics
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -70,6 +68,7 @@ internal fun QuickSymbolOverlay(
     selectedIdx: Int,
     overlayBounds: Rect?,
     anchorX: Float,
+    touchRootPos: Offset = Offset.Unspecified,
     rootWidthPx: Float,
     config: KeyboardConfig,
     palette: KeyboardPalette,
@@ -93,6 +92,9 @@ internal fun QuickSymbolOverlay(
         Brush.verticalGradient(listOf(top, bot))
     }
     val isDark = palette.keyBackground.luminance() < 0.5f
+    val cardFillColor = remember(palette.keyBackground, isDark) {
+        palette.keyBackground.copy(alpha = (palette.keyBackground.alpha * if (isDark) 0.94f else 0.97f).coerceIn(0.86f, 0.98f))
+    }
     val sheenScale = palette.keyBackground.alpha.coerceIn(0.30f, 1f)
     val glassSheenBrush = remember(palette.keyBackground, isDark, sheenScale) {
         Brush.verticalGradient(
@@ -144,8 +146,9 @@ internal fun QuickSymbolOverlay(
 
         val cellPx = with(density) { cellSizeDp.toPx() }
         val gapPx = with(density) { gapDp.toPx() }
+        val padPx = with(density) { padDp.toPx() }
         val stepPx = cellPx + gapPx
-        val pillRadiusPx = with(density) { 10.dp.toPx() }
+        val pillRadiusPx = with(density) { 11.dp.toPx() }
         val pillStrokePx = with(density) { 0.85.dp.toPx() }
 
         val pillColAnim = remember(quickSymbols) { Animatable(0f) }
@@ -156,13 +159,13 @@ internal fun QuickSymbolOverlay(
             if (!visible) prevSelectedIdx = -1
         }
 
-        LaunchedEffect(selectedIdx, cols) {
+        LaunchedEffect(selectedIdx, cols, animEnabled) {
             if (selectedIdx in quickSymbols.indices) {
                 val tCol = (selectedIdx % cols).toFloat()
                 val tRow = (selectedIdx / cols).toFloat()
                 val cameFromOutside = prevSelectedIdx !in quickSymbols.indices
                 prevSelectedIdx = selectedIdx
-                if (cameFromOutside) {
+                if (cameFromOutside || !animEnabled) {
                     pillColAnim.snapTo(tCol)
                     pillRowAnim.snapTo(tRow)
                 } else {
@@ -184,10 +187,17 @@ internal fun QuickSymbolOverlay(
             }
         }
 
+        val isInBar = selectedIdx in quickSymbols.indices
         val pillAlpha by animateFloatAsState(
-            targetValue = if (selectedIdx in quickSymbols.indices) 1f else 0f,
-            animationSpec = tween(85),
+            targetValue = if (isInBar) 1f else 0f,
+            animationSpec = if (animEnabled) tween(85) else tween(0),
             label = "QuickLiquidPillAlpha"
+        )
+        val isDragging = isInBar && touchRootPos.isSpecified
+        val pressScale by animateFloatAsState(
+            targetValue = if (isDragging && animEnabled) SereneDockPhysics.StickyDragPressScale else 1f,
+            animationSpec = if (animEnabled) SereneDockPhysics.StickyPressSpring else tween(0),
+            label = "QuickStickyPressScale"
         )
 
         Column(
@@ -205,7 +215,7 @@ internal fun QuickSymbolOverlay(
                         scratchPath = shadowScratchPath,
                     )
                     drawRoundRect(
-                        color = palette.keyBackground,
+                        color = cardFillColor,
                         topLeft = Offset.Zero,
                         size = size,
                         cornerRadius = cr
@@ -231,15 +241,36 @@ internal fun QuickSymbolOverlay(
                 .padding(padDp)
                 .drawBehind {
                     if (pillAlpha > 0.01f) {
-                        val left = (pillColAnim.value * stepPx).coerceIn(0f, (size.width - cellPx).coerceAtLeast(0f))
-                        val top = (pillRowAnim.value * stepPx).coerceIn(0f, (size.height - cellPx).coerceAtLeast(0f))
+                        val baseLeft = pillColAnim.value * stepPx
+                        val baseTop = pillRowAnim.value * stepPx
+                        val pullX = if (animEnabled && isDragging && overlayBounds != null && cols > 1) {
+                            SereneDockPhysics.stickyPullPx(
+                                touchPos = touchRootPos.x,
+                                pillCenterPos = overlayBounds.left + padPx + baseLeft + cellPx / 2f,
+                                cellSizePx = cellPx,
+                            )
+                        } else 0f
+                        val pullY = if (animEnabled && isDragging && overlayBounds != null && rowsCount > 1) {
+                            SereneDockPhysics.stickyPullPx(
+                                touchPos = touchRootPos.y,
+                                pillCenterPos = overlayBounds.top + padPx + baseTop + cellPx / 2f,
+                                cellSizePx = cellPx,
+                            )
+                        } else 0f
+                        val left = (baseLeft + pullX).coerceIn(0f, (size.width - cellPx).coerceAtLeast(0f))
+                        val top = (baseTop + pullY).coerceIn(0f, (size.height - cellPx).coerceAtLeast(0f))
                         val cr = CornerRadius(pillRadiusPx, pillRadiusPx)
                         val pillCenter = Offset(left + cellPx / 2f, top + cellPx / 2f)
 
-                        val (scaleX, scaleY) = SereneDockPhysics.stickyPillScale2D(
-                            velocityX = pillColAnim.velocity,
-                            velocityY = pillRowAnim.velocity,
-                        )
+                        val (scaleX, scaleY) = if (animEnabled) {
+                            SereneDockPhysics.stickyPillScale2D(
+                                velocityX = pillColAnim.velocity,
+                                velocityY = pillRowAnim.velocity,
+                                pressScale = pressScale,
+                            )
+                        } else {
+                            1f to 1f
+                        }
 
                         scale(scaleX = scaleX, scaleY = scaleY, pivot = pillCenter) {
                             drawRoundRect(
@@ -271,14 +302,19 @@ internal fun QuickSymbolOverlay(
                             val isSel = idx == selectedIdx
                             val qScale by animateFloatAsState(
                                 targetValue = if (isSel) 1f + SereneDockPhysics.LensMagnify else 1f,
-                                animationSpec = SereneDockPhysics.StickyLensSpring,
+                                animationSpec = if (animEnabled) SereneDockPhysics.StickyLensSpring else tween(0),
                                 label = "QuickSymScale"
+                            )
+                            val qColor by animateColorAsState(
+                                targetValue = if (isSel) palette.keyText else palette.keyText.copy(alpha = 0.80f),
+                                animationSpec = if (animEnabled) tween(90) else tween(0),
+                                label = "QuickSymColor"
                             )
                             Box(
                                 modifier = Modifier
                                     .size(cellSizeDp)
                                     .graphicsLayer { scaleX = qScale; scaleY = qScale }
-                                    .clip(RoundedCornerShape(10.dp)),
+                                    .clip(RoundedCornerShape(11.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 val qSym = quickSymbols[idx]
@@ -289,7 +325,7 @@ internal fun QuickSymbolOverlay(
                                 }
                                 Text(
                                     text = qSym,
-                                    color = if (isSel) palette.keyText else palette.keyText.copy(alpha = 0.86f),
+                                    color = qColor,
                                     fontSize = qFontSp.sp,
                                     fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
                                     fontFamily = fontFamily,

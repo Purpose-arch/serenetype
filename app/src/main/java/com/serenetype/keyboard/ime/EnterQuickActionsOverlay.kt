@@ -1,6 +1,7 @@
 package com.serenetype.keyboard.ime
 
 import java.util.Locale
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -43,7 +44,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
@@ -63,8 +66,6 @@ import com.serenetype.keyboard.data.labelFor
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.PrismPopupPhysics
 import com.serenetype.keyboard.theme.SereneDockPhysics
-import com.serenetype.keyboard.theme.SereneGlassTokens
-import com.serenetype.keyboard.theme.sereneGlass
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -99,9 +100,9 @@ internal fun resolveEnterQuickActionIndex(
 
 /**
  * Enter key with hold + slide-to-select quick actions popup.
- * Uses `PrismPopupPhysics` droplet morph (fast IME preset) for opening and the standard
- * `SereneDockPhysics` sticky pill (damped spring, tanh pull, velocity squash/stretch,
- * lens magnification, and fade-out on vertical cancel) shared with AltChars and QuickSymbol.
+ * Shares the exact same unified Liquid Glass popup chrome (`16.dp` card, `11.dp` translucent
+ * pill with rim, soft non-flashing `keyText` tint) and `SereneDockPhysics` sticky pill
+ * animation as `AltCharsPopup` and `QuickSymbolOverlay`.
  */
 @Composable
 internal fun EnterQuickActionsKeyCap(
@@ -146,14 +147,14 @@ internal fun EnterQuickActionsKeyCap(
 
     val slotWidthDp = 42.dp
     val slotGapDp = SereneDockPhysics.SlotGap
-    val popupPadDp = 5.dp
+    val popupPadDp = 6.dp
     val slotWidthPx = with(density) { slotWidthDp.toPx() }
     val slotGapPx = with(density) { slotGapDp.toPx() }
     val slotStepPx = (slotWidthPx + slotGapPx).coerceAtLeast(1f)
     val popupPadPx = with(density) { popupPadDp.toPx() }
     val popupWidthDp = slotWidthDp * actions.size + slotGapDp * (actions.size - 1).coerceAtLeast(0) + popupPadDp * 2
     val popupWidthPx = with(density) { popupWidthDp.toPx() }
-    val popupHeightDp = 44.dp
+    val popupHeightDp = 52.dp
     val popupHeightPx = with(density) { popupHeightDp.toPx() }
     val popupGapPx = with(density) { 10.dp.toPx() }
     val verticalCancelMarginPx = with(density) { 44.dp.toPx() }
@@ -325,6 +326,8 @@ internal fun EnterQuickActionsKeyCap(
                 popupHeightPx = popupHeightPx.roundToInt(),
                 popupGapPx = popupGapPx.roundToInt(),
                 animEnabled = animEnabled,
+                glassRimEnabled = config.glassSpecularRim,
+                showKeyBorder = config.showKeyBorder,
                 palette = palette,
             )
         }
@@ -344,6 +347,8 @@ private fun EnterQuickActionsPopup(
     popupHeightPx: Int,
     popupGapPx: Int,
     animEnabled: Boolean,
+    glassRimEnabled: Boolean,
+    showKeyBorder: Boolean,
     palette: KeyboardPalette,
 ) {
     val densityObj = LocalDensity.current
@@ -354,9 +359,35 @@ private fun EnterQuickActionsPopup(
     val rowWidthPx = (actions.size * slotWidthPx + (actions.size - 1).coerceAtLeast(0) * slotGapPx)
         .coerceAtLeast(slotWidthPx)
     val pillHeightPx = with(densityObj) { (popupHeightDp - popupPadDp * 2).toPx() }
-    val isDark = remember(palette.keyBackground) {
-        (palette.keyBackground.red * 0.299f + palette.keyBackground.green * 0.587f + palette.keyBackground.blue * 0.114f) < 0.5f
+    val cornerRadPx = with(densityObj) { 16.dp.toPx() }
+    val rimWidthPx = with(densityObj) { 0.9.dp.toPx() }
+    val shadowDropPx = with(densityObj) { 2.5.dp.toPx() }
+    val shadowScratchPath = remember { Path() }
+
+    val isDark = palette.keyBackground.luminance() < 0.5f
+    val cardFillColor = remember(palette.keyBackground, isDark) {
+        palette.keyBackground.copy(alpha = (palette.keyBackground.alpha * if (isDark) 0.94f else 0.97f).coerceIn(0.86f, 0.98f))
     }
+    val sheenScale = palette.keyBackground.alpha.coerceIn(0.30f, 1f)
+    val glassSheenBrush = remember(palette.keyBackground, isDark, sheenScale) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = (if (isDark) 0.10f else 0.35f) * sheenScale),
+                Color.Transparent,
+                Color.Black.copy(alpha = (if (isDark) 0.08f else 0.03f) * sheenScale)
+            )
+        )
+    }
+    val showOuterRim = (glassRimEnabled || showKeyBorder) &&
+        (palette.glassRimTop != Color.Transparent || palette.glassRimBottom != Color.Transparent || palette.keyBorder != Color.Transparent)
+    val outerRimBrush = remember(palette.glassRimTop, palette.glassRimBottom, palette.keyBorder) {
+        val top = if (palette.glassRimTop != Color.Transparent) palette.glassRimTop else palette.keyBorder
+        val bot = if (palette.glassRimBottom != Color.Transparent) palette.glassRimBottom else palette.keyBorder
+        Brush.verticalGradient(listOf(top, bot))
+    }
+    val showPillRim = glassRimEnabled && (palette.glassRimTop != Color.Transparent || palette.glassRimBottom != Color.Transparent)
+    val pillRimBrush = outerRimBrush
+    val pillShape = remember { RoundedCornerShape(11.dp) }
 
     // Morph open frame via PrismPopupPhysics (fast IME preset)
     var openTimeS by remember { mutableFloatStateOf(if (animEnabled) 0f else 1f) }
@@ -383,7 +414,7 @@ private fun EnterQuickActionsPopup(
         timeS = if (animEnabled) openTimeS.toDouble() else 1.0,
         card = cardRect,
         anchor = anchorRect,
-        cardRadiusPx = cardH / 2f,
+        cardRadiusPx = cornerRadPx,
         density = density,
         fastPopup = true,
     )
@@ -439,14 +470,41 @@ private fun EnterQuickActionsPopup(
                     alpha = morph.contentAlpha.coerceIn(0f, 1f)
                     translationY = (1f - morph.progress.toFloat().coerceIn(0f, 1f)) * 14f
                 }
-                .sereneGlass(
-                    shape = CircleShape,
-                    fillColor = palette.keyBackground.copy(alpha = if (isDark) 0.90f else 0.95f),
-                    rimTop = SereneGlassTokens.rimTop(isDark),
-                    rimBottom = SereneGlassTokens.rimBottom(isDark),
-                    specularTopAlpha = SereneGlassTokens.SPECULAR_TOP_CONTROL,
-                    enabled = true,
-                )
+                .drawBehind {
+                    val cr = CornerRadius(cornerRadPx, cornerRadPx)
+                    drawKeyShadowRoundRect(
+                        shadowColor = Color.Black.copy(alpha = 0.16f),
+                        keyBgAlpha = palette.keyBackground.alpha,
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = cr,
+                        offsetPx = shadowDropPx,
+                        scratchPath = shadowScratchPath,
+                    )
+                    drawRoundRect(
+                        color = cardFillColor,
+                        topLeft = Offset.Zero,
+                        size = size,
+                        cornerRadius = cr,
+                    )
+                    if (glassRimEnabled) {
+                        drawRoundRect(
+                            brush = glassSheenBrush,
+                            topLeft = Offset.Zero,
+                            size = size,
+                            cornerRadius = cr,
+                        )
+                    }
+                    if (showOuterRim) {
+                        drawRoundRect(
+                            brush = outerRimBrush,
+                            topLeft = Offset.Zero,
+                            size = size,
+                            cornerRadius = cr,
+                            style = Stroke(width = rimWidthPx),
+                        )
+                    }
+                }
                 .padding(popupPadDp),
         ) {
             val baseLeft = pillIndexAnim.value * slotStepPx
@@ -479,8 +537,12 @@ private fun EnterQuickActionsPopup(
                             scaleY = squashY
                             alpha = pillAlpha
                         }
-                        .clip(CircleShape)
-                        .background(palette.accent)
+                        .clip(pillShape)
+                        .background(palette.accent.copy(alpha = 0.24f), pillShape)
+                        .then(
+                            if (showPillRim) Modifier.border(0.85.dp, pillRimBrush, pillShape)
+                            else Modifier
+                        )
                 )
             }
 
@@ -496,6 +558,11 @@ private fun EnterQuickActionsPopup(
                         animationSpec = if (animEnabled) SereneDockPhysics.StickyLensSpring else tween(0),
                         label = "EnterActionIconScale",
                     )
+                    val iconTint by animateColorAsState(
+                        targetValue = if (isSelected) palette.keyText else palette.keyText.copy(alpha = 0.80f),
+                        animationSpec = if (animEnabled) tween(90) else tween(0),
+                        label = "EnterActionIconTint",
+                    )
                     Box(
                         modifier = Modifier
                             .width(slotWidthDp)
@@ -507,7 +574,7 @@ private fun EnterQuickActionsPopup(
                             contentDescription = TopBarButton.entries.find { it.id == actionId }
                                 ?.let { LocalAppStrings.current.labelFor(it) }
                                 ?: actionId.replace('_', ' ').lowercase(Locale.ROOT),
-                            tint = if (isSelected) palette.accentText else palette.keyText,
+                            tint = iconTint,
                             modifier = Modifier
                                 .size(19.dp)
                                 .graphicsLayer {

@@ -409,6 +409,7 @@ internal fun BoxScope.KeyboardFloatingOverlays(
     quickSymSelectedIdx: Int,
     quickSymOverlayBounds: Rect?,
     quickSymAnchorX: Float,
+    quickSymTouchPos: Offset = Offset.Unspecified,
     onQuickSymBoundsChange: (Rect) -> Unit,
     bottomClearanceDp: Float,
 ) {
@@ -432,6 +433,7 @@ internal fun BoxScope.KeyboardFloatingOverlays(
         selectedIdx = quickSymSelectedIdx,
         overlayBounds = quickSymOverlayBounds,
         anchorX = quickSymAnchorX,
+        touchRootPos = quickSymTouchPos,
         rootWidthPx = rootWidthPx,
         config = effectiveConfig,
         palette = livePalette,

@@ -2,6 +2,7 @@ package com.serenetype.keyboard.ime
 
 import java.util.Locale
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -197,6 +198,9 @@ internal fun AltCharsPopup(
     }
     val shadowScratchPath = remember { Path() }
     val isDark = palette.keyBackground.luminance() < 0.5f
+    val cardFillColor = remember(palette.keyBackground, isDark) {
+        palette.keyBackground.copy(alpha = (palette.keyBackground.alpha * if (isDark) 0.94f else 0.97f).coerceIn(0.86f, 0.98f))
+    }
     val sheenScale = palette.keyBackground.alpha.coerceIn(0.30f, 1f)
     val glassSheenBrush = remember(palette.keyBackground, isDark, sheenScale) {
         Brush.verticalGradient(
@@ -267,7 +271,7 @@ internal fun AltCharsPopup(
                         scratchPath = shadowScratchPath,
                     )
                     drawRoundRect(
-                        color = palette.keyBackground,
+                        color = cardFillColor,
                         topLeft = Offset.Zero,
                         size = size,
                         cornerRadius = cr
@@ -326,13 +330,18 @@ internal fun AltCharsPopup(
                             animationSpec = SereneDockPhysics.StickyLensSpring,
                             label = "AltCellScale"
                         )
+                        val cellColor by animateColorAsState(
+                            targetValue = if (isSel) palette.keyText else palette.keyText.copy(alpha = 0.80f),
+                            animationSpec = tween(90),
+                            label = "AltCellColor"
+                        )
                         val latestOnSelectAlt by rememberUpdatedState(onSelectAlt)
                         val latestOnDismiss by rememberUpdatedState(onDismiss)
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
                                 .graphicsLayer { scaleX = cellScale; scaleY = cellScale }
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(11.dp))
                                 .pointerInput(alt) {
                                     detectTapGestures(onTap = {
                                         latestOnSelectAlt(alt)
@@ -343,7 +352,7 @@ internal fun AltCharsPopup(
                         ) {
                             Text(
                                 text = alt,
-                                color = if (isSel) palette.keyText else palette.keyText.copy(alpha = 0.86f),
+                                color = cellColor,
                                 fontSize = 20.sp,
                                 fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Normal,
                                 fontFamily = fontFamily,

@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
@@ -96,6 +97,7 @@ internal fun KeyboardMainCardBody(
     onShowQuickSymOverlayChange: (Boolean) -> Unit,
     onQuickSymSelectedIdxChange: (Int) -> Unit,
     onQuickSymAnchorXChange: (Float) -> Unit,
+    onQuickSymTouchPosChange: (Offset) -> Unit = {},
     onShowLangMenuChange: (Boolean) -> Unit,
     onSwitchLayer: (KeyboardLayer) -> Unit,
     onSetOneHandedMode: (OneHandedMode) -> Unit,
@@ -378,6 +380,7 @@ internal fun KeyboardMainCardBody(
                         onShowQuickSymOverlayChange = onShowQuickSymOverlayChange,
                         onQuickSymSelectedIdxChange = onQuickSymSelectedIdxChange,
                         onQuickSymAnchorXChange = onQuickSymAnchorXChange,
+                        onQuickSymTouchPosChange = onQuickSymTouchPosChange,
                         onShowLangMenuChange = onShowLangMenuChange,
                         onSwitchLayer = onSwitchLayer,
                         onChar = onChar,

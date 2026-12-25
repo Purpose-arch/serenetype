@@ -76,6 +76,7 @@ internal fun Sym123KeyCap(
     onShowOverlayChange: (Boolean) -> Unit,
     onSelectedIdxChange: (Int) -> Unit,
     onAnchorXChange: (Float) -> Unit,
+    onTouchPosChange: (Offset) -> Unit = {},
     onHaptic: () -> Unit,
     onTapSwitch: () -> Unit,
     onCommitSymbol: (String) -> Unit
@@ -105,6 +106,7 @@ internal fun Sym123KeyCap(
     val latestOnHaptic by rememberUpdatedState(onHaptic)
     val latestOnShowOverlayChange by rememberUpdatedState(onShowOverlayChange)
     val latestOnSelectedIdxChange by rememberUpdatedState(onSelectedIdxChange)
+    val latestOnTouchPosChange by rememberUpdatedState(onTouchPosChange)
 
     val padPx = with(density) { 6.dp.toPx() }
     val tapSlopPx = with(density) { 18.dp.toPx() }
@@ -239,6 +241,7 @@ internal fun Sym123KeyCap(
                                 delay(latestDelayMs.toLong())
                                 overlayOpenedInGesture = true
                                 latestOnHaptic()
+                                latestOnTouchPosChange(lastTrackedRootPos)
                                 latestOnShowOverlayChange(true)
                                 val newIdx = computeSelection(lastTrackedRootPos, latestOverlayBounds, syms)
                                 if (newIdx != latestSelectedIdx) {
@@ -253,6 +256,7 @@ internal fun Sym123KeyCap(
                                     if (change == null || !change.pressed) break
                                     lastTrackedRootPos = keyRootOrigin + change.position
                                     if (latestShowOverlay) {
+                                        latestOnTouchPosChange(lastTrackedRootPos)
                                         val newIdx = computeSelection(lastTrackedRootPos, latestOverlayBounds, syms)
                                         if (newIdx != latestSelectedIdx) {
                                             latestOnSelectedIdxChange(newIdx)
@@ -275,6 +279,7 @@ internal fun Sym123KeyCap(
                                 holdJob.cancel()
                                 latestOnShowOverlayChange(false)
                                 latestOnSelectedIdxChange(-1)
+                                latestOnTouchPosChange(Offset.Unspecified)
                                 pressed = false
                             }
                         }

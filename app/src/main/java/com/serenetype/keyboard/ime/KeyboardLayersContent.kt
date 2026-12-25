@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -85,6 +86,7 @@ internal fun KeyboardLayersContent(
     onShowQuickSymOverlayChange: (Boolean) -> Unit,
     onQuickSymSelectedIdxChange: (Int) -> Unit,
     onQuickSymAnchorXChange: (Float) -> Unit,
+    onQuickSymTouchPosChange: (Offset) -> Unit = {},
     onShowLangMenuChange: (Boolean) -> Unit,
     onSwitchLayer: (KeyboardLayer) -> Unit,
     onChar: (String) -> Unit,
@@ -465,6 +467,7 @@ internal fun KeyboardLayersContent(
                         onShowQuickSymOverlayChange = onShowQuickSymOverlayChange,
                         onQuickSymSelectedIdxChange = onQuickSymSelectedIdxChange,
                         onQuickSymAnchorXChange = onQuickSymAnchorXChange,
+                        onQuickSymTouchPosChange = onQuickSymTouchPosChange,
                         onShowLangMenuChange = onShowLangMenuChange,
                         canTriggerUtilityTap = canTriggerUtilityTap,
                         onSwitchLayer = onSwitchLayer,

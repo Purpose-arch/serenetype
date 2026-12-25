@@ -250,6 +250,7 @@ fun KeyboardUI(
     }
     var quickSymOverlayBounds by remember { mutableStateOf<Rect?>(null) }
     var quickSymAnchorX by remember { mutableFloatStateOf(0f) }
+    var quickSymTouchPos by remember { mutableStateOf(Offset.Unspecified) }
     var rootWidthPx by remember { mutableFloatStateOf(0f) }
     var rootHeightPx by remember { mutableFloatStateOf(0f) }
     val typingRecorder = remember { TypingTimeRecorder() }
@@ -434,6 +435,7 @@ fun KeyboardUI(
                         onShowQuickSymOverlayChange = { showQuickSymOverlay = it },
                         onQuickSymSelectedIdxChange = { quickSymSelectedIdx = it },
                         onQuickSymAnchorXChange = { quickSymAnchorX = it },
+                        onQuickSymTouchPosChange = { quickSymTouchPos = it },
                         onShowLangMenuChange = { showLangMenu = it },
                         onSwitchLayer = switchLayer,
                         onSetOneHandedMode = onSetOneHandedMode,
@@ -522,6 +524,7 @@ fun KeyboardUI(
                 quickSymSelectedIdx = quickSymSelectedIdx,
                 quickSymOverlayBounds = quickSymOverlayBounds,
                 quickSymAnchorX = quickSymAnchorX,
+                quickSymTouchPos = quickSymTouchPos,
                 onQuickSymBoundsChange = { quickSymOverlayBounds = it },
                 bottomClearanceDp = (when {
                     isFloating -> cardBottomPadDp + FLOATING_HANDLE_HEIGHT_DP + floatingBottomRestDp + dragOffsetYDp.coerceAtLeast(0f)

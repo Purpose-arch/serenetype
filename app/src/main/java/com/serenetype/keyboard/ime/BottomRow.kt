@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -79,6 +80,7 @@ internal fun KeyboardBottomRow(
     onShowQuickSymOverlayChange: (Boolean) -> Unit,
     onQuickSymSelectedIdxChange: (Int) -> Unit,
     onQuickSymAnchorXChange: (Float) -> Unit,
+    onQuickSymTouchPosChange: (Offset) -> Unit = {},
     onShowLangMenuChange: (Boolean) -> Unit,
     canTriggerUtilityTap: (Long) -> Boolean,
     onSwitchLayer: (KeyboardLayer) -> Unit,
@@ -131,6 +133,7 @@ internal fun KeyboardBottomRow(
                             onShowOverlayChange = onShowQuickSymOverlayChange,
                             onSelectedIdxChange = onQuickSymSelectedIdxChange,
                             onAnchorXChange = onQuickSymAnchorXChange,
+                            onTouchPosChange = onQuickSymTouchPosChange,
                             onHaptic = onHaptic,
                             onTapSwitch = {
                                 onSwitchLayer(if (currentLayer == KeyboardLayer.LETTERS) KeyboardLayer.SYM1 else KeyboardLayer.LETTERS)
