@@ -305,13 +305,14 @@ internal fun ClipboardSearchBarStrip(
             )
         }
 
+        val uniqueResults = remember(results) { results.distinct().take(24) }
         LazyRow(
             state = listState,
             modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (results.isEmpty()) {
+            if (uniqueResults.isEmpty()) {
                 item(key = "empty_clip_search") {
                     Text(
                         text = s.clipEmptyLabel(pinned = false),
@@ -322,7 +323,6 @@ internal fun ClipboardSearchBarStrip(
                     )
                 }
             } else {
-                val uniqueResults = remember(results) { results.distinct().take(24) }
                 items(uniqueResults, key = { it }, contentType = { "clip_chip" }) { clip ->
                     val interaction = remember { MutableInteractionSource() }
                     val chipPressed by interaction.collectIsPressedAsState()
