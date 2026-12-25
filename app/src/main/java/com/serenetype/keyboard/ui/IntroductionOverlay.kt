@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -17,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -385,6 +387,13 @@ internal fun IntroductionOverlay(
                 ) {
                     repeat(INTRO_SLIDE_COUNT) { idx ->
                         val active = pagerState.currentPage == idx
+                        val dotInteraction = remember { MutableInteractionSource() }
+                        val dotPressed by dotInteraction.collectIsPressedAsState()
+                        val dotScale by animateFloatAsState(
+                            targetValue = if (dotPressed) 0.80f else 1f,
+                            animationSpec = SereneMotion.PressSpring,
+                            label = "IntroDotScale",
+                        )
                         val dotWidth by animateDpAsState(
                             targetValue = if (active) 24.dp else 8.dp,
                             animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f),
@@ -403,7 +412,7 @@ internal fun IntroductionOverlay(
                                     role = Role.Tab
                                 }
                                 .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
+                                    interactionSource = dotInteraction,
                                     indication = null,
                                 ) {
                                     scope.launch {
@@ -419,6 +428,10 @@ internal fun IntroductionOverlay(
                                 modifier = Modifier
                                     .height(8.dp)
                                     .width(dotWidth)
+                                    .graphicsLayer {
+                                        scaleX = dotScale
+                                        scaleY = dotScale
+                                    }
                                     .clip(CircleShape)
                                     .background(
                                         if (active) MaterialTheme.colorScheme.primary

@@ -3,6 +3,7 @@ package com.serenetype.keyboard.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,9 @@ import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.data.SymEnterAnim
 import com.serenetype.keyboard.data.SymReturnAnim
 import com.serenetype.keyboard.data.SymSwitchAnim
+import com.serenetype.keyboard.data.applyAnimationPreset
+import com.serenetype.keyboard.data.labelFor
+import com.serenetype.keyboard.data.setCustomAnimation
 import com.serenetype.keyboard.theme.SereneGlassTokens
 import com.serenetype.keyboard.theme.SereneMotion
 import com.serenetype.keyboard.theme.sereneGlass
@@ -307,9 +311,15 @@ private fun MotionPreviewStrip(
     ) {
         repeat(3) { idx ->
             val selected = activeIndex == idx
+            val barInteraction = remember { MutableInteractionSource() }
+            val barPressed by barInteraction.collectIsPressedAsState()
             val scale by animateFloatAsState(
-                targetValue = if (selected) 1.0f else 0.90f,
-                animationSpec = spec,
+                targetValue = when {
+                    barPressed -> 0.84f
+                    selected -> 1.0f
+                    else -> 0.90f
+                },
+                animationSpec = if (barPressed && animEnabled) SereneMotion.PressSpring else spec,
                 label = "motionPreviewScale"
             )
             val alpha by animateFloatAsState(
@@ -331,7 +341,7 @@ private fun MotionPreviewStrip(
                         shape = CircleShape
                     )
                     .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
+                        interactionSource = barInteraction,
                         indication = null
                     ) { activeIndex = idx }
             )

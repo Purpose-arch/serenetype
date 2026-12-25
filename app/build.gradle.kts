@@ -90,12 +90,19 @@ android {
         }
     }
 
+    val requireReleaseSigning = (project.findProperty("requireReleaseSigning") as String?)?.toBooleanStrictOrNull() == true
+
     buildTypes {
         release {
-            signingConfig = if (hasReleaseKeystore) {
-                signingConfigs.getByName("release")
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            } else if (requireReleaseSigning) {
+                throw org.gradle.api.GradleException(
+                    "Release keystore is required when -PrequireReleaseSigning=true. " +
+                        "Provide keystore.properties or SERENETYPE_KEYSTORE_* env vars."
+                )
             } else {
-                signingConfigs.getByName("debug")
+                signingConfig = signingConfigs.getByName("debug")
             }
             isMinifyEnabled = true
             isShrinkResources = true

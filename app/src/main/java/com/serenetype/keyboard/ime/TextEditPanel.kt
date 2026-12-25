@@ -105,17 +105,17 @@ internal fun TextEditPanel(
                         onCommand(TextEditCommand.SELECT_ALL, false)
                     }
                     EditTextButton(s.editCopyLabel(), config, palette, Modifier.weight(1f).fillMaxHeight(), clipFeedback = TextEditCommand.COPY) {
-                        ClipFeedbackBus.notifyCopy()
+                        ClipFeedbackBus.emitCopy()
                         onCommand(TextEditCommand.COPY, false)
                     }
                 }
                 Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                     EditTextButton(s.editCutLabel(), config, palette, Modifier.weight(1f).fillMaxHeight(), clipFeedback = TextEditCommand.CUT) {
-                        ClipFeedbackBus.notifyCopy()
+                        ClipFeedbackBus.emitCopy()
                         onCommand(TextEditCommand.CUT, false)
                     }
                     EditTextButton(s.editPasteLabel(), config, palette, Modifier.weight(1f).fillMaxHeight(), clipFeedback = TextEditCommand.PASTE) {
-                        ClipFeedbackBus.notifyPaste()
+                        ClipFeedbackBus.emitPaste()
                         onCommand(TextEditCommand.PASTE, false)
                     }
                 }

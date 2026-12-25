@@ -114,8 +114,8 @@ jobs:
             "https://github.com/Keinta15/Magisk-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf" \
             "https://github.com/dtingley11/KernelSU-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf"
 
-      - name: Run unit tests & lint (standard)
-        run: ./gradlew testStandardDebugUnitTest lintStandardDebug --build-cache --parallel -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseG1GC"
+      - name: Run unit tests & lint (standard + offline)
+        run: ./gradlew testStandardDebugUnitTest lintStandardDebug testOfflineDebugUnitTest lintOfflineDebug --build-cache --parallel -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseG1GC"
 
       - name: Decode release keystore (if configured)
         env:
@@ -134,9 +134,14 @@ jobs:
         run: |
           VER="${{ steps.version.outputs.name }}"
           CODE="${{ steps.version.outputs.code }}"
+          SIGNING_FLAG=""
+          if [ "${{ steps.version.outputs.is_release }}" = "true" ]; then
+            SIGNING_FLAG="-PrequireReleaseSigning=true"
+          fi
           ./gradlew assembleStandardRelease assembleOfflineRelease \
             -PversionNameOverride="$VER" \
             -PversionCodeOverride="$CODE" \
+            $SIGNING_FLAG \
             --build-cache --parallel \
             -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseG1GC"
           mkdir -p dist

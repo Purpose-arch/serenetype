@@ -25,6 +25,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -62,7 +63,6 @@ import com.serenetype.keyboard.theme.PrismPopupPhysics
 import com.serenetype.keyboard.theme.SereneDockPhysics
 import com.serenetype.keyboard.theme.SereneGlassTokens
 import com.serenetype.keyboard.theme.sereneGlass
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -96,6 +96,7 @@ internal fun EnterQuickActionsKeyCap(
     val animEnabled = config.animPreset != AnimationPreset.OFF
     val quickEnabled = config.enterQuickActionsEnabled && actions.isNotEmpty()
     val density = LocalDensity.current
+    val gestureScope = rememberCoroutineScope()
 
     val latestOnEnter by rememberUpdatedState(onEnter)
     val latestOnQuickAction by rememberUpdatedState(onQuickAction)
@@ -202,48 +203,46 @@ internal fun EnterQuickActionsKeyCap(
                     var opened = false
                     var lastIdx = -1
                     val list = latestActions
+                    val holdJob = if (quickEnabled) {
+                        gestureScope.launch {
+                            delay(latestDelayMs)
+                            opened = true
+                            latestOnHaptic()
+                            val defaultIdx = list.lastIndex.coerceAtLeast(0)
+                            lastIdx = defaultIdx
+                            selectedIdx = defaultIdx
+                            showOverlay = true
+                        }
+                    } else null
                     try {
-                        coroutineScope {
-                            val holdJob = if (quickEnabled) {
-                                launch {
-                                    delay(latestDelayMs)
-                                    opened = true
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                holdJob?.cancel()
+                                if (opened && lastIdx in list.indices) {
                                     latestOnHaptic()
-                                    val defaultIdx = list.lastIndex.coerceAtLeast(0)
-                                    lastIdx = defaultIdx
-                                    selectedIdx = defaultIdx
-                                    showOverlay = true
+                                    latestOnQuickAction(list[lastIdx])
+                                } else if (!opened) {
+                                    latestOnEnter()
                                 }
-                            } else null
-
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!change.pressed) {
-                                    holdJob?.cancel()
-                                    if (opened && lastIdx in list.indices) {
-                                        latestOnHaptic()
-                                        latestOnQuickAction(list[lastIdx])
-                                    } else if (!opened) {
-                                        latestOnEnter()
-                                    }
-                                    break
-                                }
-                                if (opened) {
-                                    change.consume()
-                                    // Map pointer X relative to right-aligned popup over the Enter key
-                                    val popupLeftInKey = keyWidthPx - popupWidthPx
-                                    val localX = change.position.x - popupLeftInKey - popupPadPx
-                                    val rawIdx = (localX / slotStepPx).toInt().coerceIn(0, list.lastIndex)
-                                    if (rawIdx != lastIdx) {
-                                        lastIdx = rawIdx
-                                        selectedIdx = rawIdx
-                                        latestOnLightHaptic()
-                                    }
+                                break
+                            }
+                            if (opened) {
+                                change.consume()
+                                // Map pointer X relative to right-aligned popup over the Enter key
+                                val popupLeftInKey = keyWidthPx - popupWidthPx
+                                val localX = change.position.x - popupLeftInKey - popupPadPx
+                                val rawIdx = (localX / slotStepPx).toInt().coerceIn(0, list.lastIndex)
+                                if (rawIdx != lastIdx) {
+                                    lastIdx = rawIdx
+                                    selectedIdx = rawIdx
+                                    latestOnLightHaptic()
                                 }
                             }
                         }
                     } finally {
+                        holdJob?.cancel()
                         pressed = false
                         showOverlay = false
                         selectedIdx = -1
