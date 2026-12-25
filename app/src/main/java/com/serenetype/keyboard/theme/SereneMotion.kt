@@ -47,6 +47,36 @@ object SereneMotion {
     val ButterEase = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
     val SmoothEase = ButterEase
 
+    // Material 3 Emphasized easing curves adapted from Seal's AnimationSpecs.kt
+    val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+    val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 1f, 1f)
+    val EmphasizedVariant = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+    // Asymmetric shared-axis transitions adapted from ReadYou's ExpressiveTransitions.kt
+    fun sharedYAxisTransition(forward: Boolean): ContentTransform {
+        val dir = if (forward) 1 else -1
+        val exitMs = 150
+        val enterMs = exitMs * 2
+        return (slideInVertically(AppleSmoothOffset) { it / 2 * dir } +
+            fadeIn(tween(durationMillis = enterMs, delayMillis = exitMs, easing = EmphasizedDecelerate)))
+            .togetherWith(
+                slideOutVertically(AppleSmoothOffset) { -it / 4 * dir } +
+                    fadeOut(tween(durationMillis = exitMs, easing = FastOutLinearInEasing)),
+            )
+    }
+
+    fun sharedXAxisTransition(forward: Boolean): ContentTransform {
+        val dir = if (forward) 1 else -1
+        val exitMs = 140
+        val enterMs = 260
+        return (slideInHorizontally(AppleSmoothOffset) { (it * 0.1f * dir).toInt() } +
+            fadeIn(tween(durationMillis = enterMs, delayMillis = exitMs, easing = EmphasizedDecelerate)))
+            .togetherWith(
+                slideOutHorizontally(AppleSmoothOffset) { (it * -0.1f * dir).toInt() } +
+                    fadeOut(tween(durationMillis = exitMs, easing = FastOutLinearInEasing)),
+            )
+    }
+
     val AppleInteractive = appleSpring(durationSec = 0.18f, bounce = 0f)
     val AppleSnappy = appleSpring(durationSec = 0.26f, bounce = 0.06f)
     val AppleSmooth = appleSpring(durationSec = 0.36f, bounce = 0f)

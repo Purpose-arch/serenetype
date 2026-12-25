@@ -40,15 +40,12 @@ import com.serenetype.keyboard.data.dictDisabledLabel
 import com.serenetype.keyboard.ime.KeyboardIcons
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
+import com.serenetype.keyboard.theme.SereneShapeCache
+import com.serenetype.keyboard.theme.performToggle
+import androidx.compose.ui.platform.LocalHapticFeedback
 
-internal fun expressiveShape(index: Int, count: Int, outerRadius: androidx.compose.ui.unit.Dp = SereneTokens.RadiusOuter): Shape {
-    if (count <= 1) return RoundedCornerShape(outerRadius)
-    return when (index) {
-        0 -> RoundedCornerShape(topStart = outerRadius, topEnd = outerRadius, bottomStart = 6.dp, bottomEnd = 6.dp)
-        count - 1 -> RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = outerRadius, bottomEnd = outerRadius)
-        else -> RoundedCornerShape(6.dp)
-    }
-}
+internal fun expressiveShape(index: Int, count: Int, outerRadius: androidx.compose.ui.unit.Dp = SereneTokens.RadiusOuter): Shape =
+    SereneShapeCache.listShape(index = index, count = count, outerRadius = outerRadius)
 
 @Composable
 internal fun DictDownloadRow(
@@ -246,8 +243,13 @@ internal fun ExpressiveSwitchRow(
     subtitle: String? = null,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
+    val toggleWithHaptic: (Boolean) -> Unit = { next ->
+        haptic.performToggle(next)
+        onCheckedChange(next)
+    }
     Surface(
-        onClick = { onCheckedChange(!checked) },
+        onClick = { toggleWithHaptic(!checked) },
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
@@ -268,7 +270,7 @@ internal fun ExpressiveSwitchRow(
                     )
                 }
             }
-            LiquidGlassSwitch(checked = checked, onCheckedChange = onCheckedChange)
+            LiquidGlassSwitch(checked = checked, onCheckedChange = toggleWithHaptic)
         }
     }
 }
