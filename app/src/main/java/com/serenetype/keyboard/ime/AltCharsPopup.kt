@@ -51,6 +51,7 @@ import com.serenetype.keyboard.theme.KeyboardPalette
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
+import com.serenetype.keyboard.theme.SereneDockPhysics
 import com.serenetype.keyboard.theme.SereneMotion
 import com.serenetype.keyboard.theme.liquidGlassBackdropSource
 import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropState
@@ -318,7 +319,7 @@ internal fun AltCharsPopup(
                         val alt = if (uppercaseAlts) rawAlt.uppercase(Locale.ROOT) else rawAlt
                         val isSel = idx == selectedIdx
                         val cellScale by animateFloatAsState(
-                            targetValue = if (isSel) 1.08f else 1f,
+                            targetValue = if (isSel) 1f + SereneDockPhysics.LensMagnify else 1f,
                             animationSpec = spring(dampingRatio = 0.85f, stiffness = 520f),
                             label = "AltCellScale"
                         )

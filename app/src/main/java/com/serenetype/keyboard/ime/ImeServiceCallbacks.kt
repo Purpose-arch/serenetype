@@ -70,15 +70,20 @@ internal fun createServiceUiActions(
         hapticHelper.perform(cfg)
         inputProcessor.onWordFinishedByExternal()
         if (actionId == "TRANSLATE") {
-            inputProcessor.translateTextAsync(serviceScope, cfg)
+            inputProcessor.handleTranslateOrUndo(serviceScope, cfg)
         } else {
             inputProcessor.handleTopAction(actionId)
+            when (actionId) {
+                "COPY", "CUT" -> ClipFeedbackBus.emitCopy()
+                "PASTE" -> ClipFeedbackBus.emitPaste()
+            }
         }
     },
     onHaptic = { hapticHelper.perform(latestConfigProvider()) },
     onPasteClip = { text ->
         hapticHelper.perform(latestConfigProvider())
         inputProcessor.onPasteText(text)
+        ClipFeedbackBus.emitPaste()
     },
     onRemoveClip = { text -> clipboardHistoryManager.removeClip(text) },
     onClearClips = { clipboardHistoryManager.clearAll() },

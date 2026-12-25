@@ -384,6 +384,41 @@ enum class KeyTapEffectColorMode(val id: String) {
     }
 }
 
+
+enum class TranslateDoneAnim(val id: String) {
+    GLASS_SWEEP("glass_sweep"),
+    PRISM_WAVE("prism_wave"),
+    INK_RESOLVE("ink_resolve"),
+    CAPSULE_UNDO("capsule_undo"),
+    GLYPH_MORPH("glyph_morph"),
+    SCAN_BEAM("scan_beam"),
+    NONE("none");
+
+    companion object {
+        fun fromId(id: String?): TranslateDoneAnim = entries.firstOrNull { it.id == id } ?: GLASS_SWEEP
+    }
+}
+
+enum class TranslateWaitAnim(val id: String) {
+    SHIMMER("shimmer"),
+    ORBITAL_RING("orbital_ring"),
+    NONE("none");
+
+    companion object {
+        fun fromId(id: String?): TranslateWaitAnim = entries.firstOrNull { it.id == id } ?: SHIMMER
+    }
+}
+
+enum class CopyPasteAnimStyle(val id: String) {
+    LIQUID_GLASS("liquid_glass"),
+    MINIMAL("minimal"),
+    NONE("none");
+
+    companion object {
+        fun fromId(id: String?): CopyPasteAnimStyle = entries.firstOrNull { it.id == id } ?: LIQUID_GLASS
+    }
+}
+
 enum class RenderQualityMode(val id: String) {
     AUTO("auto"),
     HIGH("high"),
@@ -584,9 +619,19 @@ data class KeyboardConfig(
     val translateProviderId: String = "yandex",
     val translateSourceLang: String = "auto",
     val translateTargetLang: String = "en",
+    val translateDoneAnim: TranslateDoneAnim = TranslateDoneAnim.GLASS_SWEEP,
+    val translateWaitAnim: TranslateWaitAnim = TranslateWaitAnim.SHIMMER,
+    val translateDoneHoldMs: Int = 1200,
+    val copyPasteAnimStyle: CopyPasteAnimStyle = CopyPasteAnimStyle.LIQUID_GLASS,
+    val enterQuickActionsEnabled: Boolean = true,
+    val enterQuickActionsDelayMs: Int = 240,
+    val enterQuickActions: List<String> = DEFAULT_ENTER_QUICK_ACTIONS,
     val hasSeenIntro: Boolean = false
 ) {
     companion object {
+        val DEFAULT_ENTER_QUICK_ACTIONS: List<String> = listOf(
+            "TRANSLATE", "CLIPBOARD", "COPY", "PASTE", "SELECT_ALL", "TEXT_EDIT",
+        )
         val DEFAULT_GLIDE_TRAIL_SYMBOLS: List<GlideTrailSymbol> = listOf(
             GlideTrailSymbol("✨", 16f),
             GlideTrailSymbol("•", 13f),

@@ -333,6 +333,7 @@ internal class TextInputProcessor(
     }
 
     fun handleCharInput(ch: String, touchX: Float?, touchY: Float?) {
+        TranslateStateBus.dismissDone()
         lastGlideWord = null
         lastGlideFullCommitted = null
         val config = configProvider()

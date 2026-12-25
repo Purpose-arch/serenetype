@@ -221,6 +221,13 @@ internal object SettingsKeys {
     val TRANSLATE_PROVIDER_ID = stringPreferencesKey("translate_provider_id")
     val TRANSLATE_SOURCE_LANG = stringPreferencesKey("translate_source_lang")
     val TRANSLATE_TARGET_LANG = stringPreferencesKey("translate_target_lang")
+    val TRANSLATE_DONE_ANIM = stringPreferencesKey("translate_done_anim")
+    val TRANSLATE_WAIT_ANIM = stringPreferencesKey("translate_wait_anim")
+    val TRANSLATE_DONE_HOLD_MS = intPreferencesKey("translate_done_hold_ms")
+    val COPY_PASTE_ANIM_STYLE = stringPreferencesKey("copy_paste_anim_style")
+    val ENTER_QUICK_ACTIONS_ENABLED = booleanPreferencesKey("enter_quick_actions_enabled")
+    val ENTER_QUICK_ACTIONS_DELAY_MS = intPreferencesKey("enter_quick_actions_delay_ms")
+    val ENTER_QUICK_ACTIONS = stringPreferencesKey("enter_quick_actions")
     val HAS_SEEN_INTRO = booleanPreferencesKey("has_seen_intro")
 }
 

@@ -127,3 +127,53 @@ internal fun AppStrings.translateSwapDesc(): String = pick(
     "поменять языки местами",
     "поміняти мови місцями"
 )
+
+internal fun AppStrings.translateDoneAnimLabel(): String = pick(
+    "done animation",
+    "анимация готовности",
+    "анімація готовності"
+)
+internal fun AppStrings.translateWaitAnimLabel(): String = pick(
+    "waiting indicator (after 250 ms)",
+    "индикатор ожидания (после 250 мс)",
+    "індикатор очікування (після 250 мс)"
+)
+internal fun AppStrings.translateDoneHoldLabel(): String = pick(
+    "result hold time",
+    "удержание результата",
+    "утримання результату"
+)
+internal fun AppStrings.translateCopyPasteAnimLabel(): String = pick(
+    "copy & paste animation",
+    "анимация copy / paste",
+    "анімація copy / paste"
+)
+internal fun AppStrings.translateAnimPreviewHint(): String = pick(
+    "tap preview to play done effect",
+    "нажми для предпросмотра",
+    "натисни для попереднього перегляду"
+)
+internal fun AppStrings.translateUndoLabel(): String = pick(
+    "undo",
+    "откат",
+    "відкат"
+)
+internal fun AppStrings.labelFor(anim: TranslateDoneAnim): String = when (anim) {
+    TranslateDoneAnim.GLASS_SWEEP -> pick("glass sweep", "стеклянный блик", "скляний відблиск")
+    TranslateDoneAnim.PRISM_WAVE -> pick("prism wave", "волна по панели", "хвиля по панелі")
+    TranslateDoneAnim.INK_RESOLVE -> pick("ink resolve", "сборка линии", "збірка лінії")
+    TranslateDoneAnim.CAPSULE_UNDO -> pick("undo capsule", "капсула отката", "капсула відкату")
+    TranslateDoneAnim.GLYPH_MORPH -> pick("glyph morph", "морф штрихов", "морф штрихів")
+    TranslateDoneAnim.SCAN_BEAM -> pick("scan beam", "световой луч", "світловий промінь")
+    TranslateDoneAnim.NONE -> pick("off", "выкл", "вимк")
+}
+internal fun AppStrings.labelFor(anim: TranslateWaitAnim): String = when (anim) {
+    TranslateWaitAnim.SHIMMER -> pick("shimmer", "блик", "відблиск")
+    TranslateWaitAnim.ORBITAL_RING -> pick("orbital ring", "дуга", "дуга")
+    TranslateWaitAnim.NONE -> pick("off", "выкл", "вимк")
+}
+internal fun AppStrings.labelFor(style: CopyPasteAnimStyle): String = when (style) {
+    CopyPasteAnimStyle.LIQUID_GLASS -> pick("liquid glass", "стекло", "скло")
+    CopyPasteAnimStyle.MINIMAL -> pick("minimal", "минимал", "мінімал")
+    CopyPasteAnimStyle.NONE -> pick("off", "выкл", "вимк")
+}

@@ -94,6 +94,7 @@ internal fun KeyboardBottomRow(
     onToggleOneHanded: () -> Unit = {},
     onTriggerVoice: () -> Unit = {},
     onLightHaptic: () -> Unit = {},
+    onQuickAction: (String) -> Unit = {},
     onMarkTypingActivity: () -> Unit
 ) {
     val density = LocalDensity.current
@@ -366,25 +367,20 @@ internal fun KeyboardBottomRow(
                     }
 
                     "ENTER" -> {
-                        FuncKeyCap(
+                        EnterQuickActionsKeyCap(
                             modifier = Modifier.weight(config.enterWeight),
                             height = config.keyHeightDp.dp,
                             radius = config.funcCornerRadiusDp.dp,
                             config = config,
                             palette = palette,
-                            isActive = true,
-                            activeColor = palette.enterBackground,
+                            isIncognito = isIncognito,
                             bottomStartOverrideDp = if (isFirst) concentricBottomStartDp else null,
                             bottomEndOverrideDp = if (isLast) concentricBottomEndDp else null,
-                            onClick = onEnter
-                        ) {
-                            Icon(
-                                imageVector = KeyboardIcons.returnIcon(),
-                                contentDescription = LocalAppStrings.current.cdReturn,
-                                tint = palette.enterText,
-                                modifier = Modifier.size(23.dp)
-                            )
-                        }
+                            onEnter = onEnter,
+                            onQuickAction = onQuickAction,
+                            onHaptic = onHaptic,
+                            onLightHaptic = onLightHaptic,
+                        )
                     }
                 }
             }

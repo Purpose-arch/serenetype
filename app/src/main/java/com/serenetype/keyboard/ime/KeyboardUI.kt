@@ -82,6 +82,7 @@ import com.serenetype.keyboard.theme.KeyboardThemeEngine
 import com.serenetype.keyboard.theme.LocalRenderQualityPolicy
 import com.serenetype.keyboard.theme.rememberLiquidGlassBackdropModifier
 import com.serenetype.keyboard.theme.rememberRenderQualityPolicy
+import com.serenetype.keyboard.theme.SereneGlassState
 import com.serenetype.keyboard.theme.SereneMotion
 
 
@@ -293,6 +294,9 @@ fun KeyboardUI(
     val cardRimBrush = rememberKeyboardCardRimBrush(config.cardBorderMode, livePalette, config.cardBorderAnimated && isImeVisible)
     val tapEffectController = rememberKeyTapEffectController(config)
     val renderQualityPolicy = rememberRenderQualityPolicy(config.renderQualityMode, sessionKey = inputSessionId)
+    LaunchedEffect(config.animPreset) {
+        SereneGlassState.enabled = config.animPreset != com.serenetype.keyboard.data.AnimationPreset.OFF
+    }
     CompositionLocalProvider(
         LocalAppStrings provides appStrings,
         LocalKeyTapEffectController provides tapEffectController,

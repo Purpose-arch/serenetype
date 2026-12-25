@@ -74,6 +74,7 @@ import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.collapseLabel
 import com.serenetype.keyboard.data.expandLabel
 import androidx.compose.ui.geometry.Offset
+import com.serenetype.keyboard.theme.SereneDockPhysics
 import com.serenetype.keyboard.theme.SereneMotion
 import com.serenetype.keyboard.theme.liquidGlassBackdropSource
 import com.serenetype.keyboard.theme.liquidGlassLens
@@ -403,7 +404,7 @@ fun <T> LiquidGlassSegmentedRow(
     val pillWidthPx = segmentWidthsPx[loIdx] + (segmentWidthsPx[hiIdx] - segmentWidthsPx[loIdx]) * lerpT
 
     val segVelocity = if (isDragging) dragVelX else (segAnim.velocity / 9f).coerceIn(-1.5f, 1.5f)
-    val segStretch = (abs(segVelocity) * 0.11f).coerceIn(0f, 0.18f)
+    val segStretch = SereneDockPhysics.rubberBand(abs(segVelocity) * 0.18f, SereneDockPhysics.JellyStretchMax)
     val pillScale by animateFloatAsState(
         targetValue = if (isDragging) 1.08f else 1f,
         animationSpec = spring(dampingRatio = 0.90f, stiffness = 420f),

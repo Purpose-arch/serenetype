@@ -458,6 +458,9 @@ suspend fun SettingsRepository.applyAnimationPreset(preset: AnimationPreset) = a
             prefs[SettingsKeys.QUICK_POPUP_ANIM] = QuickPopupAnim.NONE.name
             prefs[SettingsKeys.EMOJI_SCROLL_ANIM] = ScrollAnim.NONE.name
             prefs[SettingsKeys.CLIPBOARD_SCROLL_ANIM] = ScrollAnim.NONE.name
+            prefs[SettingsKeys.TRANSLATE_DONE_ANIM] = TranslateDoneAnim.NONE.id
+            prefs[SettingsKeys.TRANSLATE_WAIT_ANIM] = TranslateWaitAnim.NONE.id
+            prefs[SettingsKeys.COPY_PASTE_ANIM_STYLE] = CopyPasteAnimStyle.NONE.id
         }
         AnimationPreset.BALANCED -> {
             prefs[SettingsKeys.SYM_ENTER_ANIM] = SymEnterAnim.FADE.name
@@ -566,5 +569,48 @@ suspend fun SettingsRepository.setTranslateSourceLang(code: String) {
 suspend fun SettingsRepository.setTranslateTargetLang(code: String) {
     appContext.keyboardDataStore.edit {
         it[SettingsKeys.TRANSLATE_TARGET_LANG] = code.trim().ifEmpty { "en" }
+    }
+}
+
+suspend fun SettingsRepository.setTranslateDoneAnim(anim: TranslateDoneAnim) {
+    appContext.keyboardDataStore.edit {
+        it[SettingsKeys.TRANSLATE_DONE_ANIM] = anim.id
+    }
+}
+
+suspend fun SettingsRepository.setTranslateWaitAnim(anim: TranslateWaitAnim) {
+    appContext.keyboardDataStore.edit {
+        it[SettingsKeys.TRANSLATE_WAIT_ANIM] = anim.id
+    }
+}
+
+suspend fun SettingsRepository.setTranslateDoneHoldMs(holdMs: Int) {
+    appContext.keyboardDataStore.edit {
+        it[SettingsKeys.TRANSLATE_DONE_HOLD_MS] = holdMs.coerceIn(400, 3000)
+    }
+}
+
+suspend fun SettingsRepository.setCopyPasteAnimStyle(style: CopyPasteAnimStyle) {
+    appContext.keyboardDataStore.edit {
+        it[SettingsKeys.COPY_PASTE_ANIM_STYLE] = style.id
+    }
+}
+
+suspend fun SettingsRepository.setEnterQuickActionsEnabled(enabled: Boolean) {
+    appContext.keyboardDataStore.edit {
+        it[SettingsKeys.ENTER_QUICK_ACTIONS_ENABLED] = enabled
+    }
+}
+
+suspend fun SettingsRepository.setEnterQuickActionsDelayMs(delayMs: Int) {
+    appContext.keyboardDataStore.edit {
+        it[SettingsKeys.ENTER_QUICK_ACTIONS_DELAY_MS] = delayMs.coerceIn(160, 450)
+    }
+}
+
+suspend fun SettingsRepository.setEnterQuickActions(ids: List<String>) {
+    appContext.keyboardDataStore.edit {
+        val cleaned = ids.map { id -> id.trim() }.filter { id -> id.isNotEmpty() }.distinct()
+        it[SettingsKeys.ENTER_QUICK_ACTIONS] = cleaned.joinToString(",")
     }
 }

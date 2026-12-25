@@ -31,7 +31,9 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,7 +66,10 @@ import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.floatingDockLabel
 import com.serenetype.keyboard.data.labelFor
+import com.serenetype.keyboard.data.CopyPasteAnimStyle
+import com.serenetype.keyboard.data.TranslateDoneAnim
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.SereneGlassTokens
 import com.serenetype.keyboard.theme.SereneMotion
 import com.serenetype.keyboard.voice.VoiceEngineState
 
@@ -140,6 +145,21 @@ private fun BottomSideIconButton(
     val s = LocalAppStrings.current
     val animEnabled = config.animPreset != AnimationPreset.OFF
     val activeVoicePill = action == BottomSideButtonAction.VOICE && isDictating
+    val actionId = remember(action) { action.id.uppercase(java.util.Locale.ROOT) }
+    val actionSpec = remember(actionId) { KeyboardActionRegistry.specFor(actionId) }
+    val translateState by TranslateStateBus.state.collectAsState()
+    val externalCopyTick by ClipFeedbackBus.copyTick.collectAsState()
+    val externalPasteTick by ClipFeedbackBus.pasteTick.collectAsState()
+    var localCopyTick by remember { mutableIntStateOf(0) }
+    val isDark = palette.keyBackground.let { (it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f) < 0.5f }
+    val translateDone = if (actionSpec.supportsTranslateFeedback) translateState as? TranslateUiState.Done else null
+    val translateWaiting = actionSpec.supportsTranslateFeedback && translateState is TranslateUiState.Waiting && animEnabled
+    val copyStyle = if (animEnabled) config.copyPasteAnimStyle else CopyPasteAnimStyle.NONE
+    val iconAlpha by animateFloatAsState(
+        targetValue = if (translateDone != null && animEnabled && config.translateDoneAnim != TranslateDoneAnim.NONE) 0f else 1f,
+        animationSpec = tween(130),
+        label = "BottomBtnIconAlpha",
+    )
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -172,11 +192,11 @@ private fun BottomSideIconButton(
     val rimModifier = when {
         activeVoicePill -> Modifier
         config.glassSpecularRim -> Modifier.border(
-            width = 0.7.dp,
+            width = SereneGlassTokens.RimWidthDefault,
             brush = Brush.verticalGradient(
                 listOf(
-                    palette.glassRimTop.copy(alpha = 0.58f),
-                    palette.glassRimBottom.copy(alpha = 0.18f)
+                    SereneGlassTokens.rimTop(isDark),
+                    SereneGlassTokens.rimBottom(isDark),
                 )
             ),
             shape = pillShape
@@ -223,7 +243,10 @@ private fun BottomSideIconButton(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    if (actionSpec.supportsCopyGhost) localCopyTick++
+                    onClick()
+                }
             ),
         contentAlignment = Alignment.Center
     ) {
@@ -275,12 +298,54 @@ private fun BottomSideIconButton(
                 .then(rimModifier),
             contentAlignment = Alignment.Center
         ) {
+            if (actionSpec.supportsTranslateFeedback && animEnabled) {
+                TranslateWaitOverlay(
+                    active = translateWaiting,
+                    style = config.translateWaitAnim,
+                    accent = palette.accent,
+                    shape = pillShape,
+                )
+            }
+            if (actionSpec.supportsPastePour && animEnabled) {
+                PasteLiquidPourOverlay(
+                    tick = externalPasteTick,
+                    style = copyStyle,
+                    accent = palette.accent,
+                    shape = pillShape,
+                )
+            }
             Icon(
                 imageVector = icon,
                 contentDescription = s.labelFor(action),
                 tint = if (activeVoicePill) palette.accentText else palette.keyText.copy(alpha = 0.92f),
-                modifier = Modifier.size(config.bottomSideIconSizeDp.dp)
+                modifier = Modifier
+                    .size(config.bottomSideIconSizeDp.dp)
+                    .graphicsLayer { alpha = iconAlpha }
             )
+            if (actionSpec.supportsTranslateFeedback && animEnabled) {
+                TranslateDoneOverlay(
+                    doneState = translateDone,
+                    errorTick = (translateState as? TranslateUiState.Error)?.tick ?: 0,
+                    style = config.translateDoneAnim,
+                    palette = palette,
+                    shape = pillShape,
+                )
+            }
+            if (actionSpec.supportsClipboardVacuum && animEnabled) {
+                ClipboardVacuumPulseOverlay(
+                    tick = externalCopyTick,
+                    style = copyStyle,
+                    accent = palette.accent,
+                )
+            }
+            if (actionSpec.supportsCopyGhost && animEnabled) {
+                CopyGhostOverlay(
+                    tick = localCopyTick,
+                    style = copyStyle,
+                    accent = palette.accent,
+                    targetDeltaX = 0f,
+                )
+            }
         }
     }
 }

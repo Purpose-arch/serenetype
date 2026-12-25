@@ -64,6 +64,14 @@ object SereneMotion {
     val ColorTween = tween<Color>(durationMillis = 150, easing = AppleEase)
     val DismissTween = tween<Float>(durationMillis = 180, easing = FastOutLinearInEasing)
 
+    // Semantic motion presets (Serene Design Code v2)
+    val Press = AppleInteractive
+    val Snap = AppleSnappy
+    val Settle = AppleSmooth
+    val Feedback = appleSpring(durationSec = 0.28f, bounce = 0.14f)
+    val Morph = appleSpring(durationSec = 0.34f, bounce = 0.08f)
+    val DockJelly = appleSpring(durationSec = 0.32f, bounce = 0.18f)
+
     val PopupEnter = fadeIn(tween(110, easing = AppleEase)) + scaleIn(AppleSnappy, initialScale = 0.88f)
     val PopupExit = fadeOut(tween(90, easing = AppleEase))
 

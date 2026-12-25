@@ -104,15 +104,18 @@ internal fun TextEditPanel(
                     EditTextButton(s.editAllLabel(), config, palette, Modifier.weight(1f).fillMaxHeight(), highlightOnPress = true) {
                         onCommand(TextEditCommand.SELECT_ALL, false)
                     }
-                    EditTextButton(s.editCopyLabel(), config, palette, Modifier.weight(1f).fillMaxHeight()) {
+                    EditTextButton(s.editCopyLabel(), config, palette, Modifier.weight(1f).fillMaxHeight(), clipFeedback = TextEditCommand.COPY) {
+                        ClipFeedbackBus.notifyCopy()
                         onCommand(TextEditCommand.COPY, false)
                     }
                 }
                 Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    EditTextButton(s.editCutLabel(), config, palette, Modifier.weight(1f).fillMaxHeight()) {
+                    EditTextButton(s.editCutLabel(), config, palette, Modifier.weight(1f).fillMaxHeight(), clipFeedback = TextEditCommand.CUT) {
+                        ClipFeedbackBus.notifyCopy()
                         onCommand(TextEditCommand.CUT, false)
                     }
-                    EditTextButton(s.editPasteLabel(), config, palette, Modifier.weight(1f).fillMaxHeight()) {
+                    EditTextButton(s.editPasteLabel(), config, palette, Modifier.weight(1f).fillMaxHeight(), clipFeedback = TextEditCommand.PASTE) {
+                        ClipFeedbackBus.notifyPaste()
                         onCommand(TextEditCommand.PASTE, false)
                     }
                 }
@@ -196,6 +199,7 @@ private fun EditTextButton(
     modifier: Modifier,
     repeatable: Boolean = false,
     highlightOnPress: Boolean = false,
+    clipFeedback: TextEditCommand? = null,
     onClick: () -> Unit
 ) {
     val shape = remember(config.cornerRadiusDp) { RoundedCornerShape(config.cornerRadiusDp.dp) }
@@ -276,6 +280,12 @@ private fun EditTextButton(
             .then(inputModifier),
         contentAlignment = Alignment.Center
     ) {
+        val copyTick by ClipFeedbackBus.copyTick.collectAsState()
+        val pasteTick by ClipFeedbackBus.pasteTick.collectAsState()
+        val copyStyle = if (animEnabled) config.copyPasteAnimStyle else CopyPasteAnimStyle.NONE
+        if (clipFeedback == TextEditCommand.PASTE && animEnabled) {
+            PasteLiquidPourOverlay(tick = pasteTick, style = copyStyle, accent = palette.accent, shape = shape)
+        }
         Text(
             text = label,
             color = if (highlightOnPress && effectivePressed) palette.topActionHighlight else palette.keyText,
@@ -283,6 +293,9 @@ private fun EditTextButton(
             fontWeight = FontWeight.Medium,
             maxLines = 1
         )
+        if ((clipFeedback == TextEditCommand.COPY || clipFeedback == TextEditCommand.CUT) && animEnabled) {
+            CopyGhostOverlay(tick = copyTick, style = copyStyle, accent = palette.accent, targetDeltaX = 0f)
+        }
     }
 }
 

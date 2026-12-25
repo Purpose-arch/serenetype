@@ -57,6 +57,7 @@ import com.serenetype.keyboard.data.AnimationPreset
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.QuickPopupAnim
 import com.serenetype.keyboard.theme.KeyboardPalette
+import com.serenetype.keyboard.theme.SereneDockPhysics
 import com.serenetype.keyboard.theme.SereneMotion
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -269,7 +270,7 @@ internal fun QuickSymbolOverlay(
                         if (idx < quickSymbols.size) {
                             val isSel = idx == selectedIdx
                             val qScale by animateFloatAsState(
-                                targetValue = if (isSel) 1.06f else 1f,
+                                targetValue = if (isSel) 1f + SereneDockPhysics.LensMagnify else 1f,
                                 animationSpec = spring(dampingRatio = 0.85f, stiffness = 520f),
                                 label = "QuickSymScale"
                             )

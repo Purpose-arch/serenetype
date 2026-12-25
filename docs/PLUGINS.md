@@ -4,7 +4,7 @@ Modular packs for SereneType (language dictionaries, glide lexicons, and future 
 
 ## Architecture
 
-- **`PluginCatalog.kt`**: static catalog of `PluginDescriptor` items (`id`, `version`, `type`, `downloadUrl`, `sha256`, `estimatedSizeBytes`, `languageCodes`, `bundledInOfflineLite`, `bundledInOfflineFull`).
+- **`PluginCatalog.kt`**: static catalog of `PluginDescriptor` items (`id`, `version`, `type`, `downloadUrl`, `sha256`, `estimatedSizeBytes`, `languageCodes`, `bundledInOffline`).
 - **`PluginManager.kt`**: manages installation/uninstallation under `deviceProtectedStorage/files/plugins/<pluginId>/`, downloads exclusively via `HttpDownloadClient` (HTTPS-only redirects, hop limit, atomic `.tmp` writes), and tracks reactive `StateFlow<Map<String, PluginState>>`.
 - **`PluginVerifier.kt`**: computes and verifies SHA-256 digests and extracts `.zip` archives with strict Zip-Slip path traversal protection.
 

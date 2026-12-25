@@ -243,6 +243,15 @@ internal fun Preferences.toKeyboardConfig(
         translateProviderId = prefs[SettingsKeys.TRANSLATE_PROVIDER_ID]?.takeIf { it.isNotBlank() } ?: default.translateProviderId,
         translateSourceLang = prefs[SettingsKeys.TRANSLATE_SOURCE_LANG]?.takeIf { it.isNotBlank() } ?: default.translateSourceLang,
         translateTargetLang = prefs[SettingsKeys.TRANSLATE_TARGET_LANG]?.takeIf { it.isNotBlank() } ?: default.translateTargetLang,
+        translateDoneAnim = TranslateDoneAnim.fromId(prefs[SettingsKeys.TRANSLATE_DONE_ANIM]),
+        translateWaitAnim = TranslateWaitAnim.fromId(prefs[SettingsKeys.TRANSLATE_WAIT_ANIM]),
+        translateDoneHoldMs = (prefs[SettingsKeys.TRANSLATE_DONE_HOLD_MS] ?: default.translateDoneHoldMs).coerceIn(400, 3000),
+        copyPasteAnimStyle = CopyPasteAnimStyle.fromId(prefs[SettingsKeys.COPY_PASTE_ANIM_STYLE]),
+        enterQuickActionsEnabled = prefs[SettingsKeys.ENTER_QUICK_ACTIONS_ENABLED] ?: default.enterQuickActionsEnabled,
+        enterQuickActionsDelayMs = (prefs[SettingsKeys.ENTER_QUICK_ACTIONS_DELAY_MS] ?: default.enterQuickActionsDelayMs).coerceIn(160, 450),
+        enterQuickActions = prefs[SettingsKeys.ENTER_QUICK_ACTIONS]
+            ?.split(",")?.map { it.trim() }?.filter { it in VALID_TOP_BAR_IDS }?.distinct()
+            ?.takeIf { it.isNotEmpty() } ?: default.enterQuickActions,
         hasSeenIntro = prefs[SettingsKeys.HAS_SEEN_INTRO] ?: default.hasSeenIntro
     )
 }

@@ -114,6 +114,7 @@ internal fun KeyboardLayersContent(
     onTextEditCommand: (TextEditCommand, Boolean) -> Unit = { _, _ -> },
     glideAvailable: Boolean = false,
     onGlideSwipe: (List<GlidePoint>, Map<Char, KeyGeometry>, Float) -> Unit = { _, _, _ -> },
+    onTopAction: (String) -> Unit = {},
     onHaptic: () -> Unit,
     onLightHaptic: () -> Unit
 ) {
@@ -556,6 +557,7 @@ internal fun KeyboardLayersContent(
                         onToggleOneHanded = onToggleOneHanded,
                         onTriggerVoice = onTriggerVoice,
                         onLightHaptic = onLightHaptic,
+                        onQuickAction = onTopAction,
                         onMarkTypingActivity = remember(typingRecorder) {
                             { typingRecorder.markActivity(SystemClock.uptimeMillis()) }
                         }

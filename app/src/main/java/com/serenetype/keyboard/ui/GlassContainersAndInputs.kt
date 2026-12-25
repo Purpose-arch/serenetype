@@ -72,6 +72,9 @@ import com.serenetype.keyboard.data.collapseLabel
 import com.serenetype.keyboard.data.expandLabel
 import androidx.compose.ui.geometry.Offset
 import com.serenetype.keyboard.ime.sereneTactileCapsule
+import com.serenetype.keyboard.theme.PrismPopupPhysics
+import com.serenetype.keyboard.theme.SereneGlassState
+import com.serenetype.keyboard.theme.SereneGlassTokens
 import com.serenetype.keyboard.theme.SereneMotion
 import com.serenetype.keyboard.theme.liquidGlassBackdropSource
 import com.serenetype.keyboard.theme.liquidGlassLens
@@ -354,11 +357,28 @@ fun GlassDialog(
     confirmButton: @Composable () -> Unit,
 ) {
     val isDark = isSystemInDarkTheme()
+    val animEnabled = SereneGlassState.enabled
+    var morphTimeS by remember { mutableFloatStateOf(if (animEnabled) 0f else 1f) }
+    LaunchedEffect(animEnabled) {
+        if (!animEnabled) {
+            morphTimeS = 1f
+            return@LaunchedEffect
+        }
+        val startNanos = withFrameNanos { it }
+        while (morphTimeS < PrismPopupPhysics.OPEN_DURATION_S.toFloat() * 1.4f) {
+            withFrameNanos { now ->
+                morphTimeS = ((now - startNanos) / 1_000_000_000.0).toFloat()
+            }
+        }
+    }
+    val openProgress = if (animEnabled) PrismPopupPhysics.openSpring.x(morphTimeS.toDouble()) else 1.0
+    val dialogScale = PrismPopupPhysics.lerp(0.88, 1.0, openProgress).toFloat()
+    val dialogAlpha = (openProgress.coerceIn(0.0, 1.0) * 1.4).coerceIn(0.0, 1.0).toFloat()
     val rimBrush = remember(isDark) {
         Brush.verticalGradient(
             listOf(
-                Color.White.copy(alpha = if (isDark) 0.22f else 0.70f),
-                Color.White.copy(alpha = if (isDark) 0.05f else 0.15f)
+                SereneGlassTokens.rimTop(isDark),
+                SereneGlassTokens.rimBottom(isDark),
             )
         )
     }
@@ -370,7 +390,12 @@ fun GlassDialog(
             shadowElevation = 18.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .border(0.9.dp, rimBrush, SereneTokens.OuterShape)
+                .graphicsLayer {
+                    scaleX = dialogScale
+                    scaleY = dialogScale
+                    alpha = dialogAlpha
+                }
+                .border(SereneGlassTokens.RimWidthDefault, rimBrush, SereneTokens.OuterShape)
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),

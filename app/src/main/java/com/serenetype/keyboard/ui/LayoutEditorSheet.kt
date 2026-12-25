@@ -291,6 +291,45 @@ fun InteractiveLayoutEditor(
                 }
 
                 if (config.showTopBar) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val presets = listOf(
+                            "3 · minimal" to listOf("EMOJI", "CLIPBOARD", "TEXT_EDIT"),
+                            "5 · classic" to listOf("EMOJI", "CLIPBOARD", "SELECT_ALL", "COPY", "PASTE"),
+                            "6 · +translate" to listOf("EMOJI", "CLIPBOARD", "TRANSLATE", "SELECT_ALL", "COPY", "PASTE"),
+                        )
+                        presets.forEach { (label, ids) ->
+                            val selected = topButtons == ids
+                            Surface(
+                                onClick = {
+                                    topButtons = ids
+                                    scope.launch { repository.setTopBarButtons(ids) }
+                                },
+                                shape = CircleShape,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Box(modifier = Modifier.padding(vertical = 7.dp), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (topButtons.size >= 6) {
+                        Text(
+                            text = "tip: 6+ buttons look dense — move extra actions into hold enter",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     if (topButtons.isNotEmpty()) {
                         Text(
                             s.holdDragReorder,
@@ -407,6 +446,8 @@ fun InteractiveLayoutEditor(
                 }
             }
         }
+
+        EnterQuickActionsEditorCard(config = config, repository = repository)
 
         Surface(
             shape = SereneTokens.OuterShape,
