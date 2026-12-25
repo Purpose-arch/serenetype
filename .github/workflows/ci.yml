@@ -83,12 +83,12 @@ jobs:
         with:
           path: |
             app/src/offline/assets
-            app/src/offlineFull/assets
+            app/src/offlineEmoji/assets
           key: offline-assets-v3
 
       - name: Download offline assets
         run: |
-          mkdir -p app/src/offline/assets/dict app/src/offlineFull/assets/fonts
+          mkdir -p app/src/offline/assets/dict app/src/offlineEmoji/assets/fonts
           fetch() {
             dest="$1"; min="$2"; trim="$3"; shift 3
             if [ -f "$dest" ] && [ "$(wc -c < "$dest")" -ge "$min" ]; then return 0; fi
@@ -110,7 +110,7 @@ jobs:
           fetch app/src/offline/assets/dict/uk_ext.txt 50000 80000 \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/uk/uk_full.txt" \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/uk/uk_50k.txt"
-          fetch app/src/offlineFull/assets/fonts/AppleColorEmoji.ttf 1000000 0 \
+          fetch app/src/offlineEmoji/assets/fonts/AppleColorEmoji.ttf 1000000 0 \
             "https://github.com/Keinta15/Magisk-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf" \
             "https://github.com/dtingley11/KernelSU-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf"
 
@@ -134,7 +134,7 @@ jobs:
         run: |
           VER="${{ steps.version.outputs.name }}"
           CODE="${{ steps.version.outputs.code }}"
-          ./gradlew assembleStandardRelease assembleOfflineFullRelease \
+          ./gradlew assembleStandardRelease assembleOfflineRelease \
             -PversionNameOverride="$VER" \
             -PversionCodeOverride="$CODE" \
             --build-cache --parallel \
@@ -142,10 +142,10 @@ jobs:
           mkdir -p dist
           if [ "${{ steps.version.outputs.is_release }}" = "true" ]; then
             cp app/build/outputs/apk/standard/release/app-standard-release.apk dist/SereneType-standard.apk
-            cp app/build/outputs/apk/offlineFull/release/app-offlineFull-release.apk dist/SereneType-offline-full.apk
+            cp app/build/outputs/apk/offline/release/app-offline-release.apk dist/SereneType-offline.apk
           else
             cp app/build/outputs/apk/standard/release/app-standard-release.apk "dist/SereneType-${VER}-standard.apk"
-            cp app/build/outputs/apk/offlineFull/release/app-offlineFull-release.apk "dist/SereneType-${VER}-offline-full.apk"
+            cp app/build/outputs/apk/offline/release/app-offline-release.apk "dist/SereneType-${VER}-offline.apk"
           fi
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
 

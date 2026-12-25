@@ -6,13 +6,13 @@ cd "$PROJECT_DIR"
 
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
-FLAVOR="offlineFull"
+FLAVOR="offline"
 SKIP_BUILD=false
 SIDE_BY_SIDE=false
 
 for arg in "$@"; do
   case "$arg" in
-    offlineFull|offlineLite|foss|online)
+    offline|standard)
       FLAVOR="$arg"
       ;;
     --skip-build)
@@ -24,10 +24,10 @@ for arg in "$@"; do
     -h|--help)
       cat <<'USAGE'
 Использование:
-  ./scripts/debug_space_autocorrect_crash.sh [offlineFull|offlineLite|foss|online] [--skip-build] [--side-by-side]
+  ./scripts/debug_space_autocorrect_crash.sh [offline|standard] [--skip-build] [--side-by-side]
 
 Опции:
-  offlineFull|offlineLite|foss|online  Флейвор для debug-сборки (по умолчанию: offlineFull)
+  offline|standard  Флейвор для debug-сборки (по умолчанию: offline)
   --skip-build                         Не пересобирать APK, установить уже существующий debug APK
   --side-by-side                       Собрать с суффиксом .dbg (не затирает release-версию на телефоне)
 USAGE
@@ -42,31 +42,17 @@ USAGE
 done
 
 case "$FLAVOR" in
-  offlineFull)
-    GRADLE_TASK="assembleOfflineFullDebug"
-    APK_SUBDIR="offlineFull"
-    APK_NAME="app-offlineFull-debug.apk"
+  offline)
+    GRADLE_TASK="assembleOfflineDebug"
+    APK_SUBDIR="offline"
+    APK_NAME="app-offline-debug.apk"
     BASE_PKG="com.serenetype.keyboard"
-    PKG_SUFFIX=".offlinefull"
+    PKG_SUFFIX=".offline"
     ;;
-  offlineLite)
-    GRADLE_TASK="assembleOfflineLiteDebug"
-    APK_SUBDIR="offlineLite"
-    APK_NAME="app-offlineLite-debug.apk"
-    BASE_PKG="com.serenetype.keyboard"
-    PKG_SUFFIX=".offlinelite"
-    ;;
-  foss)
-    GRADLE_TASK="assembleFossDebug"
-    APK_SUBDIR="foss"
-    APK_NAME="app-foss-debug.apk"
-    BASE_PKG="com.serenetype.keyboard"
-    PKG_SUFFIX=""
-    ;;
-  online)
-    GRADLE_TASK="assembleOnlineDebug"
-    APK_SUBDIR="online"
-    APK_NAME="app-online-debug.apk"
+  standard)
+    GRADLE_TASK="assembleStandardDebug"
+    APK_SUBDIR="standard"
+    APK_NAME="app-standard-debug.apk"
     BASE_PKG="com.serenetype.keyboard"
     PKG_SUFFIX=""
     ;;

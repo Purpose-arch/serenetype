@@ -136,45 +136,37 @@ if [ ! -f "$PROJECT_DIR/gradle/wrapper/gradle-wrapper.jar" ]; then
 fi
 [ -f "$PROJECT_DIR/gradlew" ] && chmod +x "$PROJECT_DIR/gradlew"
 
-# Prepare offlineLite dict-only assets
-mkdir -p "$PROJECT_DIR/app/src/offlineLite/assets/dict"
-cp -f "$OFFLINE_DICT_DIR"/*.txt "$PROJECT_DIR/app/src/offlineLite/assets/dict/"
-
-# Run unit tests and build all 3 release APKs
+# Run unit tests and build both release APKs
 echo "[test] Running unit tests..."
-"$GRADLE_CMD" testOnlineDebugUnitTest --no-daemon
+"$GRADLE_CMD" testStandardDebugUnitTest --no-daemon
 
-echo "[build] Building SereneType APKs (online + offlineLite + offlineFull)..."
-"$GRADLE_CMD" assembleOnlineRelease assembleOfflineLiteRelease assembleOfflineFullRelease --no-daemon
+echo "[build] Building SereneType APKs (standard + offline)..."
+"$GRADLE_CMD" assembleStandardRelease assembleOfflineRelease --no-daemon
 
-ONLINE_APK="$PROJECT_DIR/app/build/outputs/apk/online/release/app-online-release.apk"
-OFFLINE_LITE_APK="$PROJECT_DIR/app/build/outputs/apk/offlineLite/release/app-offlineLite-release.apk"
-OFFLINE_FULL_APK="$PROJECT_DIR/app/build/outputs/apk/offlineFull/release/app-offlineFull-release.apk"
+STANDARD_APK="$PROJECT_DIR/app/build/outputs/apk/standard/release/app-standard-release.apk"
+OFFLINE_APK="$PROJECT_DIR/app/build/outputs/apk/offline/release/app-offline-release.apk"
 
-if [ ! -f "$ONLINE_APK" ] || [ ! -f "$OFFLINE_LITE_APK" ] || [ ! -f "$OFFLINE_FULL_APK" ]; then
-  echo "[error] Missing APK output ($ONLINE_APK / $OFFLINE_LITE_APK / $OFFLINE_FULL_APK)"
+if [ ! -f "$STANDARD_APK" ] || [ ! -f "$OFFLINE_APK" ]; then
+  echo "[error] Missing APK output ($STANDARD_APK / $OFFLINE_APK)"
   exit 1
 fi
 
 # Copy APKs to dist/
 DIST_DIR="$PROJECT_DIR/dist"
 mkdir -p "$DIST_DIR"
-cp "$ONLINE_APK" "$DIST_DIR/SereneType-online.apk"
-cp "$OFFLINE_LITE_APK" "$DIST_DIR/SereneType-offline-lite.apk"
-cp "$OFFLINE_FULL_APK" "$DIST_DIR/SereneType-offline-full.apk"
+cp "$STANDARD_APK" "$DIST_DIR/SereneType-standard.apk"
+cp "$OFFLINE_APK" "$DIST_DIR/SereneType-offline.apk"
 
 echo "[ok] APKs saved:"
-echo "   - $DIST_DIR/SereneType-online.apk"
-echo "   - $DIST_DIR/SereneType-offline-lite.apk"
-echo "   - $DIST_DIR/SereneType-offline-full.apk"
+echo "   - $DIST_DIR/SereneType-standard.apk"
+echo "   - $DIST_DIR/SereneType-offline.apk"
 
 # Install APKs via ADB if a device is connected
 CONNECTED_DEVICES="$(adb devices | awk 'NR>1 && $2=="device" {print $1}')"
 if [ -n "$CONNECTED_DEVICES" ]; then
-  echo "[adb] Device found. Installing all 3 APKs (online + offlineLite + offlineFull)..."
-  adb install -r "$DIST_DIR/SereneType-online.apk"
-  adb install -r "$DIST_DIR/SereneType-offline-lite.apk"
-  adb install -r "$DIST_DIR/SereneType-offline-full.apk"
+  echo "[adb] Device found. Installing both APKs (standard + offline)..."
+  adb install -r "$DIST_DIR/SereneType-standard.apk"
+  adb install -r "$DIST_DIR/SereneType-offline.apk"
   echo "[ok] All 3 variants installed. Enable your preferred one in System -> Languages & input."
 else
   echo "[warn] No Android device connected via ADB (enable USB debugging and connect your phone)."

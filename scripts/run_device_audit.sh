@@ -64,8 +64,8 @@ if [ "$RUN_BUILD" -eq 1 ] && [ -n "$JAVA_FOUND" ]; then
     GRADLE_FLAGS="-PenableNativeWhisper=false $GRADLE_FLAGS"
     log "[info] CMakeLists.txt missing — passing -PenableNativeWhisper=false to skip NDK download/build"
   fi
-  log "[build] Running JVM unit tests + lint + onlineDebug APK..."
-  ./gradlew testOnlineDebugUnitTest testFossDebugUnitTest testOfflineLiteDebugUnitTest testOfflineFullDebugUnitTest lintOnlineDebug assembleOnlineDebug $GRADLE_FLAGS \
+  log "[build] Running JVM unit tests + lint + standardDebug APK..."
+  ./gradlew testStandardDebugUnitTest testOfflineDebugUnitTest lintStandardDebug assembleStandardDebug $GRADLE_FLAGS \
     2>&1 | tee "$OUT_DIR/00_gradle_build.txt" || log "[warn] Gradle exited with non-zero status (see 00_gradle_build.txt)"
 fi
 

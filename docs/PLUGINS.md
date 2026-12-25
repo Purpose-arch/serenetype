@@ -18,7 +18,7 @@ NOT_INSTALLED ──installPlugin()──▶ DOWNLOADING ──▶ VERIFYING ─
                                               ERROR
 ```
 
-- Bundled plugins (`BUNDLED`) are determined by `BuildConfig.BUILD_TIER` (`offline_full`, `offline_lite`, `foss`) and cannot be uninstalled.
+- Bundled plugins (`BUNDLED`) are determined by `BuildConfig.BUILD_TIER` (`standard`, `offline`) and cannot be uninstalled.
 - On successful install, `PluginManager` writes `.installed.json`:
 
 ```json

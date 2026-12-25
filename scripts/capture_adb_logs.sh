@@ -5,7 +5,7 @@ PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_FILE="${PROJECT_DIR}/serenetype_adb_logs.txt"
 MODE="live"
 INSTALL_DEBUG=1
-FLAVOR="${FLAVOR:-online}"
+FLAVOR="${FLAVOR:-standard}"
 
 for arg in "$@"; do
   case "${arg}" in
@@ -18,8 +18,8 @@ for arg in "$@"; do
       ;;
     --help|-h)
       echo "Использование:"
-      echo "  ./scripts/capture_adb_logs.sh              # собрать и установить debug (online), затем live-запись (стоп по Ctrl+C)"
-      echo "  FLAVOR=offlineFull ./scripts/capture_adb_logs.sh  # выбрать другой flavor (online/foss/offlineLite/offlineFull)"
+      echo "  ./scripts/capture_adb_logs.sh              # собрать и установить debug (standard), затем live-запись (стоп по Ctrl+C)"
+      echo "  FLAVOR=offline ./scripts/capture_adb_logs.sh  # выбрать другой flavor (standard/offline)"
       echo "  ./scripts/capture_adb_logs.sh --no-install # не пересобирать/не устанавливать, сразу live-запись"
       echo "  ./scripts/capture_adb_logs.sh --dump       # снять только полезные логи из текущего буфера"
       exit 0

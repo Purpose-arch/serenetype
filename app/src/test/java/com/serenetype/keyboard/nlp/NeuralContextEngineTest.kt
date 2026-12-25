@@ -80,7 +80,7 @@ class NeuralContextEngineTest {
 
     @Test
     fun `bundled quantized neural v2 model loads and scores context and bigrams accurately`() {
-        val modelFile = File("app/src/offlineFull/assets/models/serene_neural_v2.bin")
+        val modelFile = File("app/src/offlineModels/assets/models/serene_neural_v2.bin")
         if (!modelFile.exists()) return
         val model = NeuralLanguageModel.loadFromFile(modelFile)!!
         val good = model.scoreContext("", "я", "пишу", "с")

@@ -161,7 +161,7 @@ object NeuralModelManager {
             return true
         }
         if (BuildConfig.HAS_BUNDLED_NEURAL_MODEL) {
-            // In online flavor, Lite is bundled by default; isDownloaded indicates whether Pro pack is also installed
+            // Lite is bundled by default; isDownloaded indicates whether Pro pack is also installed
             return false
         }
         val lite = modelFile(context, LITE_FILENAME)
@@ -194,7 +194,7 @@ object NeuralModelManager {
             }.getOrNull()?.also { cachedModel = it }
             loadedModel = liteModel
 
-            // 2. Load Pro ONNX models (bundled in offlineLite/offlineFull, downloadable in online)
+            // 2. Load Pro ONNX models (bundled in standard/offline, fallback downloadable if missing)
             val t9File = ensureAssetExtracted(appCtx, T9_PRO_FILENAME, MIN_T9_PRO_BYTES, T9_PRO_SHA256)
                 ?: modelFile(appCtx, T9_PRO_FILENAME).takeIf { isUpToDate(appCtx, T9_PRO_FILENAME, it, MIN_T9_PRO_BYTES, T9_PRO_SHA256) }
             val vocabFile = ensureAssetExtracted(appCtx, SP_VOCAB_FILENAME, MIN_SP_VOCAB_BYTES, SP_VOCAB_SHA256)
@@ -285,7 +285,7 @@ object NeuralModelManager {
                 loadedModel = cachedModel
             }
 
-            // Download Pro ONNX Runtime (.so) + SereneLM-Next + Glide Pro in online builds
+            // Download Pro ONNX Runtime (.so) + SereneLM-Next + Glide Pro when missing in standard builds
             val t9Target = modelFile(appCtx, T9_PRO_FILENAME)
             val vocabTarget = modelFile(appCtx, SP_VOCAB_FILENAME)
             val glideTarget = modelFile(appCtx, GLIDE_PRO_FILENAME)

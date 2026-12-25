@@ -27,7 +27,7 @@ for arg in "$@"; do
 Usage: ./scripts/setup_and_check_serenetype.sh [options]
 
 Options:
-  --install-apk       Build & install onlineDebug APK onto connected phone
+  --install-apk       Build & install standardDebug APK onto connected phone
   --all-langs         Download all language packs (slavic, west_eu, cjk, mena_rtl, indic)
   --packs=LIST        Comma-separated packs (default: glide,lang_slavic,lang_west_eu)
   --llm-model=ID      Also download GGUF model (qwen3-0.6b-q4_k_m | qwen2.5-0.5b-q4_k_m | llama-3.2-1b-q4_k_m | qwen2.5-1.5b-q4_k_m)
@@ -57,7 +57,7 @@ echo "  Date: $(date)"
 echo "============================================================"
 
 # ------------------------------------------------------------
-# 1. Gradle build, unit tests & onlineRelease APK size check
+# 1. Gradle build & unit tests
 # ------------------------------------------------------------
 if [[ "$SKIP_BUILD" -eq 0 ]]; then
   echo ""
@@ -80,9 +80,9 @@ if [[ "$SKIP_BUILD" -eq 0 ]]; then
     warn "JDK 17 not found; trying system java..."
   fi
 
-  TASKS=(testFossDebugUnitTest verifyOnlineApkSize compileOnlineDebugKotlin compileOfflineLiteDebugKotlin compileOfflineFullDebugKotlin)
+  TASKS=(testStandardDebugUnitTest compileStandardDebugKotlin compileOfflineDebugKotlin)
   if [[ "$INSTALL_APK" -eq 1 ]]; then
-    TASKS+=(assembleOnlineDebug)
+    TASKS+=(assembleStandardDebug)
   fi
 
   if ./gradlew "${TASKS[@]}"; then
@@ -334,7 +334,7 @@ if [[ "$SKIP_DEVICE" -eq 0 ]]; then
       ADB=(adb -s "$SERIAL")
 
       if [[ "$INSTALL_APK" -eq 1 ]]; then
-        APK="$(find "$PROJECT_DIR/app/build/outputs/apk/online/debug" -name '*.apk' 2>/dev/null | head -n 1 || true)"
+        APK="$(find "$PROJECT_DIR/app/build/outputs/apk/standard/debug" -name '*.apk' 2>/dev/null | head -n 1 || true)"
         if [[ -n "$APK" && -f "$APK" ]]; then
           info "Installing $APK..."
           INSTALL_OUT="$("${ADB[@]}" install -r -d "$APK" 2>&1 || true)"
@@ -350,7 +350,7 @@ if [[ "$SKIP_DEVICE" -eq 0 ]]; then
             ERRORS=$((ERRORS + 1))
           fi
         else
-          warn "onlineDebug APK not found; skipping install"
+          warn "standardDebug APK not found; skipping install"
         fi
       fi
 

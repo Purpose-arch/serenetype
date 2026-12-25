@@ -95,10 +95,10 @@ def main() -> int:
         "",
     ])
 
-    junit_dir = ROOT / "app" / "build" / "test-results" / "testOnlineDebugUnitTest"
+    junit_dir = ROOT / "app" / "build" / "test-results" / "testStandardDebugUnitTest"
     junit = collect_junit_stats(junit_dir)
     lines.append(
-        f"Latest JUnit (testOnlineDebugUnitTest): tests={junit['tests']}, failures={junit['failures']}, errors={junit['errors']}, skipped={junit['skipped']}"
+        f"Latest JUnit (testStandardDebugUnitTest): tests={junit['tests']}, failures={junit['failures']}, errors={junit['errors']}, skipped={junit['skipped']}"
     )
 
     OUT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")

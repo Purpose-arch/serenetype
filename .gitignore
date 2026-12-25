@@ -10,7 +10,7 @@ dist/
 *.keystore
 app/src/offline/assets/dict/
 app/src/offline/assets/fonts/
-app/src/offlineLite/assets/dict/
+app/src/offlineEmoji/assets/fonts/
 *.apk
 keystore.properties
 TODO.md

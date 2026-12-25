@@ -8,7 +8,7 @@ import kotlin.math.tanh
 /**
  * Neural Context & Retroactive Disambiguation Engine:
  * - Combines structural/morphological context features with the local quantized Int8
- *   NeuralLanguageModel (bundled in offlineFull, downloadable in online).
+ *   NeuralLanguageModel (bundled in standard/offline).
  * - Performs both forward real-word disambiguation (e.g. "я пищу" -> "я пишу") and
  *   retroactive correction of the previous committed word once the next word arrives
  *   (e.g. "пищу с ошибками" -> "пишу с ошибками").

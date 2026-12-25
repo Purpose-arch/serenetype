@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/Purpose-arch/serenetype)](https://github.com/Purpose-arch/serenetype/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Lightweight multilingual Android keyboard written in Kotlin and Jetpack Compose, engineered to stay **~2.03 MiB** (budget **3.50 MiB**) for the online release APK. Supports Android 8.0+ (API 26–35) with **EN / RU** UI and **EN / RU / UK** core typing plus extended layouts (`ar`, `de`, `es`, `fr`, `hi`, `it`, `pt`, `zh` Pinyin).
+Lightweight multilingual Android keyboard written in Kotlin and Jetpack Compose, Supports Android 8.0+ (API 26–35) with **EN / RU / UK** UI and **EN / RU / UK** core typing plus extended layouts (`ar`, `de`, `es`, `fr`, `hi`, `it`, `pt`, `zh` Pinyin).
 
 ## Download
 
@@ -15,13 +15,13 @@ Signed APKs and `SHA256SUMS.txt` are published on the [Releases](https://github.
 
 ### Build variants
 
-| | `SereneType-foss.apk` | `SereneType-online.apk` | `SereneType-offline-lite.apk` | `SereneType-offline-full.apk` |
-| --- | --- | --- | --- | --- |
-| Application ID | `com.serenetype.keyboard` | `com.serenetype.keyboard` | `com.serenetype.keyboard.offlinelite` | `com.serenetype.keyboard.offlinefull` |
-| `INTERNET` permission | Yes (open-source dicts & Whisper models only) | Yes (downloads optional assets) | Removed from manifest | Removed from manifest |
-| ONNX Runtime | Bundled via Gradle (MIT) | Downloaded on demand | Bundled | Bundled |
-| Extended dictionaries | Downloaded on demand | Downloaded on demand | Bundled in APK | Bundled in APK |
-| Apple Color Emoji font | Removed (100% FOSS) | Downloaded on demand | Disabled | Bundled in APK |
+| | `SereneType-standard.apk` | `SereneType-offline.apk` |
+| --- | --- | --- |
+| Application ID | `com.serenetype.keyboard` | `com.serenetype.keyboard.offline` |
+| `INTERNET` permission | Yes | Removed from manifest |
+| ONNX Runtime & neural models | Bundled | Bundled |
+| Extended dictionaries & glide model | Bundled | Bundled |
+| Apple Color Emoji font | Not bundled | Bundled in APK |
 
 ## Features
 
@@ -84,8 +84,8 @@ Requirements: **JDK 17** and **Android SDK** (`compileSdk 35`, `minSdk 26`).
 ### Gradle (macOS / Linux / Windows)
 
 ```bash
-./gradlew testFossDebugUnitTest
-./gradlew assembleFossRelease assembleOnlineRelease assembleOfflineLiteRelease assembleOfflineFullRelease
+./gradlew testStandardDebugUnitTest
+./gradlew assembleStandardRelease assembleOfflineRelease
 ```
 
 APKs are written to `app/build/outputs/apk/<flavor>/release/`.
@@ -119,8 +119,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs unit tests, builds both APKs, g
 
 ## FAQ & Troubleshooting
 
-- **Why is the online APK ~2.03 MiB?**
-  SereneType uses R8 full-mode shrinking, Canvas-drawn key grids, and on-demand downloads for ONNX Runtime, extended `.sdict` dictionaries, and the Apple Color Emoji font, while bundling only the compact native Whisper voice library.
+- **What is the difference between `standard` and `offline`?**
+  Both flavors bundle core dictionaries, neural models, glide, and ONNX Runtime. `standard` keeps `INTERNET` enabled without bundling `AppleColorEmoji.ttf`, while `offline` removes `INTERNET` and bundles `AppleColorEmoji.ttf`.
 - **Does it work before unlocking the phone (DirectBoot)?**
   Yes. Preferences (`DirectBootDataStoreHolder`), clipboard dismissed state, and touch-bias calibration all use `deviceProtectedStorage` so the keyboard works on lock-screen inputs.
 - **System back gesture triggers when swiping clipboard cards or emoji pages**

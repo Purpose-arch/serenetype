@@ -77,12 +77,12 @@ android {
             buildConfigField("boolean", "HAS_BUNDLED_NEURAL_MODEL", "true")
             buildConfigField("boolean", "HAS_BUNDLED_PRO_NEURAL_MODELS", "true")
         }
-        create("offlineFull") {
+        create("offline") {
             dimension = "distribution"
-            applicationIdSuffix = (devTestSuffix ?: "") + ".offlinefull"
-            if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST Full $devTestTag"
+            applicationIdSuffix = (devTestSuffix ?: "") + ".offline"
+            if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST Offline $devTestTag"
             buildConfigField("boolean", "IS_OFFLINE_BUILD", "true")
-            buildConfigField("String", "BUILD_TIER", "\"offline_full\"")
+            buildConfigField("String", "BUILD_TIER", "\"offline\"")
             buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "true")
             buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "true")
             buildConfigField("boolean", "HAS_BUNDLED_NEURAL_MODEL", "true")
@@ -159,11 +159,9 @@ android {
             assets.srcDir("src/offline/assets")
             assets.srcDir("src/offlineModels/assets")
         }
-        getByName("offlineFull").apply {
-            java.srcDir("src/offline/java")
-            assets.srcDir("src/offline/assets")
+        getByName("offline").apply {
             assets.srcDir("src/offlineModels/assets")
-            assets.srcDir("src/offlineFull/assets")
+            assets.srcDir("src/offlineEmoji/assets")
         }
         val includeExternalTests = project.findProperty("includeExternalTests")?.toString()?.toBooleanStrictOrNull() == true
         val externalTestDir = rootProject.file("../ALLSIDEDTESTFORT9SERENETYPE/src/test/java")
