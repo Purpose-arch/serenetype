@@ -1,76 +1,103 @@
 package com.serenetype.keyboard.theme
 
 import android.os.Build
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 
 /**
- * Tactile haptic helpers adapted from Tomato's Haptics.kt with API-safe fallbacks
- * for older Android versions so interactions stay crisp without silent crashes.
+ * Tactile haptic helpers adapted from Tomato's Haptics.kt.
+ *
+ * Uses [android.view.HapticFeedbackConstants] on [View] for native Android 11+/14+
+ * waveforms regardless of Compose BOM version, plus safe [HapticFeedback] overloads
+ * compatible with all Compose versions.
  */
-fun HapticFeedback.performToggle(checked: Boolean) {
-    val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        if (checked) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff
+fun View.performSereneToggle(checked: Boolean) {
+    val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        if (checked) HapticFeedbackConstants.TOGGLE_ON else HapticFeedbackConstants.TOGGLE_OFF
     } else {
-        HapticFeedbackType.TextHandleMove
+        HapticFeedbackConstants.CLOCK_TICK
     }
-    performHapticFeedback(type)
+    performHapticFeedback(constant)
+}
+
+fun View.performSereneConfirm() {
+    val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        HapticFeedbackConstants.CONFIRM
+    } else {
+        HapticFeedbackConstants.LONG_PRESS
+    }
+    performHapticFeedback(constant)
+}
+
+fun View.performSereneReject() {
+    val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        HapticFeedbackConstants.REJECT
+    } else {
+        HapticFeedbackConstants.LONG_PRESS
+    }
+    performHapticFeedback(constant)
+}
+
+fun View.performSereneSegmentTick() {
+    val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        HapticFeedbackConstants.SEGMENT_TICK
+    } else {
+        HapticFeedbackConstants.CLOCK_TICK
+    }
+    performHapticFeedback(constant)
+}
+
+fun View.performSereneSegmentFrequentTick() {
+    val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
+    } else {
+        HapticFeedbackConstants.CLOCK_TICK
+    }
+    performHapticFeedback(constant)
+}
+
+fun HapticFeedback.performToggle(checked: Boolean) {
+    performHapticFeedback(
+        if (checked) HapticFeedbackType.TextHandleMove else HapticFeedbackType.TextHandleMove,
+    )
 }
 
 fun HapticFeedback.performConfirm() {
-    val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        HapticFeedbackType.Confirm
-    } else {
-        HapticFeedbackType.LongPress
-    }
-    performHapticFeedback(type)
+    performHapticFeedback(HapticFeedbackType.LongPress)
 }
 
 fun HapticFeedback.performReject() {
-    val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        HapticFeedbackType.Reject
-    } else {
-        HapticFeedbackType.LongPress
-    }
-    performHapticFeedback(type)
+    performHapticFeedback(HapticFeedbackType.LongPress)
 }
 
 fun HapticFeedback.performSegmentTick() {
-    val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        HapticFeedbackType.SegmentTick
-    } else {
-        HapticFeedbackType.TextHandleMove
-    }
-    performHapticFeedback(type)
+    performHapticFeedback(HapticFeedbackType.TextHandleMove)
 }
 
 fun HapticFeedback.performSegmentFrequentTick() {
-    val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        HapticFeedbackType.SegmentFrequentTick
-    } else {
-        HapticFeedbackType.TextHandleMove
-    }
-    performHapticFeedback(type)
+    performHapticFeedback(HapticFeedbackType.TextHandleMove)
 }
 
 /**
- * Returns a callback that fires a segment tick only when [step] crosses into a new bucket
- * during continuous slider drags.
+ * Returns a callback that fires a native segment tick via [LocalView] only when [step]
+ * crosses into a new bucket during continuous slider drags.
  */
 @Composable
 fun <T> rememberSliderTickHaptics(
     frequent: Boolean = true,
     step: (Float) -> T,
 ): (Float) -> Unit {
-    val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
     val currentStep by rememberUpdatedState(step)
 
-    return remember(haptic, frequent) {
+    return remember(view, frequent) {
         var last: T? = null
 
         { value ->
@@ -78,9 +105,9 @@ fun <T> rememberSliderTickHaptics(
             if (quantized != last) {
                 if (last != null) {
                     if (frequent) {
-                        haptic.performSegmentFrequentTick()
+                        view.performSereneSegmentFrequentTick()
                     } else {
-                        haptic.performSegmentTick()
+                        view.performSereneSegmentTick()
                     }
                 }
                 last = quantized

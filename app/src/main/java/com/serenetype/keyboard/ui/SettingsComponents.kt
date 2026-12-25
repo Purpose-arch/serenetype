@@ -41,8 +41,8 @@ import com.serenetype.keyboard.ime.KeyboardIcons
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.SereneMotion
 import com.serenetype.keyboard.theme.SereneShapeCache
-import com.serenetype.keyboard.theme.performToggle
-import androidx.compose.ui.platform.LocalHapticFeedback
+import com.serenetype.keyboard.theme.performSereneToggle
+import androidx.compose.ui.platform.LocalView
 
 internal fun expressiveShape(index: Int, count: Int, outerRadius: androidx.compose.ui.unit.Dp = SereneTokens.RadiusOuter): Shape =
     SereneShapeCache.listShape(index = index, count = count, outerRadius = outerRadius)
@@ -243,9 +243,9 @@ internal fun ExpressiveSwitchRow(
     subtitle: String? = null,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
     val toggleWithHaptic: (Boolean) -> Unit = { next ->
-        haptic.performToggle(next)
+        view.performSereneToggle(next)
         onCheckedChange(next)
     }
     Surface(
