@@ -147,11 +147,13 @@ private fun BottomSideIconButton(
     val activeVoicePill = action == BottomSideButtonAction.VOICE && isDictating
     val actionId = remember(action) { action.id.uppercase(java.util.Locale.ROOT) }
     val actionSpec = remember(actionId) { KeyboardActionRegistry.specFor(actionId) }
-    val translateState by TranslateStateBus.state.collectAsState()
-    val externalCopyTick by ClipFeedbackBus.copyTick.collectAsState()
-    val externalPasteTick by ClipFeedbackBus.pasteTick.collectAsState()
+    val translateState = if (actionSpec.supportsTranslateFeedback) TranslateStateBus.state.collectAsState().value else TranslateUiState.Idle
+    val externalCopyTick = if (actionSpec.supportsClipboardVacuum) ClipFeedbackBus.copyTick.collectAsState().value else 0
+    val externalPasteTick = if (actionSpec.supportsPastePour) ClipFeedbackBus.pasteTick.collectAsState().value else 0
     var localCopyTick by remember { mutableIntStateOf(0) }
-    val isDark = palette.keyBackground.let { (it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f) < 0.5f }
+    val isDark = remember(palette.keyBackground) {
+        (palette.keyBackground.red * 0.299f + palette.keyBackground.green * 0.587f + palette.keyBackground.blue * 0.114f) < 0.5f
+    }
     val translateDone = if (actionSpec.supportsTranslateFeedback) translateState as? TranslateUiState.Done else null
     val translateWaiting = actionSpec.supportsTranslateFeedback && translateState is TranslateUiState.Waiting && animEnabled
     val copyStyle = if (animEnabled) config.copyPasteAnimStyle else CopyPasteAnimStyle.NONE

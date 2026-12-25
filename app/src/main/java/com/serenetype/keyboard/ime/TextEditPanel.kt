@@ -280,10 +280,9 @@ private fun EditTextButton(
             .then(inputModifier),
         contentAlignment = Alignment.Center
     ) {
-        val copyTick by ClipFeedbackBus.copyTick.collectAsState()
-        val pasteTick by ClipFeedbackBus.pasteTick.collectAsState()
         val copyStyle = if (animEnabled) config.copyPasteAnimStyle else CopyPasteAnimStyle.NONE
         if (clipFeedback == TextEditCommand.PASTE && animEnabled) {
+            val pasteTick by ClipFeedbackBus.pasteTick.collectAsState()
             PasteLiquidPourOverlay(tick = pasteTick, style = copyStyle, accent = palette.accent, shape = shape)
         }
         Text(
@@ -294,6 +293,7 @@ private fun EditTextButton(
             maxLines = 1
         )
         if ((clipFeedback == TextEditCommand.COPY || clipFeedback == TextEditCommand.CUT) && animEnabled) {
+            val copyTick by ClipFeedbackBus.copyTick.collectAsState()
             CopyGhostOverlay(tick = copyTick, style = copyStyle, accent = palette.accent, targetDeltaX = 0f)
         }
     }

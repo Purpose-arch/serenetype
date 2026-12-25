@@ -306,9 +306,9 @@ internal fun TranslateDoneOverlay(
                     modifier = modifier
                         .fillMaxSize()
                         .clip(shape)
-                        .graphicsLayer { alpha = (1f - sweep.value.coerceIn(0f, 1f) * 0.35f) * rev },
+                        .graphicsLayer { alpha = (1f - ((sweep.value + 0.5f) * 0.5f).coerceIn(0f, 1f) * 0.35f) * rev },
                 ) {
-                    val beamX = size.width * sweep.value.coerceIn(0f, 1f)
+                    val beamX = size.width * sweep.value
                     val beamW = 2.dp.toPx()
                     drawRect(
                         color = accent.copy(alpha = 0.85f),

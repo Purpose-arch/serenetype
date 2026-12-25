@@ -324,8 +324,14 @@ fun InteractiveLayoutEditor(
                         }
                     }
                     if (topButtons.size >= 6) {
+                        val uiLang = remember(config.appLanguage) { AppLocaleManager.resolveCode(config.appLanguage) }
+                        val tip = when (uiLang) {
+                            "ru" -> "совет: 6+ кнопок смотрятся тесно — лишнее удобно перенести в удержание enter"
+                            "uk" -> "порада: 6+ кнопок виглядають тісно — зайве зручно перенести в утримання enter"
+                            else -> "tip: 6+ buttons look dense — move extra actions into hold enter"
+                        }
                         Text(
-                            text = "tip: 6+ buttons look dense — move extra actions into hold enter",
+                            text = tip,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

@@ -107,7 +107,6 @@ internal fun EnterQuickActionsKeyCap(
     var pressed by remember { mutableStateOf(false) }
     var showOverlay by remember { mutableStateOf(false) }
     var selectedIdx by remember { mutableIntStateOf(-1) }
-    var dragFingerX by remember { mutableFloatStateOf(0f) }
     var keyWidthPx by remember { mutableFloatStateOf(1f) }
     var keyRootOrigin by remember { mutableStateOf(Offset.Zero) }
     var keyRootCenter by remember { mutableStateOf(Offset.Zero) }
@@ -213,7 +212,6 @@ internal fun EnterQuickActionsKeyCap(
                                     val defaultIdx = list.lastIndex.coerceAtLeast(0)
                                     lastIdx = defaultIdx
                                     selectedIdx = defaultIdx
-                                    dragFingerX = down.position.x
                                     showOverlay = true
                                 }
                             } else null
@@ -233,7 +231,6 @@ internal fun EnterQuickActionsKeyCap(
                                 }
                                 if (opened) {
                                     change.consume()
-                                    dragFingerX = change.position.x
                                     // Map pointer X relative to right-aligned popup over the Enter key
                                     val popupLeftInKey = keyWidthPx - popupWidthPx
                                     val localX = change.position.x - popupLeftInKey - popupPadPx
@@ -298,7 +295,9 @@ private fun EnterQuickActionsPopup(
     val slotStepPx = with(LocalDensity.current) { (slotWidthDp + slotGapDp).toPx() }
     val pillWidthPx = with(LocalDensity.current) { slotWidthDp.toPx() }
     val pillHeightPx = with(LocalDensity.current) { (popupHeightDp - popupPadDp * 2).toPx() }
-    val isDark = palette.keyBackground.let { (it.red * 0.299f + it.green * 0.587f + it.blue * 0.114f) < 0.5f }
+    val isDark = remember(palette.keyBackground) {
+        (palette.keyBackground.red * 0.299f + palette.keyBackground.green * 0.587f + palette.keyBackground.blue * 0.114f) < 0.5f
+    }
 
     // Morph open frame via PrismPopupPhysics (fast IME preset)
     var openTimeS by remember { mutableFloatStateOf(if (animEnabled) 0f else 1f) }
@@ -317,8 +316,10 @@ private fun EnterQuickActionsPopup(
 
     val cardW = with(LocalDensity.current) { popupWidthDp.toPx() }
     val cardH = popupHeightPx.toFloat()
-    val cardRect = Rect(0f, 0f, cardW, cardH)
-    val anchorRect = Rect(cardW - pillWidthPx, cardH + popupGapPx, cardW, cardH + popupGapPx + pillHeightPx)
+    val cardRect = remember(cardW, cardH) { Rect(0f, 0f, cardW, cardH) }
+    val anchorRect = remember(cardW, cardH, pillWidthPx, popupGapPx, pillHeightPx) {
+        Rect(cardW - pillWidthPx, cardH + popupGapPx, cardW, cardH + popupGapPx + pillHeightPx)
+    }
     val morph = PrismPopupPhysics.computeOpenFrame(
         timeS = if (animEnabled) openTimeS.toDouble() else 1.0,
         card = cardRect,
@@ -337,15 +338,11 @@ private fun EnterQuickActionsPopup(
         if (!animEnabled) {
             pillX.jumpTo(targetX)
             jelly.jumpTo(0f)
-        } else {
-            pillX.springTo(targetX, SereneDockPhysics.FollowSpring)
+            return@LaunchedEffect
         }
-    }
-
-    LaunchedEffect(animEnabled) {
-        if (!animEnabled) return@LaunchedEffect
+        pillX.springTo(targetX, SereneDockPhysics.FollowSpring)
         var lastNanos = 0L
-        while (true) {
+        while (pillX.isRunning || jelly.isRunning) {
             withFrameNanos { now ->
                 val dt = if (lastNanos == 0L) 0.016f else ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
                 lastNanos = now

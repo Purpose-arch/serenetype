@@ -199,8 +199,22 @@ internal fun TranslateSettingsSection(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val uiLang = remember(config.appLanguage) { com.serenetype.keyboard.data.AppLocaleManager.resolveCode(config.appLanguage) }
+                        val toggleText = if (allFeedbackAnimsOn) {
+                            when (uiLang) {
+                                "ru" -> "анимации перевода и буфера"
+                                "uk" -> "анімації перекладу та буфера"
+                                else -> "translate & clipboard animations"
+                            }
+                        } else {
+                            when (uiLang) {
+                                "ru" -> "анимации выключены"
+                                "uk" -> "анімації вимкнені"
+                                else -> "animations off"
+                            }
+                        }
                         Text(
-                            text = if (allFeedbackAnimsOn) "анимации перевода и буфера" else "анимации выключены",
+                            text = toggleText,
                             fontWeight = FontWeight.Medium,
                         )
                         androidx.compose.material3.Switch(
