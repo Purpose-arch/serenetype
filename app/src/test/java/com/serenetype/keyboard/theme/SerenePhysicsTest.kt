@@ -83,4 +83,60 @@ class SerenePhysicsTest {
         )
         assertEquals(0f, closeEnd.contentAlpha, 0.02f)
     }
+
+    @Test
+    fun stickyPullPx_isBoundedAndSymmetricAroundCenter() {
+        assertEquals(0f, SereneDockPhysics.stickyPullPx(Float.NaN, 100f, 40f), 0.0001f)
+        assertEquals(0f, SereneDockPhysics.stickyPullPx(100f, 100f, 40f), 0.0001f)
+        val rightPull = SereneDockPhysics.stickyPullPx(touchPos = 300f, pillCenterPos = 100f, cellSizePx = 40f)
+        val leftPull = SereneDockPhysics.stickyPullPx(touchPos = -100f, pillCenterPos = 100f, cellSizePx = 40f)
+        val maxPull = 40f * SereneDockPhysics.StickyPullMaxFraction
+        assertTrue("Pull stays within max fraction", rightPull in 0f..maxPull)
+        assertTrue("Pull mirrors symmetrically", abs(rightPull + leftPull) < 0.0001f)
+    }
+
+    @Test
+    fun stickyPillScale_stretchesAndSquashesWithVelocity() {
+        val (sxIdle, syIdle) = SereneDockPhysics.stickyPillScale(velocity = 0f, pressScale = 1.0f)
+        assertEquals(1f, sxIdle, 0.0001f)
+        assertEquals(1f, syIdle, 0.0001f)
+
+        val (sxFast, syFast) = SereneDockPhysics.stickyPillScale(velocity = 10f, pressScale = 1.04f)
+        assertTrue("Fast horizontal motion stretches X", sxFast > 1.04f)
+        assertTrue("Fast horizontal motion squashes Y", syFast < 1.04f)
+
+        val (sx2D, sy2D) = SereneDockPhysics.stickyPillScale2D(velocityX = 0f, velocityY = 10f)
+        assertTrue("Fast vertical motion squashes X", sx2D < 1f)
+        assertTrue("Fast vertical motion stretches Y", sy2D > 1f)
+    }
+
+    @Test
+    fun resolveEnterQuickActionIndex_handlesVerticalCancelAndHorizontalClamp() {
+        // Key is 80px wide, 50px tall. Popup is 260px wide (6 slots * 42 + 20 gap/pad), 44px tall, 10px gap above key.
+        val resolve = { x: Float, y: Float ->
+            com.serenetype.keyboard.ime.resolveEnterQuickActionIndex(
+                pointerXInKey = x,
+                pointerYInKey = y,
+                keyWidthPx = 80f,
+                keyHeightPx = 50f,
+                popupWidthPx = 260f,
+                popupHeightPx = 44f,
+                popupGapPx = 10f,
+                popupPadPx = 5f,
+                slotStepPx = 42f,
+                itemCount = 6,
+                verticalCancelMarginPx = 44f,
+            )
+        }
+        // Inside Enter key -> selects rightmost slot
+        assertEquals(5, resolve(60f, 25f))
+        // Dragged left across popup -> selects leftmost slot
+        assertEquals(0, resolve(-170f, -30f))
+        // Dragged slightly past left edge -> clamps to 0
+        assertEquals(0, resolve(-400f, -30f))
+        // Dragged far above popup -> cancels selection (-1)
+        assertEquals(-1, resolve(20f, -120f))
+        // Dragged far below Enter key -> cancels selection (-1)
+        assertEquals(-1, resolve(20f, 110f))
+    }
 }

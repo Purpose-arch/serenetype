@@ -167,7 +167,7 @@ internal fun AltCharsPopup(
             } else {
                 pillIndexAnim.animateTo(
                     targetValue = selectedIdx.toFloat(),
-                    animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)
+                    animationSpec = SereneDockPhysics.StickyPillSpring
                 )
             }
         } else {
@@ -177,8 +177,8 @@ internal fun AltCharsPopup(
 
     val isDragging = !touchRootX.isNaN()
     val pressScale by animateFloatAsState(
-        targetValue = if (isDragging) 1.04f else 1f,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 450f),
+        targetValue = if (isDragging) SereneDockPhysics.StickyDragPressScale else 1f,
+        animationSpec = SereneDockPhysics.StickyPressSpring,
         label = "AltLiquidPressScale"
     )
 
@@ -298,16 +298,19 @@ internal fun AltCharsPopup(
             val stickyPullPx = if (!touchRootX.isNaN() && alts.size > 1) {
                 val contentStartX = clampedLeft + altPadPx
                 val pillCenterInRoot = contentStartX + baseLeft + altCellPx / 2f
-                val deltaPx = touchRootX - pillCenterInRoot
-                val maxPullPx = altCellPx * 0.16f
-                maxPullPx * tanh((deltaPx / (altCellPx * 0.75f)).toDouble()).toFloat()
+                SereneDockPhysics.stickyPullPx(
+                    touchPos = touchRootX,
+                    pillCenterPos = pillCenterInRoot,
+                    cellSizePx = altCellPx,
+                )
             } else {
                 0f
             }
             val pillLeftPx = (baseLeft + stickyPullPx).coerceIn(0f, (rowWidthPx - altCellPx).coerceAtLeast(0f))
-            val velFactor = (abs(pillIndexAnim.velocity) / 14f).coerceIn(0f, 0.20f)
-            val stretchX = (1f / (1f - velFactor * 0.75f)) * pressScale
-            val squashY = (1f - velFactor * 0.25f) * pressScale
+            val (stretchX, squashY) = SereneDockPhysics.stickyPillScale(
+                velocity = pillIndexAnim.velocity,
+                pressScale = pressScale,
+            )
             val pillShape = remember { RoundedCornerShape(11.dp) }
 
             Box(modifier = Modifier.graphicsLayer { alpha = contentAlphaAnim.value }) {
@@ -320,7 +323,7 @@ internal fun AltCharsPopup(
                         val isSel = idx == selectedIdx
                         val cellScale by animateFloatAsState(
                             targetValue = if (isSel) 1f + SereneDockPhysics.LensMagnify else 1f,
-                            animationSpec = spring(dampingRatio = 0.85f, stiffness = 520f),
+                            animationSpec = SereneDockPhysics.StickyLensSpring,
                             label = "AltCellScale"
                         )
                         val latestOnSelectAlt by rememberUpdatedState(onSelectAlt)

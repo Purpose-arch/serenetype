@@ -1,5 +1,6 @@
 package com.serenetype.keyboard.theme
 
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -14,10 +15,12 @@ import kotlin.math.round
 import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.tanh
 
 /**
  * Exact fluid spring constants and physics helpers ported from Serenity's Liquid Glass dock.
- * Shared across hold-enter quick actions, sliding segmented tabs, and tactile selectors.
+ * Shared across hold-enter quick actions, alt-chars popup, hold-123 popup,
+ * sliding segmented tabs, and tactile selectors.
  */
 internal object SereneDockPhysics {
     const val PressGrowthRatio = 1f / 8f
@@ -29,6 +32,21 @@ internal object SereneDockPhysics {
     const val JellyStretchMax = 0.20f
     const val JellyBrakeScale = 25f
     const val JellySquashMax = 0.15f
+
+    // Standard "sticky" selection pill constants (used across AltChars, QuickSymbol, EnterQuickActions)
+    const val StickyPillDamping = 0.85f
+    const val StickyPillStiffness = 420f
+    const val StickyLensStiffness = 520f
+    const val StickyPressStiffness = 450f
+    const val StickyDragPressScale = 1.04f
+    const val StickyPullMaxFraction = 0.16f
+    const val StickyPullReachFraction = 0.75f
+    const val StickyVelocityDivisor = 14f
+    const val StickyVelocityMaxFactor = 0.20f
+
+    val StickyPillSpring = spring<Float>(dampingRatio = StickyPillDamping, stiffness = StickyPillStiffness)
+    val StickyLensSpring = spring<Float>(dampingRatio = StickyPillDamping, stiffness = StickyLensStiffness)
+    val StickyPressSpring = spring<Float>(dampingRatio = StickyPillDamping, stiffness = StickyPressStiffness)
 
     // Rubber-band overdrag & flick projection
     const val OverdragLimit = 0.35f
@@ -44,6 +62,48 @@ internal object SereneDockPhysics {
     val GlowOutSpring = SpringParams(dampingRatio = 1.0f, stiffness = 158f)
 
     val SlotGap = 4.dp
+
+    /** Elastic tanh pull toward the live pointer position for sticky selection pills. */
+    fun stickyPullPx(
+        touchPos: Float,
+        pillCenterPos: Float,
+        cellSizePx: Float,
+        maxPullFraction: Float = StickyPullMaxFraction,
+        reachFraction: Float = StickyPullReachFraction,
+    ): Float {
+        if (touchPos.isNaN() || cellSizePx <= 1f) return 0f
+        val deltaPx = touchPos - pillCenterPos
+        val maxPullPx = cellSizePx * maxPullFraction
+        return maxPullPx * tanh((deltaPx / (cellSizePx * reachFraction)).toDouble()).toFloat()
+    }
+
+    /** Volume-preserving 1D velocity stretch & squash for horizontal sticky pills. */
+    fun stickyPillScale(
+        velocity: Float,
+        pressScale: Float = 1f,
+        velocityDivisor: Float = StickyVelocityDivisor,
+        maxFactor: Float = StickyVelocityMaxFactor,
+    ): Pair<Float, Float> {
+        val velFactor = (abs(velocity) / velocityDivisor).coerceIn(0f, maxFactor)
+        val stretchX = (1f / (1f - velFactor * 0.75f)) * pressScale
+        val squashY = (1f - velFactor * 0.25f) * pressScale
+        return stretchX to squashY
+    }
+
+    /** Volume-preserving 2D velocity stretch & squash for grid sticky pills. */
+    fun stickyPillScale2D(
+        velocityX: Float,
+        velocityY: Float,
+        pressScale: Float = 1f,
+        velocityDivisor: Float = StickyVelocityDivisor,
+        maxFactor: Float = StickyVelocityMaxFactor,
+    ): Pair<Float, Float> {
+        val velX = (abs(velocityX) / velocityDivisor).coerceIn(0f, maxFactor)
+        val velY = (abs(velocityY) / velocityDivisor).coerceIn(0f, maxFactor)
+        val scaleX = (1f / (1f - velX * 0.75f)) * (1f - velY * 0.25f) * pressScale
+        val scaleY = (1f / (1f - velY * 0.75f)) * (1f - velX * 0.25f) * pressScale
+        return scaleX to scaleY
+    }
 
     /** Smooth rubber-band resistance for overdrag past bar/menu bounds. */
     fun rubberBand(overshoot: Float, limit: Float): Float {

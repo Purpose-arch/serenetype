@@ -1,6 +1,9 @@
 package com.serenetype.keyboard.ime
 
 import java.util.Locale
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -57,7 +60,6 @@ import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.TopBarButton
 import com.serenetype.keyboard.data.cdReturn
 import com.serenetype.keyboard.data.labelFor
-import com.serenetype.keyboard.theme.DockSpring
 import com.serenetype.keyboard.theme.KeyboardPalette
 import com.serenetype.keyboard.theme.PrismPopupPhysics
 import com.serenetype.keyboard.theme.SereneDockPhysics
@@ -65,13 +67,41 @@ import com.serenetype.keyboard.theme.SereneGlassTokens
 import com.serenetype.keyboard.theme.sereneGlass
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
+ * Resolves the hovered quick-action slot index in Enter-key local coordinates.
+ * Returns -1 when the pointer is dragged sufficiently above the popup or below the Enter key.
+ */
+internal fun resolveEnterQuickActionIndex(
+    pointerXInKey: Float,
+    pointerYInKey: Float,
+    keyWidthPx: Float,
+    keyHeightPx: Float,
+    popupWidthPx: Float,
+    popupHeightPx: Float,
+    popupGapPx: Float,
+    popupPadPx: Float,
+    slotStepPx: Float,
+    itemCount: Int,
+    verticalCancelMarginPx: Float,
+): Int {
+    if (itemCount <= 0) return -1
+    val popupTopY = -(popupHeightPx + popupGapPx)
+    val isVerticallyCancelled = pointerYInKey < popupTopY - verticalCancelMarginPx ||
+        pointerYInKey > keyHeightPx + verticalCancelMarginPx
+    if (isVerticallyCancelled) return -1
+
+    val popupLeftInKey = keyWidthPx - popupWidthPx
+    val localX = pointerXInKey - popupLeftInKey - popupPadPx
+    return (localX / slotStepPx.coerceAtLeast(1f)).toInt().coerceIn(0, itemCount - 1)
+}
+
+/**
  * Enter key with hold + slide-to-select quick actions popup.
- * Uses Serenity-inspired `PrismPopupPhysics` droplet morph (fast IME preset)
- * and `DockSpring` jelly pill with `LensMagnify` and `rubberBand()` edges.
+ * Uses `PrismPopupPhysics` droplet morph (fast IME preset) for opening and the standard
+ * `SereneDockPhysics` sticky pill (damped spring, tanh pull, velocity squash/stretch,
+ * lens magnification, and fade-out on vertical cancel) shared with AltChars and QuickSymbol.
  */
 @Composable
 internal fun EnterQuickActionsKeyCap(
@@ -108,7 +138,9 @@ internal fun EnterQuickActionsKeyCap(
     var pressed by remember { mutableStateOf(false) }
     var showOverlay by remember { mutableStateOf(false) }
     var selectedIdx by remember { mutableIntStateOf(-1) }
+    var touchContentX by remember { mutableFloatStateOf(Float.NaN) }
     var keyWidthPx by remember { mutableFloatStateOf(1f) }
+    var keyHeightPx by remember { mutableFloatStateOf(with(density) { height.toPx() }) }
     var keyRootOrigin by remember { mutableStateOf(Offset.Zero) }
     var keyRootCenter by remember { mutableStateOf(Offset.Zero) }
 
@@ -122,7 +154,9 @@ internal fun EnterQuickActionsKeyCap(
     val popupWidthDp = slotWidthDp * actions.size + slotGapDp * (actions.size - 1).coerceAtLeast(0) + popupPadDp * 2
     val popupWidthPx = with(density) { popupWidthDp.toPx() }
     val popupHeightDp = 44.dp
+    val popupHeightPx = with(density) { popupHeightDp.toPx() }
     val popupGapPx = with(density) { 10.dp.toPx() }
+    val verticalCancelMarginPx = with(density) { 44.dp.toPx() }
 
     val shape = remember(radius, bottomStartOverrideDp, bottomEndOverrideDp) {
         RoundedCornerShape(
@@ -139,7 +173,6 @@ internal fun EnterQuickActionsKeyCap(
     val shadowScratchPath = remember { Path() }
     val tapEffectController = LocalKeyTapEffectController.current
 
-    // Visual hold -> open morph state
     val bgColor = if (pressed) androidx.compose.ui.graphics.lerp(palette.enterBackground, Color.White, 0.14f)
     else palette.enterBackground
 
@@ -150,6 +183,7 @@ internal fun EnterQuickActionsKeyCap(
                 keyRootOrigin = it.positionInRoot()
                 keyRootCenter = it.boundsInRoot().center
                 keyWidthPx = it.size.width.toFloat().coerceAtLeast(1f)
+                keyHeightPx = it.size.height.toFloat().coerceAtLeast(1f)
             }
             .sereneTactileCapsule(
                 enabled = animEnabled,
@@ -203,6 +237,7 @@ internal fun EnterQuickActionsKeyCap(
                     var opened = false
                     var released = false
                     var lastIdx = -1
+                    var lastPos = down.position
                     val list = latestActions
                     val holdJob = if (quickEnabled) {
                         gestureScope.launch {
@@ -213,6 +248,8 @@ internal fun EnterQuickActionsKeyCap(
                             val defaultIdx = list.lastIndex.coerceAtLeast(0)
                             lastIdx = defaultIdx
                             selectedIdx = defaultIdx
+                            val popupLeftInKey = keyWidthPx - popupWidthPx
+                            touchContentX = lastPos.x - popupLeftInKey - popupPadPx
                             showOverlay = true
                         }
                     } else null
@@ -220,6 +257,7 @@ internal fun EnterQuickActionsKeyCap(
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            lastPos = change.position
                             if (!change.pressed) {
                                 released = true
                                 holdJob?.cancel()
@@ -233,14 +271,25 @@ internal fun EnterQuickActionsKeyCap(
                             }
                             if (opened) {
                                 change.consume()
-                                // Map pointer X relative to right-aligned popup over the Enter key
                                 val popupLeftInKey = keyWidthPx - popupWidthPx
-                                val localX = change.position.x - popupLeftInKey - popupPadPx
-                                val rawIdx = (localX / slotStepPx).toInt().coerceIn(0, list.lastIndex)
+                                touchContentX = change.position.x - popupLeftInKey - popupPadPx
+                                val rawIdx = resolveEnterQuickActionIndex(
+                                    pointerXInKey = change.position.x,
+                                    pointerYInKey = change.position.y,
+                                    keyWidthPx = keyWidthPx,
+                                    keyHeightPx = keyHeightPx,
+                                    popupWidthPx = popupWidthPx,
+                                    popupHeightPx = popupHeightPx,
+                                    popupGapPx = popupGapPx,
+                                    popupPadPx = popupPadPx,
+                                    slotStepPx = slotStepPx,
+                                    itemCount = list.size,
+                                    verticalCancelMarginPx = verticalCancelMarginPx,
+                                )
                                 if (rawIdx != lastIdx) {
                                     lastIdx = rawIdx
                                     selectedIdx = rawIdx
-                                    latestOnLightHaptic()
+                                    if (rawIdx >= 0) latestOnLightHaptic()
                                 }
                             }
                         }
@@ -250,6 +299,7 @@ internal fun EnterQuickActionsKeyCap(
                         pressed = false
                         showOverlay = false
                         selectedIdx = -1
+                        touchContentX = Float.NaN
                     }
                 }
             },
@@ -265,13 +315,14 @@ internal fun EnterQuickActionsKeyCap(
         if (showOverlay) {
             EnterQuickActionsPopup(
                 actions = actions,
-                selectedIdx = selectedIdx.coerceIn(0, actions.lastIndex),
+                selectedIdx = selectedIdx,
+                touchContentX = touchContentX,
                 slotWidthDp = slotWidthDp,
                 slotGapDp = slotGapDp,
                 popupPadDp = popupPadDp,
                 popupWidthDp = popupWidthDp,
                 popupHeightDp = popupHeightDp,
-                popupHeightPx = with(density) { popupHeightDp.roundToPx() },
+                popupHeightPx = popupHeightPx.roundToInt(),
                 popupGapPx = popupGapPx.roundToInt(),
                 animEnabled = animEnabled,
                 palette = palette,
@@ -284,6 +335,7 @@ internal fun EnterQuickActionsKeyCap(
 private fun EnterQuickActionsPopup(
     actions: List<String>,
     selectedIdx: Int,
+    touchContentX: Float,
     slotWidthDp: Dp,
     slotGapDp: Dp,
     popupPadDp: Dp,
@@ -294,10 +346,14 @@ private fun EnterQuickActionsPopup(
     animEnabled: Boolean,
     palette: KeyboardPalette,
 ) {
-    val density = LocalDensity.current.density
-    val slotStepPx = with(LocalDensity.current) { (slotWidthDp + slotGapDp).toPx() }
-    val pillWidthPx = with(LocalDensity.current) { slotWidthDp.toPx() }
-    val pillHeightPx = with(LocalDensity.current) { (popupHeightDp - popupPadDp * 2).toPx() }
+    val densityObj = LocalDensity.current
+    val density = densityObj.density
+    val slotWidthPx = with(densityObj) { slotWidthDp.toPx() }
+    val slotGapPx = with(densityObj) { slotGapDp.toPx() }
+    val slotStepPx = (slotWidthPx + slotGapPx).coerceAtLeast(1f)
+    val rowWidthPx = (actions.size * slotWidthPx + (actions.size - 1).coerceAtLeast(0) * slotGapPx)
+        .coerceAtLeast(slotWidthPx)
+    val pillHeightPx = with(densityObj) { (popupHeightDp - popupPadDp * 2).toPx() }
     val isDark = remember(palette.keyBackground) {
         (palette.keyBackground.red * 0.299f + palette.keyBackground.green * 0.587f + palette.keyBackground.blue * 0.114f) < 0.5f
     }
@@ -317,11 +373,11 @@ private fun EnterQuickActionsPopup(
         }
     }
 
-    val cardW = with(LocalDensity.current) { popupWidthDp.toPx() }
+    val cardW = with(densityObj) { popupWidthDp.toPx() }
     val cardH = popupHeightPx.toFloat()
     val cardRect = remember(cardW, cardH) { Rect(0f, 0f, cardW, cardH) }
-    val anchorRect = remember(cardW, cardH, pillWidthPx, popupGapPx, pillHeightPx) {
-        Rect(cardW - pillWidthPx, cardH + popupGapPx, cardW, cardH + popupGapPx + pillHeightPx)
+    val anchorRect = remember(cardW, cardH, slotWidthPx, popupGapPx, pillHeightPx) {
+        Rect(cardW - slotWidthPx, cardH + popupGapPx, cardW, cardH + popupGapPx + pillHeightPx)
     }
     val morph = PrismPopupPhysics.computeOpenFrame(
         timeS = if (animEnabled) openTimeS.toDouble() else 1.0,
@@ -332,37 +388,37 @@ private fun EnterQuickActionsPopup(
         fastPopup = true,
     )
 
-    // Analytic DockSpring jelly pill tracking selectedIdx
-    val pillX = remember { DockSpring(selectedIdx * slotStepPx) }
-    val jelly = remember { DockSpring(0f, positionTolerance = 0.001f, velocityTolerance = 0.005f) }
-
-    LaunchedEffect(selectedIdx, animEnabled) {
-        val targetX = selectedIdx * slotStepPx
-        if (!animEnabled) {
-            pillX.jumpTo(targetX)
-            jelly.jumpTo(0f)
-            return@LaunchedEffect
-        }
-        pillX.springTo(targetX, SereneDockPhysics.FollowSpring)
-        var lastNanos = 0L
-        while (pillX.isRunning || jelly.isRunning) {
-            withFrameNanos { now ->
-                val dt = if (lastNanos == 0L) 0.016f else ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
-                lastNanos = now
-                pillX.step(dt)
-                val targetJelly = SereneDockPhysics.jellyTarget(
-                    velocity = pillX.velocity / slotStepPx.coerceAtLeast(1f),
-                    acceleration = pillX.acceleration / slotStepPx.coerceAtLeast(1f),
+    // Standard sticky pill animation (shared with AltCharsPopup & QuickSymbolOverlay)
+    val isInBar = selectedIdx in actions.indices
+    val initialIdx = if (isInBar) selectedIdx else actions.lastIndex.coerceAtLeast(0)
+    val pillIndexAnim = remember(actions) { Animatable(initialIdx.toFloat()) }
+    var wasInBar by remember(actions) { mutableStateOf(isInBar) }
+    LaunchedEffect(selectedIdx, actions, animEnabled) {
+        if (selectedIdx in actions.indices) {
+            if (!wasInBar || !animEnabled) {
+                pillIndexAnim.snapTo(selectedIdx.toFloat())
+                wasInBar = true
+            } else {
+                pillIndexAnim.animateTo(
+                    targetValue = selectedIdx.toFloat(),
+                    animationSpec = SereneDockPhysics.StickyPillSpring,
                 )
-                jelly.springTo(targetJelly, SereneDockPhysics.JellySpring)
-                jelly.step(dt)
             }
+        } else {
+            wasInBar = false
         }
     }
 
-    val rubberOffsetPx = SereneDockPhysics.rubberBand(
-        overshoot = (pillX.value - pillX.target) * 0.14f,
-        limit = with(LocalDensity.current) { 6.dp.toPx() },
+    val pillAlpha by animateFloatAsState(
+        targetValue = if (isInBar) 1f else 0f,
+        animationSpec = if (animEnabled) tween(85) else tween(0),
+        label = "EnterStickyPillAlpha",
+    )
+    val isDragging = !touchContentX.isNaN() && isInBar
+    val pressScale by animateFloatAsState(
+        targetValue = if (isDragging && animEnabled) SereneDockPhysics.StickyDragPressScale else 1f,
+        animationSpec = if (animEnabled) SereneDockPhysics.StickyPressSpring else tween(0),
+        label = "EnterStickyPressScale",
     )
 
     Popup(
@@ -370,6 +426,7 @@ private fun EnterQuickActionsPopup(
         offset = IntOffset(0, -(popupHeightPx + popupGapPx)),
         properties = PopupProperties(focusable = false, clippingEnabled = false),
     ) {
+        // Popup container stays firmly anchored (no horizontal jerking on swipe)
         Box(
             modifier = Modifier
                 .width(popupWidthDp)
@@ -380,7 +437,6 @@ private fun EnterQuickActionsPopup(
                     scaleX = s
                     scaleY = s
                     alpha = morph.contentAlpha.coerceIn(0f, 1f)
-                    translationX = rubberOffsetPx
                     translationY = (1f - morph.progress.toFloat().coerceIn(0f, 1f)) * 14f
                 }
                 .sereneGlass(
@@ -393,21 +449,40 @@ private fun EnterQuickActionsPopup(
                 )
                 .padding(popupPadDp),
         ) {
-            // Sliding jelly selection capsule
-            val j = jelly.value
-            val jellyScaleX = (1f + j).coerceIn(0.86f, 1.22f)
-            val jellyScaleY = (1f - j * 0.55f).coerceIn(0.86f, 1.12f)
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(pillX.value.roundToInt(), 0) }
-                    .size(width = slotWidthDp, height = popupHeightDp - popupPadDp * 2)
-                    .graphicsLayer {
-                        scaleX = jellyScaleX
-                        scaleY = jellyScaleY
-                    }
-                    .clip(CircleShape)
-                    .background(palette.accent)
-            )
+            val baseLeft = pillIndexAnim.value * slotStepPx
+            val stickyPullPx = if (animEnabled && isInBar && actions.size > 1) {
+                SereneDockPhysics.stickyPullPx(
+                    touchPos = touchContentX,
+                    pillCenterPos = baseLeft + slotWidthPx / 2f,
+                    cellSizePx = slotWidthPx,
+                )
+            } else {
+                0f
+            }
+            val pillLeftPx = (baseLeft + stickyPullPx).coerceIn(0f, (rowWidthPx - slotWidthPx).coerceAtLeast(0f))
+            val (stretchX, squashY) = if (animEnabled) {
+                SereneDockPhysics.stickyPillScale(
+                    velocity = pillIndexAnim.velocity,
+                    pressScale = pressScale,
+                )
+            } else {
+                1f to 1f
+            }
+
+            if (pillAlpha > 0.01f) {
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(pillLeftPx.roundToInt(), 0) }
+                        .size(width = slotWidthDp, height = popupHeightDp - popupPadDp * 2)
+                        .graphicsLayer {
+                            scaleX = stretchX
+                            scaleY = squashY
+                            alpha = pillAlpha
+                        }
+                        .clip(CircleShape)
+                        .background(palette.accent)
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxSize(),
@@ -416,7 +491,11 @@ private fun EnterQuickActionsPopup(
             ) {
                 actions.forEachIndexed { idx, actionId ->
                     val isSelected = idx == selectedIdx
-                    val iconScale = if (isSelected) 1f + SereneDockPhysics.LensMagnify else 1f
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1f + SereneDockPhysics.LensMagnify else 1f,
+                        animationSpec = if (animEnabled) SereneDockPhysics.StickyLensSpring else tween(0),
+                        label = "EnterActionIconScale",
+                    )
                     Box(
                         modifier = Modifier
                             .width(slotWidthDp)

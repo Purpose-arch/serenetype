@@ -169,13 +169,13 @@ internal fun QuickSymbolOverlay(
                     launch {
                         pillColAnim.animateTo(
                             targetValue = tCol,
-                            animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)
+                            animationSpec = SereneDockPhysics.StickyPillSpring
                         )
                     }
                     launch {
                         pillRowAnim.animateTo(
                             targetValue = tRow,
-                            animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f)
+                            animationSpec = SereneDockPhysics.StickyPillSpring
                         )
                     }
                 }
@@ -236,10 +236,10 @@ internal fun QuickSymbolOverlay(
                         val cr = CornerRadius(pillRadiusPx, pillRadiusPx)
                         val pillCenter = Offset(left + cellPx / 2f, top + cellPx / 2f)
 
-                        val velX = (abs(pillColAnim.velocity) / 14f).coerceIn(0f, 0.20f)
-                        val velY = (abs(pillRowAnim.velocity) / 14f).coerceIn(0f, 0.20f)
-                        val scaleX = (1f / (1f - velX * 0.75f)) * (1f - velY * 0.25f)
-                        val scaleY = (1f / (1f - velY * 0.75f)) * (1f - velX * 0.25f)
+                        val (scaleX, scaleY) = SereneDockPhysics.stickyPillScale2D(
+                            velocityX = pillColAnim.velocity,
+                            velocityY = pillRowAnim.velocity,
+                        )
 
                         scale(scaleX = scaleX, scaleY = scaleY, pivot = pillCenter) {
                             drawRoundRect(
@@ -271,7 +271,7 @@ internal fun QuickSymbolOverlay(
                             val isSel = idx == selectedIdx
                             val qScale by animateFloatAsState(
                                 targetValue = if (isSel) 1f + SereneDockPhysics.LensMagnify else 1f,
-                                animationSpec = spring(dampingRatio = 0.85f, stiffness = 520f),
+                                animationSpec = SereneDockPhysics.StickyLensSpring,
                                 label = "QuickSymScale"
                             )
                             Box(

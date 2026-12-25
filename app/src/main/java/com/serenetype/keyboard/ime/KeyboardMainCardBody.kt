@@ -407,7 +407,7 @@ internal fun KeyboardMainCardBody(
                         onTextEditCommand = onTextEditCommand,
                         glideAvailable = glideAvailable,
                         onGlideSwipe = onGlideSwipe,
-                        onTopAction = onTopAction,
+                        onTopAction = dispatchTopAction,
                         onHaptic = onHaptic,
                         onLightHaptic = onLightHaptic,
                     )
