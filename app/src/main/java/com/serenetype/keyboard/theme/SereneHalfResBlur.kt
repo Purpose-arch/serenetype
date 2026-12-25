@@ -5,7 +5,6 @@ import android.graphics.Shader as AndroidShader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.State
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -53,11 +52,10 @@ class SereneBlurEffectCache {
 @RequiresApi(Build.VERSION_CODES.S)
 fun Modifier.halfResolutionBlur(radiusPx: State<Float>): Modifier {
     val effectCache = SereneBlurEffectCache()
-    val isBlurred = derivedStateOf { radiusPx.value > 0f }
 
     return this
         .drawWithContent {
-            if (isBlurred.value) {
+            if (radiusPx.value > 0f) {
                 scale(
                     scaleX = 1f / halfSizeScale(size.width),
                     scaleY = 1f / halfSizeScale(size.height),
@@ -83,7 +81,7 @@ fun Modifier.halfResolutionBlur(radiusPx: State<Float>): Modifier {
             }
         }
         .drawWithContent {
-            if (isBlurred.value) {
+            if (radiusPx.value > 0f) {
                 scale(
                     scaleX = halfSizeScale(size.width),
                     scaleY = halfSizeScale(size.height),

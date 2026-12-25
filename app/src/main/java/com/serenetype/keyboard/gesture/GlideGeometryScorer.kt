@@ -1,10 +1,7 @@
 package com.serenetype.keyboard.gesture
 
-import kotlin.math.abs
 import kotlin.math.hypot
-import kotlin.math.ln
 import kotlin.math.max
-import com.serenetype.keyboard.nlp.NeuralOnnxEngine
 import kotlin.math.min
 
 /**

@@ -24,7 +24,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.serenetype.keyboard.data.AnimationPreset
-import com.serenetype.keyboard.data.BottomSideButtonAction
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.LanguageLayout
 import com.serenetype.keyboard.data.OneHandedMode

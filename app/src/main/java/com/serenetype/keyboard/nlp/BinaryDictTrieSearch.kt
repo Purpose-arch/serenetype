@@ -1,13 +1,5 @@
 package com.serenetype.keyboard.nlp
 
-import java.io.BufferedOutputStream
-import java.io.DataOutputStream
-import java.io.File
-import java.io.RandomAccessFile
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.nio.channels.FileChannel
-import kotlin.math.ln
 
 /**
  * Compact memory-mapped binary Trie dictionary (.sdict v2):

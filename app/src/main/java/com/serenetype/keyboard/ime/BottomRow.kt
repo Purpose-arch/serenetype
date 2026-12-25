@@ -2,7 +2,6 @@ package com.serenetype.keyboard.ime
 
 import java.util.Locale
 
-import com.serenetype.keyboard.data.cdReturn
 import com.serenetype.keyboard.data.cdEmoji
 import com.serenetype.keyboard.data.cdLanguage
 import com.serenetype.keyboard.data.LocalAppStrings

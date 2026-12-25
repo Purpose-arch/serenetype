@@ -1,27 +1,17 @@
 package com.serenetype.keyboard.ui
 import com.serenetype.keyboard.data.*
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.RestartAlt
-import com.serenetype.keyboard.ime.KeyboardIcons
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.geometry.Rect
@@ -31,15 +21,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.serenetype.keyboard.data.LocalAppStrings
-import com.serenetype.keyboard.data.labelFor
-import com.serenetype.keyboard.data.KeyboardConfig
-import com.serenetype.keyboard.data.SettingsRepository
-import com.serenetype.keyboard.data.TopBarButton
-import com.serenetype.keyboard.theme.KeyboardPalette
-import kotlinx.coroutines.launch
-import java.util.Locale
 
 @Composable
 internal fun LabeledSlider(

@@ -237,7 +237,7 @@ private fun ColorFieldRow(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Colorize,
-                    contentDescription = String.format(s.themePickColor, label),
+                    contentDescription = String.format(Locale.ROOT, s.themePickColor, label),
                     tint = iconTint,
                     modifier = Modifier.size(16.dp)
                 )

@@ -2,7 +2,6 @@ package com.serenetype.keyboard.nlp
 import com.serenetype.keyboard.data.*
 
 import com.serenetype.keyboard.data.AutocorrectMode
-import com.serenetype.keyboard.data.DictionaryEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

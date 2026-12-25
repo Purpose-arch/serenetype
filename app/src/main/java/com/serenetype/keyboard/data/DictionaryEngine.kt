@@ -5,7 +5,6 @@ import com.serenetype.keyboard.nlp.*
 import com.serenetype.keyboard.gesture.*
 
 import android.content.Context
-import android.os.UserManager
 import com.serenetype.keyboard.gesture.GlideDecoder
 import com.serenetype.keyboard.nlp.BinaryDict
 import com.serenetype.keyboard.nlp.GrammarContextScorer

@@ -160,8 +160,10 @@ internal fun BottomStripSettingsSection(
                     onColorChange = { argb -> scope.launch { repository.setBottomBackdrop(BottomBackdropType.COLOR, colorArgb = argb) } },
                     onMediaPicked = { type, path -> scope.launch { repository.setBottomBackdrop(type, path = path) } },
                     onClearMedia = {
-                        deletePrefixedMedia(context, "bottom_backdrop_media_")
-                        scope.launch { repository.setBottomBackdrop(BottomBackdropType.NONE, path = "") }
+                        scope.launch {
+                            withContext(Dispatchers.IO) { deletePrefixedMedia(context, "bottom_backdrop_media_") }
+                            repository.setBottomBackdrop(BottomBackdropType.NONE, path = "")
+                        }
                     }
                 )
 
@@ -258,8 +260,10 @@ internal fun TopStripSettingsSection(
                     onColorChange = { argb -> scope.launch { repository.setTopBackdrop(BottomBackdropType.COLOR, colorArgb = argb) } },
                     onMediaPicked = { type, path -> scope.launch { repository.setTopBackdrop(type, path = path) } },
                     onClearMedia = {
-                        deletePrefixedMedia(context, "top_backdrop_media_")
-                        scope.launch { repository.setTopBackdrop(BottomBackdropType.NONE, path = "") }
+                        scope.launch {
+                            withContext(Dispatchers.IO) { deletePrefixedMedia(context, "top_backdrop_media_") }
+                            repository.setTopBackdrop(BottomBackdropType.NONE, path = "")
+                        }
                     }
                 )
 
@@ -306,7 +310,7 @@ private fun RecommendedStripSizeCard(
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
-                text = String.format(strings.recommendedSizeHint, recWidthPx, recHeightPx),
+                text = String.format(Locale.ROOT, strings.recommendedSizeHint, recWidthPx, recHeightPx),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary
             )

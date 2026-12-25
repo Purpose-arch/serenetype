@@ -4,11 +4,6 @@ import java.util.Locale
 import com.serenetype.keyboard.data.*
 
 import android.icu.text.BreakIterator
-import android.os.SystemClock
-import android.text.InputType
-import android.content.Intent
-import android.view.KeyEvent
-import android.view.inputmethod.InputMethodManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
@@ -19,7 +14,6 @@ import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SmartTapMode
 import com.serenetype.keyboard.input.ComposingSession
 import com.serenetype.keyboard.input.EditorWindowCache
-import com.serenetype.keyboard.input.LastCorrection
 import com.serenetype.keyboard.input.InlineMathEvaluator
 import com.serenetype.keyboard.input.TextCaseHelper
 import com.serenetype.keyboard.input.TouchBiasStore

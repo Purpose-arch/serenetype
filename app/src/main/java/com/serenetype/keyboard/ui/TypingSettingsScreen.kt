@@ -1,13 +1,13 @@
 package com.serenetype.keyboard.ui
+
+import java.util.Locale
 import com.serenetype.keyboard.data.*
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -32,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -54,8 +53,6 @@ import com.serenetype.keyboard.data.labelFor
 import com.serenetype.keyboard.data.moreDictionariesToggleLabel
 import com.serenetype.keyboard.data.languageDisplayName
 import com.serenetype.keyboard.data.KeyboardConfig
-import com.serenetype.keyboard.data.SpacebarLongPressAction
-import com.serenetype.keyboard.data.labelFor
 import com.serenetype.keyboard.data.KeyboardLayouts
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.theme.SereneMotion
@@ -255,7 +252,7 @@ internal fun TypingSettingsScreen(
                                             Text(
                                                 text = when {
                                                     downloadingNeuralModel && neuralModelProgress != null ->
-                                                        String.format(s.neuralT9DownloadingPct, (neuralModelProgress * 100).toInt())
+                                                        String.format(Locale.ROOT, s.neuralT9DownloadingPct, (neuralModelProgress * 100).toInt())
                                                     downloadingNeuralModel -> s.neuralT9Downloading
                                                     BuildConfig.HAS_BUNDLED_PRO_NEURAL_MODELS && config.neuralT9Enabled -> s.neuralT9BundledActive
                                                     BuildConfig.HAS_BUNDLED_PRO_NEURAL_MODELS -> s.neuralT9BundledDisabled
@@ -417,7 +414,7 @@ internal fun TypingSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(String.format(s.snippetsCount, config.textSnippets.size), fontWeight = FontWeight.Medium)
+                            Text(String.format(Locale.ROOT, s.snippetsCount, config.textSnippets.size), fontWeight = FontWeight.Medium)
                             Text(
                                 text = s.snippetsSub,
                                 fontSize = 12.sp,
@@ -479,7 +476,7 @@ internal fun TypingSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(String.format(s.wordBlacklistCount, config.wordBlacklist.size), fontWeight = FontWeight.Medium)
+                            Text(String.format(Locale.ROOT, s.wordBlacklistCount, config.wordBlacklist.size), fontWeight = FontWeight.Medium)
                             Text(
                                 text = s.wordBlacklistSub,
                                 fontSize = 12.sp,
@@ -515,7 +512,7 @@ internal fun TypingSettingsScreen(
             var moreDictsExpanded by remember { mutableStateOf(false) }
 
             ExpandableGlassSection(
-                title = String.format(s.dictionariesCount, userWordCount),
+                title = String.format(Locale.ROOT, s.dictionariesCount, userWordCount),
                 summary = "$downloadedCount/${dictEntries.size}",
                 expanded = dictsExpanded,
                 onToggle = { dictsExpanded = !dictsExpanded },

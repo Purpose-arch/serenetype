@@ -210,6 +210,7 @@ object HttpDownloadClient {
         } catch (t: Throwable) {
             if (t is Error) throw t
             tmp.delete()
+            if (t is java.util.concurrent.CancellationException) throw t
             throw t
         } finally {
             conn.disconnect()

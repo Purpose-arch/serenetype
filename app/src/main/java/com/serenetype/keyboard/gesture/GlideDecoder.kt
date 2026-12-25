@@ -3,7 +3,6 @@ package com.serenetype.keyboard.gesture
 import java.util.Locale
 
 import kotlin.math.abs
-import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.max
 import com.serenetype.keyboard.nlp.NeuralOnnxEngine

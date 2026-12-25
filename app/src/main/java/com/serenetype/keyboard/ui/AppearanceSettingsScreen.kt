@@ -1,4 +1,6 @@
 package com.serenetype.keyboard.ui
+
+import java.util.Locale
 import com.serenetype.keyboard.data.*
 
 import android.content.Context
@@ -19,11 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -516,7 +516,7 @@ internal fun AppearanceSettingsScreen(
                         Text(
                             text = when {
                                 downloadingEmojiFont && emojiFontProgress != null ->
-                                    String.format(s.emojiDownloadingPct, (emojiFontProgress * 100).toInt())
+                                    String.format(Locale.ROOT, s.emojiDownloadingPct, (emojiFontProgress * 100).toInt())
                                 downloadingEmojiFont -> s.emojiDownloading
                                 BuildConfig.HAS_BUNDLED_APPLE_EMOJI && config.appleEmojiFontEnabled -> s.emojiOfflineActive
                                 BuildConfig.HAS_BUNDLED_APPLE_EMOJI -> s.emojiOfflineDisabled

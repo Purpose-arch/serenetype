@@ -1,6 +1,5 @@
 package com.serenetype.keyboard.gesture
 
-import kotlin.math.max
 import kotlin.math.min
 
 /**

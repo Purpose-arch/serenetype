@@ -1,7 +1,5 @@
 package com.serenetype.keyboard.ime
 
-import com.serenetype.keyboard.data.DictionaryEngine
-import com.serenetype.keyboard.input.TouchBiasStore
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

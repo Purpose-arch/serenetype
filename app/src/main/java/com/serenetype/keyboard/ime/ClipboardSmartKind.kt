@@ -2,8 +2,6 @@ package com.serenetype.keyboard.ime
 
 import java.util.Locale
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,7 +58,6 @@ import com.serenetype.keyboard.data.clipEditCancelBtn
 import com.serenetype.keyboard.data.clipEditPasteBtn
 import com.serenetype.keyboard.data.clipEditTitle
 import com.serenetype.keyboard.theme.KeyboardPalette
-import com.serenetype.keyboard.theme.SereneMotion
 
 enum class ClipKind {
     URL,

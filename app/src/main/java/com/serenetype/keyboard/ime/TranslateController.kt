@@ -5,6 +5,7 @@ import com.serenetype.keyboard.BuildConfig
 import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.translate.TranslationRegistry
 import com.serenetype.keyboard.translate.TranslationResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -227,7 +228,8 @@ internal fun TextInputProcessor.translateTextAsync(
                     scheduleErrorClear(scope)
                 }
             }
-        } catch (_: Throwable) {
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
             completed.set(true)
             waitingJob?.cancel()
             withContext(Dispatchers.Main) {
