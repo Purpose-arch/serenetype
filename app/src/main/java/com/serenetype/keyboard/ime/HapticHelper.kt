@@ -68,8 +68,14 @@ internal class HapticHelper(private val context: Context) {
     private val strength2Effect: VibrationEffect by lazy { makeEffect(14L, 175) }
     private val strength3Effect: VibrationEffect by lazy { makeEffect(22L, 235) }
 
-    private val primTickWeak by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.45f) else null
+    private val primTick1 by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.35f) else null
+    }
+    private val primTick2 by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.48f) else null
+    }
+    private val primTick3 by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.65f) else null
     }
     private val primKey1 by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.42f) else null
@@ -80,8 +86,14 @@ internal class HapticHelper(private val context: Context) {
     private val primKey3 by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.88f) else null
     }
-    private val primFunc by lazy {
+    private val primFunc1 by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.48f) else null
+    }
+    private val primFunc2 by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.72f) else null
+    }
+    private val primFunc3 by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.94f) else null
     }
 
     fun perform(
@@ -109,8 +121,16 @@ internal class HapticHelper(private val context: Context) {
     private fun resolveEffect(strength: Int, profile: HapticProfile): VibrationEffect {
         if (supportsPrimitives) {
             val prim = when (profile) {
-                HapticProfile.TICK -> primTickWeak
-                HapticProfile.FUNC, HapticProfile.CLICK -> primFunc
+                HapticProfile.TICK -> when (strength) {
+                    1 -> primTick1
+                    3 -> primTick3
+                    else -> primTick2
+                }
+                HapticProfile.FUNC, HapticProfile.CLICK -> when (strength) {
+                    1 -> primFunc1
+                    3 -> primFunc3
+                    else -> primFunc2
+                }
                 HapticProfile.KEY -> when (strength) {
                     1 -> primKey1
                     3 -> primKey3
@@ -121,12 +141,7 @@ internal class HapticHelper(private val context: Context) {
         }
         return when (profile) {
             HapticProfile.TICK -> lightEffect
-            HapticProfile.FUNC, HapticProfile.CLICK -> when (strength) {
-                1 -> strength1Effect
-                3 -> strength3Effect
-                else -> strength2Effect
-            }
-            HapticProfile.KEY -> when (strength) {
+            HapticProfile.FUNC, HapticProfile.CLICK, HapticProfile.KEY -> when (strength) {
                 1 -> strength1Effect
                 3 -> strength3Effect
                 else -> strength2Effect

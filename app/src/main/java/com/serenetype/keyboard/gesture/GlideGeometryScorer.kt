@@ -191,24 +191,36 @@ internal fun GlideDecoder.computeUnexplainedTurnPenalty(
     return pen
 }
 
-internal fun GlideDecoder.computePathTurnEnergy(path: List<GlidePoint>, minSeg: Float): Float {
-    if (path.size < 3) return 0f
-    val simp = ArrayList<Pair<Float, Float>>(path.size)
-    simp.add(path.first().x to path.first().y)
-    for (i in 1 until path.size - 1) {
-        val last = simp.last()
-        if (hypot(path[i].x - last.first, path[i].y - last.second) >= minSeg) {
-            simp.add(path[i].x to path[i].y)
+private fun computeSimplifiedTurnEnergy(
+    xs: FloatArray,
+    ys: FloatArray,
+    count: Int,
+    minSeg: Float
+): Float {
+    if (count < 3) return 0f
+    val sx = FloatArray(count)
+    val sy = FloatArray(count)
+    var sLen = 0
+    sx[sLen] = xs[0]
+    sy[sLen] = ys[0]
+    sLen++
+    for (i in 1 until count - 1) {
+        if (hypot(xs[i] - sx[sLen - 1], ys[i] - sy[sLen - 1]) >= minSeg) {
+            sx[sLen] = xs[i]
+            sy[sLen] = ys[i]
+            sLen++
         }
     }
-    simp.add(path.last().x to path.last().y)
-    if (simp.size < 3) return 0f
+    sx[sLen] = xs[count - 1]
+    sy[sLen] = ys[count - 1]
+    sLen++
+    if (sLen < 3) return 0f
     var energy = 0f
-    for (i in 1 until simp.size - 1) {
-        val v1x = simp[i].first - simp[i - 1].first
-        val v1y = simp[i].second - simp[i - 1].second
-        val v2x = simp[i + 1].first - simp[i].first
-        val v2y = simp[i + 1].second - simp[i].second
+    for (i in 1 until sLen - 1) {
+        val v1x = sx[i] - sx[i - 1]
+        val v1y = sy[i] - sy[i - 1]
+        val v2x = sx[i + 1] - sx[i]
+        val v2y = sy[i + 1] - sy[i]
         val l1 = hypot(v1x, v1y)
         val l2 = hypot(v2x, v2y)
         if (l1 > 1f && l2 > 1f) {
@@ -219,39 +231,29 @@ internal fun GlideDecoder.computePathTurnEnergy(path: List<GlidePoint>, minSeg: 
     return energy
 }
 
+internal fun GlideDecoder.computePathTurnEnergy(path: List<GlidePoint>, minSeg: Float): Float {
+    val n = path.size
+    if (n < 3) return 0f
+    val xs = FloatArray(n) { path[it].x }
+    val ys = FloatArray(n) { path[it].y }
+    return computeSimplifiedTurnEnergy(xs, ys, n, minSeg)
+}
+
 internal fun GlideDecoder.computeWordTurnEnergy(word: String, keys: Map<Char, KeyGeometry>, minSeg: Float): Float {
-    val pts = ArrayList<Pair<Float, Float>>(word.length)
-    for (i in word.indices) {
+    val len = word.length
+    if (len < 3) return 0f
+    val xs = FloatArray(len)
+    val ys = FloatArray(len)
+    var count = 0
+    for (i in 0 until len) {
         val ch = word[i]
         if (isIgnoredGlideChar(ch)) continue
         val g = keys[ch] ?: keys[fallbackBaseChar(ch)] ?: continue
-        pts.add(g.cx to g.cy)
+        xs[count] = g.cx
+        ys[count] = g.cy
+        count++
     }
-    if (pts.size < 3) return 0f
-    val simp = ArrayList<Pair<Float, Float>>(pts.size)
-    simp.add(pts.first())
-    for (i in 1 until pts.size - 1) {
-        val last = simp.last()
-        if (hypot(pts[i].first - last.first, pts[i].second - last.second) >= minSeg) {
-            simp.add(pts[i])
-        }
-    }
-    simp.add(pts.last())
-    if (simp.size < 3) return 0f
-    var energy = 0f
-    for (i in 1 until simp.size - 1) {
-        val v1x = simp[i].first - simp[i - 1].first
-        val v1y = simp[i].second - simp[i - 1].second
-        val v2x = simp[i + 1].first - simp[i].first
-        val v2y = simp[i + 1].second - simp[i].second
-        val l1 = hypot(v1x, v1y)
-        val l2 = hypot(v2x, v2y)
-        if (l1 > 1f && l2 > 1f) {
-            val cosT = ((v1x * v2x + v1y * v2y) / (l1 * l2)).coerceIn(-1f, 1f)
-            energy += (1f - cosT).coerceAtLeast(0f)
-        }
-    }
-    return energy
+    return computeSimplifiedTurnEnergy(xs, ys, count, minSeg)
 }
 
 internal const val SHAPE_SAMPLES = 12
