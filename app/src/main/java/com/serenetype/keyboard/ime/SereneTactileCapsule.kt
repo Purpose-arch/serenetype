@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -79,8 +80,7 @@ fun Modifier.sereneTactileCapsule(
     glowColor: Color = Color.White,
     glowAlpha: Float = 0.24f,
 ): Modifier = composed {
-    if (!enabled) return@composed this
-
+    val latestEnabled by rememberUpdatedState(enabled)
     val density = LocalDensity.current
     val maxDragPx = with(density) { maxDragDp.dp.toPx() }
     val falloffPx = with(density) { 42.dp.toPx() }
@@ -90,8 +90,9 @@ fun Modifier.sereneTactileCapsule(
     var dragDelta by remember { mutableStateOf(Offset.Zero) }
     var sizePx by remember { mutableStateOf(IntSize.Zero) }
 
+    val activePressed = latestEnabled && isPressed
     val target = computeTactileCapsuleTransform(
-        pressed = isPressed,
+        pressed = activePressed,
         dragDeltaX = dragDelta.x,
         dragDeltaY = dragDelta.y,
         widthPx = sizePx.width.toFloat(),
@@ -106,7 +107,7 @@ fun Modifier.sereneTactileCapsule(
     val animSx by animateFloatAsState(target.scaleX, springSpec, label = "TactileSx")
     val animSy by animateFloatAsState(target.scaleY, springSpec, label = "TactileSy")
     val animGlow by animateFloatAsState(
-        targetValue = if (isPressed && pointerPos != Offset.Unspecified) glowAlpha else 0f,
+        targetValue = if (activePressed && pointerPos != Offset.Unspecified) glowAlpha else 0f,
         animationSpec = spring(dampingRatio = 0.90f, stiffness = 360f),
         label = "TactileGlow",
     )
@@ -119,9 +120,10 @@ fun Modifier.sereneTactileCapsule(
             scaleX = animSx
             scaleY = animSy
         }
-        .pointerInput(enabled) {
+        .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                if (!latestEnabled) return@awaitEachGesture
                 val startPos = down.position
                 isPressed = true
                 pointerPos = startPos
@@ -130,7 +132,7 @@ fun Modifier.sereneTactileCapsule(
                     while (true) {
                         val event = awaitPointerEvent(pass = PointerEventPass.Initial)
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
+                        if (!change.pressed || !latestEnabled) break
                         pointerPos = change.position
                         dragDelta = change.position - startPos
                     }
@@ -143,7 +145,7 @@ fun Modifier.sereneTactileCapsule(
         .clip(shape)
         .drawWithContent {
             drawContent()
-            if (animGlow > 0.005f && pointerPos != Offset.Unspecified) {
+            if (latestEnabled && animGlow > 0.005f && pointerPos != Offset.Unspecified) {
                 val radius = (size.maxDimension * 0.65f).coerceAtLeast(36f)
                 drawRect(
                     brush = Brush.radialGradient(

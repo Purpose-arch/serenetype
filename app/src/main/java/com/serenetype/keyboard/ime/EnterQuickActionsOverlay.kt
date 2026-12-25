@@ -152,7 +152,7 @@ internal fun EnterQuickActionsKeyCap(
                 keyWidthPx = it.size.width.toFloat().coerceAtLeast(1f)
             }
             .sereneTactileCapsule(
-                enabled = animEnabled && !showOverlay,
+                enabled = animEnabled,
                 shape = shape,
                 pressScale = 1.04f,
                 maxDragDp = 2.5f,
@@ -201,11 +201,13 @@ internal fun EnterQuickActionsKeyCap(
                         keyRootOrigin.y + down.position.y,
                     )
                     var opened = false
+                    var released = false
                     var lastIdx = -1
                     val list = latestActions
                     val holdJob = if (quickEnabled) {
                         gestureScope.launch {
                             delay(latestDelayMs)
+                            if (released || !pressed) return@launch
                             opened = true
                             latestOnHaptic()
                             val defaultIdx = list.lastIndex.coerceAtLeast(0)
@@ -219,6 +221,7 @@ internal fun EnterQuickActionsKeyCap(
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) {
+                                released = true
                                 holdJob?.cancel()
                                 if (opened && lastIdx in list.indices) {
                                     latestOnHaptic()
@@ -242,6 +245,7 @@ internal fun EnterQuickActionsKeyCap(
                             }
                         }
                     } finally {
+                        released = true
                         holdJob?.cancel()
                         pressed = false
                         showOverlay = false

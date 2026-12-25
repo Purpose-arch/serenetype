@@ -141,8 +141,6 @@ internal fun Modifier.keyTapWaveReaction(
     val controller = LocalKeyTapEffectController.current
     val renderPolicy = LocalRenderQualityPolicy.current
     val enabled = config.keyTapEffectEnabled && config.animPreset != AnimationPreset.OFF && renderPolicy.tier != RenderQualityTier.ECO
-    if (!enabled || controller == null) return@composed this
-
     val density = LocalDensity.current.density
     val sample = remember { WaveReactionSample() }
     val sampleCache = remember {
@@ -160,7 +158,7 @@ internal fun Modifier.keyTapWaveReaction(
     }
 
     fun ensureSampled(tick: Long) {
-        if (sampleCache.lastTick == tick) return
+        if (controller == null || sampleCache.lastTick == tick) return
         val center = keyCenterProvider()
         if (center.x <= 0f && center.y <= 0f) return
         controller.sampleWaveAt(
@@ -176,7 +174,7 @@ internal fun Modifier.keyTapWaveReaction(
 
     this
         .graphicsLayer {
-            if (!controller.hasActivePulses) return@graphicsLayer
+            if (!enabled || controller == null || !controller.hasActivePulses) return@graphicsLayer
             val tick = controller.frameTick
             ensureSampled(tick)
             if (abs(sample.signedHeight) > 0.01f) {
@@ -187,7 +185,7 @@ internal fun Modifier.keyTapWaveReaction(
         }
         .drawWithContent {
             drawContent()
-            if (!controller.hasActivePulses) return@drawWithContent
+            if (!enabled || controller == null || !controller.hasActivePulses) return@drawWithContent
             val tick = controller.frameTick
             ensureSampled(tick)
             val c = sample.crest
