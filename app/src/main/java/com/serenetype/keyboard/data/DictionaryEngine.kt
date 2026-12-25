@@ -98,9 +98,11 @@ class DictionaryEngine private constructor(internal val context: Context) {
                 stagingWordsByLang.clear()
                 wordBigramsByLang.clear()
                 wordTrigramsByLang.clear()
-                loadUserDict()
-                loadUserBigrams()
-                loadUserTrigrams()
+                if (isUserUnlocked()) {
+                    loadUserDict()
+                    loadUserBigrams()
+                    loadUserTrigrams()
+                }
             }
         }
     }
@@ -200,18 +202,22 @@ class DictionaryEngine private constructor(internal val context: Context) {
             val hist = if (!p2.isNullOrEmpty()) listOf(p2, p1) else listOf(p1)
             val neuralBigram = NeuralModelManager.loadedModel?.scoreBigram(p1, cand) ?: 0
             bonus += neuralBigram
-            val bgRecentMs = recentSessionBigrams["$lang	$p1	$cand"]
-            if (bgRecentMs != null) {
-                val ageMin = ((System.currentTimeMillis() - bgRecentMs).coerceAtLeast(0L)) / 60_000L
-                if (ageMin < 15L) bonus += (1150 - (ageMin * 60L).toInt()).coerceAtLeast(250)
+            if (recentSessionBigrams.isNotEmpty()) {
+                val bgRecentMs = recentSessionBigrams["$lang	$p1	$cand"]
+                if (bgRecentMs != null) {
+                    val ageMin = ((System.currentTimeMillis() - bgRecentMs).coerceAtLeast(0L)) / 60_000L
+                    if (ageMin < 15L) bonus += (1150 - (ageMin * 60L).toInt()).coerceAtLeast(250)
+                }
             }
             val neuralAffinity = NeuralContextEngine.scoreLongContext(cand, hist, lang)
             bonus += (neuralAffinity * 650f).toInt()
         }
-        val wRecentMs = recentSessionWords["$lang	$cand"]
-        if (wRecentMs != null) {
-            val ageMin = ((System.currentTimeMillis() - wRecentMs).coerceAtLeast(0L)) / 60_000L
-            if (ageMin < 15L) bonus += (650 - (ageMin * 35L).toInt()).coerceAtLeast(120)
+        if (recentSessionWords.isNotEmpty()) {
+            val wRecentMs = recentSessionWords["$lang	$cand"]
+            if (wRecentMs != null) {
+                val ageMin = ((System.currentTimeMillis() - wRecentMs).coerceAtLeast(0L)) / 60_000L
+                if (ageMin < 15L) bonus += (650 - (ageMin * 35L).toInt()).coerceAtLeast(120)
+            }
         }
         return bonus
     }

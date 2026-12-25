@@ -39,7 +39,6 @@ import com.serenetype.keyboard.R
 import com.serenetype.keyboard.gesture.GlidePoint
 import com.serenetype.keyboard.gesture.KeyGeometry
 import com.serenetype.keyboard.input.TouchBiasStore
-import com.serenetype.keyboard.plugins.PluginManager
 import com.serenetype.keyboard.theme.KeyboardThemeEngine
 import com.serenetype.keyboard.voice.VoiceAudioRecorder
 import java.io.File
@@ -224,9 +223,6 @@ class SereneInputMethodService : InputMethodService(),
                 val pinnedClips by repository.pinnedClipsFlow.collectAsState(initial = emptyList())
                 val voiceEngineState by voiceRecorder.state.collectAsState()
                 val emojiFontFamily by EmojiFontManager.fontFamilyFlow.collectAsState()
-                val pluginManager = remember { PluginManager.getInstance(applicationContext) }
-                val pluginStates by pluginManager.states.collectAsState()
-                val isGlideAvailable = remember(pluginStates) { pluginManager.isGlideAvailable() }
                 val activeLang = instantActiveLanguage?.takeIf { it in storedConfig.enabledLanguages } ?: storedConfig.activeLanguage
                 val config = remember(storedConfig, activeLang) {
                     if (storedConfig.activeLanguage == activeLang) storedConfig else storedConfig.copy(activeLanguage = activeLang)
@@ -415,7 +411,7 @@ class SereneInputMethodService : InputMethodService(),
                             inputProcessor.handleTextEditCommand(cmd, sel)
                         }
                     },
-                    glideAvailable = isGlideAvailable,
+                    glideAvailable = com.serenetype.keyboard.BuildConfig.HAS_BUNDLED_GLIDE,
                     onGlideSwipe = remember {
                         { pts: List<GlidePoint>, geom: Map<Char, KeyGeometry>, avgW: Float ->
                             inputProcessor.handleGlideSwipe(pts, geom, avgW)

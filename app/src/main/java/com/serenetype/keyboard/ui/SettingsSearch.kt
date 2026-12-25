@@ -7,7 +7,6 @@ import com.serenetype.keyboard.data.*
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.Language
@@ -149,8 +148,6 @@ internal fun buildSettingsSearchIndex(
     SettingsSearchItem("haptic_str", s.hapticStrength, SettingsRoute.TYPING, Icons.Rounded.Language, "haptic strength light medium crisp сила отклика вибрации"),
 
     // Plugins
-    SettingsSearchItem("plugins_glide", "glide typing swipe plugin", SettingsRoute.PLUGINS, Icons.Rounded.Extension, "glide swipe typing gesture plugin свайп жесты плагин"),
-    SettingsSearchItem("plugins_langs", "language packs plugins", SettingsRoute.PLUGINS, Icons.Rounded.Extension, "language packs download slavic cjk indic плагины языки паки"),
 
     // About
     SettingsSearchItem("backup", backupTitle, SettingsRoute.ABOUT, Icons.Rounded.Info, "backup export import json settings restore резервная копия экспорт импорт бекап"),

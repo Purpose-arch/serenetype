@@ -6,7 +6,6 @@
     <string name="route_layout">розмітка</string>
     <string name="route_animations">анімації</string>
     <string name="route_typing">введення</string>
-    <string name="route_plugins">плагіни</string>
     <string name="route_about">про застосунок</string>
 
     <string name="action_back">назад</string>
@@ -20,7 +19,6 @@
 
     <string name="home_layout_sub">низ %d dp · верхня панель</string>
     <string name="home_animations_sub">пресет: %s</string>
-    <string name="home_plugins_sub">мови і glide</string>
     <string name="home_about_sub">версія, бекап і посилання</string>
 
     <string name="about_tagline">мінімалістична клавіатура для android у стилі ios з офлайн t9, рідким склом і без стеження.</string>

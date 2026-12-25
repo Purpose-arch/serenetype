@@ -209,9 +209,6 @@ internal fun Modifier.sereneGlassSurface(
         .drawBehind {
             val outline = shape.createOutline(size, layoutDirection, this)
             drawOutline(outline = outline, color = backgroundColor)
-        }
-        .drawBehind {
-            val outline = shape.createOutline(size, layoutDirection, this)
             drawLiquidGlassKeySheenOutline(
                 sheenBrush = sheenBrush,
                 innerHighlightColor = palette.keyInnerHighlight,

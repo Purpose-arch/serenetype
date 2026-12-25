@@ -336,7 +336,7 @@ internal fun StripBackdropEditor(
 ) {
     val scope = rememberCoroutineScope()
     var hexInput by remember(colorArgb) {
-        mutableStateOf(String.format("#%06X", (colorArgb and 0xFFFFFFL)))
+        mutableStateOf(String.format(Locale.ROOT, "#%06X", (colorArgb and 0xFFFFFFL)))
     }
 
     val photoPicker = rememberLauncherForActivityResult(
@@ -478,7 +478,12 @@ internal fun StripBackdropEditor(
 
 internal fun deletePrefixedMedia(context: Context, prefix: String) {
     runCatching {
-        context.filesDir.listFiles { f -> f.name.startsWith(prefix) }?.forEach { it.delete() }
+        val deDir = context.createDeviceProtectedStorageContext().filesDir
+        deDir.listFiles { f -> f.name.startsWith(prefix) }?.forEach { it.delete() }
+        val ceDir = context.filesDir
+        if (ceDir != deDir) {
+            ceDir.listFiles { f -> f.name.startsWith(prefix) }?.forEach { it.delete() }
+        }
     }
 }
 

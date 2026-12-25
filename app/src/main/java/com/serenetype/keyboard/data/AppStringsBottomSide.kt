@@ -97,65 +97,6 @@ internal fun AppStrings.cdCursorRight(): String = pick("cursor right", "курс
 internal fun AppStrings.cdUndo(): String = pick("undo", "отменить", "скасувати")
 internal fun AppStrings.cdRedo(): String = pick("redo", "повторить", "повторити")
 
-internal fun AppStrings.pluginsSectionEngines(): String = pick(
-    "input engines",
-    "движки ввода",
-    "рушії введення"
-)
-
-internal fun AppStrings.pluginsSectionLangPacks(): String = pick(
-    "language packs",
-    "языковые паки",
-    "мовні паки"
-)
-
-internal fun AppStrings.pluginsBuildPrefix(): String = pick(
-    "build:",
-    "сборка:",
-    "збірка:"
-)
-
-internal fun AppStrings.pluginsOfflineHint(): String = pick(
-    "offline build has zero network permission; features below reflect bundled modules.",
-    "офлайн-сборка без доступа к сети; ниже показаны встроенные модули.",
-    "офлайн-збірка без доступу до мережі; нижче показані вбудовані модулі."
-)
-
-internal fun AppStrings.pluginsOnlineHint(): String = pick(
-    "download only the engines and language groups you need.",
-    "скачивайте только нужные движки и языковые паки.",
-    "завантажуйте лише потрібні рушії та мовні паки."
-)
-
-internal fun AppStrings.pluginsStatusBundled(): String = pick("bundled", "встроен", "вбудовано")
-internal fun AppStrings.pluginsStatusNotIncluded(): String = pick("not included", "не входит", "не входить")
-internal fun AppStrings.pluginsStatusVerifying(): String = pick("verifying", "проверка", "перевірка")
-internal fun AppStrings.pluginsTierStandard(): String = pick(
-    "standard (neural + online)",
-    "standard (нейросеть + онлайн)",
-    "standard (нейромережа + онлайн)"
-)
-internal fun AppStrings.pluginsTierOfflineFull(): String = pick(
-    "offline full (all bundled)",
-    "offline full (всё встроено)",
-    "offline full (усе вбудовано)"
-)
-internal fun AppStrings.pluginsTierOfflineLite(): String = pick(
-    "offline lite (base languages + glide)",
-    "offline lite (базовые языки + свайп)",
-    "offline lite (базові мови + свайп)"
-)
-internal fun AppStrings.pluginsTierFoss(): String = pick(
-    "foss (open source + bundled onnx)",
-    "foss (open source + встроенный onnx)",
-    "foss (open source + вбудований onnx)"
-)
-internal fun AppStrings.pluginsTierOnline(): String = pick(
-    "online (~3 MB core + plugins)",
-    "online (~3 МБ ядро + плагины)",
-    "online (~3 МБ ядро + плагіни)"
-)
-
 internal fun AppStrings.translateSectionTitle(): String = pick(
     "translator",
     "переводчик",

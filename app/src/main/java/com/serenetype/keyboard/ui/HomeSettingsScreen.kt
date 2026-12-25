@@ -38,7 +38,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.OpenWith
@@ -95,16 +94,14 @@ internal fun HomeSettingsScreen(
     val tLayout = appStringRes(R.string.route_layout)
     val tAnimations = appStringRes(R.string.route_animations)
     val tTyping = appStringRes(R.string.route_typing)
-    val tPlugins = appStringRes(R.string.route_plugins)
     val tAbout = appStringRes(R.string.route_about)
-    val routeTitles = remember(tThemes, tAppearance, tLayout, tAnimations, tTyping, tPlugins, tAbout) {
+    val routeTitles = remember(tThemes, tAppearance, tLayout, tAnimations, tTyping, tAbout) {
         mapOf(
             SettingsRoute.THEMES to tThemes,
             SettingsRoute.APPEARANCE to tAppearance,
             SettingsRoute.LAYOUT to tLayout,
             SettingsRoute.ANIMATIONS to tAnimations,
             SettingsRoute.TYPING to tTyping,
-            SettingsRoute.PLUGINS to tPlugins,
             SettingsRoute.ABOUT to tAbout,
         )
     }
@@ -198,7 +195,6 @@ internal fun HomeSettingsScreen(
                         appStringRes(R.string.route_typing),
                         config.enabledLanguages.joinToString(", ") { s.languageDisplayName(it) }
                     ) to SettingsRoute.TYPING,
-                    Triple(Icons.Rounded.Extension, appStringRes(R.string.route_plugins), appStringRes(R.string.home_plugins_sub)) to SettingsRoute.PLUGINS,
                     Triple(Icons.Rounded.Info, appStringRes(R.string.route_about), appStringRes(R.string.home_about_sub)) to SettingsRoute.ABOUT,
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

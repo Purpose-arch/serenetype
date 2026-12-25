@@ -11,7 +11,6 @@ internal enum class SettingsRoute(val titleRes: Int) {
     LAYOUT(R.string.route_layout),
     ANIMATIONS(R.string.route_animations),
     TYPING(R.string.route_typing),
-    PLUGINS(R.string.route_plugins),
     ABOUT(R.string.route_about),
 }
 

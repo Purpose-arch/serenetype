@@ -81,12 +81,14 @@ jobs:
       - name: Cache offline assets
         uses: actions/cache@v4
         with:
-          path: app/src/offline/assets
-          key: offline-assets-v1
+          path: |
+            app/src/offline/assets
+            app/src/offlineFull/assets
+          key: offline-assets-v2
 
       - name: Download offline assets
         run: |
-          mkdir -p app/src/offline/assets/dict app/src/offline/assets/fonts
+          mkdir -p app/src/offline/assets/dict app/src/offlineFull/assets/fonts
           fetch() {
             dest="$1"; min="$2"; trim="$3"; shift 3
             if [ -f "$dest" ] && [ "$(wc -c < "$dest")" -ge "$min" ]; then return 0; fi
@@ -108,10 +110,10 @@ jobs:
           fetch app/src/offline/assets/dict/uk_ext.txt 50000 80000 \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/uk/uk_full.txt" \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/uk/uk_50k.txt"
-          fetch app/src/offline/assets/fonts/AppleColorEmoji.ttf 1000000 0 \
+          fetch app/src/offlineFull/assets/fonts/AppleColorEmoji.ttf 1000000 0 \
+            "https://github.com/samuelngs/apple-emoji-ttf/releases/download/macos-26-20260722-484daf4e/AppleColorEmoji-Linux.ttf" \
             "https://github.com/Keinta15/Magisk-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf" \
-            "https://github.com/dtingley11/KernelSU-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf" \
-            "https://github.com/samuelngs/apple-emoji-ttf/releases/latest/download/AppleColorEmoji-Linux.ttf"
+            "https://github.com/dtingley11/KernelSU-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf"
 
       - name: Run unit tests & lint (standard)
         run: ./gradlew testStandardDebugUnitTest lintStandardDebug --build-cache --parallel -Dorg.gradle.jvmargs="-Xmx4g -XX:+UseG1GC"

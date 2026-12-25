@@ -95,7 +95,6 @@ import com.serenetype.keyboard.data.KeyboardConfig
 import com.serenetype.keyboard.data.SettingsBackupManager
 import com.serenetype.keyboard.data.SettingsRepository
 import com.serenetype.keyboard.theme.SereneMotion
-import com.serenetype.keyboard.plugins.PluginManager
 import com.serenetype.keyboard.theme.KeyboardThemeEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -108,7 +107,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val repository = SettingsRepository(applicationContext)
         val dictionary = DictionaryEngine.getInstance(applicationContext)
-        val pluginManager = PluginManager.getInstance(applicationContext)
 
         setContent {
             val dark = isSystemInDarkTheme()
@@ -136,7 +134,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    SereneSettingsApp(repository = repository, dictionary = dictionary, pluginManager = pluginManager)
+                    SereneSettingsApp(repository = repository, dictionary = dictionary)
                 }
             }
         }
@@ -148,7 +146,6 @@ class MainActivity : ComponentActivity() {
 private fun SereneSettingsApp(
     repository: SettingsRepository,
     dictionary: DictionaryEngine,
-    pluginManager: PluginManager,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -521,12 +518,6 @@ private fun SereneSettingsApp(
                     onOpenBlacklist = { showBlacklist = true },
                     onOpenUserDict = { showUserDict = true },
                 )
-
-                SettingsRoute.PLUGINS -> PluginsSettingsScreen(
-                    config = config,
-                    pluginManager = pluginManager,
-                )
-
                 SettingsRoute.ABOUT -> AboutSettingsScreen(
                     context = context,
                     onExportClick = { exportLauncher.launch("serenetype-backup.json") },

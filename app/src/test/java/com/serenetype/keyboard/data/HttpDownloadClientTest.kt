@@ -63,4 +63,9 @@ class HttpDownloadClientTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun bytesToHexLower_encodesBytesAccurately() {
+        assertEquals("000f10ff", HttpDownloadClient.bytesToHexLower(byteArrayOf(0x00, 0x0f, 0x10, 0xff.toByte())))
+    }
 }

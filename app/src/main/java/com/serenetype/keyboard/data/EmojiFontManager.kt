@@ -62,7 +62,6 @@ object EmojiFontManager {
     }
 
     fun isDownloaded(context: Context): Boolean {
-        if (BuildConfig.IS_FOSS_BUILD) return false
         if (BuildConfig.HAS_BUNDLED_APPLE_EMOJI) return true
         val f = fontFile(context)
         if (f.exists() && f.length() >= MIN_VALID_BYTES) return true
@@ -129,7 +128,7 @@ object EmojiFontManager {
         context: Context,
         onProgress: (Float?) -> Unit = {}
     ): Boolean = withContext(Dispatchers.IO) {
-        if (BuildConfig.IS_OFFLINE_BUILD || BuildConfig.IS_FOSS_BUILD) return@withContext false
+        if (BuildConfig.IS_OFFLINE_BUILD) return@withContext false
         val appCtx = context.applicationContext
         val target = fontFile(appCtx)
         return@withContext mutex.withLock {
@@ -162,7 +161,7 @@ object EmojiFontManager {
     }
 
     suspend fun deleteAppleEmojiFont(context: Context) = withContext(Dispatchers.IO) {
-        if (BuildConfig.IS_OFFLINE_BUILD || BuildConfig.IS_FOSS_BUILD) return@withContext
+        if (BuildConfig.IS_OFFLINE_BUILD) return@withContext
         mutex.withLock {
             val target = fontFile(context.applicationContext)
             if (target.exists()) target.delete()

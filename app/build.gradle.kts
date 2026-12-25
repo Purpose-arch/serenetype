@@ -71,10 +71,9 @@ android {
             if (devTestSuffix != null) applicationIdSuffix = devTestSuffix
             if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST $devTestTag"
             buildConfigField("boolean", "IS_OFFLINE_BUILD", "false")
-            buildConfigField("boolean", "IS_FOSS_BUILD", "false")
             buildConfigField("String", "BUILD_TIER", "\"standard\"")
             buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "true")
-            buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "true")
+            buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "false")
             buildConfigField("boolean", "HAS_BUNDLED_NEURAL_MODEL", "true")
             buildConfigField("boolean", "HAS_BUNDLED_PRO_NEURAL_MODELS", "true")
         }
@@ -83,7 +82,6 @@ android {
             applicationIdSuffix = (devTestSuffix ?: "") + ".offlinefull"
             if (devTestTag != null) manifestPlaceholders["appLabel"] = "ST Full $devTestTag"
             buildConfigField("boolean", "IS_OFFLINE_BUILD", "true")
-            buildConfigField("boolean", "IS_FOSS_BUILD", "false")
             buildConfigField("String", "BUILD_TIER", "\"offline_full\"")
             buildConfigField("boolean", "HAS_BUNDLED_GLIDE", "true")
             buildConfigField("boolean", "HAS_BUNDLED_APPLE_EMOJI", "true")
@@ -165,6 +163,7 @@ android {
             java.srcDir("src/offline/java")
             assets.srcDir("src/offline/assets")
             assets.srcDir("src/offlineModels/assets")
+            assets.srcDir("src/offlineFull/assets")
         }
         val includeExternalTests = project.findProperty("includeExternalTests")?.toString()?.toBooleanStrictOrNull() == true
         val externalTestDir = rootProject.file("../ALLSIDEDTESTFORT9SERENETYPE/src/test/java")

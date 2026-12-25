@@ -18,6 +18,7 @@ internal fun TextInputProcessor.translateTextAsync(
     config: KeyboardConfig,
 ) {
     if (BuildConfig.IS_OFFLINE_BUILD) return
+    if (isPasswordProvider() || isIncognitoProvider()) return
     val ic = icProvider() ?: return
     if (!translateInFlight.compareAndSet(false, true)) return
 
@@ -25,10 +26,16 @@ internal fun TextInputProcessor.translateTextAsync(
     val hadSelection = original.isNotEmpty()
     if (!hadSelection) {
         val extracted = runCatching { ic.getExtractedText(ExtractedTextRequest(), 0) }.getOrNull()
-        original = extracted?.text?.toString().orEmpty()
-        if (original.isEmpty()) {
+        val extractedText = extracted?.text?.toString().orEmpty()
+        if (extractedText.isNotEmpty()) {
+            original = extractedText
+        } else {
             val before = runCatching { ic.getTextBeforeCursor(4000, 0)?.toString() }.getOrNull().orEmpty()
             val after = runCatching { ic.getTextAfterCursor(4000, 0)?.toString() }.getOrNull().orEmpty()
+            if (before.length >= 4000 || after.length >= 4000) {
+                translateInFlight.set(false)
+                return
+            }
             original = before + after
         }
     }
@@ -53,11 +60,28 @@ internal fun TextInputProcessor.translateTextAsync(
             if (result is TranslationResult.Success && result.translatedText.isNotEmpty()) {
                 val translated = result.translatedText
                 withContext(Dispatchers.Main) {
+                    if (isPasswordProvider() || isIncognitoProvider()) return@withContext
                     val liveIc = icProvider() ?: return@withContext
+                    val liveSelected = runCatching { liveIc.getSelectedText(0)?.toString() }.getOrNull().orEmpty()
+                    val stillMatches = if (hadSelection) {
+                        liveSelected == original
+                    } else if (liveSelected.isNotEmpty()) {
+                        false
+                    } else {
+                        val liveExtracted = runCatching { liveIc.getExtractedText(ExtractedTextRequest(), 0)?.text?.toString() }.getOrNull()
+                        if (liveExtracted != null) {
+                            liveExtracted == original
+                        } else {
+                            val b = runCatching { liveIc.getTextBeforeCursor(4000, 0)?.toString() }.getOrNull().orEmpty()
+                            val a = runCatching { liveIc.getTextAfterCursor(4000, 0)?.toString() }.getOrNull().orEmpty()
+                            (b + a) == original
+                        }
+                    }
+                    if (!stillMatches) return@withContext
+
                     markSelfEdit()
-                    val hasLiveSelection = !liveIc.getSelectedText(0).isNullOrEmpty()
                     liveIc.withBatchEdit {
-                        if (!hadSelection && !hasLiveSelection) {
+                        if (!hadSelection) {
                             runCatching { liveIc.performContextMenuAction(android.R.id.selectAll) }
                         }
                         liveIc.commitText(translated, 1)

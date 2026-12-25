@@ -111,6 +111,9 @@ object TranslationRegistry {
         sourceLang: String,
         targetLang: String,
     ): TranslationResult {
+        if (com.serenetype.keyboard.BuildConfig.IS_OFFLINE_BUILD) {
+            return TranslationResult.Error("offline build")
+        }
         val cleaned = text.trim()
         if (cleaned.isEmpty()) return TranslationResult.Error("empty text")
         val provider = TranslationProviderId.fromId(providerId)
@@ -127,49 +130,51 @@ internal object TranslationHttp {
 
     fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name())
 
-    fun get(url: String): Pair<Int, String> {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
+    private fun openHttps(url: String, method: String, contentType: String? = null, doOutput: Boolean = false): HttpURLConnection {
+        val parsed = URL(url)
+        if (!parsed.protocol.equals("https", ignoreCase = true)) {
+            throw SecurityException("Refusing non-HTTPS translation request: ${parsed.protocol}")
+        }
+        return (parsed.openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            this.doOutput = doOutput
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
+            if (contentType != null) setRequestProperty("Content-Type", contentType)
             setRequestProperty("Accept", "application/json")
             setRequestProperty("User-Agent", "SereneType-Android")
         }
+    }
+
+    fun get(url: String): Pair<Int, String> {
+        val conn = openHttps(url, method = "GET")
         return readResponse(conn)
     }
 
     fun postJson(url: String, payload: JSONObject): Pair<Int, String> {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            doOutput = true
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "SereneType-Android")
+        val conn = openHttps(url, method = "POST", contentType = "application/json; charset=UTF-8", doOutput = true)
+        return try {
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
+                writer.write(payload.toString())
+                writer.flush()
+            }
+            readResponse(conn)
+        } finally {
+            conn.disconnect()
         }
-        OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
-            writer.write(payload.toString())
-            writer.flush()
-        }
-        return readResponse(conn)
     }
 
     fun postForm(url: String, formBody: String): Pair<Int, String> {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            doOutput = true
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "SereneType-Android")
+        val conn = openHttps(url, method = "POST", contentType = "application/x-www-form-urlencoded; charset=UTF-8", doOutput = true)
+        return try {
+            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
+                writer.write(formBody)
+                writer.flush()
+            }
+            readResponse(conn)
+        } finally {
+            conn.disconnect()
         }
-        OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
-            writer.write(formBody)
-            writer.flush()
-        }
-        return readResponse(conn)
     }
 
     private fun readResponse(conn: HttpURLConnection): Pair<Int, String> = try {

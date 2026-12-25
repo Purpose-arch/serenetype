@@ -74,6 +74,7 @@ internal class ClipboardHistoryManager(
     private var lastSensitiveCapturedElapsedMs: Long = -1L
     private var dismissedSensitiveText: String? = null
     private var dismissedSensitiveTs: Long = -1L
+    @Volatile
     private var latestPinnedClips: List<String> = emptyList()
     private val dismissedClipTexts = LinkedHashSet<String>()
     private var lastCapturedClipText: String? = null
