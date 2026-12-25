@@ -84,7 +84,7 @@ jobs:
           path: |
             app/src/offline/assets
             app/src/offlineFull/assets
-          key: offline-assets-v2
+          key: offline-assets-v3
 
       - name: Download offline assets
         run: |
@@ -111,7 +111,6 @@ jobs:
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/uk/uk_full.txt" \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/uk/uk_50k.txt"
           fetch app/src/offlineFull/assets/fonts/AppleColorEmoji.ttf 1000000 0 \
-            "https://github.com/samuelngs/apple-emoji-ttf/releases/download/macos-26-20260722-484daf4e/AppleColorEmoji-Linux.ttf" \
             "https://github.com/Keinta15/Magisk-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf" \
             "https://github.com/dtingley11/KernelSU-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf"
 
