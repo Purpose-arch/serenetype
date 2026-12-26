@@ -217,7 +217,7 @@ internal fun TranslateSettingsSection(
                             text = toggleText,
                             fontWeight = FontWeight.Medium,
                         )
-                        androidx.compose.material3.Switch(
+                        LiquidGlassSwitch(
                             checked = allFeedbackAnimsOn,
                             onCheckedChange = { enabled ->
                                 scope.launch {

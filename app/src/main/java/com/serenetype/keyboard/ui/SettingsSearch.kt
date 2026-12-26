@@ -147,7 +147,8 @@ internal fun buildSettingsSearchIndex(
     SettingsSearchItem("space_hold", s.spacebarLongPressTitle, SettingsRoute.TYPING, Icons.Rounded.Language, "spacebar long press cursor scrub удержание пробела курсор"),
     SettingsSearchItem("haptic_str", s.hapticStrength, SettingsRoute.TYPING, Icons.Rounded.Language, "haptic strength light medium crisp сила отклика вибрации"),
 
-    // Plugins
+    // Translation
+    SettingsSearchItem("translate", s.translateSectionTitle(), SettingsRoute.TYPING, Icons.Rounded.Language, "translate translator keyless google deepL перевод переводчик перекладач"),
 
     // About
     SettingsSearchItem("backup", backupTitle, SettingsRoute.ABOUT, Icons.Rounded.Info, "backup export import json settings restore резервная копия экспорт импорт бекап"),

@@ -35,7 +35,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 
 /**
- * FOSS / Offline flavor video backdrop powered by Media3 ExoPlayer:
+ * Standard / Offline flavor video backdrop powered by Media3 ExoPlayer:
  * - Preserves and upgrades the dual-layer optical cross-dissolve loop
  *   (Slot 0 underneath at alpha = 1f, Slot 1 above dissolving 0f <-> 1f
  *   on a VSync-locked cosine curve via postOnAnimation).

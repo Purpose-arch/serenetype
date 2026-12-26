@@ -4,129 +4,104 @@
 [![Release](https://img.shields.io/github/v/release/Purpose-arch/serenetype)](https://github.com/Purpose-arch/serenetype/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Lightweight multilingual Android keyboard written in Kotlin and Jetpack Compose, Supports Android 8.0+ (API 26–35) with **EN / RU / UK** UI and **EN / RU / UK** core typing plus extended layouts (`ar`, `de`, `es`, `fr`, `hi`, `it`, `pt`, `zh` Pinyin).
+Android keyboard written in Kotlin and Jetpack Compose for Android 8.0+ (API 26–35). Ships with **EN / RU / UK** lowercase UI, core **EN / RU / UK** typing with on-device neural prediction, and extended layouts (`ar`, `de`, `es`, `fr`, `hi`, `it`, `pt`, `zh` Pinyin).
 
-## Download
+## Download & Verify
 
-Signed APKs and `SHA256SUMS.txt` are published on the [Releases](https://github.com/Purpose-arch/serenetype/releases) page:
+Signed APKs and `SHA256SUMS.txt` are published on [Releases](https://github.com/Purpose-arch/serenetype/releases). Stable releases (`vX.Y`) enforce `-PrequireReleaseSigning=true` in CI; beta pre-releases (`vX.Y-beta-N`) are built automatically from `main`.
 
-- **Stable (`vX.Y`)**: tested release builds for everyday use.
-- **Beta (`vX.Y-beta-N`)**: automated pre-releases from `main`.
-
-### Build variants
+```bash
+sha256sum -c SHA256SUMS.txt
+```
 
 | | `SereneType-standard.apk` | `SereneType-offline.apk` |
 | --- | --- | --- |
 | Application ID | `com.serenetype.keyboard` | `com.serenetype.keyboard.offline` |
-| `INTERNET` permission | Yes | Removed from manifest |
+| `INTERNET` permission | Enabled | Removed from manifest |
+| Extended dictionaries | Bundled | Bundled |
 | ONNX Runtime & neural models | Bundled | Bundled |
-| Extended dictionaries & glide model | Bundled | Bundled |
-| Apple Color Emoji font | Not bundled | Bundled in APK |
+| Glide neural model | Bundled | Bundled |
+| Color emoji font | Not bundled | Bundled (`AppleColorEmoji.ttf`) |
 
 ## Features
 
-### Typing and text correction
-- Multi-touch FIFO pointer queue (`PointerTrackerQueue`) and dimension-normalized per-key touch bias adaptation (`TouchBiasStore`).
-- 60% **Sacred Core** spatial hit-testing (`KeyDetector`): dead-center key taps are immune to language-prior overrides, while outer borders blend Gaussian distance with bounded priors.
-- Memory-mapped binary Trie dictionary (`.sdict v2`) with Damerau-Levenshtein search, continuous spatial scoring, phonetic pairs, and double-letter tolerance.
-- Part-of-speech morphology and context agreement (`MorphologyEngine`, `GrammarContextScorer`) across **English, Russian, and Ukrainian**: handles subject-verb conjugation, preposition-case agreement, consonant alternations, and `-ова-`/`-ева-` stems without overriding valid inflections.
-- Autocorrect strength presets (`Light`, `Balanced`, `Aggressive`), instant Backspace undo with pair memory, and long-press word blacklisting.
-- Smart punctuation, Auto-Caps, and Double-space period across standard inputs, messengers, and browsers.
-
-### Layout and appearance
-- Canvas-rendered unified letter grid (`TextMeasurer` + separated static/pressed `drawBehind` layers) for smooth typing without per-key View overhead.
-- **Liquid Glass** design system (`SereneTokens`): `24.dp` outer cards, `16.dp` inner containers, `10.dp` key tiles, `CircleShape` capsules, concentric bottom corners, and specular rims without expensive `RenderEffect` blur.
-- Custom bottom and top strip backdrops: solid color (HEX or presets), center-cropped gallery image, looping GIF, or dual-`TextureView` cross-dissolved muted video, with a live pixel resolution hint in settings.
-- Built-in themes (`iOS Classic`, `iOS 26`, `Graphite`, `Material You`, `OLED`) and a custom palette editor.
-- Split layout (`Auto >= 600dp` / `On` / `Off`), One-Handed mode, Floating mode with dock snap, automatic Numpad, and hardware keyboard detection.
-- Local **Whisper** (`whisper.cpp`) voice dictation, **SereneLM-Next** Int8 ONNX prediction, **Key Tap Effects** with `TAP_WAVE_AGSL` backdrop wave reaction, **Falling Snow**, customizable bottom side buttons, clipboard history with pinned items and fresh one-time OTP paste chips (`EXTRA_IS_SENSITIVE`), emoji picker with `en`/`ru`/`uk` search, text expander snippets, custom symbol layers, modular `plugins/`, JSON settings backup, and **EN / RU** lowercase UI.
+- **Typing & prediction**: FIFO multi-touch queue (`PointerTrackerQueue`), dimension-normalized per-key touch bias (`TouchBiasStore`), 60% Sacred Core hit-testing (`KeyDetector`), mmap binary Trie dictionary (`.sdict v2`, `BinaryDict.kt`), `SereneLM-Next` Int8 ONNX (`serene_lm_next_int8.onnx`), SentencePiece mmap index, neural glide decoder (`serene_glide_pro.onnx`), and `MorphologyEngine` / `GrammarContextScorer` agreement across EN/RU/UK.
+- **Autocorrect & privacy tools**: `Light` / `Balanced` / `Aggressive` presets, Backspace undo with pair memory, personal dictionary, blacklist, text expander, incognito mode, and quarantine buffer for newly learned words.
+- **Translation**: keyless inline translator (`translate/`) with configurable provider, language pair, animated wait/done overlays (`GLASS_SWEEP`, `PRISM_WAVE`, `GLYPH_MORPH`, `SCAN_BEAM`), hold duration, and `copy` / `cut` / `paste` feedback.
+- **Layout & UI**: Canvas letter grid (`UnifiedLetterGrid.kt`), Serene Design Code v2 (`SereneGlassTokens`, `sereneTactileCapsule`, `DockSpring`, `PrismPopupPhysics`, `SereneHalfResBlur`, `AnimationPreset.OFF` and system reduced-motion support), themes (`iOS Classic`, `iOS 26`, `Graphite`, `Material You`, `OLED`, custom editor), split/one-handed/floating modes, numpad, and hardware keyboard detection.
+- **Backdrops & effects**: solid color, image, GIF, or dual-`TextureView` Media3 ExoPlayer video (`FlavorVideoBackdropView.kt`) controlled by `RenderQualityPolicy`; key tap effects (`Ripple`, `Glow`, `Liquid`, `Sparks`, `TAP_WAVE_AGSL`) and falling snow overlay.
+- **Panels & controls**: clipboard `recent`/`pinned` `HorizontalPager` with swipe-right delete, swipe-left edit bar, and OTP paste chip (`EXTRA_IS_SENSITIVE`); emoji picker with `en`/`ru`/`uk` search; `hold enter` quick actions (`160–450 ms`); customizable bottom side buttons; top-bar presets; JSON backup.
 
 ## Gestures
 
 | Gesture | Action |
 | --- | --- |
-| **Swipe left/right on spacebar** | Switch active language |
-| **Hold + slide on spacebar** | Velocity-accelerated cursor scrubbing (or toggle mode per settings) |
-| **Quick flick up on letter key** | Immediately insert primary alt character |
-| **Hold letter key / `123` key** | Open alt-character or quick-symbol popup and slide to select |
-| **Swipe left on Backspace** | Delete whole words step-by-step; slide right before release to restore |
-| **Swipe down on keyboard** | Dismiss keyboard |
-| **Swipe right on clipboard card** | Armed frosted-red delete (with haptic detent) |
-| **Hold clipboard card** | Pin / unpin snippet |
-| **Drag floating handle** | Reposition floating keyboard or snap down to dock |
+| Swipe left/right on spacebar | Switch active language |
+| Hold + slide on spacebar | Cursor scrubbing |
+| Hold `Enter` | Quick actions popup |
+| Flick up / hold letter or `123` | Alt characters / quick symbols |
+| Swipe left on Backspace | Delete words (slide right to restore) |
+| Swipe down on keyboard | Dismiss keyboard |
+| Swipe right / left on clipboard card | Delete / edit |
+| Hold clipboard card | Pin / unpin |
+| Drag floating handle | Move or dock keyboard |
 
-## Privacy
+## Privacy & Security
 
-- Zero analytics, telemetry, or ads.
-- The `offline` flavor strips the `INTERNET` permission from `AndroidManifest.xml`.
-- Incognito mode disables dictionary learning, touch bias updates, and clipboard history in password fields, private browser tabs, and `IME_FLAG_NO_PERSONALIZED_LEARNING` inputs.
-- New words pass through a quarantine buffer before entering the personal dictionary.
+- Zero analytics, telemetry, or ads. `offline` strips `INTERNET` from `AndroidManifest.xml`.
+- Explicit `android:networkSecurityConfig` and `android:dataExtractionRules`.
+- `HttpDownloadClient` enforces HTTPS-only redirects, `maxBytes` limits, constant-time `MessageDigest.isEqual` SHA-256 verification, and fail-closed mode for pinned artifacts.
+- Direct Boot support via `deviceProtectedStorage` for preferences, clipboard state, and touch calibration.
 
-## Project structure
+## Project Structure
 
 ```text
-app/src/main/java/com/serenetype/keyboard/
-├── data/     # DirectBoot-safe DataStore preferences, layouts, dictionary engine, backup, EN/RU strings
-├── gesture/  # Glide trajectory decoder and key geometry
-├── ime/      # InputMethodService, unified letter grid, panels, bottom backdrop, key tap effects, snowfall
-├── input/    # Pointer queue, Sacred Core key hit-testing, composing state, normalized touch bias
-├── nlp/      # BinaryDict (.sdict v6), SereneLM-Next ONNX engine, MorphologyEngine, GrammarContextScorer
-├── plugins/  # Plugin catalog, manager, and SHA-256 package verifier
-├── theme/    # Theme tokens, Liquid Glass styling, AGSL shaders, motion specs
-├── ui/       # Compose settings screens, interactive previews, and editors
-└── voice/    # Local whisper.cpp engine, model manager, and dictation UI
+app/src/main/
+├── cpp/         # CMakeLists.txt + whisper_jni.cpp (native VAD; optional whisper.cpp backend)
+└── java/com/serenetype/keyboard/
+    ├── data/      # DirectBoot DataStore, layouts, HTTP client, backup, EN/RU/UK strings
+    ├── gesture/   # Glide decoder and key geometry
+    ├── ime/       # InputMethodService, letter grid, panels, overlays, backdrops, effects
+    ├── input/     # Pointer queue, Sacred Core hit-testing, composing state, touch bias
+    ├── nlp/       # BinaryDict (.sdict v2), SereneLM-Next ONNX, MorphologyEngine, grammar scorer
+    ├── theme/     # Theme engine, SereneGlassTokens, SereneMotion, DockSpring, AGSL, haptics
+    ├── translate/ # Keyless inline translator and providers
+    ├── ui/        # Compose settings screens, search, previews, editors
+    └── voice/     # Voice input bridge, audio recorder, model manager, post-processor
+app/src/test/        # 38 JVM unit test files
+app/src/androidTest/ # Instrumentation tests (flavors, permissions, Direct Boot, BinaryDict)
 ```
 
-## Building from source
+181 Kotlin source files under `app/src/main/java` (all under the 800-line limit; largest: `LayoutEditorSheet.kt`, 672 lines).
 
-Requirements: **JDK 17** and **Android SDK** (`compileSdk 35`, `minSdk 26`).
+## Build & Test
 
-### Gradle (macOS / Linux / Windows)
+Requires **JDK 17** and **Android SDK** (`compileSdk 35`, `targetSdk 35`, `minSdk 26`).
 
 ```bash
-./gradlew testStandardDebugUnitTest
+# Unit tests & lint (both flavors)
+./gradlew testStandardDebugUnitTest lintStandardDebug testOfflineDebugUnitTest lintOfflineDebug
+
+# Instrumentation tests (requires device or emulator)
+./gradlew connectedStandardDebugAndroidTest connectedOfflineDebugAndroidTest
+
+# Release APKs
 ./gradlew assembleStandardRelease assembleOfflineRelease
 ```
 
-APKs are written to `app/build/outputs/apk/<flavor>/release/`.
+Optional native Whisper ASR: clone `whisper.cpp` into `app/src/main/cpp/whisper.cpp` (or pass `-DWHISPER_CPP_DIR=<path>`). Without it, `CMakeLists.txt` compiles `serenetype_whisper` with native VAD only.
 
-### macOS helper script
+On macOS, `./build_and_install.sh` caches offline assets, runs tests, builds APKs to `dist/`, and installs via `adb`.
 
-`build_and_install.sh` sets up JDK 17 / Android SDK / ADB via Homebrew, caches offline dictionaries and `AppleColorEmoji.ttf` in `~/.cache/serenetype/offline-assets/`, runs unit tests, builds both release APKs into `dist/`, and installs them over `adb` if a device is connected:
+## Signing & CI/CD
 
-```bash
-chmod +x build_and_install.sh && ./build_and_install.sh
-```
-
-## Signing and CI
-
-Local release builds fall back to the debug keystore unless you provide either `keystore.properties` in the repo root (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) or environment variables:
-
-```text
-SERENETYPE_KEYSTORE_PATH
-SERENETYPE_KEYSTORE_PASSWORD
-SERENETYPE_KEY_ALIAS
-SERENETYPE_KEY_PASSWORD
-```
-
-GitHub Actions (`.github/workflows/ci.yml`) runs unit tests, builds both APKs, generates `SHA256SUMS.txt`, and publishes releases. You can trigger the desired mode via `./ship.sh`:
+Local release builds use the debug keystore unless `keystore.properties` or `SERENETYPE_KEYSTORE_*` environment variables are set. CI release builds enforce `-PrequireReleaseSigning=true` and log SHA-256 checksums for every downloaded external asset (optionally enforced via GitHub Actions repository variables: `EN_DICT_SHA256`, `RU_DICT_SHA256`, `UK_DICT_SHA256`, `APPLE_EMOJI_SHA256`).
 
 ```bash
-./ship.sh none "Docs: update README"       # Push with [skip ci]
-./ship.sh beta "Fix autocorrect edge case" # Replace old beta pre-release with vX.Y-beta-N
-./ship.sh release "Release v1.3"           # Publish stable release (+0.1 from latest tag)
+./ship.sh none "docs: update README"        # Push with [skip ci]
+./ship.sh beta "fix: autocorrect edge case"  # Beta pre-release (replaces prior betas)
+./ship.sh release "release: v1.4"            # Stable release (+0.1 from latest tag)
 ```
-
-## FAQ & Troubleshooting
-
-- **What is the difference between `standard` and `offline`?**
-  Both flavors bundle core dictionaries, neural models, glide, and ONNX Runtime. `standard` keeps `INTERNET` enabled without bundling `AppleColorEmoji.ttf`, while `offline` removes `INTERNET` and bundles `AppleColorEmoji.ttf`.
-- **Does it work before unlocking the phone (DirectBoot)?**
-  Yes. Preferences (`DirectBootDataStoreHolder`), clipboard dismissed state, and touch-bias calibration all use `deviceProtectedStorage` so the keyboard works on lock-screen inputs.
-- **System back gesture triggers when swiping clipboard cards or emoji pages**
-  `ClipboardPanel` and `EmojiPickerPanel` apply `systemGestureExclusion()` so Android's edge-back gesture yields to horizontal card swipes and category paging.
-- **Hardware keyboard hides the soft keyboard**
-  Enable **Show soft keyboard with hardware keyboard** in Settings -> Typing / Layout to keep on-screen keys visible when a physical keyboard is attached.
 
 ## License
 

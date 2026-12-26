@@ -39,8 +39,9 @@ android {
         applicationId = "com.serenetype.keyboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = (project.findProperty("versionCodeOverride") as String?)?.toIntOrNull() ?: 10300
-        versionName = (project.findProperty("versionNameOverride") as String?) ?: "1.3"
+        versionCode = (project.findProperty("versionCodeOverride") as String?)?.toIntOrNull() ?: 10400
+        versionName = (project.findProperty("versionNameOverride") as String?) ?: "1.4"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += listOf("en", "ru", "uk")
         manifestPlaceholders["appLabel"] = "@string/app_name"
         ndk {
@@ -144,7 +145,7 @@ android {
         }
     val isCiBuild = System.getenv("CI")?.equals("true", ignoreCase = true) == true
     val cmakeFile = file("src/main/cpp/CMakeLists.txt")
-    val enableNativeWhisper = (enableNativeWhisperProp ?: (isCiBuild || hasLocalNdk)) && cmakeFile.isFile
+    val enableNativeWhisper = (enableNativeWhisperProp ?: false) && cmakeFile.isFile
 
     if (enableNativeWhisper) {
         externalNativeBuild {
@@ -230,4 +231,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 }

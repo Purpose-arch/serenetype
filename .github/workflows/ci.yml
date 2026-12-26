@@ -87,30 +87,50 @@ jobs:
           key: offline-assets-v3
 
       - name: Download offline assets
+        env:
+          EN_DICT_SHA256: ${{ vars.EN_DICT_SHA256 }}
+          RU_DICT_SHA256: ${{ vars.RU_DICT_SHA256 }}
+          UK_DICT_SHA256: ${{ vars.UK_DICT_SHA256 }}
+          APPLE_EMOJI_SHA256: ${{ vars.APPLE_EMOJI_SHA256 }}
         run: |
           mkdir -p app/src/offline/assets/dict app/src/offlineEmoji/assets/fonts
+          verify_sha256() {
+            file="$1"; expected="$2"
+            actual="$(sha256sum "$file" | awk '{print $1}')"
+            echo "sha256($file)=$actual"
+            if [ -n "$expected" ] && [ "$actual" != "$expected" ]; then
+              echo "::error::SHA-256 mismatch for $file (expected $expected, got $actual)"
+              return 1
+            fi
+          }
           fetch() {
-            dest="$1"; min="$2"; trim="$3"; shift 3
-            if [ -f "$dest" ] && [ "$(wc -c < "$dest")" -ge "$min" ]; then return 0; fi
+            dest="$1"; min="$2"; trim="$3"; expected_sha="$4"; shift 4
+            if [ -f "$dest" ] && [ "$(wc -c < "$dest")" -ge "$min" ]; then
+              verify_sha256 "$dest" "$expected_sha"
+              return 0
+            fi
             for url in "$@"; do
               if curl -fsSL --retry 3 "$url" -o "${dest}.tmp"; then
                 if [ "$trim" -gt 0 ]; then head -n "$trim" "${dest}.tmp" > "${dest}.trim" && mv "${dest}.trim" "${dest}.tmp"; fi
-                if [ "$(wc -c < "${dest}.tmp")" -ge "$min" ]; then mv "${dest}.tmp" "$dest"; return 0; fi
+                if [ "$(wc -c < "${dest}.tmp")" -ge "$min" ] && verify_sha256 "${dest}.tmp" "$expected_sha"; then
+                  mv "${dest}.tmp" "$dest"
+                  return 0
+                fi
               fi
               rm -f "${dest}.tmp" "${dest}.trim"
             done
             return 1
           }
-          fetch app/src/offline/assets/dict/en_ext.txt 50000 80000 \
+          fetch app/src/offline/assets/dict/en_ext.txt 50000 80000 "${EN_DICT_SHA256:-}" \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_full.txt" \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt"
-          fetch app/src/offline/assets/dict/ru_ext.txt 50000 80000 \
+          fetch app/src/offline/assets/dict/ru_ext.txt 50000 80000 "${RU_DICT_SHA256:-}" \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_full.txt" \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_50k.txt"
-          fetch app/src/offline/assets/dict/uk_ext.txt 50000 80000 \
+          fetch app/src/offline/assets/dict/uk_ext.txt 50000 80000 "${UK_DICT_SHA256:-}" \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/uk/uk_full.txt" \
             "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/uk/uk_50k.txt"
-          fetch app/src/offlineEmoji/assets/fonts/AppleColorEmoji.ttf 1000000 0 \
+          fetch app/src/offlineEmoji/assets/fonts/AppleColorEmoji.ttf 1000000 0 "${APPLE_EMOJI_SHA256:-}" \
             "https://github.com/Keinta15/Magisk-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf" \
             "https://github.com/dtingley11/KernelSU-iOS-Emoji/raw/main/system/fonts/NotoColorEmoji.ttf"
 

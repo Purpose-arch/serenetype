@@ -1,0 +1,3 @@
+/Users/only_serene/Downloads/02_Проекты/SereneType/SERENETYPE/app/.cxx/RelWithDebInfo/4s520615/armeabi-v7a/CMakeFiles/serenetype_whisper.dir
+/Users/only_serene/Downloads/02_Проекты/SereneType/SERENETYPE/app/.cxx/RelWithDebInfo/4s520615/armeabi-v7a/CMakeFiles/edit_cache.dir
+/Users/only_serene/Downloads/02_Проекты/SereneType/SERENETYPE/app/.cxx/RelWithDebInfo/4s520615/armeabi-v7a/CMakeFiles/rebuild_cache.dir

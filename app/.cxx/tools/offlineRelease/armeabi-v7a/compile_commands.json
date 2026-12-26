@@ -1,0 +1,7 @@
+[
+{
+  "directory": "/Users/only_serene/Downloads/02_Проекты/SereneType/SERENETYPE/app/.cxx/RelWithDebInfo/4s520615/armeabi-v7a",
+  "command": "/opt/homebrew/share/android-commandlinetools/ndk/27.0.12077973/toolchains/llvm/prebuilt/darwin-x86_64/bin/clang++ --target=armv7-none-linux-androideabi26 --sysroot=/opt/homebrew/share/android-commandlinetools/ndk/27.0.12077973/toolchains/llvm/prebuilt/darwin-x86_64/sysroot -Dserenetype_whisper_EXPORTS -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security   -O2 -g -DNDEBUG -fPIC -std=gnu++17 -o CMakeFiles/serenetype_whisper.dir/whisper_jni.cpp.o -c /Users/only_serene/Downloads/02_Проекты/SereneType/SERENETYPE/app/src/main/cpp/whisper_jni.cpp",
+  "file": "/Users/only_serene/Downloads/02_Проекты/SereneType/SERENETYPE/app/src/main/cpp/whisper_jni.cpp"
+}
+]
