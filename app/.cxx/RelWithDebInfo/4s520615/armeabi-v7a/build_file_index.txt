@@ -1,1 +1,0 @@
-/Users/only_serene/Downloads/02_Проекты/SereneType/SERENETYPE/app/src/main/cpp/CMakeLists.txt
