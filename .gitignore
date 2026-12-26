@@ -10,6 +10,7 @@ dist/
 .idea/
 *.jks
 *.keystore
+*.b64
 app/src/offline/assets/dict/
 app/src/offline/assets/fonts/
 app/src/offlineEmoji/assets/fonts/
@@ -20,4 +21,5 @@ FIXME.md
 serene_t9_pro.onnx
 device_reports/
 .cache/
+qa_logs/
 serenetype_adb_logs.txt
