@@ -248,6 +248,7 @@ object NeuralContextEngine {
         prevWord1: String?,
         prevWord2: String?,
         lang: String,
+        history: List<String> = emptyList(),
         contextScorer: (candidate: String) -> Int,
     ): String? {
         val lower = word.lowercase(Locale.ROOT)
@@ -259,8 +260,12 @@ object NeuralContextEngine {
             else -> null
         } ?: return null
 
-        val history = if (p2.isNotEmpty()) listOf(p2, p1) else listOf(p1)
-        val origNeural = scoreLongContext(lower, history, lang)
+        val effectiveHistory = if (history.isNotEmpty()) {
+            history.takeLast(14)
+        } else {
+            if (p2.isNotEmpty()) listOf(p2, p1) else listOf(p1)
+        }
+        val origNeural = scoreLongContext(lower, effectiveHistory, lang)
         val origTotal = contextScorer(lower) + (origNeural * 900f).toInt()
 
         var bestAlt: String? = null
@@ -271,7 +276,7 @@ object NeuralContextEngine {
             if (lower == "не" && alt == "на") continue // handled retroactively when location follows
             if (lower == "form" && alt == "from" && p1 in setOf("a", "the", "this", "fill", "out", "contact")) continue
             if (lower in setOf("cant", "wont", "ill", "were", "lets", "its")) continue
-            val altNeural = scoreLongContext(alt, history, lang)
+            val altNeural = scoreLongContext(alt, effectiveHistory, lang)
             val altTotal = contextScorer(alt) + (altNeural * 900f).toInt()
             if (altTotal - origTotal >= 1400 && altTotal > bestScore) {
                 bestScore = altTotal
@@ -290,6 +295,7 @@ object NeuralContextEngine {
         currentWord: String,
         earlierWord: String?,
         lang: String,
+        history: List<String> = emptyList(),
         bigramScore: (String, String) -> Int,
     ): String? {
         if (prevWord.isBlank() || currentWord.isBlank()) return null
@@ -354,7 +360,7 @@ object NeuralContextEngine {
         if (replacement != null) {
             return preserveCase(prevWord, replacement)
         }
-        val onnxReplacement = pickRetroactiveOnnxReplacement(prevLower, currLower, earlierLower, lang, bigramScore)
+        val onnxReplacement = pickRetroactiveOnnxReplacement(prevLower, currLower, earlierLower, lang, history, bigramScore)
         return onnxReplacement?.let { preserveCase(prevWord, it) }
     }
 
@@ -363,6 +369,7 @@ object NeuralContextEngine {
         currLower: String,
         earlierLower: String?,
         lang: String,
+        history: List<String> = emptyList(),
         bigramScore: (String, String) -> Int,
     ): String? {
         if (!NeuralOnnxEngine.isT9ProLoaded) return null
@@ -376,14 +383,18 @@ object NeuralContextEngine {
         if (prevLower in setOf("но", "не", "на", "of", "to")) return null
         if (prevLower == "form" && earlierLower in setOf("fill", "out", "the", "a")) return null
 
-        val history = if (!earlierLower.isNullOrEmpty()) listOf(earlierLower) else emptyList()
-        val origScore = NeuralOnnxEngine.scoreT9Context(history, prevLower, nextWord = currLower)
+        val effectiveHistory = if (history.isNotEmpty()) {
+            history.takeLast(12)
+        } else {
+            if (!earlierLower.isNullOrEmpty()) listOf(earlierLower) else emptyList()
+        }
+        val origScore = NeuralOnnxEngine.scoreT9Context(effectiveHistory, prevLower, nextWord = currLower)
         val origBi = bigramScore(prevLower, currLower)
 
         var bestAlt: String? = null
         var bestGain = 0f
         for (alt in alts) {
-            val altScore = NeuralOnnxEngine.scoreT9Context(history, alt, nextWord = currLower)
+            val altScore = NeuralOnnxEngine.scoreT9Context(effectiveHistory, alt, nextWord = currLower)
             val gain = altScore - origScore
             val altBi = bigramScore(alt, currLower)
             val passes = (gain >= 0.90f && altBi >= origBi) || gain >= 1.25f

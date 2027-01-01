@@ -39,4 +39,42 @@ class TouchBiasStoreTest {
         assertEquals(22f, store.getX('п'), 0.01f)
         assertEquals(-17.6f, store.getY('п'), 0.01f)
     }
+
+    @Test
+    fun profiles_areIsolatedAcrossOrientationsAndOneHanded() {
+        val store = TouchBiasStore(tempFolder.newFile("profiles_bias.json"))
+        store.setActiveProfile(TouchBiasProfile.PORTRAIT)
+        store.record('e', 15f, -5f, 100f, 100f)
+        val portraitX = store.getX('e')
+        assertTrue(portraitX > 0f)
+
+        store.setActiveProfile(TouchBiasProfile.LANDSCAPE)
+        assertEquals(0f, store.getX('e'), 0.001f)
+        store.record('e', -15f, 5f, 100f, 100f)
+        assertTrue(store.getX('e') < 0f)
+
+        store.setActiveProfile(TouchBiasProfile.ONE_HANDED)
+        assertEquals(0f, store.getX('e'), 0.001f)
+
+        store.setActiveProfile(TouchBiasProfile.PORTRAIT)
+        assertEquals(portraitX, store.getX('e'), 0.001f)
+    }
+
+    @Test
+    fun adaptiveSigma_defaultsUntilEightSamplesAndStaysClamped() {
+        val store = TouchBiasStore(tempFolder.newFile("sigma_bias.json"))
+        repeat(5) {
+            store.record('t', 0f, 0f, 100f, 100f)
+        }
+        assertEquals(TouchBiasStore.DEFAULT_SIGMA_X, store.getSigmaX('t'), 0.001f)
+        assertEquals(TouchBiasStore.DEFAULT_SIGMA_Y, store.getSigmaY('t'), 0.001f)
+
+        repeat(40) { i ->
+            val offset = if (i % 2 == 0) 60f else -60f
+            store.record('t', offset, offset, 100f, 100f)
+        }
+        assertTrue(store.getSigmaX('t') > TouchBiasStore.DEFAULT_SIGMA_X)
+        assertTrue(store.getSigmaX('t') <= 0.85f)
+        assertTrue(store.getSigmaY('t') <= 0.90f)
+    }
 }

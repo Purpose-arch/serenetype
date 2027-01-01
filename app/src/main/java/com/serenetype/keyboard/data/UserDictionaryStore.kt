@@ -57,6 +57,31 @@ internal fun DictionaryEngine.loadUserTrust() {
     }
 }
 
+internal fun DictionaryEngine.loadRejectedCorrections() {
+    if (!rejectedCorrectionsFile.exists()) return
+    runCatching {
+        val root = JSONObject(rejectedCorrectionsFile.readText())
+        root.optJSONArray("noAutocorrect")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val w = arr.optString(i).trim().lowercase(Locale.ROOT)
+                if (w.isNotEmpty()) noAutocorrectWords.add(w)
+            }
+        }
+        root.optJSONObject("pairs")?.let { pairsObj ->
+            pairsObj.keys().forEach { orig ->
+                val key = orig.trim().lowercase(Locale.ROOT)
+                if (key.isEmpty()) return@forEach
+                val arr = pairsObj.optJSONArray(orig) ?: return@forEach
+                val set = rejectedCorrectionPairs.getOrPut(key) { ConcurrentHashMap.newKeySet() }
+                for (i in 0 until arr.length()) {
+                    val rej = arr.optString(i).trim().lowercase(Locale.ROOT)
+                    if (rej.isNotEmpty() && rej != key) set.add(rej)
+                }
+            }
+        }
+    }
+}
+
 internal fun DictionaryEngine.loadPrecalculatedNgrams() {
     runCatching {
         context.assets.open("dict/ngrams_base.txt").bufferedReader().useLines { lines ->
@@ -163,6 +188,30 @@ internal fun DictionaryEngine.saveUserDataBlocking() = synchronized(saveLock) {
             tmp.writeText(adaptiveTrust.exportJson())
             if (!tmp.renameTo(adaptiveTrustFile)) {
                 adaptiveTrustFile.writeText(adaptiveTrust.exportJson())
+                tmp.delete()
+            }
+        }
+    }
+    if (dirtyRejected) {
+        dirtyRejected = false
+        runCatching {
+            val root = JSONObject()
+            val noAutoArr = org.json.JSONArray()
+            noAutocorrectWords.forEach { noAutoArr.put(it) }
+            root.put("noAutocorrect", noAutoArr)
+            val pairsObj = JSONObject()
+            rejectedCorrectionPairs.forEach { (orig, rejs) ->
+                if (rejs.isNotEmpty()) {
+                    val arr = org.json.JSONArray()
+                    rejs.forEach { arr.put(it) }
+                    pairsObj.put(orig, arr)
+                }
+            }
+            root.put("pairs", pairsObj)
+            val tmp = File(rejectedCorrectionsFile.parentFile, "${rejectedCorrectionsFile.name}.tmp")
+            tmp.writeText(root.toString())
+            if (!tmp.renameTo(rejectedCorrectionsFile)) {
+                rejectedCorrectionsFile.writeText(root.toString())
                 tmp.delete()
             }
         }
@@ -301,10 +350,7 @@ fun DictionaryEngine.suppressCorrection(rawWord: String, lang: String = "en", re
     if (!rej.isNullOrEmpty() && rej != w) {
         rejectedCorrectionPairs.getOrPut(w) { ConcurrentHashMap.newKeySet() }.add(rej)
     }
-    // Learn user's preference and personal slip profile when they explicitly undo an autocorrect
-    if (!rej.isNullOrEmpty() && rej != w) {
-        adaptiveTrust.recordSlip(expected = w, actual = rej)
-    }
+    dirtyRejected = true
     adaptiveTrust.recordUndo(w)
     dirtyTrust = true
     scheduleSave()
@@ -320,6 +366,22 @@ fun DictionaryEngine.suppressCorrection(rawWord: String, lang: String = "en", re
             scheduleSave()
         }
     }
+}
+
+/**
+ * Records a genuine manual correction (e.g. picking a different candidate in the suggestion strip)
+ * so personal swap auto-promotion and character slip profiles learn strictly from user intent.
+ */
+fun DictionaryEngine.recordAcceptedReplacement(typedWord: String, chosenWord: String, lang: String) {
+    val typed = typedWord.trim().lowercase(Locale.ROOT)
+    val chosen = chosenWord.trim().lowercase(Locale.ROOT)
+    if (typed.length < 2 || chosen.length < 2 || typed == chosen) return
+    if (isBlocked(chosen) || TrainingPhraseSanitizer.looksSensitive(typedWord) || TrainingPhraseSanitizer.looksSensitive(chosenWord)) return
+    if (!DictionaryTables.isValidWordToken(typed) || !DictionaryTables.isValidWordToken(chosen)) return
+    adaptiveTrust.recordManualSwap(typed, chosen)
+    adaptiveTrust.recordSlip(expected = chosen, actual = typed)
+    dirtyTrust = true
+    scheduleSave()
 }
 
 fun DictionaryEngine.rejectWord(rawWord: String, lang: String = "en") {

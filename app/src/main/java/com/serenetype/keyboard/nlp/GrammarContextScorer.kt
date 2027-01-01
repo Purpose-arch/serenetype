@@ -204,8 +204,23 @@ internal object GrammarContextScorer {
         }
     }
 
+    private fun isUkrainianAgreeingModifier(w: String): Boolean =
+        w.endsWith("ому") || w.endsWith("ьому") || w.endsWith("ого") || w.endsWith("ього") ||
+            w.endsWith("им") || w.endsWith("ім") || w.endsWith("ій") || w.endsWith("ої") ||
+            w.endsWith("єї") || w.endsWith("ую") || w.endsWith("юю") || w.endsWith("их") ||
+            w.endsWith("іх") || w.endsWith("ими") || w.endsWith("іми") || w.endsWith("ою") || w.endsWith("ею")
+
+    private fun isUkrainianPreposition(w: String): Boolean =
+        w in GrammarContextTables.UK_PREP_LOC || w in GrammarContextTables.UK_PREP_GENITIVE ||
+            w in GrammarContextTables.UK_PREP_DATIVE || w in GrammarContextTables.UK_PREP_INSTRUMENTAL
+
     private fun scoreUkrainian(cand: String, p1: String, p2: String?): Int {
-        when (p1) {
+        val effectivePrep = when {
+            isUkrainianPreposition(p1) -> p1
+            !p2.isNullOrEmpty() && isUkrainianPreposition(p2) && isUkrainianAgreeingModifier(p1) -> p2
+            else -> ""
+        }
+        when (effectivePrep) {
             in GrammarContextTables.UK_PREP_LOC -> {
                 if (cand in GrammarContextTables.HOISTED_SET_7) return 2000
                 if (cand.endsWith("і") || cand.endsWith("ї") || cand.endsWith("ому") || cand.endsWith("ьому") ||

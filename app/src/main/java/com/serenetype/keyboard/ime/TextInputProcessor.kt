@@ -174,8 +174,10 @@ internal class TextInputProcessor(
             }
             candidateJob = scope.launch {
                 val res = withContext(Dispatchers.Default) {
+                    val before = icProvider()?.let { editorCache.getBefore(256, it) }.orEmpty()
+                    val hist = extractSentenceHistory(before, dropLastTrailingWord = false, maxWords = 14)
                     val next = if (p1.isNotEmpty()) {
-                        dictionary.suggestNextWords(lang = lang, prevWord1 = p1, prevWord2 = p2, maxResults = 3)
+                        dictionary.suggestNextWords(lang = lang, prevWord1 = p1, prevWord2 = p2, maxResults = 3, history = hist)
                     } else emptyList()
                     if (next.isNotEmpty()) next else dictionary.suggestStarterWords(lang = lang, maxResults = 3)
                 }
@@ -206,6 +208,8 @@ internal class TextInputProcessor(
                 val secLang = if (cfg.bilingualSuggestionsEnabled && cfg.enabledLanguages.size >= 2) {
                     cfg.enabledLanguages.firstOrNull { it != lang }
                 } else null
+                val before = icProvider()?.let { editorCache.getBefore(256, it) }.orEmpty()
+                val hist = extractSentenceHistory(before, dropLastTrailingWord = true, maxWords = 14)
                 val base = dictionary.suggestCandidates(
                     word = word,
                     lang = lang,
@@ -218,6 +222,9 @@ internal class TextInputProcessor(
                     secondaryLang = secLang,
                     keyBiasX = touchBiasStore::getX,
                     keyBiasY = touchBiasStore::getY,
+                    keySigmaX = touchBiasStore::getSigmaX,
+                    keySigmaY = touchBiasStore::getSigmaY,
+                    history = hist,
                 )
                 val emoji = if (word.length >= 3) EmojiSearchIndex.matchExactKeyword(word) else null
                 if (emoji != null && emoji !in base) {
@@ -312,6 +319,10 @@ internal class TextInputProcessor(
         editorCache.onCommitText(commitStr)
         pushUndo(deletedCur, commitStr)
         if (!isPasswordProvider() && !isIncognitoProvider()) {
+            val replacedSource = if (deletedCur.isNotEmpty()) deletedCur else cur
+            if (replacedSource.isNotEmpty() && !replacedSource.equals(cand, ignoreCase = true)) {
+                dictionary.recordAcceptedReplacement(replacedSource, cand, cfg.activeLanguage)
+            }
             dictionary.learnWord(cand, cfg.activeLanguage, prevWord1 = session.prevWord1, prevWord2 = session.prevWord2)
         }
         session.finishWord(cand, if (isZh) "" else " ")
@@ -345,7 +356,7 @@ internal class TextInputProcessor(
                 (sepLast in endChars || sepLast.lowercaseChar() in endChars)
             ) {
                 val ic = icProvider()
-                val before = if (ic != null) editorCache.getBefore(64, ic) else ""
+                val before = if (ic != null) editorCache.getBefore(256, ic) else ""
                 prefetched = before
                 val combined = before + ch
                 val matched = config.textSnippets.firstOrNull { s ->
@@ -514,8 +525,10 @@ internal class TextInputProcessor(
         val p2 = session.prevWord2
 
         scope.launch {
-            val (rawCands, glideBeam) = withContext(Dispatchers.Default) {
-                dictionary.decodeGlideBeam(
+            val (rawCands, glideBeam, hist) = withContext(Dispatchers.Default) {
+                val before = icProvider()?.let { editorCache.getBefore(256, it) }.orEmpty()
+                val sentenceHist = extractSentenceHistory(before, dropLastTrailingWord = false, maxWords = 14)
+                val (cands, beam) = dictionary.decodeGlideBeam(
                     rawPoints = points,
                     keyGeometries = keyGeometries,
                     avgKeyWidthPx = avgKeyWidthPx,
@@ -526,7 +539,9 @@ internal class TextInputProcessor(
                     limit = 5,
                     keyBiasX = touchBiasStore::getX,
                     keyBiasY = touchBiasStore::getY,
+                    history = sentenceHist,
                 )
+                Triple(cands, beam, sentenceHist)
             }
             if (rawCands.isEmpty()) return@launch
             val ic = icProvider() ?: return@launch
@@ -563,11 +578,12 @@ internal class TextInputProcessor(
                 earlierWord = p2,
                 lang = lang,
                 autocorrectMode = cfg.autocorrectMode,
+                history = hist,
             )
             if (jointFixed != null) {
                 finalTopWord = jointFixed
             } else {
-                applyRetroactiveFixIfNeeded(ic, prevWord = p1, currentWord = topWord, earlierWord = p2, lang = lang)
+                applyRetroactiveFixIfNeeded(ic, prevWord = p1, currentWord = topWord, earlierWord = p2, lang = lang, history = hist)
             }
             lastGlideWord = finalTopWord
             lastGlideFullCommitted = if (needsLeadingSpace) " $finalTopWord" else finalTopWord

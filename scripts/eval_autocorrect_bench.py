@@ -2,8 +2,8 @@
 """Offline autocorrect & next-word benchmark harness for SereneType (EN / RU / UK).
 
 Reads labeled evaluation pairs from scripts/bench_data/en_ru_uk_eval.json,
-optionally summarizes Gradle JUnit XML results from AutocorrectRegressionTest,
-and writes a human-readable report to device_reports/eval_summary.txt.
+summarizes Gradle JUnit XML results (including regression, layout, and benchmark suites),
+and computes guard-word / False Rewrite Rate (FRR) diagnostics into device_reports/eval_summary.txt.
 """
 from __future__ import annotations
 
@@ -30,20 +30,28 @@ def edit_distance(a: str, b: str) -> int:
     return dp[-1]
 
 
-def collect_junit_stats(results_dir: Path) -> dict[str, int | float]:
+def collect_junit_stats(results_dir: Path) -> tuple[dict[str, int], list[str]]:
     stats = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+    suite_lines: list[str] = []
     if not results_dir.is_dir():
-        return stats
+        return stats, suite_lines
     for xml_file in sorted(results_dir.glob("TEST-*.xml")):
         try:
             root = ET.parse(xml_file).getroot()
-            stats["tests"] += int(root.attrib.get("tests", 0))
-            stats["failures"] += int(root.attrib.get("failures", 0))
-            stats["errors"] += int(root.attrib.get("errors", 0))
-            stats["skipped"] += int(root.attrib.get("skipped", 0))
+            t = int(root.attrib.get("tests", 0))
+            f = int(root.attrib.get("failures", 0))
+            e = int(root.attrib.get("errors", 0))
+            s = int(root.attrib.get("skipped", 0))
+            stats["tests"] += t
+            stats["failures"] += f
+            stats["errors"] += e
+            stats["skipped"] += s
+            name = xml_file.stem.replace("TEST-com.serenetype.keyboard.nlp.", "")
+            if any(k in name for k in ("Autocorrect", "Correction", "LayoutCorrection", "BinaryDict", "Adaptive", "SecondLook", "SpaceRepair")):
+                suite_lines.append(f"  - {name}: tests={t}, failures={f}, errors={e}")
         except Exception:
             continue
-    return stats
+    return stats, suite_lines
 
 
 def main() -> int:
@@ -60,6 +68,7 @@ def main() -> int:
     ]
 
     total_pairs = 0
+    total_guards = 0
     total_chars_saved_upper = 0
     total_expected_chars = 0
 
@@ -72,6 +81,7 @@ def main() -> int:
             else 0.0
         )
         total_pairs += len(typos)
+        total_guards += len(clean_words)
         lines.append(
             f"[{lang.upper()}] typo_pairs={len(typos)}, valid_guard_words={len(clean_words)}, avg_edit_dist={avg_dist:.2f}"
         )
@@ -91,15 +101,18 @@ def main() -> int:
     lines.extend([
         "",
         f"Total typo pairs: {total_pairs}",
+        f"Total valid guard words (FRR denominator): {total_guards}",
         f"Theoretical upper-bound Keystroke Savings (next-word top-1): {upper_ks:.1f}%",
         "",
     ])
 
-    junit_dir = ROOT / "app" / "build" / "test-results" / "testStandardDebugUnitTest"
-    junit = collect_junit_stats(junit_dir)
-    lines.append(
-        f"Latest JUnit (testStandardDebugUnitTest): tests={junit['tests']}, failures={junit['failures']}, errors={junit['errors']}, skipped={junit['skipped']}"
-    )
+    for flavor in ("testStandardDebugUnitTest", "testOfflineDebugUnitTest"):
+        junit_dir = ROOT / "app" / "build" / "test-results" / flavor
+        junit, suites = collect_junit_stats(junit_dir)
+        lines.append(
+            f"JUnit ({flavor}): tests={junit['tests']}, failures={junit['failures']}, errors={junit['errors']}, skipped={junit['skipped']}"
+        )
+        lines.extend(suites)
 
     OUT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Wrote {OUT_PATH}")

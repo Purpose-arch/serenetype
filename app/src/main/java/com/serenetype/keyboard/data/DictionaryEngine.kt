@@ -65,6 +65,7 @@ class DictionaryEngine private constructor(internal val context: Context) {
     internal val userBigramsFile by lazy { File(context.filesDir, "user_bigrams.json") }
     internal val userTrigramsFile by lazy { File(context.filesDir, "user_trigrams.json") }
     internal val adaptiveTrustFile by lazy { File(context.filesDir, "adaptive_trust.json") }
+    internal val rejectedCorrectionsFile by lazy { File(context.filesDir, "rejected_corrections.json") }
     internal val downloadedDir = File(deContext.filesDir, "dicts").apply { mkdirs() }
 
     internal fun isUserUnlocked(): Boolean = context.isUserStorageUnlocked()
@@ -88,6 +89,8 @@ class DictionaryEngine private constructor(internal val context: Context) {
     internal var dirtyTrigrams = false
     @Volatile
     internal var dirtyTrust = false
+    @Volatile
+    internal var dirtyRejected = false
 
     suspend fun reloadUserData() = withContext(Dispatchers.IO) {
         saveJob?.cancel()
@@ -95,6 +98,7 @@ class DictionaryEngine private constructor(internal val context: Context) {
         dirtyBigrams = false
         dirtyTrigrams = false
         dirtyTrust = false
+        dirtyRejected = false
         loadMutex.withLock {
             synchronized(saveLock) {
                 userWordsByLang.clear()
@@ -102,12 +106,15 @@ class DictionaryEngine private constructor(internal val context: Context) {
                 stagingWordsByLang.clear()
                 wordBigramsByLang.clear()
                 wordTrigramsByLang.clear()
+                noAutocorrectWords.clear()
+                rejectedCorrectionPairs.clear()
                 adaptiveTrust.clearAll()
                 if (isUserUnlocked()) {
                     loadUserDict()
                     loadUserBigrams()
                     loadUserTrigrams()
                     loadUserTrust()
+                    loadRejectedCorrections()
                 }
             }
         }
@@ -122,6 +129,7 @@ class DictionaryEngine private constructor(internal val context: Context) {
                     loadUserBigrams()
                     loadUserTrigrams()
                     loadUserTrust()
+                    loadRejectedCorrections()
                 }
                 loadPrecalculatedNgrams()
                 loaded = true
@@ -182,7 +190,13 @@ class DictionaryEngine private constructor(internal val context: Context) {
         return merged
     }
 
-    internal fun contextBonus(cand: String, lang: String, p1: String?, p2: String?): Int {
+    internal fun contextBonus(
+        cand: String,
+        lang: String,
+        p1: String?,
+        p2: String?,
+        history: List<String> = emptyList(),
+    ): Int {
         var bonus = GrammarContextScorer.score(cand, lang, p1, p2)
         if (!p1.isNullOrEmpty()) {
             if (DictionaryTables.SEEDED_BIGRAMS[lang]?.get(p1)?.contains(cand) == true ||
@@ -209,7 +223,11 @@ class DictionaryEngine private constructor(internal val context: Context) {
                     bonus += (triHits * 1650).coerceAtMost(5200)
                 }
             }
-            val hist = if (!p2.isNullOrEmpty()) listOf(p2, p1) else listOf(p1)
+            val hist = if (history.isNotEmpty()) {
+                history.takeLast(14)
+            } else {
+                if (!p2.isNullOrEmpty()) listOf(p2, p1) else listOf(p1)
+            }
             val neuralBigram = NeuralModelManager.loadedModel?.scoreBigram(p1, cand) ?: 0
             bonus += neuralBigram
             if (recentSessionBigrams.isNotEmpty()) {

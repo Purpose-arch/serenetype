@@ -38,6 +38,37 @@ internal fun TextInputProcessor.shouldAutoCap(): Boolean {
     return false
 }
 
+internal fun TextInputProcessor.extractSentenceHistory(
+    before: String,
+    dropLastTrailingWord: Boolean = false,
+    maxWords: Int = 14,
+): List<String> {
+    if (before.isBlank()) return emptyList()
+    var startIdx = 0
+    for (i in before.length - 1 downTo 0) {
+        val c = before[i]
+        if (c == '.' || c == '!' || c == '?' || c == '\n' || c == '।') {
+            startIdx = i + 1
+            break
+        }
+    }
+    val slice = before.substring(startIdx)
+    val words = ArrayList<String>(maxWords + 2)
+    val sb = StringBuilder()
+    for (c in slice) {
+        if (c.isLetter() || c == '\'' || c == '’' || c == '-') {
+            sb.append(c)
+        } else if (sb.isNotEmpty()) {
+            words.add(sb.toString().lowercase(Locale.ROOT))
+            sb.setLength(0)
+        }
+    }
+    if (sb.isNotEmpty() && !dropLastTrailingWord) {
+        words.add(sb.toString().lowercase(Locale.ROOT))
+    }
+    return if (words.size > maxWords) words.subList(words.size - maxWords, words.size) else words
+}
+
 internal fun TextInputProcessor.applyJointPhraseFixIfNeeded(
     ic: InputConnection,
     prevOriginalCase: String,
@@ -47,6 +78,7 @@ internal fun TextInputProcessor.applyJointPhraseFixIfNeeded(
     earlierWord: String?,
     lang: String,
     autocorrectMode: com.serenetype.keyboard.data.AutocorrectMode,
+    history: List<String> = emptyList(),
 ): String? {
     if (prevOriginalCase.isBlank() || prevCandidates.isEmpty() || currCandidates.isEmpty()) return null
     if (isPasswordProvider() || isNoSuggestionsProvider()) return null
@@ -58,6 +90,7 @@ internal fun TextInputProcessor.applyJointPhraseFixIfNeeded(
         earlierWord = earlierWord,
         lang = lang,
         autocorrectMode = autocorrectMode,
+        history = history,
     ) ?: return null
     val before = editorCache.getBefore(80, ic).ifEmpty { return null }
     val expectedSuffix = "$prevOriginalCase $currWord"
@@ -81,14 +114,16 @@ internal fun TextInputProcessor.applyRetroactiveFixIfNeeded(
     prevWord: String?,
     currentWord: String,
     earlierWord: String?,
-    lang: String
+    lang: String,
+    history: List<String> = emptyList(),
 ) {
     if (prevWord.isNullOrBlank() || isPasswordProvider() || isNoSuggestionsProvider()) return
     val fixedPrev = dictionary.checkRetroactiveCorrection(
         prevWord = prevWord,
         currentWord = currentWord,
         earlierWord = earlierWord,
-        lang = lang
+        lang = lang,
+        history = history,
     ) ?: return
     if (fixedPrev == prevWord) return
     val before = editorCache.getBefore(80, ic).ifEmpty { return }
@@ -151,9 +186,15 @@ internal fun TextInputProcessor.applySecondLookIfNeeded(
     currentWord: String,
     earlierWord: String?,
     lang: String,
+    history: List<String> = emptyList(),
 ): Boolean {
     if (prevTyped.isNullOrBlank() || prevShown.isNullOrBlank() || currentWord.isBlank()) return false
     if (isPasswordProvider() || isNoSuggestionsProvider()) return false
+    val histForOnnx = if (history.isNotEmpty()) {
+        history.takeLast(12)
+    } else {
+        earlierWord?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }?.let { listOf(it) } ?: emptyList()
+    }
     val result = com.serenetype.keyboard.nlp.SecondLookScorer.evaluate(
         prevTypedRaw = prevTyped,
         prevShownRaw = prevShown,
@@ -166,12 +207,20 @@ internal fun TextInputProcessor.applySecondLookIfNeeded(
                 word = typed,
                 lang = lang,
                 maxResults = 6,
+                keySigmaX = touchBiasStore::getSigmaX,
+                keySigmaY = touchBiasStore::getSigmaY,
             )
             val topScore = raw.maxOfOrNull { it.second } ?: 0
             raw.map { (cand, score) -> cand to (topScore - score).coerceIn(0, 4000) }
         },
-        leftScore = { cand -> dictionary.contextBonus(cand, lang, earlierWord, null) },
-        rightScore = { cand, next -> dictionary.contextBonus(next, lang, cand, earlierWord) },
+        leftScore = { cand -> dictionary.contextBonus(cand, lang, earlierWord, null, histForOnnx) },
+        rightScore = { cand, next ->
+            val baseRight = dictionary.contextBonus(next, lang, cand, earlierWord, histForOnnx)
+            val bidirBonus = if (com.serenetype.keyboard.nlp.NeuralOnnxEngine.isT9ProLoaded) {
+                (com.serenetype.keyboard.nlp.NeuralOnnxEngine.scoreT9Context(histForOnnx, cand, nextWord = next) * 650f).toInt()
+            } else 0
+            baseRight + bidirBonus
+        },
         trust = dictionary.adaptiveTrust,
     ) ?: return false
     if (result.replacement.equals(prevShown, ignoreCase = true)) return false
@@ -240,7 +289,7 @@ internal fun TextInputProcessor.commitWithAutocorrect(
     val needBefore = (config.textExpanderEnabled && config.textSnippets.isNotEmpty()) ||
         (!isNoSugg && config.autocorrectEnabled)
     val before = prefetchedBefore ?: if (needBefore) {
-        editorCache.getBefore(64, ic)
+        editorCache.getBefore(256, ic)
     } else ""
 
     if (config.textExpanderEnabled && config.textSnippets.isNotEmpty()) {
@@ -274,6 +323,13 @@ internal fun TextInputProcessor.commitWithAutocorrect(
     val touches = if (session.touchPoints.isNotEmpty()) session.touchPoints else emptyList()
     val p1 = session.prevWord1
     val p2 = session.prevWord2
+    val effectiveMode = com.serenetype.keyboard.nlp.AppAutocorrectProfile.resolveEffectiveMode(
+        config.autocorrectMode,
+        editorInfoProvider(),
+    )
+    val sentenceHistory = if (!isNoSugg && before.isNotEmpty()) {
+        extractSentenceHistory(before, dropLastTrailingWord = word.isNotEmpty(), maxWords = 14)
+    } else emptyList()
 
     val currBeam = if (!isNoSugg && word.length >= 2 && separator == " ") {
         dictionary.getScoredBeamCandidates(
@@ -285,6 +341,8 @@ internal fun TextInputProcessor.commitWithAutocorrect(
             maxResults = 4,
             keyBiasX = touchBiasStore::getX,
             keyBiasY = touchBiasStore::getY,
+            keySigmaX = touchBiasStore::getSigmaX,
+            keySigmaY = touchBiasStore::getSigmaY,
         )
     } else emptyList()
 
@@ -297,12 +355,15 @@ internal fun TextInputProcessor.commitWithAutocorrect(
             touchPoints = touches,
             keyCenters = keyCentersMap,
             avgKeyWidthPx = avgKeyWidthPx,
-            autocorrectMode = config.autocorrectMode,
+            autocorrectMode = effectiveMode,
             wrongLayoutTargetLang = if (config.bilingualSuggestionsEnabled && config.enabledLanguages.size >= 2) {
                 config.enabledLanguages.firstOrNull { it != config.activeLanguage }
             } else null,
             keyBiasX = touchBiasStore::getX,
             keyBiasY = touchBiasStore::getY,
+            keySigmaX = touchBiasStore::getSigmaX,
+            keySigmaY = touchBiasStore::getSigmaY,
+            history = sentenceHistory,
         )
         if (suggestion != null && suggestion != word) {
             markSelfEdit()
@@ -327,12 +388,13 @@ internal fun TextInputProcessor.commitWithAutocorrect(
                         currCandidates = currBeam,
                         earlierWord = p2,
                         lang = config.activeLanguage,
-                        autocorrectMode = config.autocorrectMode,
+                        autocorrectMode = effectiveMode,
+                        history = sentenceHistory,
                     )
                     if (jointFixed != null) {
                         finalCurr = jointFixed
                     } else {
-                        applyRetroactiveFixIfNeeded(ic, prevWord = p1, currentWord = suggestion, earlierWord = p2, lang = config.activeLanguage)
+                        applyRetroactiveFixIfNeeded(ic, prevWord = p1, currentWord = suggestion, earlierWord = p2, lang = config.activeLanguage, history = sentenceHistory)
                         applySecondLookIfNeeded(
                             ic = ic,
                             prevTyped = session.prevWordOriginalCase.ifBlank { p1 },
@@ -340,6 +402,7 @@ internal fun TextInputProcessor.commitWithAutocorrect(
                             currentWord = suggestion,
                             earlierWord = p2,
                             lang = config.activeLanguage,
+                            history = sentenceHistory,
                         )
                     }
                 }
@@ -374,12 +437,13 @@ internal fun TextInputProcessor.commitWithAutocorrect(
                 currCandidates = currBeam,
                 earlierWord = p2,
                 lang = config.activeLanguage,
-                autocorrectMode = config.autocorrectMode,
+                autocorrectMode = effectiveMode,
+                history = sentenceHistory,
             )
             if (jointFixed != null) {
                 finalUnchanged = jointFixed
             } else {
-                applyRetroactiveFixIfNeeded(ic, prevWord = p1, currentWord = word, earlierWord = p2, lang = config.activeLanguage)
+                applyRetroactiveFixIfNeeded(ic, prevWord = p1, currentWord = word, earlierWord = p2, lang = config.activeLanguage, history = sentenceHistory)
                 applySecondLookIfNeeded(
                     ic = ic,
                     prevTyped = session.prevWordOriginalCase.ifBlank { p1 },
@@ -387,6 +451,7 @@ internal fun TextInputProcessor.commitWithAutocorrect(
                     currentWord = word,
                     earlierWord = p2,
                     lang = config.activeLanguage,
+                    history = sentenceHistory,
                 )
             }
         }

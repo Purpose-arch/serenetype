@@ -229,6 +229,13 @@ class SereneInputMethodService : InputMethodService(),
                 }
                 SideEffect {
                     latestConfig = config
+                    val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                    val biasProfile = when {
+                        config.oneHandedMode != OneHandedMode.OFF -> com.serenetype.keyboard.input.TouchBiasProfile.ONE_HANDED
+                        isLandscape -> com.serenetype.keyboard.input.TouchBiasProfile.LANDSCAPE
+                        else -> com.serenetype.keyboard.input.TouchBiasProfile.PORTRAIT
+                    }
+                    touchBiasStore.setActiveProfile(biasProfile)
                 }
                 LaunchedEffect(config.floatingModeEnabled) {
                     if (!config.floatingModeEnabled) {

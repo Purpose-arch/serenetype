@@ -43,6 +43,7 @@ object PhraseBeamDecoder {
         lang: String,
         bigramScore: (String, String) -> Int,
         trigramScore: (String, String, String) -> Int = { _, _, _ -> 0 },
+        neuralBidirScore: ((prevCand: String, currCand: String) -> Int)? = null,
         minJointGain: Int = 1150,
     ): JointDecodeResult? {
         if (prevWordCommitted.isBlank() || currWordTyped.isBlank()) return null
@@ -71,7 +72,8 @@ object PhraseBeamDecoder {
             val bidirNeural = if (model != null) {
                 (model.scoreContext(prev2 = "", prev1 = earlierLower ?: "", candidate = pWord, nextWord = cWord) * 450f).toInt()
             } else 0
-            return pBase + cBase + bg + tri + gram + fwdNeural + bidirNeural
+            val onnxBidir = neuralBidirScore?.invoke(pWord, cWord) ?: 0
+            return pBase + cBase + bg + tri + gram + fwdNeural + bidirNeural + onnxBidir
         }
 
         val baselinePrev = prevPool.firstOrNull { it.first == prevLower } ?: return null

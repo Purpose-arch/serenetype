@@ -20,6 +20,8 @@ fun BinaryDict.findTopCandidates(
     maxVisitsOverride: Int? = null,
     keyBiasX: ((Char) -> Float)? = null,
     keyBiasY: ((Char) -> Float)? = null,
+    keySigmaX: ((Char) -> Float)? = null,
+    keySigmaY: ((Char) -> Float)? = null,
 ): List<Pair<String, Int>> {
     val len = lowerWord.length
     if (len < 2 || len > 18) return emptyList()
@@ -240,9 +242,11 @@ fun BinaryDict.findTopCandidates(
         val dx = touchX[idx] - centerX(slot)
         val dy = touchY[idx] - centerY(slot)
         val distSq = dx * dx + dy * dy
-        // Anisotropic 2D Gaussian log-likelihood (sigmaX=0.55W, sigmaY=0.62W)
-        val normGauss = (dx * dx) * invWidthSq / (2f * 0.55f * 0.55f) +
-            (dy * dy) * invWidthSq / (2f * 0.62f * 0.62f)
+        // Anisotropic 2D Gaussian log-likelihood with per-key calibrated sigma (fallback 0.55W / 0.62W)
+        val sx = keySigmaX?.invoke(candCh) ?: 0.55f
+        val sy = keySigmaY?.invoke(candCh) ?: 0.62f
+        val normGauss = (dx * dx) * invWidthSq / (2f * sx * sx) +
+            (dy * dy) * invWidthSq / (2f * sy * sy)
         val gaussScore = (3400f - normGauss * 950f).toInt()
         if (distSq > maxSubDistSq) {
             return if (allowFar) {

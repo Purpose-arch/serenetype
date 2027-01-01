@@ -18,6 +18,10 @@ internal fun TextInputProcessor.handleBackspace() {
         lastGlideFullCommitted = null
         val beforeGlide = if (editorCache.isValid) editorCache.getBefore(glideFull.length, ic) else runCatching { ic.getTextBeforeCursor(glideFull.length, 0)?.toString() }.getOrNull()
         if (beforeGlide == glideFull) {
+            val rejectedGlide = glideFull.trim()
+            if (!isPasswordProvider() && !isIncognitoProvider() && rejectedGlide.length >= 2) {
+                dictionary.rejectWord(rejectedGlide, config.activeLanguage)
+            }
             markSelfEdit()
             ic.deleteSurroundingText(glideFull.length, 0)
             editorCache.onDeleteSurrounding(glideFull.length)
@@ -185,9 +189,9 @@ internal fun TextInputProcessor.handleSpaceInput() {
         )
     val before = if (needBefore) {
         if (editorCache.isValid) {
-            editorCache.getBefore(64, ic)
+            editorCache.getBefore(256, ic)
         } else {
-            runCatching { ic.getTextBeforeCursor(64, 0)?.toString() }.getOrNull() ?: ""
+            runCatching { ic.getTextBeforeCursor(256, 0)?.toString() }.getOrNull() ?: ""
         }
     } else ""
 

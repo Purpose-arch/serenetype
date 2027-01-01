@@ -24,6 +24,9 @@ internal fun DictionaryEngine.trySplitMissedSpace(
     allowTypoSplits: Boolean = true,
     keyBiasX: ((Char) -> Float)? = null,
     keyBiasY: ((Char) -> Float)? = null,
+    keySigmaX: ((Char) -> Float)? = null,
+    keySigmaY: ((Char) -> Float)? = null,
+    history: List<String> = emptyList(),
 ): Pair<String, Int>? {
     val len = lower.length
     if (len < 3) return null
@@ -32,6 +35,11 @@ internal fun DictionaryEngine.trySplitMissedSpace(
     val singleSet = DictionaryTables.ONE_LETTER_WORDS[lang]
     val p1 = prevWord1?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
     val p2 = prevWord2?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
+    val effectiveHistory = if (history.isNotEmpty()) {
+        history.takeLast(14)
+    } else {
+        if (p1 != null) (if (p2 != null) listOf(p2, p1) else listOf(p1)) else emptyList()
+    }
 
     fun partFreq(part: String): Int {
         if (part.length == 1) {
@@ -55,13 +63,13 @@ internal fun DictionaryEngine.trySplitMissedSpace(
         if (left.length == 1 && right.length == 1) continue
         val lf = partFreq(left)
         val rf = partFreq(right)
-        val pairCtx = contextBonus(right, lang, left, p1)
+        val pairCtx = contextBonus(right, lang, left, p1, effectiveHistory)
         val hasStrongPair = pairCtx >= 1200
         val minL = if (left.length == 1) (if (hasStrongPair) 500 else 1200) else (if (hasStrongPair) 200 else 420)
         val minR = if (right.length == 1) (if (hasStrongPair) 500 else 1200) else (if (hasStrongPair) 200 else 420)
         if (lf >= minL && rf >= minR) {
             val avgLog = (ln(lf + 1.0) + ln(rf + 1.0)) * 0.5
-            val ctx = (contextBonus(left, lang, p1, p2) + (pairCtx / 2)).coerceAtMost(2800)
+            val ctx = (contextBonus(left, lang, p1, p2, effectiveHistory) + (pairCtx / 2)).coerceAtMost(2800)
             val singlePenalty = if (left.length == 1 || right.length == 1) 700 else 0
             val splitPenalty = if (hasStrongPair) 250 else 950
             val score = (avgLog * 640.0).toInt() - splitPenalty + ctx - singlePenalty
@@ -88,9 +96,9 @@ internal fun DictionaryEngine.trySplitMissedSpace(
                 if (f3 < 220) continue
                 val avgLog = (ln(f1 + 1.0) + ln(f2 + 1.0) + ln(f3 + 1.0)) / 3.0
                 val ctx = (
-                    contextBonus(w1, lang, p1, p2) +
-                        (contextBonus(w2, lang, w1, p1) / 2) +
-                        (contextBonus(w3, lang, w2, w1) / 2)
+                    contextBonus(w1, lang, p1, p2, effectiveHistory) +
+                        (contextBonus(w2, lang, w1, p1, effectiveHistory) / 2) +
+                        (contextBonus(w3, lang, w2, w1, effectiveHistory) / 2)
                     ).coerceAtMost(3600)
                 val score = (avgLog * 620.0).toInt() - 1600 + ctx
                 if (score > bestScore) {
@@ -112,7 +120,7 @@ internal fun DictionaryEngine.trySplitMissedSpace(
             val rf = partFreq(right)
             if (lf >= 250 && rf >= 250) {
                 val avgLog = (ln(lf + 1.0) + ln(rf + 1.0)) * 0.5
-                val ctx = (contextBonus(left, lang, p1, p2) + (contextBonus(right, lang, left, p1) / 2)).coerceAtMost(3000)
+                val ctx = (contextBonus(left, lang, p1, p2, effectiveHistory) + (contextBonus(right, lang, left, p1, effectiveHistory) / 2)).coerceAtMost(3000)
                 val score = (avgLog * 660.0).toInt() + 150 + ctx
                 if (score > bestScore) {
                     bestScore = score
@@ -145,12 +153,14 @@ internal fun DictionaryEngine.trySplitMissedSpace(
                     maxVisitsOverride = 650,
                     keyBiasX = keyBiasX,
                     keyBiasY = keyBiasY,
+                    keySigmaX = keySigmaX,
+                    keySigmaY = keySigmaY,
                 ).firstOrNull()?.first
                 if (fixedRight != null) {
                     val cf = dict.getWordFrequency(fixedRight)
                     if (cf >= 650) {
                         val avgLog = (ln(lf + 1.0) + ln(cf + 1.0)) * 0.5
-                        val ctx = (contextBonus(left, lang, p1, p2) + (contextBonus(fixedRight, lang, left, p1) / 2)).coerceAtMost(2400)
+                        val ctx = (contextBonus(left, lang, p1, p2, effectiveHistory) + (contextBonus(fixedRight, lang, left, p1, effectiveHistory) / 2)).coerceAtMost(2400)
                         val singlePenalty = if (left.length == 1) 200 else 0
                         val score = (avgLog * 600.0).toInt() - 1800 - singlePenalty + ctx
                         if (score > bestScore) {
@@ -172,12 +182,14 @@ internal fun DictionaryEngine.trySplitMissedSpace(
                     maxVisitsOverride = 650,
                     keyBiasX = keyBiasX,
                     keyBiasY = keyBiasY,
+                    keySigmaX = keySigmaX,
+                    keySigmaY = keySigmaY,
                 ).firstOrNull()?.first
                 if (fixedLeft != null) {
                     val cf = dict.getWordFrequency(fixedLeft)
                     if (cf >= 650) {
                         val avgLog = (ln(cf + 1.0) + ln(rf + 1.0)) * 0.5
-                        val ctx = (contextBonus(fixedLeft, lang, p1, p2) + (contextBonus(right, lang, fixedLeft, p1) / 2)).coerceAtMost(2400)
+                        val ctx = (contextBonus(fixedLeft, lang, p1, p2, effectiveHistory) + (contextBonus(right, lang, fixedLeft, p1, effectiveHistory) / 2)).coerceAtMost(2400)
                         val singlePenalty = if (right.length == 1) 200 else 0
                         val score = (avgLog * 600.0).toInt() - 1800 - singlePenalty + ctx
                         if (score > bestScore) {
@@ -204,7 +216,11 @@ internal fun DictionaryEngine.trySplitMissedSpace(
                 avgKeyWidthPx = avgKeyWidthPx,
                 maxResults = 1,
                 maxEditsOverride = 1,
-                maxVisitsOverride = 300
+                maxVisitsOverride = 300,
+                keyBiasX = keyBiasX,
+                keyBiasY = keyBiasY,
+                keySigmaX = keySigmaX,
+                keySigmaY = keySigmaY,
             ).firstOrNull()?.first ?: continue
             val cfL = dict.getWordFrequency(fixedLeft)
             if (cfL < 500) continue
@@ -215,12 +231,16 @@ internal fun DictionaryEngine.trySplitMissedSpace(
                 avgKeyWidthPx = avgKeyWidthPx,
                 maxResults = 1,
                 maxEditsOverride = 1,
-                maxVisitsOverride = 300
+                maxVisitsOverride = 300,
+                keyBiasX = keyBiasX,
+                keyBiasY = keyBiasY,
+                keySigmaX = keySigmaX,
+                keySigmaY = keySigmaY,
             ).firstOrNull()?.first ?: continue
             val cfR = dict.getWordFrequency(fixedRight)
             if (cfR < 500) continue
             val avgLog = (ln(cfL + 1.0) + ln(cfR + 1.0)) * 0.5
-            val ctx = (contextBonus(fixedLeft, lang, p1, p2) + (contextBonus(fixedRight, lang, fixedLeft, p1) / 2)).coerceAtMost(2200)
+            val ctx = (contextBonus(fixedLeft, lang, p1, p2, effectiveHistory) + (contextBonus(fixedRight, lang, fixedLeft, p1, effectiveHistory) / 2)).coerceAtMost(2200)
             val score = (avgLog * 580.0).toInt() - 2400 + ctx
             if (score > bestScore) {
                 bestScore = score
@@ -239,7 +259,8 @@ fun DictionaryEngine.checkRetroactiveCorrection(
     prevWord: String,
     currentWord: String,
     earlierWord: String?,
-    lang: String
+    lang: String,
+    history: List<String> = emptyList(),
 ): String? {
     if (!loaded) return null
     val dict = getOrLoadBinaryDict(lang)
@@ -247,7 +268,8 @@ fun DictionaryEngine.checkRetroactiveCorrection(
         prevWord = prevWord,
         currentWord = currentWord,
         earlierWord = earlierWord,
-        lang = lang
+        lang = lang,
+        history = history,
     ) { w1, w2 ->
         val userBi = wordBigramsByLang[lang]?.get(w1)?.get(w2) ?: 0
         val hasSeeded = DictionaryTables.SEEDED_BIGRAMS[lang]?.get(w1)?.contains(w2) == true ||
@@ -316,6 +338,7 @@ fun DictionaryEngine.decodeGlide(
     limit: Int = 5,
     keyBiasX: ((Char) -> Float)? = null,
     keyBiasY: ((Char) -> Float)? = null,
+    history: List<String> = emptyList(),
 ): List<String> {
     if (!loaded || rawPoints.size < 2 || keyGeometries.isEmpty() || avgKeyWidthPx <= 1f) return emptyList()
     val effectiveKeys = if (keyBiasX != null || keyBiasY != null) {
@@ -367,19 +390,22 @@ fun DictionaryEngine.decodeGlide(
             cand to mappedWord
         }
         .filter { (_, w) -> !isBlocked(w) }
-    if (p1 != null && NeuralOnnxEngine.isT9ProLoaded && mappedList.isNotEmpty()) {
-        val hist = if (p2 != null) listOf(p2, p1) else listOf(p1)
-        NeuralOnnxEngine.scoreT9ContextBatch(hist, mappedList.map { it.second })
+    val effectiveHistory = if (history.isNotEmpty()) {
+        history.takeLast(14)
+    } else {
+        if (p1 != null) (if (p2 != null) listOf(p2, p1) else listOf(p1)) else emptyList()
+    }
+    if (effectiveHistory.isNotEmpty() && NeuralOnnxEngine.isT9ProLoaded && mappedList.isNotEmpty()) {
+        NeuralOnnxEngine.scoreT9ContextBatch(effectiveHistory, mappedList.map { it.second })
     }
     val neuralCtxCap = if (NeuralOnnxEngine.isT9ProLoaded) 0.85f else 0.45f
     val ranked = mappedList
         .sortedByDescending { (cand, w) ->
-            val rawNeuralCtx = if (p1 != null) {
-                val hist = if (p2 != null) listOf(p2, p1) else listOf(p1)
-                NeuralContextEngine.scoreLongContext(w, hist, lang)
+            val rawNeuralCtx = if (effectiveHistory.isNotEmpty()) {
+                NeuralContextEngine.scoreLongContext(w, effectiveHistory, lang)
             } else 0f
             val neuralCtx = (kotlin.math.tanh((rawNeuralCtx * 0.45f).toDouble()).toFloat()) * neuralCtxCap
-            cand.score + contextBonus(w, lang, p1, p2) * 0.00075f + neuralCtx
+            cand.score + contextBonus(w, lang, p1, p2, effectiveHistory) * 0.00075f + neuralCtx
         }
         .map { (_, w) -> w }
         .distinct()
@@ -405,6 +431,7 @@ fun DictionaryEngine.decodeGlideBeam(
     limit: Int = 5,
     keyBiasX: ((Char) -> Float)? = null,
     keyBiasY: ((Char) -> Float)? = null,
+    history: List<String> = emptyList(),
 ): Pair<List<String>, List<Pair<String, Int>>> {
     val ranked = decodeGlide(
         rawPoints = rawPoints,
@@ -417,6 +444,7 @@ fun DictionaryEngine.decodeGlideBeam(
         limit = limit,
         keyBiasX = keyBiasX,
         keyBiasY = keyBiasY,
+        history = history,
     )
     val beam = ranked.mapIndexed { idx, w ->
         val clean = w.lowercase(Locale.ROOT)

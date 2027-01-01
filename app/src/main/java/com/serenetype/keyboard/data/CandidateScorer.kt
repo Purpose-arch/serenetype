@@ -61,7 +61,8 @@ fun DictionaryEngine.suggestNextWords(
     lang: String,
     prevWord1: String?,
     prevWord2: String? = null,
-    maxResults: Int = 3
+    maxResults: Int = 3,
+    history: List<String> = emptyList(),
 ): List<String> {
     if (!loaded) return emptyList()
     val p1 = prevWord1?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null } ?: return emptyList()
@@ -107,7 +108,11 @@ fun DictionaryEngine.suggestNextWords(
             if (base > prev) scored[nx] = base
         }
     }
-    val hist = if (!p2.isNullOrEmpty()) listOf(p2, p1) else listOf(p1)
+    val hist = if (history.isNotEmpty()) {
+        history.takeLast(14)
+    } else {
+        if (!p2.isNullOrEmpty()) listOf(p2, p1) else listOf(p1)
+    }
     if (NeuralOnnxEngine.isT9ProLoaded) {
         val neuralPreds = NeuralOnnxEngine.predictNextWords(hist, maxResults = (maxResults * 3).coerceAtLeast(8))
         neuralPreds.forEachIndexed { idx, (nx, logProb) ->
@@ -142,6 +147,9 @@ fun DictionaryEngine.suggestCandidates(
     secondaryLang: String? = null,
     keyBiasX: ((Char) -> Float)? = null,
     keyBiasY: ((Char) -> Float)? = null,
+    keySigmaX: ((Char) -> Float)? = null,
+    keySigmaY: ((Char) -> Float)? = null,
+    history: List<String> = emptyList(),
 ): List<String> {
     if (!loaded || word.isEmpty() || word.length > 18) return emptyList()
     if (!DictionaryTables.isValidWordToken(word)) return emptyList()
@@ -223,6 +231,11 @@ fun DictionaryEngine.suggestCandidates(
         }
     }
     val rejectedForLower = rejectedCorrectionPairs[lower]
+    val effectiveHistory = if (history.isNotEmpty()) {
+        history.takeLast(14)
+    } else {
+        if (!p1.isNullOrEmpty()) (if (!p2.isNullOrEmpty()) listOf(p2, p1) else listOf(p1)) else emptyList()
+    }
     val topCands = getOrLoadBinaryDict(lang)?.findTopCandidates(
         lowerWord = lower,
         touchPoints = touchPoints,
@@ -233,22 +246,23 @@ fun DictionaryEngine.suggestCandidates(
         maxVisitsOverride = 1400,
         keyBiasX = keyBiasX,
         keyBiasY = keyBiasY,
+        keySigmaX = keySigmaX,
+        keySigmaY = keySigmaY,
     ).orEmpty()
-    if (!p1.isNullOrEmpty() && NeuralOnnxEngine.isT9ProLoaded && topCands.isNotEmpty()) {
-        val histPre = if (!p2.isNullOrEmpty()) listOf(p2, p1) else listOf(p1)
-        NeuralOnnxEngine.scoreT9ContextBatch(histPre, topCands.map { it.first })
+    if (effectiveHistory.isNotEmpty() && NeuralOnnxEngine.isT9ProLoaded && topCands.isNotEmpty()) {
+        NeuralOnnxEngine.scoreT9ContextBatch(effectiveHistory, topCands.map { it.first })
     }
     for ((cand, baseScore) in topCands) {
         if (isBlocked(cand)) continue
         if (rejectedForLower != null && cand in rejectedForLower) continue
-        val sc = baseScore + contextBonus(cand, lang, p1, p2)
+        val sc = baseScore + contextBonus(cand, lang, p1, p2, effectiveHistory)
         val prev = scored[cand]
         if (prev == null || sc > prev) scored[cand] = sc
     }
     val prefixCands = getOrLoadBinaryDict(lang)?.findPrefixCompletions(lower, maxResults = 12).orEmpty()
     for ((cand, baseScore) in prefixCands) {
         if (isBlocked(cand)) continue
-        val sc = baseScore + contextBonus(cand, lang, p1, p2)
+        val sc = baseScore + contextBonus(cand, lang, p1, p2, effectiveHistory)
         val prev = scored[cand]
         if (prev == null || sc > prev) scored[cand] = sc
     }
@@ -257,7 +271,7 @@ fun DictionaryEngine.suggestCandidates(
             val infList = MorphologyEngine.suggestInflectedCorrections(lower, lang, dict, ::isBlocked, maxResults = 6)
             for ((inf, infBaseScore) in infList) {
                 if (rejectedForLower != null && inf in rejectedForLower) continue
-                val sc = infBaseScore + contextBonus(inf, lang, p1, p2)
+                val sc = infBaseScore + contextBonus(inf, lang, p1, p2, effectiveHistory)
                 val prev = scored[inf]
                 if (prev == null || sc > prev) scored[inf] = sc
             }
@@ -292,7 +306,12 @@ fun DictionaryEngine.suggestCandidates(
             keyCenters = keyCenters,
             avgKeyWidthPx = avgKeyWidthPx,
             maxResults = 1,
-            secondaryLang = null
+            secondaryLang = null,
+            keyBiasX = keyBiasX,
+            keyBiasY = keyBiasY,
+            keySigmaX = keySigmaX,
+            keySigmaY = keySigmaY,
+            history = effectiveHistory,
         )
         if (sec.isNotEmpty() && sec.first() !in primary) {
             return (primary.take(maxResults - 1) + sec.first()).distinct().take(maxResults)
@@ -319,6 +338,8 @@ fun DictionaryEngine.getScoredBeamCandidates(
     maxResults: Int = 4,
     keyBiasX: ((Char) -> Float)? = null,
     keyBiasY: ((Char) -> Float)? = null,
+    keySigmaX: ((Char) -> Float)? = null,
+    keySigmaY: ((Char) -> Float)? = null,
 ): List<Pair<String, Int>> {
     if (!loaded || word.length < 2 || word.length > 18) return emptyList()
     val lower = word.lowercase(Locale.ROOT)
@@ -333,6 +354,8 @@ fun DictionaryEngine.getScoredBeamCandidates(
         maxVisitsOverride = 1200,
         keyBiasX = keyBiasX,
         keyBiasY = keyBiasY,
+        keySigmaX = keySigmaX,
+        keySigmaY = keySigmaY,
     )
     return raw.filter { !isBlocked(it.first) }
 }
@@ -345,12 +368,18 @@ fun DictionaryEngine.decodeJointPhrase(
     earlierWord: String?,
     lang: String,
     autocorrectMode: AutocorrectMode = AutocorrectMode.BALANCED,
+    history: List<String> = emptyList(),
 ): PhraseBeamDecoder.JointDecodeResult? {
     if (!loaded) return null
     val minGain = when (autocorrectMode) {
         AutocorrectMode.LIGHT -> 1850
         AutocorrectMode.BALANCED -> 1150
         AutocorrectMode.AGGRESSIVE -> 750
+    }
+    val histForOnnx = if (history.isNotEmpty()) {
+        history.takeLast(12)
+    } else {
+        earlierWord?.trim()?.lowercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }?.let { listOf(it) } ?: emptyList()
     }
     return PhraseBeamDecoder.decodeJoint(
         prevWordCommitted = prevWordCommitted,
@@ -375,6 +404,11 @@ fun DictionaryEngine.decodeJointPhrase(
             ) 3000 else 0
             userTri.coerceAtMost(5200) + seededTri
         },
+        neuralBidirScore = if (NeuralOnnxEngine.isT9ProLoaded) {
+            { pCand, cCand ->
+                (NeuralOnnxEngine.scoreT9Context(history = histForOnnx, candidate = pCand, nextWord = cCand) * 650f).toInt()
+            }
+        } else null,
         minJointGain = minGain,
     )
 }
