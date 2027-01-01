@@ -172,10 +172,10 @@ internal class TextInputProcessor(
                 }
                 return
             }
+            val beforeForNext = ic?.let { editorCache.getBefore(256, it) }.orEmpty()
             candidateJob = scope.launch {
                 val res = withContext(Dispatchers.Default) {
-                    val before = icProvider()?.let { editorCache.getBefore(256, it) }.orEmpty()
-                    val hist = extractSentenceHistory(before, dropLastTrailingWord = false, maxWords = 14)
+                    val hist = extractSentenceHistory(beforeForNext, dropLastTrailingWord = false, maxWords = 14)
                     val next = if (p1.isNotEmpty()) {
                         dictionary.suggestNextWords(lang = lang, prevWord1 = p1, prevWord2 = p2, maxResults = 3, history = hist)
                     } else emptyList()
@@ -203,13 +203,13 @@ internal class TextInputProcessor(
         val touches = if (session.touchPoints.isNotEmpty()) session.touchPoints.toList() else emptyList()
         val centers = keyCentersMap
         val avgW = avgKeyWidthPx
+        val beforeForCands = icProvider()?.let { editorCache.getBefore(256, it) }.orEmpty()
         candidateJob = scope.launch {
             val res = withContext(Dispatchers.Default) {
                 val secLang = if (cfg.bilingualSuggestionsEnabled && cfg.enabledLanguages.size >= 2) {
                     cfg.enabledLanguages.firstOrNull { it != lang }
                 } else null
-                val before = icProvider()?.let { editorCache.getBefore(256, it) }.orEmpty()
-                val hist = extractSentenceHistory(before, dropLastTrailingWord = true, maxWords = 14)
+                val hist = extractSentenceHistory(beforeForCands, dropLastTrailingWord = true, maxWords = 14)
                 val base = dictionary.suggestCandidates(
                     word = word,
                     lang = lang,
@@ -524,10 +524,10 @@ internal class TextInputProcessor(
         val p1 = session.prevWord1
         val p2 = session.prevWord2
 
+        val beforeForGlide = icProvider()?.let { editorCache.getBefore(256, it) }.orEmpty()
         scope.launch {
             val (rawCands, glideBeam, hist) = withContext(Dispatchers.Default) {
-                val before = icProvider()?.let { editorCache.getBefore(256, it) }.orEmpty()
-                val sentenceHist = extractSentenceHistory(before, dropLastTrailingWord = false, maxWords = 14)
+                val sentenceHist = extractSentenceHistory(beforeForGlide, dropLastTrailingWord = false, maxWords = 14)
                 val (cands, beam) = dictionary.decodeGlideBeam(
                     rawPoints = points,
                     keyGeometries = keyGeometries,

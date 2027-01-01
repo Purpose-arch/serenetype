@@ -160,7 +160,7 @@ internal class ClipboardHistoryManager(
             val isSensitive = desc.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE, false) == true
             if (isSensitive) {
                 if (sensitiveOneTimeEnabled) {
-                    val sensitiveTs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) desc.timestamp else -1L
+                    val sensitiveTs = desc.timestamp
                     val elapsedFresh = sensitiveTs > 0L && sensitiveTs == lastSensitiveClipTs &&
                         lastSensitiveCapturedElapsedMs > 0L &&
                         (SystemClock.elapsedRealtime() - lastSensitiveCapturedElapsedMs) in 0L..90_000L
@@ -191,7 +191,7 @@ internal class ClipboardHistoryManager(
             }
         }
 
-        val descTs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) desc.timestamp else -1L
+        val descTs = desc.timestamp
         if (!fromListener && descTs > 0L) {
             if (descTs == lastCapturedClipTimestamp || descTs == persistedDismissedTs) return
         }
@@ -202,7 +202,7 @@ internal class ClipboardHistoryManager(
         }.getOrNull()?.trim() ?: return
         if (text.isEmpty()) return
 
-        val timestamp = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) clip.description.timestamp else -1L
+        val timestamp = clip.description.timestamp
         val dismissedText = persistedDismissedText
         val dismissedTs = persistedDismissedTs
 

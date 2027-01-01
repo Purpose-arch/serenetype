@@ -300,7 +300,7 @@ class TouchBiasStore(private val file: File) {
             snapshot[p] = copy
         }
         scope.launch(Dispatchers.IO) {
-            synchronized(ioLock) {
+            val saved = synchronized(ioLock) {
                 runCatching {
                     val root = JSONObject()
                     val profilesObj = JSONObject()
@@ -326,7 +326,10 @@ class TouchBiasStore(private val file: File) {
                         tmp.delete()
                     }
                     loadedLastModified = file.lastModified()
-                }
+                }.isSuccess
+            }
+            if (!saved) {
+                dirty = true
             }
         }
     }

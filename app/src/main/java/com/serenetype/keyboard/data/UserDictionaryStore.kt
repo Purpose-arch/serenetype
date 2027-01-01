@@ -157,8 +157,7 @@ fun DictionaryEngine.flushUserDictAsync() {
 internal fun DictionaryEngine.saveUserDataBlocking() = synchronized(saveLock) {
     if (!isUserUnlocked()) return@synchronized
     if (dirtyWords) {
-        dirtyWords = false
-        runCatching {
+        val ok = runCatching {
             val root = JSONObject()
             userWordsByLang.forEach { (lang, words) ->
                 val langObj = JSONObject()
@@ -171,30 +170,32 @@ internal fun DictionaryEngine.saveUserDataBlocking() = synchronized(saveLock) {
                 userDictFile.writeText(root.toString())
                 tmp.delete()
             }
-        }
+        }.isSuccess
+        if (ok) dirtyWords = false
     }
     if (dirtyBigrams) {
-        dirtyBigrams = false
-        saveNestedCounts(userBigramsFile, wordBigramsByLang)
+        if (saveNestedCounts(userBigramsFile, wordBigramsByLang)) {
+            dirtyBigrams = false
+        }
     }
     if (dirtyTrigrams) {
-        dirtyTrigrams = false
-        saveNestedCounts(userTrigramsFile, wordTrigramsByLang)
+        if (saveNestedCounts(userTrigramsFile, wordTrigramsByLang)) {
+            dirtyTrigrams = false
+        }
     }
     if (dirtyTrust) {
-        dirtyTrust = false
-        runCatching {
+        val ok = runCatching {
             val tmp = File(adaptiveTrustFile.parentFile, "${adaptiveTrustFile.name}.tmp")
             tmp.writeText(adaptiveTrust.exportJson())
             if (!tmp.renameTo(adaptiveTrustFile)) {
                 adaptiveTrustFile.writeText(adaptiveTrust.exportJson())
                 tmp.delete()
             }
-        }
+        }.isSuccess
+        if (ok) dirtyTrust = false
     }
     if (dirtyRejected) {
-        dirtyRejected = false
-        runCatching {
+        val ok = runCatching {
             val root = JSONObject()
             val noAutoArr = org.json.JSONArray()
             noAutocorrectWords.forEach { noAutoArr.put(it) }
@@ -214,15 +215,16 @@ internal fun DictionaryEngine.saveUserDataBlocking() = synchronized(saveLock) {
                 rejectedCorrectionsFile.writeText(root.toString())
                 tmp.delete()
             }
-        }
+        }.isSuccess
+        if (ok) dirtyRejected = false
     }
 }
 
 internal fun DictionaryEngine.saveNestedCounts(
     file: File,
     src: ConcurrentHashMap<String, ConcurrentHashMap<String, ConcurrentHashMap<String, Int>>>
-) {
-    runCatching {
+): Boolean {
+    return runCatching {
         val bRoot = JSONObject()
         src.forEach { (lang, prevs) ->
             val langObj = JSONObject()
@@ -239,7 +241,7 @@ internal fun DictionaryEngine.saveNestedCounts(
             file.writeText(bRoot.toString())
             tmp.delete()
         }
-    }
+    }.isSuccess
 }
 
 fun DictionaryEngine.learnWord(rawWord: String, lang: String = "en", prevWord1: String? = null, prevWord2: String? = null) {

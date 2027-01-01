@@ -39,11 +39,18 @@ internal class HapticHelper(private val context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val v = cachedVibrator ?: return@lazy false
             runCatching {
-                v.areAllPrimitivesSupported(
-                    VibrationEffect.Composition.PRIMITIVE_TICK,
-                    VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
-                    VibrationEffect.Composition.PRIMITIVE_CLICK
-                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    v.areAllPrimitivesSupported(
+                        VibrationEffect.Composition.PRIMITIVE_TICK,
+                        VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
+                        VibrationEffect.Composition.PRIMITIVE_CLICK
+                    )
+                } else {
+                    v.areAllPrimitivesSupported(
+                        VibrationEffect.Composition.PRIMITIVE_TICK,
+                        VibrationEffect.Composition.PRIMITIVE_CLICK
+                    )
+                }
             }.getOrDefault(false)
         } else {
             false
@@ -69,13 +76,19 @@ internal class HapticHelper(private val context: Context) {
     private val strength3Effect: VibrationEffect by lazy { makeEffect(22L, 235) }
 
     private val primTick1 by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.35f) else null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) makePrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.35f)
+        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.28f)
+        else null
     }
     private val primTick2 by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.48f) else null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) makePrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.48f)
+        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.38f)
+        else null
     }
     private val primTick3 by lazy {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.65f) else null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) makePrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.65f)
+        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.50f)
+        else null
     }
     private val primKey1 by lazy {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) makePrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, 0.42f) else null

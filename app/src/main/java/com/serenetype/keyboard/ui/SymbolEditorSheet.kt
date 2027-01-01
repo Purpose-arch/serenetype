@@ -64,8 +64,8 @@ fun InteractiveSymbolEditor(
     val scope = rememberCoroutineScope()
     val str = LocalAppStrings.current
 
-    fun parse(s: String): MutableList<String> =
-        s.trim().split(SHARED_WHITESPACE_REGEX).filter { it.isNotEmpty() }.toMutableList()
+    fun parse(s: String): List<String> =
+        s.trim().split(SHARED_WHITESPACE_REGEX).filter { it.isNotEmpty() }
 
     var tab by remember { mutableStateOf(SymTab.PAGE_123) }
 
@@ -342,7 +342,7 @@ fun InteractiveSymbolEditor(
             val trimmed = raw.trim()
             val ch = if (allowMultiChar) trimmed else firstGrapheme(trimmed)
             if (ch.isEmpty()) return
-            fun applyTo(list: MutableList<String>): MutableList<String> {
+            fun applyTo(list: List<String>): List<String> {
                 return list.toMutableList().apply {
                     if (isAddingQuick) add(ch) else if (targetIdx in indices) set(targetIdx, ch)
                 }

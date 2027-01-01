@@ -25,7 +25,6 @@ internal fun TextInputProcessor.shouldAutoCap(): Boolean {
     val imeCaps = runCatching { ic.getCursorCapsMode(info.inputType) != 0 }.getOrDefault(false)
     if (imeCaps) return true
     val before = editorCache.getBefore(32, ic)
-        ?: editorCache.getBefore(32, ic)
     if (before.isEmpty() || before.endsWith('\n')) return true
     val trimmed = before.trimEnd()
     if (trimmed.isEmpty()) return true
@@ -106,6 +105,7 @@ internal fun TextInputProcessor.applyJointPhraseFixIfNeeded(
     ic.commitText(replacement, 1)
     }
     editorCache.invalidate()
+    pushUndo(before.substring(idx), replacement)
     return joint.currWord
 }
 
@@ -140,6 +140,7 @@ internal fun TextInputProcessor.applyRetroactiveFixIfNeeded(
     ic.commitText(replacement, 1)
     }
     editorCache.invalidate()
+    pushUndo(before.substring(idx), replacement)
 }
 
 internal fun TextInputProcessor.applySpaceRepairIfNeeded(

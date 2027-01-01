@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -130,7 +131,7 @@ internal fun TopUtilityBar(
 
     val copyStyle = if (animEnabled) config.copyPasteAnimStyle else CopyPasteAnimStyle.NONE
     val density = LocalDensity.current
-    var buttonWidthPx by remember { mutableStateOf(0f) }
+    var buttonWidthPx by remember { mutableFloatStateOf(0f) }
 
     Box(modifier = modifier.fillMaxWidth().height(34.dp)) {
         // Full-bar prism wave behind/over the buttons when PRISM_WAVE finishes
