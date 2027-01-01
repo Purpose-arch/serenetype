@@ -43,6 +43,7 @@ class DictionaryEngine private constructor(internal val context: Context) {
     internal val suppressedWords = ConcurrentHashMap.newKeySet<String>()
     internal val noAutocorrectWords = ConcurrentHashMap.newKeySet<String>()
     internal val rejectedCorrectionPairs = ConcurrentHashMap<String, MutableSet<String>>()
+    val adaptiveTrust = AdaptiveContextTrust()
     internal val recentSessionWords = java.util.Collections.synchronizedMap(
         object : LinkedHashMap<String, Long>(128, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?): Boolean = size > 128
@@ -63,6 +64,7 @@ class DictionaryEngine private constructor(internal val context: Context) {
     internal val userDictFile by lazy { File(context.filesDir, "user_dict.json") }
     internal val userBigramsFile by lazy { File(context.filesDir, "user_bigrams.json") }
     internal val userTrigramsFile by lazy { File(context.filesDir, "user_trigrams.json") }
+    internal val adaptiveTrustFile by lazy { File(context.filesDir, "adaptive_trust.json") }
     internal val downloadedDir = File(deContext.filesDir, "dicts").apply { mkdirs() }
 
     internal fun isUserUnlocked(): Boolean = context.isUserStorageUnlocked()
@@ -84,12 +86,15 @@ class DictionaryEngine private constructor(internal val context: Context) {
     internal var dirtyBigrams = false
     @Volatile
     internal var dirtyTrigrams = false
+    @Volatile
+    internal var dirtyTrust = false
 
     suspend fun reloadUserData() = withContext(Dispatchers.IO) {
         saveJob?.cancel()
         dirtyWords = false
         dirtyBigrams = false
         dirtyTrigrams = false
+        dirtyTrust = false
         loadMutex.withLock {
             synchronized(saveLock) {
                 userWordsByLang.clear()
@@ -97,10 +102,12 @@ class DictionaryEngine private constructor(internal val context: Context) {
                 stagingWordsByLang.clear()
                 wordBigramsByLang.clear()
                 wordTrigramsByLang.clear()
+                adaptiveTrust.clearAll()
                 if (isUserUnlocked()) {
                     loadUserDict()
                     loadUserBigrams()
                     loadUserTrigrams()
+                    loadUserTrust()
                 }
             }
         }
@@ -114,6 +121,7 @@ class DictionaryEngine private constructor(internal val context: Context) {
                     loadUserDict()
                     loadUserBigrams()
                     loadUserTrigrams()
+                    loadUserTrust()
                 }
                 loadPrecalculatedNgrams()
                 loaded = true
@@ -182,9 +190,12 @@ class DictionaryEngine private constructor(internal val context: Context) {
             ) {
                 bonus += 2200
             }
-            val bgHits = wordBigramsByLang[lang]?.get(p1)?.get(cand) ?: 0
+            val bgMap = wordBigramsByLang[lang]?.get(p1)
+            val bgHits = bgMap?.get(cand) ?: 0
             if (bgHits > 0) {
-                bonus += (bgHits * 900).coerceAtMost(3600)
+                val prevSeen = bgMap?.values?.sum() ?: 0
+                val trustMul = adaptiveTrust.personalWeightMultiplier(prevSeen, isBigram = true)
+                bonus += (bgHits * 900 * trustMul).toInt().coerceAtMost(4200)
             }
             if (!p2.isNullOrEmpty()) {
                 val triKey = "$p2 $p1"

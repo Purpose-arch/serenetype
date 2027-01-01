@@ -50,6 +50,13 @@ internal fun DictionaryEngine.loadUserTrigrams() {
     loadNestedCounts(userTrigramsFile, wordTrigramsByLang)
 }
 
+internal fun DictionaryEngine.loadUserTrust() {
+    if (!adaptiveTrustFile.exists()) return
+    runCatching {
+        adaptiveTrust.importJson(adaptiveTrustFile.readText())
+    }
+}
+
 internal fun DictionaryEngine.loadPrecalculatedNgrams() {
     runCatching {
         context.assets.open("dict/ngrams_base.txt").bufferedReader().useLines { lines ->
@@ -149,6 +156,17 @@ internal fun DictionaryEngine.saveUserDataBlocking() = synchronized(saveLock) {
         dirtyTrigrams = false
         saveNestedCounts(userTrigramsFile, wordTrigramsByLang)
     }
+    if (dirtyTrust) {
+        dirtyTrust = false
+        runCatching {
+            val tmp = File(adaptiveTrustFile.parentFile, "${adaptiveTrustFile.name}.tmp")
+            tmp.writeText(adaptiveTrust.exportJson())
+            if (!tmp.renameTo(adaptiveTrustFile)) {
+                adaptiveTrustFile.writeText(adaptiveTrust.exportJson())
+                tmp.delete()
+            }
+        }
+    }
 }
 
 internal fun DictionaryEngine.saveNestedCounts(
@@ -184,8 +202,25 @@ fun DictionaryEngine.learnWord(rawWord: String, lang: String = "en", prevWord1: 
         if (w[i] == w[i + 1] && w[i + 1] == w[i + 2]) return
     }
     if (isBlocked(w)) return
+    if (TrainingPhraseSanitizer.looksSensitive(trimmed)) return
 
     val knownInBase = getOrLoadBinaryDict(lang)?.isKnown(w) == true
+    // Observe out-of-sample accuracy before updating personal word/bigram counts.
+    val prevForTrust = prevWord1?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
+    val totalUserWords = userWordsByLang[lang]?.values?.sum()?.coerceAtLeast(1) ?: 1
+    val userWordCount = userWordsByLang[lang]?.get(w) ?: 0
+    val prevBigramMap = if (prevForTrust != null) wordBigramsByLang[lang]?.get(prevForTrust) else null
+    val prevSeenForTrust = prevBigramMap?.values?.sum() ?: 0
+    val uniProb = userWordCount.toFloat() / totalUserWords.toFloat()
+    val biProb = if (prevSeenForTrust > 0) {
+        ((prevBigramMap?.get(w) ?: 0).toFloat() / prevSeenForTrust.toFloat()).coerceAtMost(1f)
+    } else 0f
+    val baseProb = if (knownInBase) 0.02f else 0.0005f
+    if (totalUserWords >= 20) {
+        adaptiveTrust.observe(prevSeenForTrust, baseProb, uniProb, biProb)
+        dirtyTrust = true
+        scheduleSave()
+    }
     if (!knownInBase) {
         val langMap = userWordsByLang.getOrPut(lang) { ConcurrentHashMap() }
         val fcMap = userWordsByFirstChar.getOrPut(lang) { ConcurrentHashMap() }
@@ -266,11 +301,17 @@ fun DictionaryEngine.suppressCorrection(rawWord: String, lang: String = "en", re
     if (!rej.isNullOrEmpty() && rej != w) {
         rejectedCorrectionPairs.getOrPut(w) { ConcurrentHashMap.newKeySet() }.add(rej)
     }
-    // Learn user's preference when they explicitly undo an autocorrect
+    // Learn user's preference and personal slip profile when they explicitly undo an autocorrect
+    if (!rej.isNullOrEmpty() && rej != w) {
+        adaptiveTrust.recordSlip(expected = w, actual = rej)
+    }
+    adaptiveTrust.recordUndo(w)
+    dirtyTrust = true
+    scheduleSave()
     if (w.length >= 2 && DictionaryTables.isValidWordToken(w) && w !in blacklistedWords) {
         val staging = stagingWordsByLang.getOrPut(lang) { ConcurrentHashMap() }
         val hits = staging.merge(w, 1, Int::plus) ?: 1
-        if (hits >= DictionaryTables.STAGING_PROMOTE_THRESHOLD) {
+        if (hits >= DictionaryTables.STAGING_PROMOTE_THRESHOLD || adaptiveTrust.shouldAutoKeep(w)) {
             staging.remove(w)
             userWordsByLang.getOrPut(lang) { ConcurrentHashMap() }.putIfAbsent(w, DictionaryTables.STAGING_PROMOTE_THRESHOLD)
             userWordsByFirstChar.getOrPut(lang) { ConcurrentHashMap() }

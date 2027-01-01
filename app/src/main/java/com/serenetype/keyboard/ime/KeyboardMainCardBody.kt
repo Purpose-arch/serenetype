@@ -216,6 +216,10 @@ internal fun KeyboardMainCardBody(
                     clipboardEditText = clipboardEditText,
                     clipboardEditCursor = clipboardEditCursor,
                     onClipboardEditCursorChange = onClipboardEditCursorChange,
+                    onClipboardEditTextChange = { updated ->
+                        onSetClipboardEdit(isClipboardEditActive, updated)
+                        onClipboardEditCursorChange(updated.length)
+                    },
                     clipboardHistory = clipboardHistory,
                     pinnedClips = pinnedClips,
                     oneTimeSensitiveClip = oneTimeSensitiveClip,

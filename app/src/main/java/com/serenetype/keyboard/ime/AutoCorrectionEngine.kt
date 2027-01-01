@@ -107,6 +107,92 @@ internal fun TextInputProcessor.applyRetroactiveFixIfNeeded(
     editorCache.invalidate()
 }
 
+internal fun TextInputProcessor.applySpaceRepairIfNeeded(
+    ic: InputConnection,
+    prev2: String?,
+    prev1: String?,
+    currentWord: String,
+    lang: String,
+): String? {
+    if (prev1.isNullOrBlank() || currentWord.isBlank()) return null
+    if (isPasswordProvider() || isNoSuggestionsProvider()) return null
+    val repair = dictionary.suggestSpaceRepair(
+        prev2 = prev2,
+        prev1 = prev1,
+        current = currentWord,
+        lang = lang,
+    ) ?: return null
+    val before = editorCache.getBefore(96, ic).ifEmpty { return null }
+    val expectedSuffix = if (repair.tokensToReplace >= 3 && !prev2.isNullOrBlank()) {
+        "$prev2 $prev1 $currentWord"
+    } else {
+        "$prev1 $currentWord"
+    }
+    val idx = before.lastIndexOf(expectedSuffix, ignoreCase = true)
+    if (idx < 0) return null
+    val tailAfter = before.substring(idx + expectedSuffix.length)
+    if (tailAfter.length > 2) return null
+    val deleteCount = before.length - idx
+    val replacement = repair.replacement + tailAfter
+    markSelfEdit()
+    ic.withBatchEdit {
+        ic.deleteSurroundingText(deleteCount, 0)
+        ic.commitText(replacement, 1)
+    }
+    editorCache.invalidate()
+    pushUndo(before.substring(idx), replacement)
+    return repair.replacement.substringAfterLast(' ').ifBlank { currentWord }
+}
+
+internal fun TextInputProcessor.applySecondLookIfNeeded(
+    ic: InputConnection,
+    prevTyped: String?,
+    prevShown: String?,
+    currentWord: String,
+    earlierWord: String?,
+    lang: String,
+): Boolean {
+    if (prevTyped.isNullOrBlank() || prevShown.isNullOrBlank() || currentWord.isBlank()) return false
+    if (isPasswordProvider() || isNoSuggestionsProvider()) return false
+    val result = com.serenetype.keyboard.nlp.SecondLookScorer.evaluate(
+        prevTypedRaw = prevTyped,
+        prevShownRaw = prevShown,
+        nextWordRaw = currentWord,
+        lang = lang,
+        isKnownWord = { w -> dictionary.isKnown(w, lang) },
+        wordFrequency = { w -> dictionary.getWordFreq(w, lang) },
+        candidatesFor = { typed ->
+            val raw = dictionary.getScoredBeamCandidates(
+                word = typed,
+                lang = lang,
+                maxResults = 6,
+            )
+            val topScore = raw.maxOfOrNull { it.second } ?: 0
+            raw.map { (cand, score) -> cand to (topScore - score).coerceIn(0, 4000) }
+        },
+        leftScore = { cand -> dictionary.contextBonus(cand, lang, earlierWord, null) },
+        rightScore = { cand, next -> dictionary.contextBonus(next, lang, cand, earlierWord) },
+        trust = dictionary.adaptiveTrust,
+    ) ?: return false
+    if (result.replacement.equals(prevShown, ignoreCase = true)) return false
+    val before = editorCache.getBefore(96, ic).ifEmpty { return false }
+    val expectedSuffix = "$prevShown $currentWord"
+    val idx = before.lastIndexOf(expectedSuffix, ignoreCase = true)
+    if (idx < 0) return false
+    val tailAfter = before.substring(idx + expectedSuffix.length)
+    if (tailAfter.length > 2) return false
+    val deleteCount = before.length - idx
+    val replacement = "${result.replacement} $currentWord$tailAfter"
+    markSelfEdit()
+    ic.withBatchEdit {
+        ic.deleteSurroundingText(deleteCount, 0)
+        ic.commitText(replacement, 1)
+    }
+    editorCache.invalidate()
+    pushUndo(before.substring(idx), replacement)
+    return true
+}
+
 internal fun TextInputProcessor.checkInstantTextExpansion(config: KeyboardConfig, prefetchedBefore: String? = null): Boolean {
     if (isPasswordProvider() || !config.textExpanderEnabled || config.textSnippets.isEmpty()) return false
     val ic = icProvider() ?: return false
@@ -229,20 +315,33 @@ internal fun TextInputProcessor.commitWithAutocorrect(
             pushUndo(word, suggestion + separator)
             var finalCurr = suggestion
             if (separator == " ") {
-                val jointFixed = applyJointPhraseFixIfNeeded(
-                    ic = ic,
-                    prevOriginalCase = session.prevWordOriginalCase,
-                    prevCandidates = session.prevWordCandidates,
-                    currWord = suggestion,
-                    currCandidates = currBeam,
-                    earlierWord = p2,
-                    lang = config.activeLanguage,
-                    autocorrectMode = config.autocorrectMode,
-                )
-                if (jointFixed != null) {
-                    finalCurr = jointFixed
+                val spaceFixed = applySpaceRepairIfNeeded(ic, prev2 = p2, prev1 = p1, currentWord = suggestion, lang = config.activeLanguage)
+                if (spaceFixed != null) {
+                    finalCurr = spaceFixed
                 } else {
-                    applyRetroactiveFixIfNeeded(ic, prevWord = p1, currentWord = suggestion, earlierWord = p2, lang = config.activeLanguage)
+                    val jointFixed = applyJointPhraseFixIfNeeded(
+                        ic = ic,
+                        prevOriginalCase = session.prevWordOriginalCase,
+                        prevCandidates = session.prevWordCandidates,
+                        currWord = suggestion,
+                        currCandidates = currBeam,
+                        earlierWord = p2,
+                        lang = config.activeLanguage,
+                        autocorrectMode = config.autocorrectMode,
+                    )
+                    if (jointFixed != null) {
+                        finalCurr = jointFixed
+                    } else {
+                        applyRetroactiveFixIfNeeded(ic, prevWord = p1, currentWord = suggestion, earlierWord = p2, lang = config.activeLanguage)
+                        applySecondLookIfNeeded(
+                            ic = ic,
+                            prevTyped = session.prevWordOriginalCase.ifBlank { p1 },
+                            prevShown = p1,
+                            currentWord = suggestion,
+                            earlierWord = p2,
+                            lang = config.activeLanguage,
+                        )
+                    }
                 }
             }
             session.finishWord(finalCurr, separator, beamCandidates = currBeam)
@@ -263,20 +362,33 @@ internal fun TextInputProcessor.commitWithAutocorrect(
     editorCache.onCommitText(separator)
     pushUndo("", separator)
     if (!isNoSugg && word.isNotEmpty() && separator == " ") {
-        val jointFixed = applyJointPhraseFixIfNeeded(
-            ic = ic,
-            prevOriginalCase = session.prevWordOriginalCase,
-            prevCandidates = session.prevWordCandidates,
-            currWord = word,
-            currCandidates = currBeam,
-            earlierWord = p2,
-            lang = config.activeLanguage,
-            autocorrectMode = config.autocorrectMode,
-        )
-        if (jointFixed != null) {
-            finalUnchanged = jointFixed
+        val spaceFixed = applySpaceRepairIfNeeded(ic, prev2 = p2, prev1 = p1, currentWord = word, lang = config.activeLanguage)
+        if (spaceFixed != null) {
+            finalUnchanged = spaceFixed
         } else {
-            applyRetroactiveFixIfNeeded(ic, prevWord = p1, currentWord = word, earlierWord = p2, lang = config.activeLanguage)
+            val jointFixed = applyJointPhraseFixIfNeeded(
+                ic = ic,
+                prevOriginalCase = session.prevWordOriginalCase,
+                prevCandidates = session.prevWordCandidates,
+                currWord = word,
+                currCandidates = currBeam,
+                earlierWord = p2,
+                lang = config.activeLanguage,
+                autocorrectMode = config.autocorrectMode,
+            )
+            if (jointFixed != null) {
+                finalUnchanged = jointFixed
+            } else {
+                applyRetroactiveFixIfNeeded(ic, prevWord = p1, currentWord = word, earlierWord = p2, lang = config.activeLanguage)
+                applySecondLookIfNeeded(
+                    ic = ic,
+                    prevTyped = session.prevWordOriginalCase.ifBlank { p1 },
+                    prevShown = p1,
+                    currentWord = word,
+                    earlierWord = p2,
+                    lang = config.activeLanguage,
+                )
+            }
         }
     }
     session.finishWord(finalUnchanged.ifEmpty { null }, separator, beamCandidates = currBeam)

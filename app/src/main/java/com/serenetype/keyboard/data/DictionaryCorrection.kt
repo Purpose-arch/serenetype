@@ -53,6 +53,13 @@ fun DictionaryEngine.suggestCorrection(
     val p1 = prevWord1?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
     val p2 = prevWord2?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
 
+    // Apply personal swaps learned after repeated manual corrections.
+    adaptiveTrust.promotedSwapFor(lower)?.let { promoted ->
+        if (!isBlocked(promoted) && rejectedForLower?.contains(promoted) != true) {
+            return preserveCase(word, promoted)
+        }
+    }
+
     if (isKnown(lower, lang)) {
         if (midUpper) return preserveCase(word, lower)
         val realWordFix = NeuralContextEngine.checkForwardRealWordCorrection(
@@ -98,6 +105,7 @@ fun DictionaryEngine.suggestCorrection(
                 for ((cand, baseScore) in neighbors) {
                     if (cand == lower || isBlocked(cand)) continue
                     if (rejectedForLower != null && cand in rejectedForLower) continue
+                    if (adaptiveTrust.isProtectedSemanticChange(lower, cand, lang)) continue
                     val candCtx = contextBonus(cand, lang, p1, p2)
                     val candFreq = dict.getWordFrequency(cand)
                     val ctxDelta = candCtx - origCtx
@@ -131,16 +139,20 @@ fun DictionaryEngine.suggestCorrection(
     var bestWord: String? = null
     var bestScore = Int.MIN_VALUE
 
-    // 1. Check verified user dictionary (without overpowering base dictionary)
+    // 1. Check verified user dictionary with 64-bit char mask sieve (without overpowering base dictionary)
+    val lowerMask = BitParallelDistance.charMask64(lower)
     val langUserWords = userWordsByLang[lang]
     if (langUserWords != null) {
         val lowerTail = lower.substring(1)
         for ((cand, count) in langUserWords) {
             if (cand.isEmpty() || isBlocked(cand)) continue
             if (abs(cand.length - len) > 1) continue
+            val candMask = BitParallelDistance.charMask64(cand)
+            if (!BitParallelDistance.mightBeWithinRadius(lowerMask, len, candMask, cand.length, 1)) continue
             if (!(cand[0] == lower[0] || (cand.length > 1 && cand[1] == lower[0]) || cand[0] == lower[1] || cand.endsWith(lowerTail))) continue
-            if (isEditDistanceOne(lower, cand)) {
-                val score = 4500 + (ln((count + 1).toDouble()) * 900.0).toInt() + contextBonus(cand, lang, p1, p2)
+            if (BitParallelDistance.osaDistance(lower, cand) == 1) {
+                val slipBoost = personalSlipBonus(cand, lower)
+                val score = 4500 + (ln((count + 1).toDouble()) * 900.0).toInt() + slipBoost + contextBonus(cand, lang, p1, p2)
                 if (score > bestScore) {
                     bestScore = score
                     bestWord = cand
@@ -164,10 +176,14 @@ fun DictionaryEngine.suggestCorrection(
         val histPre = if (p2 != null) listOf(p2, p1) else listOf(p1)
         NeuralOnnxEngine.scoreT9ContextBatch(histPre, topCandidates.map { it.first })
     }
+    val lowerPhoneticRu = if (lang == "ru" && len >= 6) BitParallelDistance.phoneticKeyRu(lower) else null
     for ((cand, baseScore) in topCandidates) {
         if (isBlocked(cand)) continue
         if (rejectedForLower != null && cand in rejectedForLower) continue
-        val total = baseScore + contextBonus(cand, lang, p1, p2)
+        if (adaptiveTrust.isProtectedSemanticChange(lower, cand, lang)) continue
+        val phoneticBoost = if (lowerPhoneticRu != null && BitParallelDistance.phoneticKeyRu(cand) == lowerPhoneticRu) 450 else 0
+        val slipBoost = personalSlipBonus(cand, lower)
+        val total = baseScore + phoneticBoost + slipBoost + contextBonus(cand, lang, p1, p2)
         if (total > bestScore) {
             bestScore = total
             bestWord = cand
@@ -200,10 +216,14 @@ fun DictionaryEngine.suggestCorrection(
     }
 
     if (wrongLayoutTargetLang != null && len >= 3 && (bestWord == null || bestScore < 5000)) {
-        DictionaryTables.translitWrongLayout(lower, lang)?.let { (mapped, targetLang) ->
-            if (targetLang == wrongLayoutTargetLang && !isBlocked(mapped) && isKnown(mapped, targetLang)) {
-                return preserveCase(word, mapped)
-            }
+        val layoutFix = LayoutCorrectionHelper.detectWrongLayout(
+            rawToken = word,
+            sourceLang = lang,
+            targetLang = wrongLayoutTargetLang,
+            isKnownWord = { w, target -> !isBlocked(w) && isKnown(w, target) },
+        )
+        if (layoutFix != null) {
+            return layoutFix
         }
     }
 
@@ -216,6 +236,33 @@ fun DictionaryEngine.suggestCorrection(
     }
     val result = bestWord ?: return null
     return preserveCase(word, result)
+}
+
+internal fun DictionaryEngine.personalSlipBonus(candidate: String, typed: String): Int {
+    val events = adaptiveTrust.extractSlips(expected = candidate, actual = typed)
+    if (events.isEmpty()) return 0
+    var total = 0
+    for (ev in events) {
+        total += adaptiveTrust.slipCount(ev) * 120
+    }
+    return total.coerceAtMost(600)
+}
+
+fun DictionaryEngine.suggestSpaceRepair(
+    prev2: String?,
+    prev1: String?,
+    current: String,
+    lang: String,
+): SpaceRepairSuggestion? {
+    if (!loaded) return null
+    return SpaceRepairHelper.suggestRepair(
+        prev2 = prev2,
+        prev1 = prev1,
+        current = current,
+        lang = lang,
+        isKnownWord = { w -> isKnown(w, lang) },
+        wordFrequency = { w -> getWordFreq(w, lang) },
+    )
 }
 
 internal fun DictionaryEngine.preserveCase(original: String, corrected: String): String {

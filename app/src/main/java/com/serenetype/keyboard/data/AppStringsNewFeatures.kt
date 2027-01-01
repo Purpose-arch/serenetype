@@ -110,3 +110,27 @@ internal fun AppStrings.liveTestBarHide(): String = pick(
     "скрыть тест",
     "сховати тест"
 )
+
+internal fun AppStrings.clipToolLayout(): String = pick(
+    "layout",
+    "раскладка",
+    "розкладка"
+)
+
+internal fun AppStrings.clipToolSentence(): String = pick(
+    "aa",
+    "абв",
+    "абв"
+)
+
+internal fun AppStrings.clipToolTranslit(): String = pick(
+    "translit",
+    "транслит",
+    "трансліт"
+)
+
+internal fun AppStrings.clipStatsShort(words: Int, chars: Int): String = pick(
+    "$words w · $chars ch",
+    "$words сл · $chars зн",
+    "$words сл · $chars зн"
+)

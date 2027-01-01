@@ -57,6 +57,8 @@ import com.serenetype.keyboard.data.LocalAppStrings
 import com.serenetype.keyboard.data.clipEditCancelBtn
 import com.serenetype.keyboard.data.clipEditPasteBtn
 import com.serenetype.keyboard.data.clipEditTitle
+import com.serenetype.keyboard.data.clipStatsShort
+import com.serenetype.keyboard.nlp.TextTransformTools
 import com.serenetype.keyboard.theme.KeyboardPalette
 
 enum class ClipKind {
@@ -221,6 +223,7 @@ internal fun ClipboardEditBarStrip(
     text: String,
     cursorIndex: Int = text.length,
     onCursorChange: (Int) -> Unit = {},
+    onTextChange: (String) -> Unit = {},
     palette: KeyboardPalette,
     showBorder: Boolean,
     onCancel: () -> Unit,
@@ -315,8 +318,9 @@ internal fun ClipboardEditBarStrip(
                     maxLines = 1,
                 )
             }
+            val textStats = remember(text) { TextTransformTools.stats(text) }
             Text(
-                text = "${text.length}",
+                text = s.clipStatsShort(textStats.words, textStats.chars),
                 color = palette.secondaryText,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
@@ -389,6 +393,16 @@ internal fun ClipboardEditBarStrip(
                     },
             )
         }
+
+        ClipboardTextToolsStrip(
+            text = text,
+            palette = palette,
+            showBorder = showBorder,
+            isActive = isActive,
+            animEnabled = animEnabled,
+            onApply = onTextChange,
+            modifier = Modifier.fillMaxWidth(),
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
